@@ -242,7 +242,7 @@ describe("유언 편지 — 암살 아침 (0063-3, C-1·C-2)", () => {
     expect((window as unknown as { __pwn?: number }).__pwn).toBeUndefined();
   });
 
-  it("편지 소스에 innerHTML 이 없고 지역 변수는 .mf-letter 안에서만 선언된다", () => {
+  it("편지 소스에 innerHTML 이 없고 편지 지역 변수는 전역에 선언되지 않는다", () => {
     const src = readFileSync("src/components/v2/WillLetter.tsx", "utf8");
     expect(/innerHTML|dangerouslySetInnerHTML/.test(src)).toBe(false);
     const css = readFileSync("src/styles/letter.css", "utf8");

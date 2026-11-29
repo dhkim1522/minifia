@@ -386,7 +386,7 @@ body:has([data-emote-tray]) .mf-float { visibility: hidden; }
 .mv-quote.is-on { opacity: 1; }
 .mv-quote.is-still { transition: none; }
 /* 공개 유언은 큰 손글씨와 규격 높이를 유지하고, 과거의 긴 유언도 읽을 수 있다. */
-.mv-quote--will { display: grid; grid-template-rows: minmax(0, 1fr); block-size: clamp(132px, 24vh, 176px); -webkit-line-clamp: unset; line-clamp: none; background: var(--stationery-paper, none) center / cover no-repeat, var(--noir-paper); color: var(--noir-ink); box-shadow: inset 0 0 0 1px var(--noir-paper-line), inset 0 0 0 3px var(--noir-paper); border-color: var(--noir-paper-line); font: 400 clamp(30px, 8.3vw, 32px)/1.25 var(--font-hand); }
+.mv-quote--will { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); block-size: clamp(132px, 24vh, 176px); -webkit-line-clamp: unset; line-clamp: none; background: var(--stationery-paper, none) center / cover no-repeat, var(--noir-paper); color: var(--noir-ink); box-shadow: inset 0 0 0 1px var(--noir-paper-line), inset 0 0 0 3px var(--noir-paper); border-color: var(--noir-paper-line); font: 400 clamp(30px, 8.3vw, 32px)/1.25 var(--font-hand); }
 .mv-quote__will-text { align-content: safe center; overflow: auto; overscroll-behavior: contain; }
 .mv-quote__will-text > span { display: block; }
 .mv-quote__will-text[data-will-scroll] { pointer-events: auto; }

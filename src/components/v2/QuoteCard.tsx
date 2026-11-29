@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import "../../styles/v2.css";
+import { WillSeal } from "./WillSeal";
 
 // 인용 카드(09.1.1-15, UI-SPEC E-2): 확정된 한마디를 모두에게 알약 아래에 보인다. 누르는 대상이 아니다(pointer-events: none).
 // 글은 서버가 정리해 공개한 값이고 React 텍스트 노드로만 그린다(HTML 주입 없음, T-09.1.1-44, T-22-28). 알약 role="status" 가 차례를 읽으므로 카드는 읽기 영역이 아니다.
@@ -39,11 +40,14 @@ export function QuoteCard({ text, visible, still = false, will = false, announce
   return (
     <p className={className} {...(visible ? mark : { "aria-hidden": true })}>
       {will ? (
-        <span ref={body} className="mv-quote__will-text" data-will-scroll={visible && scrollable ? "" : undefined}
-          tabIndex={visible && scrollable ? 0 : undefined} role={visible && scrollable ? "region" : undefined}
-          aria-label={visible && scrollable ? "유언 본문" : undefined}>
-          <span data-will-quote-text="">{text}</span>
-        </span>
+        <>
+          <span ref={body} className="mv-quote__will-text" data-will-scroll={visible && scrollable ? "" : undefined}
+            tabIndex={visible && scrollable ? 0 : undefined} role={visible && scrollable ? "region" : undefined}
+            aria-label={visible && scrollable ? "유언 본문" : undefined}>
+            <span data-will-quote-text="">{text}</span>
+          </span>
+          <WillSeal />
+        </>
       ) : text}
     </p>
   );

@@ -1562,6 +1562,26 @@ describe("buildView 테스트 방 봇 투표 설정 me.testBotVote (P-13, T-04-4
   });
 });
 
+it("일반방과 테스트방은 모든 진행 단계에서 같은 화면 상태와 권한을 보낸다", () => {
+  for (const phase of PHASES) {
+    const normal = stateAt(phase, 5, 1);
+    const testRoom: RoomState = { ...normal, testMode: true };
+    const now = normal.phaseStartsAt ?? START_AT;
+    for (const player of normal.players) {
+      const ordinaryView = buildView(normal, player.id, now);
+      const testView = buildView(testRoom, player.id, now);
+      const label = `${phase}/seat${player.seat}`;
+      if (player.id === normal.hostId) {
+        const { testMode, testRole: _role, testBotVote: _vote, ...me } = testView.me;
+        expect(testMode, label).toBe(true);
+        expect({ ...testView, me }, label).toStrictEqual(ordinaryView);
+      } else {
+        expect(testView, label).toStrictEqual(ordinaryView);
+      }
+    }
+  }
+});
+
 // 07-10: 서버가 정한 내 채널(channelOf)이 본인 view 의 me.chat 에만 실린다. 말할 수 없으면 키 자체가 없다(허용 목록 방식).
 describe("buildView me.chat — 서버가 정한 내 채널 (07-10, CHAT-02·03)", () => {
   /** 좌석 오름차순으로 '좌석:채널' (키 없음은 '-'). 한 줄 문자열이라 실패 보고가 한 줄이다. */

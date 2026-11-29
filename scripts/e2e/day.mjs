@@ -167,17 +167,18 @@ function readWillSheet(page) {
   });
 }
 
-/** 카드가 보이는 동안의 글·시간을 한 페이지에서 기록한다(40ms 마다). 돌려주는 함수를 부르면 멈추고 { texts, visibleMs } 를 준다 */
+/** 카드가 보이는 동안의 글·시간을 한 페이지에서 기록한다(40ms 마다). 돌려주는 함수를 부르면 멈추고 { texts, visibleMs, sealSeen } 를 준다 */
 async function watchWillReveal(page) {
   await page.evaluate(() => {
     window.__willWatch?.stop?.();
-    const st = { texts: [], first: null, last: null, on: true };
+    const st = { texts: [], first: null, last: null, on: true, sealSeen: false };
     const loop = () => {
       if (!st.on) return;
       const el = document.querySelector("[data-will-reveal]");
       if (el) {
         const now = performance.now();
-        const text = (el.textContent ?? "").trim();
+        const text = ((el.querySelector("[data-will-quote-text]") ?? el).textContent ?? "").trim();
+        st.sealSeen ||= el.querySelector("[data-will-seal]") !== null;
         if (!st.texts.includes(text)) st.texts.push(text);
         if (st.first === null) st.first = now;
         st.last = now;
@@ -185,13 +186,13 @@ async function watchWillReveal(page) {
       setTimeout(loop, 40);
     };
     loop();
-    window.__willWatch = { stop: () => (st.on = false), read: () => ({ texts: [...st.texts], visibleMs: st.first === null ? null : st.last - st.first }) };
+    window.__willWatch = { stop: () => (st.on = false), read: () => ({ texts: [...st.texts], sealSeen: st.sealSeen, visibleMs: st.first === null ? null : st.last - st.first }) };
   });
   return async () => {
     const out = await page.evaluate(() => {
       const w = window.__willWatch;
       w?.stop();
-      return w ? w.read() : { texts: [], visibleMs: null };
+      return w ? w.read() : { texts: [], visibleMs: null, sealSeen: false };
     });
     return out;
   };
@@ -302,6 +303,9 @@ export function makeDayFlows({ recorder, attempt, openGame, closeGame, allAt, un
     const reads = [];
     for (let i = 0; i < pages.length; i++) reads.push({ who: pages[i].who, ...(await stops[i]()) });
     recLines(rec, sc, willRevealChecks(reads, want), ` (${label})`);
+    const hasWill = want !== EMPTY_WILL_CARD_TEXT;
+    rec(sc, "WF8", hasWill ? "모든 화면의 유언 카드에 봉랍이 있다" : "빈 유언 안내에는 봉랍이 없다",
+      reads.every((read) => read.texts.includes(want) && read.sealSeen === hasWill));
   }
 
   // ---- will-flow: 처형자 시트 자동 열림·조기 [남기기]·시간 초과·빈 글·잠금 (P22-5·6·7, 390x844) ----

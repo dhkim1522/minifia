@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../helpers/singleLineErrors";
 import { installMemoryStorage } from "../helpers/memoryStorage";
 import type { ClientMessage, PhaseId, PublicPlayer, RoomView } from "../../shared/protocol";
+import { stationeryArt } from "../../src/net/assets";
 import type { SceneLook } from "../../src/world/presence";
 import type { RoomConnection } from "../../src/net/useRoomConnection";
 
@@ -454,6 +455,13 @@ describe("처형 화면 (DAY-06, 22-12)", () => {
     const m = enter();
     const card = willCard(m.container);
     expect(card?.textContent).toBe("다들 잘 있어");
+    const seal = card?.querySelector("[data-will-seal]");
+    expect(seal?.getAttribute("aria-hidden")).toBe("true");
+    const sealImage = seal?.querySelector("img")!;
+    expect(sealImage.getAttribute("src")).toBe(stationeryArt("seal"));
+    fireEvent.error(sealImage);
+    expect(seal?.querySelector("svg")).not.toBeNull();
+    expect(card?.querySelector("[data-will-quote-text]")?.textContent).toBe("다들 잘 있어");
     const scene = card?.closest('[data-phase-event="execution"]');
     expect(scene?.classList.contains("mf-execution-result")).toBe(false);
     const status = scene?.querySelector('[role="status"]');
@@ -481,6 +489,7 @@ describe("처형 화면 (DAY-06, 22-12)", () => {
     const m = enter(passedView({ execution: {} }));
     expect(willCard(m.container)?.textContent).toBe("남긴 유언이 없어요");
     expect(cardBox(m.container)).toBeNull();
+    expect(willCard(m.container)?.querySelector("[data-will-seal]")).toBeNull();
     expect(willCard(m.container)?.classList.contains("mf-execution-empty")).toBe(true);
     advance(3001);
     expect(willCard(m.container)).toBeNull();
