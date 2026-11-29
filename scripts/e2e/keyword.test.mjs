@@ -147,12 +147,12 @@ test("KW8: 물리 좌석 순서, 한 줄 발표, 카메라와 토론 전환을 �
   }
   assert.ok(noMeasure(kw8AnswerTurns([], expectedOrder)));
 });
-test("KW9: 새로고침 시 발표를 반복하지 않고 기록에서 답과 제시어를 읽을 수 있다", () => {
-  const ok = { autoOpened: false, recordRows: 4, total: 4, recordAnswer: "기생충", answer: "기생충" };
+test("KW9: 새로고침 시 발표를 반복하지 않고 역할 카드에 공용 기록이 없다", () => {
+  const ok = { autoOpened: false, publicRecords: 0 };
   assert.equal(kw9Reconnect(ok).ok, true);
   assert.equal(kw9Reconnect({ ...ok, autoOpened: true }).ok, false);
-  assert.equal(kw9Reconnect({ ...ok, recordRows: 1 }).ok, false);
-  assert.equal(kw9Reconnect({ ...ok, recordAnswer: undefined }).ok, false);
+  assert.equal(kw9Reconnect({ ...ok, publicRecords: 1 }).ok, false);
+  assert.equal(kw9Reconnect({ ...ok, publicRecords: undefined }).ok, false);
   assert.ok(noMeasure(kw9Reconnect(null)));
 });
 

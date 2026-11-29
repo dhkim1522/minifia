@@ -1,9 +1,8 @@
-// 의심 포스트잇의 순수 화면 모델(24-01, 결정 0089-10). 서버 view 의 공개 값(day.suspects·day.suspectLog·me.suspectTo)과 서버 구간만 읽는다.
+// 의심 포스트잇의 순수 화면 모델(24-01, 결정 0089-10). 서버 view 의 공개 값(day.suspects·me.suspectTo)과 서버 구간만 읽는다.
 // UI-SPEC P24-6 교정 — 내 예측 위치가 아니라 서버 구간(store.segOf)만 읽는다(D-25): 서버가 같은 구간·같은 함수로 거리를 재므로 켠 대상은 언제나 서버가 받아 준다.
 // 시각·난수를 읽지 않고 입력을 바꾸지 않는다(whisperView.ts 와 같은 규칙). 시각은 인자(serverNow)로만 받는다.
 import { isAlive } from "../../shared/game/alive";
 import { NOTE_REACH_ON_PCT, noteAllowedNow, withinNoteReach } from "../../shared/game/postit";
-import type { NoteRow } from "../../shared/game/postit";
 import type { Segment } from "../../shared/game/world";
 import type { RoomView } from "../../shared/protocol";
 
@@ -18,12 +17,6 @@ export const SUSPECT_TEXT = {
     : `${nickname} 님에게 의심 표시`,
   count: (count: number): string => `의심 표시 ${count}개`,
 } as const;
-
-/** 하루치 기록(기록 카드 한 구역). */
-export interface SuspectDayRows {
-  n: number;
-  rows: NoteRow[];
-}
 
 /** 플레이 중에는 산 상대가 있는 생존자가 의심 표시를 편집할 수 있다. */
 export function suspectVisible(view: RoomView): boolean {
@@ -80,18 +73,4 @@ export function suspectStacks(view: RoomView): ReadonlyMap<number, readonly numb
 /** 그 좌석이 받은 종이 수(없으면 0) */
 export function suspectCountOf(view: RoomView, seat: number): number {
   return suspectStacks(view).get(seat)?.length ?? 0;
-}
-
-/** 기록 카드용: 최신 일차 먼저, 일차 안은 붙인 좌석 오름차순, 줄 없는 일차는 없다. */
-export function suspectLogByDay(view: RoomView): SuspectDayRows[] {
-  const byDay = new Map<number, NoteRow[]>();
-  for (const x of view.day?.suspectLog ?? []) {
-    const row: NoteRow = { n: x.n, from: x.from, to: x.to };
-    const list = byDay.get(x.n);
-    if (list === undefined) byDay.set(x.n, [row]);
-    else list.push(row);
-  }
-  return [...byDay.entries()]
-    .sort((a, b) => b[0] - a[0])
-    .map(([n, rows]) => ({ n, rows: rows.sort((a, b) => a.from - b.from) }));
 }

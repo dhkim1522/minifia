@@ -313,7 +313,7 @@ export function makeTableDockFlow({ recorder, openGame, closeGame, writeSheet, g
       await hp.locator("[data-game-menu]").click();
       const menu = hp.getByRole("dialog", { name: "게임 메뉴" });
       rec(sc, "TD2", "상단 메뉴에서 역할과 기록, 소리, 나가기에 접근할 수 있다",
-        await menu.getByRole("button", { name: "내 역할과 기록" }).count() === 1
+        await menu.getByRole("button", { name: "내 역할" }).count() === 1
         && await menu.locator("[data-sound-button]").count() === 1
         && await menu.getByRole("button", { name: "방 나가기" }).count() === 1);
       await closeSheet(hp, "게임 메뉴");
@@ -381,18 +381,27 @@ export function makeTableDockFlow({ recorder, openGame, closeGame, writeSheet, g
       await ht.waitFor((view) => view.me.suspectTo === first.seat, 4000, "의심 딱지 서버 반영");
       rec(sc, "TD8", "참가자 카드의 Shift+Enter 의심 조작을 서버에 반영한다", ht.last().me.suspectTo === first.seat);
       await openRoleCard(hp);
-      const recordsTab = ht.last().day?.keyword?.answer === undefined ? "의심 기록" : "답과 의심";
-      await selectRoleCardTab(hp, recordsTab);
-      const record = hp.locator(`[data-suspect-row][data-suspect-to="${first.seat}"]`);
-      const recordColor = await nicknameColor(record, first.seat);
-      rec(sc, "TD-NAMES", "무대·참가자 판·채팅·의심 기록의 닉네임 색은 공개 좌석별로 같고 식별용 점이 없다",
+      rec(sc, "TD-NAMES", "무대·참가자 판·채팅의 닉네임 색은 공개 좌석별로 같고 식별용 점이 없다",
         peopleColors.every((color, i) => color !== null && color === worldColors[i])
         && new Set(peopleColors).size === guests.length
         && chatColors.every((color, i) => color === peopleColors[i])
-        && recordColor === peopleColors[0]
-        && await hp.locator(".mv-tag__dot, .mf-suspect__dot").count() === 0,
-        JSON.stringify({ peopleColors, worldColors, chatColors, recordColor }));
-      await closeSheet(hp, recordsTab);
+        && await hp.locator(".mv-tag__dot").count() === 0,
+        JSON.stringify({ peopleColors, worldColors, chatColors }));
+      await closeSheet(hp, "역할 카드");
+
+      const journalOwner = [{ page: hp, tracker: ht }, ...guests].find(({ tracker }) => tracker.last().me.role !== "citizen");
+      if (!journalOwner) throw new SetupError("개인 활동 기록이 있는 역할을 찾지 못함");
+      const journalPage = journalOwner.page;
+      await openRoleCard(journalPage);
+      const journalSheet = journalPage.locator('dialog[aria-label="역할 카드"] .mf-sheet--rolecard');
+      const roleBox = await journalSheet.boundingBox();
+      await selectRoleCardTab(journalPage, "활동 기록");
+      const journalBox = await journalSheet.boundingBox();
+      rec(sc, "TD-ROLE-SHEET", "빈 개인 활동 기록으로 바꿔도 역할 카드 크기가 같고 공용 기록 탭이 없다",
+        !!roleBox && !!journalBox && Math.abs(roleBox.width - journalBox.width) <= 1 && Math.abs(roleBox.height - journalBox.height) <= 1 &&
+        await journalSheet.locator(".mf-journal__empty").count() === 1 &&
+        await journalSheet.locator('[data-rolecard-tab="records"]').count() === 0);
+      await closeSheet(journalPage, "역할 카드");
       await openTableDockPane(hp, "people");
       const secondCard = roster.locator(`[data-table-seat="${second.seat}"]`);
       const mobile = ctx.size.mobile !== false;

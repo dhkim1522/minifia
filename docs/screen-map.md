@@ -249,8 +249,7 @@ v3 시험판과 로컬의 `?playtest=1`에서 방을 만들면 모이는 장소�
 | `data-answer-state="locked\|open\|sent"` | 입력줄 루트 | 단계 시작 대기 · 쓰기 · 제출 뒤 |
 | `data-answer-count` · `data-answer-notice` | 메타 줄 | "n/20" · 단서 수정 안내 |
 | `data-announce-label` | 정답 공개 큰 글 | 위 줄 "정답" |
-| `data-rolecard-tab="records"` | 역할 카드 시트 | 의심 기록 탭 |
-| `data-log-day` · `data-suspect-list` · `data-suspect-row` · `data-suspect-from` · `data-suspect-to` | 기록 시트 일차 구역·의심 줄 | 일차·줄·붙인 좌석·받은 좌석(공개 값). `data-record*` 접두는 꺼진 장치 감시와 부딪혀 쓰지 않는다 |
+| `data-rolecard-tab="role\|activity"` | 역할 카드 시트 | 내 역할과 경찰·의사·마피아의 개인 활동 기록. 두 탭의 시트 높이는 같다. |
 | `data-answer-presentation` · `data-answer-speaker` · `data-answer-content` · `data-answer-suspect` | 하단 답안 발표 | 카드, 발표자, 본문, 의심딱지 단추 |
 | `data-early` | `[data-host-band]` | 마감 단축이 보인 단계 |
 

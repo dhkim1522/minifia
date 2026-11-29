@@ -643,7 +643,7 @@ describe("단계 전환은 서버 view 만 따른다 (T-01-46)", () => {
 
 function openRoleCard(): HTMLElement {
   fireEvent.click(byRole("button", "메뉴"));
-  fireEvent.click(byRole("button", "내 역할과 기록"));
+  fireEvent.click(byRole("button", "내 역할"));
   const dialog = document.querySelector<HTMLElement>('dialog[aria-label="역할 카드"]');
   expect(dialog, "역할 카드 시트(dialog)").not.toBeNull();
   return dialog!;
@@ -751,7 +751,7 @@ describe("C-01 [역할 카드] 시트", () => {
     for (const phase of ["assigning", "lobby"] as const) {
       renderRoom(makeView({ phase, isHost: true }));
       fireEvent.click(byRole("button", "메뉴"));
-      expect(screen.queryByRole("button", { name: "내 역할과 기록" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "내 역할" })).toBeNull();
       cleanup();
     }
   });

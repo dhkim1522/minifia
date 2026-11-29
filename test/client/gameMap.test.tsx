@@ -696,7 +696,7 @@ describe("GameMap — 헤더·[역할 카드] (UI-SPEC A2)", () => {
     expect(css).toMatch(/\.mf-rolecard-btn__dot[^}]*var\(--gray-100\)/);
   });
 
-  it("메뉴에서 내 역할과 기록을 누르면 역할 카드 시트가 열린다", () => {
+  it("메뉴에서 내 역할을 누르면 역할 카드 시트가 열린다", () => {
     const { container } = mount(makeView());
     fireEvent.click(container.querySelector("[data-game-menu]")!);
     fireEvent.click(container.querySelector("[data-game-menu-role]")!);

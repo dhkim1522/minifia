@@ -1458,7 +1458,7 @@ export async function closeRoleCard(page) {
 export async function resetAndLeave(page, tracker) {
   try {
     const open = await page.evaluate(() => [...document.querySelectorAll("dialog[open]")].map((d) => d.getAttribute("aria-label") ?? ""));
-    for (const label of open) if (label === "역할 카드" || label === "답과 의심" || label.endsWith(" 기록")) await closeSheet(page, label).catch(() => {});
+    if (open.includes("역할 카드")) await closeRoleCard(page).catch(() => {});
     await openTestSheet(page);
     await clickInDialog(page, TT_LABEL, "대기실로 되돌리기");
     await tracker.waitFor((v) => v.phase === "lobby", 3000, "대기실 복귀");

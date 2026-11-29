@@ -7,7 +7,7 @@ import { ROOM_TTL_MS } from "../../shared/game/room";
 import type { Player, RoomState } from "../../shared/game/room";
 import { restSegment } from "../../shared/game/world";
 import type { Segment } from "../../shared/game/world";
-import { suspectCountOf, suspectLogByDay, suspectStacks, suspectTargets, suspectUsed, suspectVisible } from "../../src/game/suspectView";
+import { suspectCountOf, suspectStacks, suspectTargets, suspectUsed, suspectVisible } from "../../src/game/suspectView";
 
 const NOW = 1_700_000_000_000;
 
@@ -19,7 +19,6 @@ interface Opt {
   dead?: number[];
   suspectTo?: number;
   suspects?: { to: number; from: number }[];
-  log?: { n: number; from: number; to: number }[];
 }
 
 function makeView(o: Opt = {}): RoomView {
@@ -45,7 +44,6 @@ function makeView(o: Opt = {}): RoomView {
       n: o.day ?? 2,
       roles: [],
       ...(o.suspects !== undefined ? { suspects: o.suspects } : {}),
-      ...(o.log !== undefined ? { suspectLog: o.log } : {}),
     },
   } as RoomView;
 }
@@ -184,37 +182,6 @@ describe("suspectStacks · suspectCountOf", () => {
     suspectStacks(v);
     suspectCountOf(v, 2);
     expect(JSON.stringify(v)).toBe(before);
-  });
-});
-
-describe("suspectLogByDay", () => {
-  it("최신 일차 먼저, 일차 안은 붙인 좌석 오름차순, 줄 없는 일차는 없다", () => {
-    const log = [
-      { n: 2, from: 3, to: 1 },
-      { n: 2, from: 0, to: 4 },
-      { n: 4, from: 2, to: 0 },
-      { n: 4, from: 1, to: 5 },
-    ];
-    const out = suspectLogByDay(makeView({ log }));
-    expect(out).toEqual([
-      {
-        n: 4,
-        rows: [
-          { n: 4, from: 1, to: 5 },
-          { n: 4, from: 2, to: 0 },
-        ],
-      },
-      {
-        n: 2,
-        rows: [
-          { n: 2, from: 0, to: 4 },
-          { n: 2, from: 3, to: 1 },
-        ],
-      },
-    ]);
-  });
-  it("기록이 없으면 빈 배열", () => {
-    expect(suspectLogByDay(makeView())).toEqual([]);
   });
 });
 

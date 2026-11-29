@@ -72,7 +72,7 @@ describe("RoomScreen: 게임 메뉴", () => {
       expect(menu.classList.contains("mf-dialog--centered")).toBe(true);
       expect(document.activeElement).toBe(within(menu).getByRole("button", { name: "닫기" }));
       expect(open.getAttribute("aria-expanded")).toBe("true");
-      expect(within(menu).queryByRole("button", { name: "내 역할과 기록" })).toBeNull();
+      expect(within(menu).queryByRole("button", { name: "내 역할" })).toBeNull();
 
       fireEvent(menu, new Event("cancel", { cancelable: true }));
       act(() => vi.advanceTimersByTime(260));

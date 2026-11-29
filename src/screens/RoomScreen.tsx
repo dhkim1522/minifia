@@ -454,7 +454,7 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
                 setGameMenu(null);
                 setRoleCard({ open: true, tab: "role" });
               }}>
-                <span>내 역할과 기록</span><V2Icon name="chevronRight" size={18} />
+                <span>내 역할</span><V2Icon name="chevronRight" size={18} />
               </Button>
             ) : null}
             <Button variant="secondary" className="mf-room-menu__row" data-game-menu-leave="" icon={<Icon name="exit" size={22} />} onClick={() => setGameMenu("leave")}>

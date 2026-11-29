@@ -254,7 +254,7 @@ describe("정답 공개 화면 — 큰 글 (23-07, P23-20, D-22)", () => {
     expect(document.activeElement).toBe(list);
   });
 
-  it("첫 토론의 답과 의심 기록은 메뉴에서 열리고 닫으면 메뉴로 초점이 돌아온다", () => {
+  it("첫 토론 메뉴에서 내 역할을 열면 공용 답 기록이 없고 닫으면 메뉴로 초점이 돌아온다", () => {
     const base = makeView({ phase: "discussion", role: "citizen" });
     const m = mount(base);
     expect(m.queryByRole("button", { name: "답과 의심" })).toBeNull();
@@ -262,21 +262,15 @@ describe("정답 공개 화면 — 큰 글 (23-07, P23-20, D-22)", () => {
     opener.focus();
     fireEvent.click(opener);
 
-    fireEvent.click(m.getByRole("button", { name: "내 역할과 기록" }));
-    const selected = m.getByRole("tab", { name: "답과 의심" });
-    selected.focus();
-    fireEvent.click(selected);
-    const sheet = m.getByRole("dialog", { name: "답과 의심" });
-    expect(selected.getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement).toBe(selected);
-    expect(sheet.querySelector("[data-answer-correct]")?.textContent).toBe(ANSWER);
+    fireEvent.click(m.getByRole("button", { name: "내 역할" }));
+    const sheet = m.getByRole("dialog", { name: "역할 카드" });
+    expect(m.queryByRole("tablist", { name: "역할 카드 탭" })).toBeNull();
+    expect(sheet.textContent).not.toContain(ANSWER);
     fireEvent(sheet, new Event("cancel", { cancelable: true }));
     advance(260);
-    expect(m.queryByRole("dialog", { name: "답과 의심" })).toBeNull();
+    expect(m.queryByRole("dialog", { name: "역할 카드" })).toBeNull();
     expect(document.activeElement).toBe(opener);
 
-    m.show({ ...base, day: { ...base.day!, n: 2 } });
-    expect(m.queryByRole("button", { name: "답과 의심" })).toBeNull();
   });
 
   it("정답이 아직 없는 view(answer 키 없음)에는 큰 글이 없다", () => {

@@ -372,14 +372,13 @@ describe("rolecard.css — 시트 규약", () => {
     expect(art).toContain("padding: 8px");
   });
 
-  it("시트 높이는 내용에 맞춘다: height auto, max-height min(420px, 80dvh), 고정 height 없음 (feedback-7)", () => {
-    const sheet = rule(".mf-sheet.mf-sheet--rolecard");
-    expect(sheet).toContain("height: auto");
-    expect(sheet).toContain("max-height: min(420px, 80dvh)");
-    expect(sheet).not.toMatch(/(^|[^-])height: min\(420px, 80dvh\)/);
-    // 기록이 길면 최대 높이 안에서 줄어든다: 탭 본문·일지는 min-height 0 이고 일지가 넘치는 것을 안에서 다룬다
+  it("두 탭의 시트 높이는 같고 긴 역할 설명과 개인 기록은 본문에서 스크롤한다", () => {
+    const sheet = rule(".mf-sheet.mf-sheet--rolecard-tabs");
+    expect(sheet).toContain("height: min(400px, 80dvh)");
+    expect(sheet).toContain("overflow: hidden");
     expect(rule(".mf-rolecard__panel")).toContain("min-height: 0");
-    expect(rule(".mf-journal")).toContain("min-height: 0");
+    expect(rule(".mf-rolecard__panel")).toContain("overflow-y: auto");
+    expect(rule(".mf-journal__l")).toContain("overflow-y: auto");
   });
 
   it("키보드 포커스 링과 탭 줄 간격", () => {
@@ -423,160 +422,21 @@ describe("RoleCardSheet 역할 문구 한 덩어리 (P181-0, HOST-05)", () => {
   });
 });
 
-// ---- 첫날 답과 의심 기록 ----
-import type { KeywordAnswerRow } from "../../shared/protocol";
-
-const ANSWER_NICKS = ["지우", "하윤", "민지", "도현", "서연", "예준", "하준", "여덟글자닉네임이다"];
-
-function answersView(role: RoleId | null, o: { rows?: KeywordAnswerRow[] | null; answer?: string; n?: number; mySeat?: number } = {}): RoomView {
-  const n = o.n ?? 4;
-  const base = makeView(role);
-  const rows: KeywordAnswerRow[] | null =
-    o.rows === undefined ? [{ order: 1, seat: 2, text: "해리포터" }, { order: 2, seat: 0, text: "안경" }, { order: 3, seat: 1, text: null }, { order: 4, seat: 3, text: null }] : o.rows;
-  const keyword: { genre: string; answers?: KeywordAnswerRow[]; answer?: string } = { genre: "영화" };
-  if (rows !== null) keyword.answers = rows;
-  if (o.answer !== undefined) keyword.answer = o.answer;
-  return {
-    ...base,
-    players: ANSWER_NICKS.slice(0, n).map((nickname, seat) => ({ seat, nickname, connected: true, isHost: seat === 0 })),
-    me: { ...base.me, seat: o.mySeat ?? 0 },
-    day: { n: 1, roles: [], keyword },
-  };
-}
-
-function renderRoleSheet(view: RoomView, tab: RoleCardTab = "records", onTab: (t: RoleCardTab) => void = vi.fn()) {
-  return render(<RoleCardSheet view={view} showBack={false} tab={tab} onTab={onTab} unread={0} newCount={0} onClose={vi.fn()} />);
-}
-
-describe("RoleCardSheet 첫날 제시어와 답", () => {
-  it.each(["citizen", ...TABBED] as RoleId[])("%s: 공개 뒤 기록 탭에서 제시어와 답을 읽는다", (role) => {
-    renderRoleSheet(answersView(role, { answer: "해리포터" }));
-    expect(document.querySelector('[data-rolecard-tab="records"]')?.textContent).toBe("답과 의심");
-    expect(document.querySelector("[data-answer-correct]")?.textContent).toBe("해리포터");
-    expect([...document.querySelectorAll("[data-answer-row]")].map((row) => row.textContent)).toEqual(["민지해리포터", "지우안경", "하윤미제출", "도현미제출"]);
-  });
-
-  it("제시어 공개 전에는 답 기록을 열지 않는다", () => {
-    renderRoleSheet(answersView("citizen"));
-    expect(document.querySelector('[data-rolecard-tab="records"], [data-answer-correct], [data-answer-row]')).toBeNull();
-  });
-});
-
-// ---- 일차 구역·의심 줄(24-06, P24-19·20, D-27) ----
-function suspectView(role: RoleId | null, log: { n: number; from: number; to: number }[], o: { withAnswers?: boolean; n?: number; mySeat?: number; nicks?: string[] } = {}): RoomView {
-  const base = answersView(role, { rows: o.withAnswers === true ? undefined : null, mySeat: o.mySeat ?? 0, n: 4 });
-  const players = o.nicks !== undefined ? o.nicks.map((nickname, seat) => ({ seat, nickname, connected: true, isHost: seat === 0 })) : base.players;
-  return { ...base, players, day: { ...base.day!, n: o.n ?? 3, ...(log.length > 0 ? { suspectLog: log } : {}) } };
-}
-
-describe("RoleCardSheet 의심 구역 (P24-19·20, D-27)", () => {
-  const secs = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>("section[data-log-day]"));
-  const lines = (sec: ParentNode = document): HTMLElement[] => Array.from(sec.querySelectorAll<HTMLElement>("ul[data-suspect-list] > li[data-suspect-row]"));
-  const LOG = [
-    { n: 2, from: 2, to: 1 }, { n: 2, from: 0, to: 3 }, { n: 3, from: 1, to: 0 }, { n: 3, from: 3, to: 2 }, { n: 3, from: 0, to: 1 },
-  ];
-
-  it("답 없이 의심 기록만 있어도 탭이 있고 구역이 최신 일차부터 [3일차, 2일차] 다", () => {
-    renderRoleSheet(suspectView("citizen", LOG));
-    expect(tabs().map((t) => t.textContent)).toEqual(["내 역할", "의심 기록"]);
-    expect(secs().map((x) => x.getAttribute("data-log-day"))).toEqual(["3", "2"]);
-    expect(secs().map((x) => x.querySelector(".mf-suspect-log__dayname")?.textContent)).toEqual(["3일차", "2일차"]);
-    expect(document.querySelector("h2.mf-sheet__title")?.textContent).toBe("의심 기록");
-  });
-
-  it("받은 좌석 오름차순으로 묶고 부착자 표식을 내보내지 않는다", () => {
-    renderRoleSheet(suspectView("citizen", LOG));
-    const [d3, d2] = secs();
-    expect(lines(d3!).length).toBe(3);
-    expect(lines(d2!).length).toBe(2);
-    expect(lines(d3!).map((x) => x.getAttribute("data-suspect-to"))).toEqual(["0", "1", "2"]);
-    expect(lines(d2!).map((x) => x.getAttribute("data-suspect-to"))).toEqual(["1", "3"]);
-    expect(document.querySelector("[data-suspect-from]")).toBeNull();
-  });
-
-  it("한 사람이 받은 여러 장을 합쳐 접근성 이름으로 읽는다", () => {
-    renderRoleSheet(suspectView("citizen", [...LOG, { n: 3, from: 2, to: 0 }]));
-    const d3 = secs()[0]!;
-    expect(lines(d3).map((x) => x.getAttribute("aria-label"))).toEqual(["지우 님, 의심 표시 2개", "하윤 님, 의심 표시 1개", "민지 님, 의심 표시 1개"]);
-  });
-
-  it("기록에는 받은 사람의 고유색 이름과 개수가 보인다", () => {
-    renderRoleSheet(suspectView("citizen", LOG));
-    const row = lines(secs()[0]!)[1]!;
-    expect(row.querySelector(".mf-suspect__dot")).toBeNull();
-    expect(row.querySelector(".mf-suspect__nick")?.textContent).toBe("하윤");
-    expect(row.querySelector(".mf-suspect__nick")?.getAttribute("data-player-name")).toBe(row.getAttribute("data-suspect-to"));
-    expect(row.querySelector(".mf-suspect__total")?.textContent).toBe("1개");
-  });
-
-  it("2일차 의심 기록에는 이전 답이나 제시어가 나오지 않는다", () => {
-    renderRoleSheet(suspectView("citizen", [{ n: 2, from: 1, to: 2 }], { withAnswers: true, n: 2 }));
-    expect(secs().map((x) => x.getAttribute("data-log-day"))).toEqual(["2"]);
-    expect(lines(secs()[0]!).length).toBe(1);
-    expect(document.querySelector("[data-answer-list]")).toBeNull();
-    expect(document.querySelector("dialog")?.textContent).not.toContain("주제");
-  });
-
-  it("의심 기록 탭은 화살표와 Home·End로 이동한다", () => {
-    const onTab = vi.fn();
-    renderRoleSheet(suspectView("police", LOG), "role", onTab);
-    fireEvent.keyDown(tabs()[0]!, { key: "ArrowRight" });
-    expect(onTab).toHaveBeenLastCalledWith("activity");
-    fireEvent.keyDown(tabs()[0]!, { key: "ArrowLeft" });
-    expect(onTab).toHaveBeenLastCalledWith("records");
-    fireEvent.keyDown(tabs()[0]!, { key: "End" });
-    expect(onTab).toHaveBeenLastCalledWith("records");
-    fireEvent.keyDown(tabs()[2]!, { key: "Home" });
-    expect(onTab).toHaveBeenLastCalledWith("role");
-  });
-
-  it("의심이 없는 일차는 구역도 빈 문구도 없다", () => {
-    renderRoleSheet(suspectView("citizen", [{ n: 3, from: 1, to: 0 }], { n: 3 }));
-    expect(secs().map((x) => x.getAttribute("data-log-day"))).toEqual(["3"]);
-    expect(document.querySelectorAll("[data-suspect-row]").length).toBe(1);
-  });
-
-  it("답도 의심도 없으면 탭이 없고 경찰은 활동 기록 탭만 있다", () => {
-    renderRoleSheet(suspectView("citizen", []), "role");
-    expect(tablist()).toBeNull();
-    cleanup();
-    renderRoleSheet(suspectView("police", []), "role");
-    expect(tabs().map((t) => t.textContent)).toEqual(["내 역할", "활동 기록"]);
-  });
-
-  it("한 일차 8줄도 모두 그리고 8자 닉네임은 글자 그대로 접근성 이름에 전체가 들어간다", () => {
-    const nicks = ANSWER_NICKS;
-    const eight = Array.from({ length: 8 }, (_, i) => ({ n: 2, from: i, to: (i + 1) % 8 }));
-    renderRoleSheet(suspectView("citizen", eight, { n: 2, nicks, mySeat: 5 }));
-    expect(lines().length).toBe(8);
-    const last = lines()[7]!;
-    expect(last.getAttribute("aria-label")).toBe("여덟글자닉네임이다 님, 의심 표시 1개");
-    expect(last.querySelector(".mf-suspect__nick")?.textContent).toBe("여덟글자닉네임이다");
-  });
-
-  it("닉네임의 마크업 글자는 텍스트 노드다(T-24-16)", () => {
-    renderRoleSheet(suspectView("citizen", [{ n: 2, from: 1, to: 0 }], { n: 2, nicks: ["<b>x</b>", "<i>y</i>"] }));
-    expect(document.querySelector("[data-suspect-list] b, [data-suspect-list] i")).toBeNull();
-    expect(lines()[0]!.textContent).toContain("<b>x</b>");
-  });
-
-  it("표식은 꺼진 장치 접두(data-record)와 부딪히지 않는다", () => {
-    renderRoleSheet(suspectView("citizen", LOG, { withAnswers: true }));
-    const names = new Set<string>();
-    for (const el of Array.from(document.querySelectorAll("*"))) for (const a of Array.from(el.attributes)) names.add(a.name);
-    expect(Array.from(names).filter((n) => n.startsWith("data-record"))).toEqual([]);
-  });
-});
-
-describe("rolecard.css — 의심 기록", () => {
-  const css = readFileSync("src/styles/rolecard.css", "utf8");
-  it(".mf-suspect-log 규칙이 있고 hex 색이 없다", () => {
-    expect(css.includes(".mf-suspect-log")).toBe(true);
-    expect(/#[0-9a-fA-F]{3,8}\b/.test(css)).toBe(false);
-  });
-  it("구역 머리는 위에 붙고 의심 줄 닉네임은 한 줄 말줄임이다(P24-19·20)", () => {
-    expect(/\.mf-suspect-log__head\s*\{[^}]*position:\s*sticky/.test(css)).toBe(true);
-    expect(/\.mf-suspect__nick\s*\{[^}]*text-overflow:\s*ellipsis/.test(css)).toBe(true);
-    expect(/\.mf-suspect__total\s*\{[^}]*flex:\s*none/.test(css)).toBe(true);
+describe("RoleCardSheet 공용 기록 제거", () => {
+  it.each(ROLE_IDS)("%s: 공개 답안과 의심이 있는 판에서도 자기 역할과 개인 일지만 표시한다", (role) => {
+    const view: RoomView = {
+      ...makeView(role),
+      day: {
+        n: 1,
+        roles: [],
+        keyword: { genre: "영화", answer: "해리포터", answers: [{ order: 1, seat: 1, text: "안경" }] },
+        suspectLog: [{ n: 1, from: 0, to: 1 }],
+      },
+    };
+    render(<RoleCardSheet view={view} showBack={false} tab="role" onTab={vi.fn()} unread={0} newCount={0} onClose={vi.fn()} />);
+    expect(tabs().map((t) => t.textContent)).toEqual(role === "citizen" ? [] : ["내 역할", "활동 기록"]);
+    const sheet = screen.getByRole("dialog", { name: "역할 카드" });
+    expect(sheet.querySelector("[data-answer-correct], [data-answer-row], [data-suspect-list]")).toBeNull();
+    expect(sheet.textContent).not.toContain("해리포터");
   });
 });

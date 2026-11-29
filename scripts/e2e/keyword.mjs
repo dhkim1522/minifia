@@ -3,7 +3,7 @@
 // day.mjs·avatar.mjs 와 같은 모양: helpers 를 받고 서로 import 하지 않는다.
 // helpers: { recorder, attempt, openGame, closeGame, allAt, untilGame, gameGH, GAME_HOST_NICK }.
 // 표식(data-keyword-*·data-answer-*·data-announce-label·data-early)에는 역할·키워드 값이 없다 — 키워드는 텍스트 노드로만 읽는다(T-23-43).
-import { chooseVerdict, installFakeViewport, openRoleCard, openTableDockPane, selectRoleCardTab, settle, SetupError, showPeopleTarget, skipDayToExecution, skipTo, sleep, waitForPhaseStart, watchSockets } from "./browser.mjs";
+import { chooseVerdict, installFakeViewport, openRoleCard, openTableDockPane, settle, SetupError, showPeopleTarget, skipDayToExecution, skipTo, sleep, waitForPhaseStart, watchSockets } from "./browser.mjs";
 import { OVERLAP_EPS, TAP_MIN } from "./lib.mjs";
 
 const isNum = (x) => typeof x === "number" && Number.isFinite(x);
@@ -180,12 +180,11 @@ export function kw8AnswerTurns(pages, expectedOrder) {
 }
 
 export function kw9Reconnect(m) {
-  const label = "재접속해도 답안 발표는 다시 열리지 않고 답과 제시어는 기록에서 읽을 수 있다";
+  const label = "재접속해도 답안 발표는 다시 열리지 않고 역할 카드에 공용 기록이 없다";
   if (!m) return noMeasure("KW9", label, "재접속 화면");
   const bad = [];
   if (m.autoOpened !== false) bad.push("재접속 뒤 답안 발표가 다시 열림");
-  if (m.recordRows !== m.total) bad.push(`기록 답안 수 ${m.recordRows}, 기대 ${m.total}`);
-  if (!m.answer || m.recordAnswer !== m.answer) bad.push("기록에서 공개한 제시어를 찾을 수 없음");
+  if (m.publicRecords !== 0) bad.push(`역할 카드의 공용 기록 표식 ${m.publicRecords}개`);
   return result("KW9", label, bad);
 }
 
@@ -695,17 +694,12 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
       const beforeOpen = await readDiscussionTools(gp);
       rec(`${id}/reconnect`, "KW9-MENU", "상단 헤더에는 답과 의심 바로가기가 없다",
         await gp.locator(".mf-game__header").getByRole("button", { name: "답과 의심" }).count() === 0);
-      await at("KW9 내 역할과 기록", () => openRoleCard(gp));
-      await selectRoleCardTab(gp, "답과 의심");
-      const records = await gp.locator('dialog[aria-label="답과 의심"]').evaluate((sheet) => ({
-        recordRows: sheet.querySelectorAll("[data-answer-row]").length,
-        recordAnswer: sheet.querySelector("[data-answer-correct]")?.textContent?.trim().replace(/^제시어\s*[·:]?\s*/, ""),
-      }));
+      await at("KW9 내 역할", () => openRoleCard(gp));
+      const publicRecords = await gp.locator('dialog[aria-label="역할 카드"]')
+        .locator('[data-rolecard-tab="records"], [data-answer-row], [data-answer-correct], [data-suspect-list]').count();
       rec1(rec, `${id}/reconnect`, kw9Reconnect({
         autoOpened: beforeOpen.clueCount !== 0 || beforeOpen.dialogOpen,
-        total,
-        answer: word,
-        ...records,
+        publicRecords,
       }));
       await closeOpenSheet(gp);
 
