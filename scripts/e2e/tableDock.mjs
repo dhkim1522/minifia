@@ -47,7 +47,8 @@ function peoplePagesFit(pages, size) {
 
 export function makeWideRosterFlow({ recorder, startHost, openGuest }) {
   return async function wideRosterFlow(ctx) {
-    const id = ctx.size.mobile === false ? "wide-roster-pc" : "wide-roster";
+    const short = ctx.size.w === 320 && ctx.size.h === 568;
+    const id = ctx.size.mobile === false ? "wide-roster-pc" : short ? "wide-roster-short" : "wide-roster";
     const rec = recorder(ctx);
     const { page, tracker } = await startHost(ctx, id);
     const { guest, seat } = await openGuest(ctx, "첫날친구");
@@ -82,6 +83,35 @@ export function makeWideRosterFlow({ recorder, startHost, openGuest }) {
       rec(id, "FB0b", "길게 누른 뒤 밀면 딱지나 바라보기 없이 페이지를 넘긴다",
         guest.tracker.last().me.suspectTo === undefined && JSON.stringify(beforeSwipe) === JSON.stringify(afterSwipe));
 
+      if (short) {
+        const panel = guest.page.locator('[data-dock-pane="people"]');
+        const handle = panel.locator("[data-dock-handle]");
+        const inline = panel.locator(".mf-game-dock__guide [role=status]");
+        const guide = guest.page.locator('[data-first-game-guide="hold-suspect"]');
+        const card = panel.locator("button[data-suspect-holdable]:enabled").first();
+        await inline.waitFor({ state: "visible" });
+        const bounds = await panel.boundingBox();
+        const guideBounds = await inline.boundingBox();
+        const handleBounds = await handle.boundingBox();
+        await card.click();
+        rec(id, "FB-FACE-GUIDE", "짧은 폰에서 바라보는 동안 의심 안내는 손잡이 영역 안에 있고 얼굴 위에는 겹치지 않는다",
+          !!guideBounds && !!handleBounds && guideBounds.y >= handleBounds.y &&
+          guideBounds.y + guideBounds.height <= handleBounds.y + handleBounds.height &&
+          await guide.locator(".mf-first-guide__info").count() === 0 &&
+          await card.getAttribute("aria-pressed") === "true");
+        const targetSeat = Number(await card.getAttribute("data-table-seat"));
+        await holdCard(guest.page, card, touch, () => sleep(800));
+        await guest.tracker.waitFor(view => view.me.suspectTo === targetSeat, 3500, "얼굴판에서 의심 표시");
+        await guide.waitFor({ state: "detached" });
+        const after = await panel.boundingBox();
+        const hatVisible = await guest.page.waitForFunction(
+          (seat) => window.__mfWorld?.suspectNotes()[seat]?.visible > 0,
+          targetSeat, { timeout: 3500 },
+        ).then(() => true, () => false);
+        rec(id, "FB-FACE-HOLD", "첫 의심 뒤 고깔이 보이고 안내는 사라지며 참가자 탭의 위치와 선택은 유지된다",
+          !!bounds && !!after && Math.abs(bounds.y - after.y) <= 1 && Math.abs(bounds.height - after.height) <= 1 &&
+          hatVisible && await card.getAttribute("aria-pressed") === "true");
+      }
     } finally {
       await guest.context.close().catch(() => {});
     }

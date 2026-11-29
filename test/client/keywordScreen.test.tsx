@@ -326,6 +326,27 @@ describe("키워드 카드 — 키보드 위에서 같은 카드로 입력", () 
     expect(card.className).toBe(cardClass);
   });
 
+  it("단서 안내가 바뀌면 ResizeObserver를 기다리기 전에 카드 위치 계산에 새 높이를 쓴다", () => {
+    const size = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      if (!this.matches("[data-keyword-card]")) return 0;
+      return this.querySelector("[data-answer-notice]")?.textContent ? 213 : 201;
+    });
+    try {
+      const { container } = renderAnswer(makeView(CITIZEN, 5_000));
+      const stage = q(container, ".mf-reveal__stage");
+      const height = () => stage.style.getPropertyValue("--mf-keyword-card-h");
+      expect(height()).toBe("201px");
+
+      type(container, "해리포터");
+      expect(height()).toBe("213px");
+      type(container, "안경");
+      expect(height()).toBe("201px");
+      expect(input(container).value).toBe("안경");
+    } finally {
+      size.mockRestore();
+    }
+  });
+
   it("CSS: 카드의 규격은 유지하고 무대 스크롤로 보이는 범위를 관리한다", () => {
     const css = readFileSync("src/styles/phase.css", "utf8");
     expect(css).toMatch(/\.mf-keyword \.mf-reveal__stage\s*\{[^}]*overflow-y:\s*auto/);

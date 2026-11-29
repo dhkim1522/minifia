@@ -262,6 +262,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
           </button>
           {pane === "people" && roster ? (
             <>
+              {holdAction ? <div className="mf-game-dock__guide" /> : null}
               <div className="mf-game-dock__title">
                 <strong>{title}</strong>
                 {pageCount > 1 ? (

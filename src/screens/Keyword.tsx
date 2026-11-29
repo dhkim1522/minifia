@@ -86,12 +86,13 @@ export function Keyword({ view, offset, epoch = 0, myRoleButton, send, canSend, 
     const measure = () => {
       if (card.offsetHeight > 0) stage.style.setProperty("--mf-keyword-card-h", `${card.offsetHeight}px`);
     };
+    // 안내 줄 수가 달라지면 새 카드 높이로 같은 프레임에 위치를 맞춘다.
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(card);
     return () => observer.disconnect();
-  }, [introActive]);
+  }, [introActive, answer.notice]);
 
   useLayoutEffect(() => {
     if (!kbOpen && stageRef.current) stageRef.current.scrollTop = 0;
