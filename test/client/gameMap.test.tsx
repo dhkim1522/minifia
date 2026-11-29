@@ -14,7 +14,6 @@ import { DISCUSSION_LOG_H, DISCUSSION_PANEL_EXTRA, LOG_H } from "../../src/game/
 import { faceSrc } from "../../src/net/assets";
 
 /** 토론 키보드 열림 패널 = 도구 58 + 기록 42 + 입력 간격 8 + 입력 44 + 하단 8 */
-const KB_PANEL = 58 + 42 + 8 + 44 + 8;
 import { bindSignals, type LocalSignal } from "../../src/audio/signals";
 import type { RoomConnection } from "../../src/net/useRoomConnection";
 const GAME_RULES = RULES;
@@ -555,21 +554,19 @@ describe("GameMap — 스테이지 사각형 측정과 키보드 (CHAT-05, 08-13
     expect(stage.props?.stageInsets).toEqual({ top: 62, bottom: LOG_H + 92 });
   });
 
-  it("키보드가 열려도 토론 스킵은 같은 줄에 있고 기록 칸을 42px로 줄여 패널을 336px 올린다", () => {
+  it("키보드가 열려도 토론 스킵과 패널 치수는 고정하고 채팅 면만 올린다", () => {
     const vv = installVV(INNER_H);
     const { container } = mount(makeView());
     const vote = endButton(container);
     expect(vote).not.toBeNull();
     focusWithKeyboard(container, vv, 336);
-    panelH = KB_PANEL;
     remeasure();
     expect(gameOf(container).getAttribute("data-kb-open")).toBe("true");
     expect(endButton(container)).toBe(vote);
-    expect(logHeight(container)).toBe("42px");
+    expect(logHeight(container)).toBe("144px");
     expect(container.querySelector("[data-chat-log]")?.classList.contains("is-fixed")).toBe(true);
-    expect(container.querySelector(".mv-chat.is-compact")).not.toBeNull();
-    expect(container.querySelector(".mf-game__panel")?.classList.contains("mf-game__panel--kb")).toBe(true);
-    expect(stage.props?.stageInsets).toEqual({ top: 62, bottom: KB_PANEL + 336 });
+    expect(container.querySelector("[data-chat-panel][data-keyboard-raised]")).not.toBeNull();
+    expect(stage.props?.stageInsets).toEqual({ top: 62, bottom: DISCUSSION_PANEL_H });
   });
 
   it("키보드가 열려 있을 때 반응 도구를 누르면 초안을 유지하고 키보드를 접는다", () => {
@@ -587,7 +584,7 @@ describe("GameMap — 스테이지 사각형 측정과 키보드 (CHAT-05, 08-13
     expect(container.querySelector('[data-playtest-surface="reaction"]')).not.toBeNull();
   });
 
-  it("키보드 열림 경계(lift 60) 아래에서는 기록 칸이 144px이고, 블러하면 144px로 돌아온다", () => {
+  it("키보드가 열리고 닫히는 동안 기록 칸 높이는 계속 144px이다", () => {
     const vv = installVV(INNER_H);
     const { container } = mount(makeView());
     focusWithKeyboard(container, vv, 60);
@@ -595,12 +592,11 @@ describe("GameMap — 스테이지 사각형 측정과 키보드 (CHAT-05, 08-13
     expect(endButton(container)).not.toBeNull();
     expect(logHeight(container)).toBe("144px");
     focusWithKeyboard(container, vv, 336);
-    panelH = KB_PANEL;
-    remeasure();
-    expect(logHeight(container)).toBe("42px");
+    expect(logHeight(container)).toBe("144px");
     act(() => inputOf(container).blur());
-    panelH = DISCUSSION_PANEL_H;
-    remeasure();
+    vv.height = INNER_H;
+    act(() => void vv.dispatchEvent(new Event("resize")));
+    advance(20);
     expect(gameOf(container).hasAttribute("data-kb-open")).toBe(false);
     expect(endButton(container)).not.toBeNull();
     expect(logHeight(container)).toBe("144px");
@@ -617,7 +613,6 @@ describe("GameMap — 스테이지 사각형 측정과 키보드 (CHAT-05, 08-13
     expect(LOG_H).toBe(68);
     expect(DISCUSSION_PANEL_H).toBe(274);
     expect(LOG_H + 92).toBe(160);
-    expect(KB_PANEL).toBe(160);
   });
 });
 

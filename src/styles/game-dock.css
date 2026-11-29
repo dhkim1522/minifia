@@ -48,7 +48,6 @@
   background: var(--noir-silver);
 }
 
-.mf-game[data-kb-open] .mf-game-dock__pane[data-dock-pane="chat"] .mf-game-dock__handle { display: none; }
 .mf-game-dock__title {
   display: flex;
   align-items: center;
@@ -216,7 +215,8 @@
 
 .mf-game-dock__pane .mf-room-chat { padding: 0; }
 .mf-game-dock__pane .mf-room-chat::before { display: none; }
-.mf-game-dock__pane .mf-room-chat .mv-chat { margin-inline: 0; background: transparent; box-shadow: none; }
+.mf-game-dock__pane .mf-room-chat .mv-chat { margin-inline: 0; box-shadow: none; }
+.mf-game-dock__pane .mf-room-chat .mv-chat:not([data-keyboard-raised]) { background: transparent; }
 .mf-game-dock__pane .mf-room-chat .mv-chat__form { padding: 5px 1px 0; }
 .mf-game-dock__pane .mf-room-chat .mv-chat__form::before { inset-inline: 1px; }
 .mf-game-dock__pane .mf-room-chat .mv-chat__log { padding-inline: 2px; }
@@ -275,7 +275,6 @@
 .mf-game-dock__peek > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mf-game-dock__peek .mf-player-portrait { width: 24px; height: 24px; }
 
-@media (max-height: 540px) {
+@container mf-room (max-height: 540px) {
   .mf-game-dock__pane .mf-room-chat .mv-chat__log { max-height: 84px; }
-  .mf-game[data-kb-open] .mf-game-dock__pane .mf-room-chat .mv-chat__log { max-height: 42px; }
 }

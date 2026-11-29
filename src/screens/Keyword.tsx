@@ -61,7 +61,7 @@ const CARD_ENTER_MS = 420;
 // 카드는 맨 위 장르, 가운데 큰 키워드 또는 ???, 아래 단서 입력칸이다.
 // 서버가 me.keyword를 보내지 않으면 ???를 그린다. 입력줄 표식(data-answer-*)에는 역할·키워드 값이 없다(T-23-33).
 // 제시어가 표시되면 입력줄이 열린다. 글이 있으면 입력칸 안에 전송을, 서버 접수 뒤에는 같은 자리에 체크를 보여 준다.
-// 입력과 초안 저장은 useKeywordAnswer가 관리한다. 키보드가 열리면 카드가 작아지고 보이는 영역 안에 놓인다.
+// 입력과 초안 저장은 useKeywordAnswer가 관리한다. 키보드가 열리면 카드의 입력부를 보이는 영역 하단에 둔다.
 export function Keyword({ view, offset, epoch = 0, myRoleButton, send, canSend, onEvent, timeless = false, embedded = false, introActive = false }: KeywordProps) {
   const Frame = embedded ? "section" : "main";
   const word = view.me.keyword;
@@ -107,7 +107,7 @@ export function Keyword({ view, offset, epoch = 0, myRoleButton, send, canSend, 
   };
 
   const rootCls = kbOpen ? "mf-root mf-reveal mf-keyword is-kb" : "mf-root mf-reveal mf-keyword";
-  const cardCls = ["mf-keyword__card", still && "is-still", kbOpen && "is-compact"].filter(Boolean).join(" ");
+  const cardCls = still ? "mf-keyword__card is-still" : "mf-keyword__card";
 
   return (
     <Frame ref={rootRef} className={rootCls} data-keyword-screen="" data-kb-open={kbOpen ? "true" : undefined}>
@@ -117,7 +117,7 @@ export function Keyword({ view, offset, epoch = 0, myRoleButton, send, canSend, 
           skipControls={timeless || introActive ? undefined : { send, canSend }} />
       </header>
       <section className="mf-reveal__stage" hidden={introActive}>
-        <div className={cardCls} data-keyword-card="" data-compact={kbOpen ? "true" : undefined} role="group" aria-label={KEYWORD_COPY.cardName}>
+        <div className={cardCls} data-keyword-card="" role="group" aria-label={KEYWORD_COPY.cardName}>
           <p className="mf-keyword__genre" data-keyword-genre="">
             {KEYWORD_COPY.genre(genre)}
           </p>

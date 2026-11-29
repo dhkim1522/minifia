@@ -5,7 +5,7 @@ import { ChatPanel } from "./ChatPanel";
 import { EmoteTray } from "./EmoteTray";
 import { V2Icon } from "./V2Icon";
 import { CHAT_TEXT, EMOTE_SHORT, EMOTE_TEXT } from "../../game/chatText";
-import { DISCUSSION_KB_LOG_H, DISCUSSION_LOG_H, DISCUSSION_SHORT_LOG_H, DISCUSSION_VIEWPORT_ALLOWANCE } from "../../game/chatUi";
+import { DISCUSSION_LOG_H, DISCUSSION_SHORT_LOG_H, DISCUSSION_VIEWPORT_ALLOWANCE } from "../../game/chatUi";
 import { SUSPECT_TEXT } from "../../game/suspectView";
 import type { SuspectApi } from "../../net/useSuspect";
 import type { ChatBinding } from "../../net/useChat";
@@ -92,7 +92,7 @@ export function RoomChatDock({ binding, kbOpen, quickReactions = false, discussi
   };
 
   return (
-    <div ref={panelRef} className={kbOpen ? "mf-room-chat is-compact" : "mf-room-chat"} style={CHAT_SIZE} data-room-chat={part === "tools" ? undefined : ""} data-playtest-discussion={discussion ? "" : undefined} onKeyDownCapture={(event) => {
+    <div ref={panelRef} className="mf-room-chat" style={CHAT_SIZE} data-room-chat={part === "tools" ? undefined : ""} data-playtest-discussion={discussion ? "" : undefined} onKeyDownCapture={(event) => {
       if (event.key !== "Escape" || event.nativeEvent.isComposing || !reactionsOpen) return;
       event.stopPropagation();
       if (surfaceRef.current?.contains(document.activeElement)) focus.current = "reaction";
@@ -145,8 +145,7 @@ export function RoomChatDock({ binding, kbOpen, quickReactions = false, discussi
       ) : null}
       {part !== "tools" ? <ChatPanel
         {...binding}
-        logHeight={kbOpen ? DISCUSSION_KB_LOG_H : DISCUSSION_LOG_H}
-        compact={kbOpen}
+        logHeight={DISCUSSION_LOG_H}
         fixedLog
         {...(locked ? { locked: true } : {})}
         emotes={[]}

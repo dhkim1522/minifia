@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, FormEvent } from "react";
+import type { FormEvent } from "react";
 import type { ApiErrorCode, RoomPreview } from "../../shared/protocol";
 import { NICKNAME_MAX_GRAPHEMES, validateNickname } from "../../shared/nickname";
 import { unlockAudio } from "../audio/unlock";
@@ -12,7 +12,7 @@ import { Toast, useToast } from "../components/Toast";
 import { getPreview, joinRoom } from "../net/api";
 import { messageForApiError, nicknameErrorText } from "../net/copy";
 import { loadLastNickname, saveLastNickname } from "../net/session";
-import { useVisualViewportHeight } from "../net/useKeyboardLift";
+import { useEntryKeyboard } from "../net/useEntryKeyboard";
 import { preloadWorld } from "../world/runtime";
 
 interface JoinByLinkProps {
@@ -62,11 +62,11 @@ export function JoinByLink({ code, notice, onEnterRoom, onHome }: JoinByLinkProp
   const { toast, show } = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
   const focused = useRef(false);
-  const viewportHeight = useVisualViewportHeight(true);
   // 진행 중인 방도 다음 판 대기실로 돌아온다. 방이 사라진 경우에만 폴링을 끝낸다.
   const stopped = useRef(false);
 
   const showCard = preview !== null && blocked === null;
+  const { entryRef, formPanelRef } = useEntryKeyboard<HTMLFormElement>(inputRef, showCard);
 
   // 입장 화면이 열리면 맵 청크(three)를 미리 받아 둔다. 입장하자마자 조작할 수 있게 한다. 실패는 preloadWorld 가 삼킨다.
   useEffect(() => {
@@ -78,7 +78,7 @@ export function JoinByLink({ code, notice, onEnterRoom, onHome }: JoinByLinkProp
     const input = inputRef.current;
     if (!showCard || focused.current || !input) return;
     focused.current = true;
-    input.focus();
+    input.focus({ preventScroll: true });
     input.select();
     input.setSelectionRange(0, input.value.length);
   }, [showCard]);
@@ -221,7 +221,7 @@ export function JoinByLink({ code, notice, onEnterRoom, onHome }: JoinByLinkProp
           </ul>
           <p className="mf-join__count">{`${preview.playerCount} / ${preview.maxPlayers}명이 모였어요`}</p>
         </section>
-        <form className="mf-entry__card" onSubmit={handleJoin}>
+        <form ref={formPanelRef} className="mf-entry__card mf-entry__input-panel" onSubmit={handleJoin}>
           <TextField
             label="닉네임"
             kind="nickname"
@@ -246,7 +246,7 @@ export function JoinByLink({ code, notice, onEnterRoom, onHome }: JoinByLinkProp
 
   return (
     <Backdrop layout="entry" scene="lobby">
-      <main style={{ "--entry-height": `${viewportHeight}px` } as CSSProperties} className={`mf-root mf-entry mf-join${compact && !blocked ? " mf-join--many" : ""}`}>
+      <main ref={entryRef} className={`mf-root mf-entry mf-join${compact && !blocked ? " mf-join--many" : ""}`}>
         <header className="mf-entry__head">
           <p className="mf-t-label">미니피아 초대장</p>
           <h1 className="mf-t-display">{`방 ${code}`}</h1>

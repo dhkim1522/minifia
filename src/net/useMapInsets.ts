@@ -1,16 +1,14 @@
 // 맵 화면 틀(대기실 Lobby·게임 맵 GameMap)이 함께 쓰는 측정·키보드 훅 (06-15 측정, 07-19 키보드 규칙, 08-13 에서 Lobby 에서 옮겨 옴).
 // 하는 일 둘:
-// 1. 키보드(07-19, CHAT-05): 입력칸에 포커스가 있을 때만 visualViewport 로 키보드 높이(lift)를 읽어 CSS 변수(--mf-kb-lift·--mf-vv-top)로 쓴다.
-//    변수는 방 틀(.mf-room)에 쓴다 — 헤더·알림·패널(화면 안)과 떠 있는 재접속 띠(화면 밖, 방 틀 직속)가 같은 값을 읽는다. 방 틀이 없으면 화면 루트.
-//    열림(포커스 + lift > 80)이면 행동 줄을 숨기고(D3) 패널이 키보드 위로 올라간다. 캔버스 크기는 건드리지 않는다.
-// 2. 스테이지 사각형: 위 끝 = 헤더 블록 아래, 아래 끝 = 아래 패널 위(키보드가 열려 있으면 패널 + 키보드 높이). 캔버스는 화면 전체 크기 그대로 두고 카메라 중심만 이 사각형에 맞춘다.
+// 1. 키보드에 가리는 만큼 입력 면을 올린다. 방 틀(.mf-room)의 CSS 변수는 헤더와 글 입력 시트에도 공유한다.
+// 2. 스테이지 사각형은 헤더와 패널의 레이아웃 치수로 잰다. 입력 면의 이동은 카메라 계산에 영향을 주지 않는다.
 //    14-01: 위 끝은 헤더 아랫변과 자막 띠 면([data-host-band] .mv-host__band) 아랫변 중 큰 쪽이다.
 //    16-08: 아래 패널이 없는 장면(panelless)은 아래 끝이 0(화면 아래)이다.
 //    재서 넘기는 값이라 패널 높이가 바뀌어도 따라간다. 헤더를 아직 재지 못했으면 WorldStage 기본값을 쓴다.
 //    늘어난 기록 칸(0083-4)의 식 재료: 루트에 --mf-room-h(루트 높이)와 --mf-panel-rest(패널 높이 − 패널 안 [data-chat-log] 높이, 기록 칸이 커져도 변하지 않는 값)를 값이 바뀔 때만 쓴다.
 //    지목(09.1-08, UI-SPEC A-1): turnActive 이면 루트 안의 `[data-turn-block]`(차례 알약, GameMap 이 ref 를 넘기지 않고 이 훅이 루트에서 찾는다)의 막대 아랫변을 함께 재서
 //    위 끝을 mapStageTop(알약·막대 아랫변 + 4)으로 내린다. 막대가 없을 때(모이는 중·끝 알림)는 마지막으로 잰 값, 없으면 기본값(160 · 압축 124). 작은 폰이면 압축형(turnCompact)을 알려 준다.
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { mapStageTop, TURN_BOTTOM_COMPACT, TURN_BOTTOM_DEFAULT, turnCompact } from "../game/pickTurn";
 import { useKeyboardLift } from "./useKeyboardLift";
@@ -24,7 +22,7 @@ export interface MapInsets {
   panelRef: RefObject<HTMLElement | null>;
   /** 채팅 입력칸에 붙인다 */
   inputRef: RefObject<HTMLInputElement | null>;
-  /** 포커스 + 키보드 lift > 80 */
+  /** 키보드가 글 입력칸이 있는 화면을 가리는 동안 */
   kbOpen: boolean;
   /** 키보드 초점이 채팅 입력칸이 아니라 유언·쪽지 시트의 textarea 에 있다(09-17) */
   kbInSheet: boolean;
@@ -74,7 +72,7 @@ export function useMapInsets(turnActive = false, panelless = false, active = tru
   useLayoutEffect(() => {
     roomRef.current = rootRef.current?.closest<HTMLElement>(".mf-room") ?? rootRef.current;
   }, []);
-  const { open: kbOpen, lift, inSheet: kbInSheet } = useKeyboardLift({ inputRef, target: roomRef, enabled: active });
+  const { open: kbOpen, inSheet: kbInSheet } = useKeyboardLift({ inputRef, target: roomRef, enabled: active });
 
   const [insets, setInsets] = useState<{ top: number; bottom: number } | undefined>(undefined);
   // 압축형 판정은 8페이즈 기준 높이(창 높이 − 패널 − 62)라서 알약 위치와 순환하지 않는다. 패널·창이 바뀌면 다시 정한다.
@@ -113,7 +111,7 @@ export function useMapInsets(turnActive = false, panelless = false, active = tru
         top = mapStageTop(headerBottom, measured ?? (compact ? TURN_BOTTOM_COMPACT : TURN_BOTTOM_DEFAULT));
       }
       setPanelH(bottom);
-      setViewH(window.innerHeight);
+      setViewH(roomH || window.innerHeight);
       setInsets((prev) => (prev !== undefined && prev.top === top && prev.bottom === bottom ? prev : { top, bottom }));
     };
     measure();
@@ -132,19 +130,5 @@ export function useMapInsets(turnActive = false, panelless = false, active = tru
     };
   }, [turnActive, compact, panelless, active]);
 
-  // 키보드 높이는 프레임마다 바뀌어도 다시 그리지 않는다: 아래 끝을 getter 로 넘겨 WorldStage 가 프레임마다 읽는 순간의 lift 를 더하게 한다(열림·닫힘만 다시 그린다).
-  const stageInsets = useMemo(
-    () =>
-      insets === undefined
-        ? undefined
-        : {
-            top: insets.top,
-            get bottom() {
-              return insets.bottom + lift();
-            },
-          },
-    [insets, lift],
-  );
-
-  return { rootRef, headerRef, panelRef, inputRef, kbOpen, kbInSheet, turnCompact: compact, sideMaxH, stageInsets };
+  return { rootRef, headerRef, panelRef, inputRef, kbOpen, kbInSheet, turnCompact: compact, sideMaxH, stageInsets: insets };
 }

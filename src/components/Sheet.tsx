@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode, RefObject } from "react";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
 import { getSheetProbe } from "../debug/sheetProbe";
 import type { SheetTrace } from "../debug/sheetProbe";
+import { useFixedRoomHeight } from "../net/useFixedRoomHeight";
+import { useKeyboardLift } from "../net/useKeyboardLift";
 import "../styles/sheet.css";
 import "../styles/v2.css";
 
@@ -16,8 +18,6 @@ const CLOSE_MS = 260;
 // 진입(열림 클래스)도 같은 이유로 프레임에만 기대지 않는다. 숨겨진 탭·절전에서 requestAnimationFrame 이 멈춰도
 // 60ms(60Hz 기준 세 프레임 안팎) 안에 열림 상태가 되어 시트가 화면 밖에 영영 남지 않게 한다(T-01-58).
 const ENTER_FALLBACK_MS = 60;
-// 이 높이(px)보다 작게 줄어든 뷰포트는 키패드로 보지 않는다(주소창·하단 툴바 변화).
-const KEYBOARD_MIN_PX = 120;
 const DRAG_CLOSE_PX = 96;
 const DRAG_CLOSE_SPEED = 0.5; // px/ms
 
@@ -26,6 +26,8 @@ export interface SheetProps {
   onClose: () => void;
   /** 열린 뒤 포커스를 줄 요소. 없으면 [닫기], 그것도 없으면 시트 첫 포커스 가능 요소 */
   initialFocusRef?: RefObject<HTMLElement | null>;
+  /** 이 입력칸을 편집할 때 시트를 키보드 위로 옮긴다. */
+  keyboardInputRef?: RefObject<HTMLInputElement | null>;
   showClose?: boolean;
   /** 안내 화면에서 공용 상단 조작을 열어 둘 때만 거짓이다. */
   modal?: boolean;
@@ -48,10 +50,11 @@ interface Drag {
 
 const isTextInput = (el: HTMLElement) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
 
-export function Sheet({ label, onClose, initialFocusRef, showClose, modal = true, centered = false, keepBackdrop = false, className, children }: SheetProps) {
+export function Sheet({ label, onClose, initialFocusRef, keyboardInputRef, showClose, modal = true, centered = false, keepBackdrop = false, className, children }: SheetProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const noKeyboardInputRef = useRef<HTMLInputElement>(null);
   const [closing, setClosing] = useState(false);
   // 첫 프레임의 투명한 시트가 자리 잡은 뒤 열림 클래스로 전환한다.
   const [entered, setEntered] = useState(false);
@@ -143,44 +146,9 @@ export function Sheet({ label, onClose, initialFocusRef, showClose, modal = true
     requestClose();
   };
 
-  // 폰 키패드가 올라와도 시트가 가려지지 않게 대화상자 아래 여백(--mf-kb)을 키패드 높이만큼 준다.
-  // iOS Safari 는 키패드가 떠도 레이아웃 뷰포트를 줄이지 않고 visualViewport 만 줄인다.
-  // 입력칸에 포커스가 있을 때만 적용한다. 주소창이 접히는 것으로 시트가 떠오르지 않게(G-01-9).
-  useEffect(() => {
-    const dlg = dialogRef.current;
-    const vv = window.visualViewport;
-    if (!dlg || !vv) return;
-    const update = () => {
-      const active = document.activeElement;
-      const typing = active instanceof HTMLElement && dlg.contains(active) && isTextInput(active);
-      const raw = typing ? Math.round(dlg.clientHeight - vv.height - vv.offsetTop) : 0;
-      // iOS 26 은 키패드가 뜨는 순간 visualViewport 높이를 틀리게(작게) 줄 때가 있다(Pitfall 8). 그 값이 그대로 들어가면 시트가
-      // 남은 높이에 맞춰 눌려 제목만 보이고 입력칸이 잘린다(2026-11-08 실기기). 시트는 제 내용 높이(scrollHeight)보다 작게 눌리지 않게 막는다.
-      const room = dlg.clientHeight - (sheetRef.current?.scrollHeight ?? 0);
-      const kb = raw > KEYBOARD_MIN_PX ? Math.max(0, Math.min(raw, room)) : 0;
-      dlg.style.setProperty("--mf-kb", `${kb}px`);
-    };
-    // 포커스 직후 값이 틀리고 조금 뒤 맞는 경우가 있어 몇 번 더 읽는다(useKeyboardLift 와 같은 시각).
-    let timers: ReturnType<typeof setTimeout>[] = [];
-    const updateSoon = () => {
-      update();
-      for (const t of timers) clearTimeout(t);
-      timers = [100, 300, 1000].map((ms) => setTimeout(update, ms));
-    };
-    vv.addEventListener("resize", update);
-    vv.addEventListener("scroll", update);
-    dlg.addEventListener("focusin", updateSoon);
-    dlg.addEventListener("focusout", updateSoon);
-    // 열리자마자 입력칸에 포커스가 가는 시트(빈 닉네임)는 focusin 이 리스너보다 먼저 지나가므로 여기서도 다시 읽기를 건다.
-    updateSoon();
-    return () => {
-      for (const t of timers) clearTimeout(t);
-      vv.removeEventListener("resize", update);
-      vv.removeEventListener("scroll", update);
-      dlg.removeEventListener("focusin", updateSoon);
-      dlg.removeEventListener("focusout", updateSoon);
-    };
-  }, []);
+  // 대화상자의 높이는 유지하고 시트만 실제로 보이는 아랫변 위로 이동한다.
+  useFixedRoomHeight(dialogRef, "--mf-dialog-height", keyboardInputRef !== undefined);
+  useKeyboardLift({ inputRef: keyboardInputRef ?? noKeyboardInputRef, target: dialogRef, enabled: keyboardInputRef !== undefined });
 
   // 손잡이 막대에만 끌기를 건다(본문은 스크롤된다). 놓을 때 96px 넘게 끌었거나 0.5px/ms 보다 빨랐으면 닫는다.
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -214,7 +182,7 @@ export function Sheet({ label, onClose, initialFocusRef, showClose, modal = true
   return (
     <dialog
       ref={dialogRef}
-      className={["mf-dialog", centered && "mf-dialog--centered", keepBackdrop && "mf-dialog--keep-backdrop", closing ? "mf-dialog--closing" : entered && "mf-dialog--open"].filter(Boolean).join(" ")}
+      className={["mf-dialog", keyboardInputRef && "mf-dialog--writing", centered && "mf-dialog--centered", keepBackdrop && "mf-dialog--keep-backdrop", closing ? "mf-dialog--closing" : entered && "mf-dialog--open"].filter(Boolean).join(" ")}
       aria-label={label}
       onCancel={(e) => {
         // Esc 의 기본 동작은 즉시 닫아 종료 애니메이션이 사라진다. 막고 직접 닫는다.

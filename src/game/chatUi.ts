@@ -13,8 +13,6 @@ export const DISCUSSION_LOG_H = 144;
 /** 짧은 화면의 기록 기본 높이와 헤더·도구·맵 여유를 포함한 예약 높이. */
 export const DISCUSSION_SHORT_LOG_H = 116;
 export const DISCUSSION_VIEWPORT_ALLOWANCE = 480;
-/** 토론에서 키보드 위에 고정하는 기록 칸 높이 */
-export const DISCUSSION_KB_LOG_H = 42;
 /** 토론 패널의 기록 칸 밖 높이 = 도구 66, 입력 간격 8 + 입력 44 + 패널 안쪽 8 + 바깥 여백 4 */
 export const DISCUSSION_PANEL_EXTRA = 130;
 

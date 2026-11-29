@@ -369,35 +369,36 @@ describe("Home 닉네임 시트 키패드 대응 (폰)", () => {
     expect(document.querySelector("dialog")).toBeNull();
   });
 
-  it("키패드가 올라오면(visualViewport 가 줄면) 대화상자 아래 여백 --mf-kb 가 그 높이가 되고, 내려가면 0 이 된다", async () => {
-    const listeners: Record<string, Array<() => void>> = {};
-    const vv = {
-      height: 800,
-      offsetTop: 0,
-      addEventListener: (t: string, f: () => void) => ((listeners[t] ??= []).push(f)),
-      removeEventListener: () => {},
-    };
+  it("닉네임 시트 높이를 유지하고 키패드가 차지한 만큼만 시트를 올린다", () => {
+    vi.useFakeTimers();
+    const vv = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 });
     vi.stubGlobal("visualViewport", vv);
-    Object.defineProperty(window, "visualViewport", { value: vv, configurable: true });
-    const clientHeight = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+    const dialogHeight = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(800);
+    const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 390, 800));
+    const resize = (height: number) => {
+      vv.height = height;
+      act(() => {
+        vv.dispatchEvent(new Event("resize"));
+        vi.advanceTimersByTime(20);
+      });
+    };
     try {
       render(<Home onEnterRoom={vi.fn()} />);
       fireEvent.click(createRoomButton());
-      await waitFor(() => expect(document.activeElement).toBe(nicknameInput()));
+      expect(document.activeElement).toBe(nicknameInput());
       const dlg = document.querySelector("dialog") as HTMLDialogElement;
-      vv.height = 480; // 키패드 320px
-      act(() => listeners["resize"]?.forEach((f) => f()));
-      expect(dlg.style.getPropertyValue("--mf-kb")).toBe("320px");
-      vv.height = 800;
-      act(() => listeners["resize"]?.forEach((f) => f()));
-      expect(dlg.style.getPropertyValue("--mf-kb")).toBe("0px");
+      resize(480);
+      expect(dlg.style.getPropertyValue("--mf-kb-lift")).toBe("320px");
+      expect(dlg.style.getPropertyValue("--mf-dialog-height")).toBe("800px");
+      resize(800);
+      expect(dlg.style.getPropertyValue("--mf-kb-lift")).toBe("0px");
       // 주소창 정도의 작은 변화는 키패드로 보지 않는다.
-      vv.height = 740;
-      act(() => listeners["resize"]?.forEach((f) => f()));
-      expect(dlg.style.getPropertyValue("--mf-kb")).toBe("0px");
+      resize(740);
+      expect(dlg.style.getPropertyValue("--mf-kb-lift")).toBe("0px");
     } finally {
-      clientHeight.mockRestore();
-      Object.defineProperty(window, "visualViewport", { value: undefined, configurable: true });
+      bounds.mockRestore();
+      dialogHeight.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 });

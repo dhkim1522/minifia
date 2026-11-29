@@ -298,7 +298,7 @@ describe("키워드 입력줄 — 보내기와 제출 뒤 (P23-12·13)", () => {
   });
 });
 
-describe("키워드 카드 — 키보드가 열리면 컴팩트 (P23-15)", () => {
+describe("키워드 카드 — 키보드 위에서 같은 카드로 입력", () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: NOW });
   });
@@ -306,25 +306,31 @@ describe("키워드 카드 — 키보드가 열리면 컴팩트 (P23-15)", () =>
     vi.useRealTimers();
   });
 
-  it("열림이면 카드가 data-compact=true, 닫히면 큰 카드로 돌아온다", () => {
+  it("키보드 상태를 무대에 적용하고 카드와 입력 노드는 유지한다", () => {
     const view = makeView(CITIZEN, 5_000);
     const { container, rerenderWith } = renderAnswer(view);
-    expect(q(container, "[data-keyword-card]").hasAttribute("data-compact")).toBe(false);
+    const card = q(container, "[data-keyword-card]");
+    const field = input(container);
+    const cardClass = card.className;
+    const screen = q(container, "[data-keyword-screen]");
     kb.open = true;
     rerenderWith(view);
-    const card = q(container, "[data-keyword-card]");
-    expect(card.getAttribute("data-compact")).toBe("true");
-    expect(card.classList.contains("is-compact")).toBe(true);
+    expect(screen.getAttribute("data-kb-open")).toBe("true");
+    expect(q(container, "[data-keyword-card]")).toBe(card);
+    expect(input(container)).toBe(field);
+    expect(card.className).toBe(cardClass);
     expect(q(container, "[data-keyword-word]").textContent).toBe("해리포터");
     kb.open = false;
     rerenderWith(view);
-    expect(q(container, "[data-keyword-card]").hasAttribute("data-compact")).toBe(false);
+    expect(screen.hasAttribute("data-kb-open")).toBe(false);
+    expect(card.className).toBe(cardClass);
   });
 
-  it("CSS: 컴팩트 카드는 키워드 Heading 24 한 줄(nowrap), 안쪽 8 16, hex 색이 없다", () => {
+  it("CSS: 카드의 규격은 유지하고 무대 스크롤로 보이는 범위를 관리한다", () => {
     const css = readFileSync("src/styles/phase.css", "utf8");
-    expect(css).toMatch(/\.mf-keyword__card\.is-compact \.mf-keyword__word\s*\{[^}]*font-size:\s*24px[^}]*white-space:\s*nowrap/);
-    expect(css).toMatch(/\.mf-keyword__card\.is-compact\s*\{[^}]*padding:\s*8px 16px/);
+    expect(css).toMatch(/\.mf-keyword \.mf-reveal__stage\s*\{[^}]*overflow-y:\s*auto/);
+    expect(css).toMatch(/\.mf-keyword\.is-kb \.mf-reveal__stage\s*\{[^}]*margin-bottom:\s*var\(--mf-kb-lift/);
+    expect(css).not.toContain(".mf-keyword__card.is-compact");
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 });

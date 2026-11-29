@@ -96,7 +96,7 @@
 .mf-reveal__hints { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); padding: var(--space-md) var(--space-lg) var(--space-xl); text-align: center; }
 [data-playtest-role] .mf-reveal__stage { padding: 70px var(--space-md) var(--space-md); }
 
-/* 첫날 증거지는 판화선과 따뜻한 종이로 무대에서 분리한다. 카드 안의 간격은 키보드가 열린 크기 계약을 유지한다. */
+/* 첫날 증거지는 판화선과 따뜻한 종이로 무대에서 분리한다. */
 .mf-keyword__card { position: relative; width: 100%; max-width: 344px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); padding: var(--space-md) 20px; clip-path: none; background: repeating-linear-gradient(112deg, transparent 0 3px, color-mix(in srgb, var(--noir-paper-line) 5%, transparent) 3px 4px), var(--stationery-paper, none) center / cover no-repeat, var(--noir-paper); border: 1px solid var(--noir-paper-line); text-align: center; animation: mf-keyword-in var(--dur-med) var(--ease-out) both; border-radius: var(--noir-surface-radius); box-shadow: var(--shadow-card); }
 .mf-keyword__card::before { content: ""; position: absolute; inset: 6px; border: 1px solid color-mix(in srgb, var(--noir-paper-line) 38%, transparent); clip-path: none; pointer-events: none; border-radius: var(--noir-control-radius); }
 .mf-keyword__card.is-still { animation: none; }
@@ -111,7 +111,15 @@
 @media (prefers-reduced-motion: reduce) { .mf-keyword__card { animation: none; } }
 
 /* 제시어 카드에 답안과 제출 결과를 함께 표시한다. */
-.mf-keyword .mf-reveal__stage { align-items: safe center; padding: 70px var(--space-md) var(--space-md); overflow-y: auto; }
+.mf-keyword .mf-reveal__stage {
+  flex-direction: column;
+  justify-content: safe center;
+  margin-top: 62px;
+  padding: var(--space-sm) var(--space-md) var(--space-md);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
 .mf-keyword__answer { width: 100%; display: flex; flex-direction: column; }
 .mf-keyword__meta { display: flex; align-items: baseline; gap: var(--space-sm); margin-top: 4px; min-height: 20px; font: var(--type-label); font-variant-numeric: tabular-nums; color: var(--noir-ink); }
 .mf-keyword__meta[hidden] { display: none; }
@@ -136,15 +144,13 @@
 .mf-keyword__action[data-answer-check] { pointer-events: none; }
 .mf-keyword__answer .mf-keyword__action:focus-visible { outline-offset: -3px; }
 
-/* 가상 키보드가 올라와도 헤더와 카드가 보이는 영역 안에 있게 한다. */
+/* 입력부를 카드 안에 둔 채 보이는 영역 하단에 맞춘다. 좁은 공간에서는 위쪽 내용을 스크롤로 읽는다. */
 .mf-keyword.is-kb .mf-reveal__header { top: var(--mf-vv-top, 0px); }
-.mf-keyword.is-kb .mf-reveal__stage { margin-top: var(--mf-vv-top, 0px); margin-bottom: var(--mf-kb-lift, 0px); padding-top: 66px; padding-bottom: var(--space-xs); }
-.mf-keyword__card.is-compact { padding: 8px 16px; gap: 0; }
-.mf-keyword__card.is-compact .mf-keyword__genre::after { display: none; }
-.mf-keyword__card.is-compact .mf-keyword__word { font-size: 24px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: clip; }
-@media (prefers-reduced-motion: reduce) { .mf-keyword__card.is-compact { animation: none; } }
-@media (max-width: 359px) {
-  .mf-keyword__card.is-compact .mf-keyword__word { font-size: 20px; }
+.mf-keyword.is-kb .mf-reveal__stage {
+  flex-direction: column-reverse;
+  justify-content: flex-start;
+  margin-top: calc(var(--mf-vv-top, 0px) + clamp(0px, var(--mf-vv-height, 200px) - 138px, 62px));
+  margin-bottom: var(--mf-kb-lift, 0px);
 }
 
 /* 단계 화면 전환(phase-enter, 300ms — 토큰에 없는 길이라 지역 상수). 단계 화면 루트는 남는 높이를 채운다. */
@@ -197,6 +203,7 @@
 
 /* 첫날 단서 입력: 역할과 무관하게 실제 입력란과 원래 안내 타깃을 유지한다. */
 .mf-keyword__card {
+  flex: none;
   width: min(100%, 350px);
   max-width: 350px;
   min-height: 201px;
@@ -208,6 +215,5 @@
   background: var(--stationery-keyword-ivory-note) center / 106% 119% no-repeat;
 }
 .mf-keyword__card::before, .mf-keyword__genre::after { display: none; }
-.mf-keyword__card:not(.is-compact) .mf-keyword__word { font-size: 26px; line-height: 32px; }
-.mf-keyword__card:not(.is-compact) .mf-keyword__answer { margin-top: 8px; }
-.mf-keyword__card.is-compact { min-height: 0; background-size: 107% 122%; }
+.mf-keyword__card .mf-keyword__word { font-size: 26px; line-height: 32px; }
+.mf-keyword__card .mf-keyword__answer { margin-top: 8px; }

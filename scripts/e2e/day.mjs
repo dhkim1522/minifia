@@ -93,29 +93,34 @@ export function willRevealChecks(pages, want, { holdMs = WILL_REVEAL_MS_COPY, to
 
 /**
  * 폰별 유언 시트 기하 판정(WF-G1~WF-G4, P22-8). m = { vw, vh(보이는 영역 높이: 키보드 올림이면 vh − K), sheet, save, close, area } (각 { left, top, right, bottom, width, height }), kb = 키보드를 올렸는가.
- * G1 시트 윗변 ≥ 0 이고 시트가 보이는 영역 안(아랫변 ≤ vh) · G2 [남기기]·[닫기]·글칸이 서로 겹치지 않는다 · G3 [남기기]·[닫기] 높이 ≥ 44, [닫기] 너비 ≥ 44 · G4 [남기기]가 보이는 영역 안.
+ * G1 키보드 위 시트의 스크롤 영역 또는 평소 시트의 외곽이 화면 안 · G2 조작 겹침 없음 · G3 탭 크기 ≥ 44 · G4 글칸과 [남기기]가 보임.
  */
 export function willSheetChecks(m, { kb = false } = {}) {
   const where = kb ? "(키보드 올림)" : "(키보드 닫힘)";
   const labels = {
-    "WF-G1": `시트가 화면 안이다: 윗변 ≥ 0, 아랫변 ≤ 보이는 높이 ${where}`,
+    "WF-G1": `시트의 보이는 영역이 화면 안이다 ${where}`,
     "WF-G2": `[남기기]·[닫기]·글칸이 서로 가려지지 않는다 ${where}`,
     "WF-G3": `[남기기]·[닫기]가 누르기 44 이상이다 ${where}`,
-    "WF-G4": `[남기기]가 보이는 영역 안에 있다 ${where}`,
+    "WF-G4": `글칸과 [남기기]가 보이는 영역 안에 있다 ${where}`,
   };
   const parts = m && rectOk(m.sheet) && rectOk(m.save) && rectOk(m.close) && rectOk(m.area) && isNum(m.vw) && isNum(m.vh);
   if (!parts) return Object.entries(labels).map(([id, l]) => noMeasure(id, l, "sheet·save·close·area"));
   const { sheet, save, close, area } = m;
+  const visible = kb && rectOk(m.layer) ? m.layer : sheet;
+  const visibleTop = Math.max(m.vTop ?? 0, visible.top);
+  const visibleBottom = Math.min(m.vh, visible.bottom);
   const bad1 = [];
-  if (sheet.top < -OVERLAP_EPS) bad1.push(`윗변 ${fmt(sheet.top)}`);
-  if (sheet.bottom > m.vh + OVERLAP_EPS) bad1.push(`아랫변 ${fmt(sheet.bottom)} > ${fmt(m.vh)}`);
+  if (visible.top < (m.vTop ?? 0) - OVERLAP_EPS) bad1.push(`윗변 ${fmt(visible.top)}`);
+  if (visible.bottom > m.vh + OVERLAP_EPS) bad1.push(`아랫변 ${fmt(visible.bottom)} > ${fmt(m.vh)}`);
   const bad2 = [];
   for (const [a, b, na, nb] of [[save, close, "[남기기]", "[닫기]"], [save, area, "[남기기]", "글칸"], [close, area, "[닫기]", "글칸"]]) if (overlaps(a, b)) bad2.push(`${na}·${nb} 겹침`);
   const bad3 = [];
   if (save.height + OVERLAP_EPS < TAP_MIN) bad3.push(`[남기기] 높이 ${fmt(save.height)}`);
   if (close.height + OVERLAP_EPS < TAP_MIN || close.width + OVERLAP_EPS < TAP_MIN) bad3.push(`[닫기] ${fmt(close.width)}x${fmt(close.height)}`);
   const bad4 = [];
-  if (save.top < -OVERLAP_EPS || save.bottom > m.vh + OVERLAP_EPS || save.left < -OVERLAP_EPS || save.right > m.vw + OVERLAP_EPS) bad4.push(`[남기기] ${fmt(save.left)},${fmt(save.top)} ~ ${fmt(save.right)},${fmt(save.bottom)} (보이는 영역 ${fmt(m.vw)}x${fmt(m.vh)})`);
+  for (const [name, r] of [["글칸", area], ["남기기", save]]) {
+    if (r.top < visibleTop - OVERLAP_EPS || r.bottom > visibleBottom + OVERLAP_EPS || r.left < -OVERLAP_EPS || r.right > m.vw + OVERLAP_EPS) bad4.push(`${name} ${fmt(r.left)},${fmt(r.top)} ~ ${fmt(r.right)},${fmt(r.bottom)} (보이는 높이 ${fmt(visibleTop)}~${fmt(visibleBottom)})`);
+  }
   return [result("WF-G1", labels["WF-G1"], bad1), result("WF-G2", labels["WF-G2"], bad2), result("WF-G3", labels["WF-G3"], bad3), result("WF-G4", labels["WF-G4"], bad4)];
 }
 
@@ -150,8 +155,10 @@ function readWillSheet(page) {
     const vv = window.visualViewport;
     return {
       vw: window.innerWidth,
-      vh: vv ? vv.height : window.innerHeight,
+      vh: vv ? vv.height + vv.offsetTop : window.innerHeight,
+      vTop: vv?.offsetTop ?? 0,
       sheet: rectOf(root),
+      layer: rectOf(root.closest(".mf-will-layer")),
       save: rectOf(root.querySelector("[data-will-save]")),
       close: rectOf(root.querySelector(".mv-will__close")),
       area: rectOf(root.querySelector("textarea")),
@@ -395,11 +402,12 @@ export function makeDayFlows({ recorder, attempt, openGame, closeGame, allAt, un
     }
   }
 
-  // ---- will-flow-sizes: 폰별 처형자 시트 기하와 키보드 올림 K 336 (P22-8) ----
+  // ---- will-flow-sizes: 폰별 처형자 시트 기하와 키보드 올림 (P22-8) ----
   async function willSizesFlow(ctx) {
     const id = "will-flow-sizes";
     const rec = recorder(ctx);
-    const K = 336;
+    // 짧은 가로 화면은 키보드 위에 150px가 남는 조건으로 검사한다.
+    const K = Math.min(336, ctx.size.h - 150);
     const game = await openGame(ctx, id, { guests: 0, bots: 3, role: "citizen", vote: { exec: "yes", pick: "host" }, to: "discussion", hostNick: GAME_HOST_NICK, hostInitScripts: [installFakeViewport] });
     try {
       const { hp, ht } = game;
@@ -408,14 +416,21 @@ export function makeDayFlows({ recorder, attempt, openGame, closeGame, allAt, un
       const sc = `${id}/sheet`;
       const closed = await readWillSheet(hp);
       recLines(rec, sc, willSheetChecks(closed, { kb: false }), ` (${ctx.size.label})`);
-      // 키보드를 올린다(visualViewport 높이 − K): 글칸 포커스 + 가짜 키보드. 앱이 compact(2줄)로 줄고 시트가 키보드 위로 오른다
+      // 글칸에 초점을 주고 가시 높이를 줄인다. 시트와 글칸의 크기는 유지한다.
       await hp.locator('[data-will-sheet="will"] textarea').focus();
       await hp.evaluate((k) => window.__mfVv.set(window.innerHeight - k, 0), K);
       await sleep(700);
       const open = await readWillSheet(hp);
       recLines(rec, sc, willSheetChecks(open, { kb: true }), ` (${ctx.size.label}, K ${K})`);
       rec(sc, "WF-G5", `키보드를 올려도 단계가 그대로 유언이다(시트가 접히지 않는다)`, ht.last().phase === "defense" && open !== null, `단계 ${ht.last().phase}`);
+      const sameSize = (a, b) => !!a && !!b && Math.abs(a.width - b.width) <= 1 && Math.abs(a.height - b.height) <= 1;
+      rec(sc, "WF-G6", "키보드가 열려도 글칸과 시트의 너비와 높이를 유지한다",
+        sameSize(closed?.area, open?.area) && sameSize(closed?.sheet, open?.sheet), `글칸 ${closed?.area?.height} → ${open?.area?.height} · 시트 ${closed?.sheet?.height} → ${open?.sheet?.height}`);
       await hp.evaluate(() => window.__mfVv.set(window.innerHeight, 0));
+      await hp.locator("[data-sheet-layer]:not([data-writing-keyboard])").waitFor();
+      const restored = await readWillSheet(hp);
+      rec(sc, "WF-G7", "키보드를 닫으면 같은 크기의 시트가 제자리로 돌아온다", sameSize(closed?.sheet, restored?.sheet)
+        && Math.abs(closed.sheet.top - restored.sheet.top) <= 1);
     } finally {
       await closeGame(game);
     }

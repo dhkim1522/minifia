@@ -12,8 +12,8 @@
   --letter-wax-hi-3: #ffd0d6;
   position: absolute;
   inset-inline: clamp(16px, 25vw - 64px, 32px);
-  inset-block-start: calc(var(--mf-host-bottom, 62px) + var(--mf-vv-top, 0px) + 8px);
-  inset-block-end: calc(var(--mf-panel-h, 0px) + var(--mf-kb-lift, 0px) + 8px);
+  inset-block-start: calc(var(--mf-host-bottom, 62px) + 8px);
+  inset-block-end: calc(var(--mf-panel-h, 0px) + 8px);
   z-index: calc(var(--z-toast) + 4);
   container-type: size;
   display: flex;

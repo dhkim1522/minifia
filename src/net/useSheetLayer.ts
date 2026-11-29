@@ -1,6 +1,6 @@
-// 시트 층 배치 훅 (09-17 유언 시트에서 옮김, 09.1.1-08 에서 배지 시트와 같이 쓰려고 분리 — 논리 변경 없음).
-// 시트 층의 아래 끝 = 아래 패널 위 끝 + 8(키보드가 열려 있으면 그 위, CSS 의 --mf-kb-lift). 패널 높이는 DOM 에서 잰다(6페이즈 규칙).
-// 패널 + 시트 + 8 이 보이는 높이(visualViewport − 스테이지 윗변)를 넘으면 패널을 가리고 시트만 키보드 위에 붙인다(UI-SPEC 282행).
+// 유언·쪽지·귓속말·배지 시트의 공용 배치.
+// 평소엔 아래 패널 위, 글을 쓸 때는 키보드 바로 위에 올린다. 패널 높이는 DOM 에서 잰다.
+// 패널과 시트가 함께 맞지 않거나 시트 입력 중이면 패널을 가린다.
 // 가린 동안은 숨기기 직전에 잰 패널 높이를 기억해 판정한다(가린 패널은 줄어들지 않으므로 같은 값이다).
 import { useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
@@ -11,11 +11,9 @@ export interface SheetLayer {
   layerRef: RefObject<HTMLDivElement | null>;
   /** 패널을 가려야 하는가(시트만 키보드 위에 붙인다) */
   veiled: boolean;
-  /** 보이는 화면(visualViewport) 높이. 열려 있는 동안만 구독한다 */
-  vvHeight: number;
 }
 
-export function useSheetLayer({ open, panelRef, stageTop, centered = false }: { open: boolean; panelRef: RefObject<HTMLElement | null>; stageTop: number; centered?: boolean }): SheetLayer {
+export function useSheetLayer({ open, panelRef, stageTop, keyboard }: { open: boolean; panelRef: RefObject<HTMLElement | null>; stageTop: number; keyboard: boolean }): SheetLayer {
   const layerRef = useRef<HTMLDivElement>(null);
   const vvHeight = useVisualViewportHeight(open);
   const panelHeight = useRef(0);
@@ -28,9 +26,9 @@ export function useSheetLayer({ open, panelRef, stageTop, centered = false }: { 
     }
     if (!veiled) panelHeight.current = panelRef.current?.offsetHeight ?? 0;
     layer.style.setProperty("--mf-panel-h", `${panelHeight.current}px`);
-    const contentHeight = centered && layer.firstElementChild instanceof HTMLElement ? layer.firstElementChild.scrollHeight : layer.offsetHeight;
-    const hide = panelHeight.current + contentHeight + 8 > vvHeight - stageTop;
+    const contentHeight = layer.firstElementChild instanceof HTMLElement ? layer.firstElementChild.offsetHeight : 0;
+    const hide = keyboard || panelHeight.current + contentHeight + 8 > vvHeight - stageTop;
     if (hide !== veiled) setVeiled(hide);
   });
-  return { layerRef, veiled, vvHeight };
+  return { layerRef, veiled: open && veiled };
 }

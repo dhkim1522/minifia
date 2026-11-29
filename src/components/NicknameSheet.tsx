@@ -33,7 +33,7 @@ export function NicknameSheet({ mode, roomCode, nickname, onNicknameChange, erro
 
   return (
     // 미리 채운 닉네임이 쓸 수 있으면 포커스를 제출 버튼에 둬 키패드가 저절로 뜨지 않게 한다. 비어 있거나 고쳐야 하면 입력칸.
-    <Sheet label={title} onClose={onClose} initialFocusRef={validateNickname(nickname).ok ? submitRef : inputRef} showClose>
+    <Sheet label={title} onClose={onClose} initialFocusRef={validateNickname(nickname).ok ? submitRef : inputRef} keyboardInputRef={inputRef} showClose>
       <form className="mf-nick-sheet" onSubmit={handleSubmit}>
         <h2 className="mf-t-heading mf-sheet__title">{title}</h2>
         <TextField label="닉네임" kind="nickname" placeholder="닉네임 입력" value={nickname} onChange={onNicknameChange} error={error} inputRef={inputRef} />

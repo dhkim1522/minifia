@@ -380,8 +380,8 @@ describe("아침 알림 위치: 큰 글은 띠 아래에서 시작한다 (C-2, 0
 
   it("편지는 헤더와 모달을 제외한 하단 조작부 높이를 상속한다", () => {
     const css = readFileSync("src/styles/letter.css", "utf8");
-    expect(css).toContain("inset-block-start: calc(var(--mf-host-bottom, 62px) + var(--mf-vv-top, 0px) + 8px)");
-    expect(css).toContain("inset-block-end: calc(var(--mf-panel-h, 0px) + var(--mf-kb-lift, 0px) + 8px)");
+    expect(css).toContain("inset-block-start: calc(var(--mf-host-bottom, 62px) + 8px)");
+    expect(css).toContain("inset-block-end: calc(var(--mf-panel-h, 0px) + 8px)");
   });
 
   it("방 화면: 편지가 있는 아침의 알림은 위로 올라가고, 토론에는 편지만 남는다", () => {

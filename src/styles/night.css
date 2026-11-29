@@ -64,16 +64,43 @@
 .mf-police-card__icon { display: inline-flex; flex: none; }
 @keyframes mf-police-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
-/* 유언·쪽지 시트 층(09-17, WILL-01·NIGHT-12, UI-SPEC "유언 쓰기"). 아래 패널(z-overlay) 위 끝에서 8 위, 키보드가 열려 있으면 그 위.
+/* 유언·쪽지 시트 층(09-17, WILL-01·NIGHT-12, UI-SPEC "유언 쓰기"). 평소에는 아래 패널 위 8.
    폭(부모 − 20)과 안쪽 모양은 부품(.mv-will)이 갖는다. --mf-panel-h 는 화면 틀이 패널을 재서 쓴다. */
 .mf-will-layer {
   position: absolute; left: 0; right: 0; z-index: var(--z-modal);
   bottom: calc(var(--mf-kb-lift, 0px) + var(--mf-panel-h, 0px) + 8px);
 }
-/* 패널 + 시트가 보이는 높이를 넘으면 패널을 가리고 시트만 키보드 위에 붙인다(UI-SPEC 282행). 가려도 높이는 그대로라 스테이지 판이 흔들리지 않는다 */
+/* 패널을 가려도 높이는 그대로라 스테이지 판이 흔들리지 않는다. */
 .mf-game__panel[data-will-hide-panel="true"] { visibility: hidden; pointer-events: none; }
 .mf-game:has([data-sheet-layer]) .mf-table-controls { visibility: hidden; }
 .mf-will-layer[data-panel-hidden="true"] { bottom: calc(var(--mf-kb-lift, 0px) + 8px); }
+/* 가시 영역이 더 낮으면 시트의 윗부분을 스크롤한다. 입력칸과 저장·전송은 하단에 놓인다. */
+.mf-game .mf-will-layer[data-writing-keyboard="true"] {
+  top: var(--mf-vv-top, 0px);
+  bottom: calc(var(--mf-kb-lift, 0px) + clamp(4px, var(--mf-vv-height, 180px) - 150px, 8px));
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 4px 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  pointer-events: none;
+}
+.mf-game .mf-will-layer[data-writing-keyboard="true"] > :is(.mv-will, .mv-line-sheet) {
+  flex: none;
+  max-height: none;
+  overflow: visible;
+  pointer-events: auto;
+}
+.mf-will-layer .mv-will__text { flex: none; }
+/* 가로로 짧은 방에서는 열린 키보드와 무관한 방 높이로 2~3줄 규격을 정한다. */
+@media (min-width: 560px) {
+  .mf-will-layer .mv-will__text {
+    block-size: clamp(calc(2lh + 26px), calc(var(--mf-room-h, 100lvh) - 320px), calc(3lh + 26px));
+  }
+}
 /* 밤 시민 편 아래 행동 줄 [유언] (UI-SPEC 237행): night-700 면·gray-100 글자, 눌리면 gray-100 면 + night-900 글자. 진홍·놋쇠는 쓰지 않는다 */
 .mf-game__will { background: var(--noir-control); color: var(--noir-paper); border: 1px solid var(--noir-control-line); }
 .mf-game__will[aria-pressed="true"] { background: var(--noir-control-on); border-color: var(--noir-paper); color: var(--noir-paper); }

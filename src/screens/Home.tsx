@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import type { CSSProperties, FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import { validateNickname } from "../../shared/nickname";
 import { isPlaytestHost } from "../../shared/playtestHost";
 import { isRoomCode } from "../../shared/roomCode";
@@ -17,7 +17,7 @@ import { createRoom, joinRoom, testModeFromSearch } from "../net/api";
 import { preloadEntryAssets } from "../net/assets";
 import { messageForApiError, nicknameErrorText } from "../net/copy";
 import { loadLastNickname, loadSession, saveLastNickname } from "../net/session";
-import { useVisualViewportHeight } from "../net/useKeyboardLift";
+import { useEntryKeyboard } from "../net/useEntryKeyboard";
 import { preloadWorld } from "../world/runtime";
 
 /** 시험판 Worker 별 첫 화면 표식. v1.0(`minifia`)·dev 에는 없다. */
@@ -40,8 +40,8 @@ export function Home({ onEnterRoom }: HomeProps) {
   const [serverNicknameError, setServerNicknameError] = useState<string | null>(null);
   const [serverCodeError, setServerCodeError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // 닉네임 키보드는 시트 안에서만 반영한다. 막 뒤 첫 화면은 열기 직전 높이를 유지한다.
-  const viewportHeight = useVisualViewportHeight(sheet === null);
+  const codeInputRef = useRef<HTMLInputElement>(null);
+  const { entryRef, formPanelRef } = useEntryKeyboard<HTMLDivElement>(codeInputRef, sheet === null);
   const { toast, show } = useToast();
   // 대기실 첫 그림(배경·인물)과 맵 청크(three)가 비어 보이지 않게 첫 화면에서 미리 받아 둔다.
   useEffect(() => {
@@ -144,13 +144,13 @@ export function Home({ onEnterRoom }: HomeProps) {
 
   return (
     <Backdrop layout="entry" scene="lobby">
-      <main className="mf-root mf-entry mf-home" style={{ "--entry-height": `${viewportHeight}px` } as CSSProperties}>
+      <main ref={entryRef} className="mf-root mf-entry mf-home">
         <header className="mf-entry__head">
           <h1 className="mf-t-display mf-home__title">미니피아</h1>
           <span className="mf-home__flourish" aria-hidden="true" />
           <p className="mf-entry__subtitle">우리 중 누가 마피아일까?</p>
         </header>
-        <div className="mf-entry__actions">
+        <div ref={formPanelRef} className="mf-entry__actions mf-entry__input-panel">
           <form className="mf-entry__form" onSubmit={openJoin}>
             <TextField
               label="방 코드"
@@ -158,6 +158,7 @@ export function Home({ onEnterRoom }: HomeProps) {
               value={code}
               onChange={handleCodeChange}
               placeholder="4자리 숫자"
+              inputRef={codeInputRef}
               error={serverCodeError}
               trailing={
                 <Button variant="secondary" type="submit" disabled={!codeReady} className="mf-btn--field">

@@ -7,12 +7,11 @@
 .mf-dialog {
   --mf-sheet-ms: 240ms;
   /* top layer 로 올라가므로 #root 의 폭 제한이 닿지 않는다. 화면 전체를 덮고 안에서 시트 폭을 제한한다. */
-  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  position: fixed; inset: 0; width: 100%; height: var(--mf-dialog-height, 100%); max-width: none; max-height: none;
   margin: 0; padding: 0; border: 0; background: transparent; color: var(--gray-100); font-family: var(--font-ui);
   /* 시트 진입 위치 때문에 포커스가 대화상자를 스크롤하지 않도록 한다. */
   overflow: hidden; overflow: clip;
-  /* 폰 키패드가 떠 있는 동안 Sheet.tsx 가 --mf-kb 를 키패드 높이로 둔다. 시트가 키패드 위로 올라온다. */
-  box-sizing: border-box; padding-bottom: var(--mf-kb, 0px);
+  box-sizing: border-box;
 }
 .mf-dialog[open] { display: flex; flex-direction: column; justify-content: flex-end; }
 /* 막은 ::backdrop 이 아니라 안의 div 다(커스텀 속성 상속이 불확실, Pitfall 19). ::backdrop 은 투명으로 둔다. */
@@ -31,6 +30,11 @@
   opacity: 0;
   transform: translateY(12px);
   transition: transform var(--mf-sheet-ms) var(--ease-out), opacity var(--mf-sheet-ms) var(--ease-out);
+}
+.mf-dialog--writing .mf-sheet {
+  flex-shrink: 0;
+  max-height: 80%;
+  translate: 0 calc(-1 * var(--mf-kb-lift, 0px));
 }
 .mf-dialog--open .mf-sheet { opacity: 1; transform: translateY(0); }
 .mf-sheet--closing { transform: translateY(var(--mf-sheet-exit, 12px)); }

@@ -23,8 +23,8 @@
 /* 아래 패널: 접힌 게임 패널과 같은 틀 — night-800 97%, 위 모서리 radius-lg, 안쪽 14 16 22. 채팅 기록 칸(LOG_H 96·152) + 입력줄(48) = LOG_H + 92 → 188 · 244 */
 .mf-result__panel { position: absolute; left: 0; right: 0; bottom: 0; z-index: var(--z-overlay); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px var(--space-md) 22px; background: var(--noir-panel); box-shadow: inset 0 1px var(--noir-line); }
 
-/* 키보드가 열리면(입력칸 포커스 + lift > 80) 패널이 키보드 위로 올라가고 아래 여백이 8 로 줄어 높이 150 이 된다 */
-.mf-result__panel--kb { bottom: var(--mf-kb-lift, 0px); padding-bottom: 8px; }
+/* 채팅 중 보조 도구는 숨겨도 패널 안에 같은 높이를 남긴다. */
+.mf-result[data-kb-open] :is(.mf-result__tabs, [data-room-tool="dress"]) { visibility: hidden; }
 
 /* iOS 가 키보드를 위해 화면을 위로 밀면 헤더 계열이 보이는 영역 맨 위에 머문다. 19-05: 방장 줄(.mf-hostrail)도 오른쪽 열과 같은 줄에 묶는다 */
 .mf-result__scrim, .mf-result__header, .mf-result .mv-side, .mf-result .mf-hostrail, .mf-result .mv-toast { transform: translateY(var(--mf-vv-top, 0px)); }
@@ -57,12 +57,12 @@
   --mf-result-row-gap: 6px;
   --mf-result-team-color: var(--noir-accent);
   position: absolute;
-  inset: auto 16px calc(var(--mf-panel-h, 0px) + var(--mf-kb-lift, 0px) + 12px);
+  inset: auto 16px calc(var(--mf-panel-h, 0px) + 12px);
   z-index: var(--z-overlay);
   box-sizing: border-box;
   max-inline-size: calc(var(--mf-room-controls-max, 480px) - 32px);
   block-size: max(172px, calc(66px + var(--mf-result-rows) * (var(--mf-result-row-height) + var(--mf-result-row-gap))));
-  max-block-size: max(48px, calc(100% - var(--mf-panel-h, 0px) - var(--mf-kb-lift, 0px) - var(--mf-vv-top, 0px) - 76px));
+  max-block-size: max(48px, calc(100% - var(--mf-panel-h, 0px) - 76px));
   margin-inline: auto;
   padding: 11px;
   overflow: auto;
@@ -109,7 +109,7 @@
 .mf-result__role-identity { display: flex; flex-direction: column; min-inline-size: 0; font: var(--type-label); line-height: 1.18; overflow-wrap: anywhere; }
 .mf-result__role-identity [data-player-name] { font-weight: 700; }
 .mf-result__role-identity .is-mafia { color: var(--crimson-300); }
-@media (max-height: 640px) {
+@container mf-room (max-height: 640px) {
   .mf-result:has(.mf-result__summary) .mv-chat__log { max-height: 88px; }
   .mf-result__summary { --mf-result-row-height: 42px; --mf-result-row-gap: 4px; }
 }

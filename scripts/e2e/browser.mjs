@@ -944,6 +944,8 @@ export function readKeyboardState(page, mySeat) {
       })(),
       lift: root.parentElement ? getComputedStyle(root.closest(".mf-room") ?? root).getPropertyValue("--mf-kb-lift").trim() : "",
       focusOnInput: document.activeElement === input,
+      chat: rect(input.closest("[data-chat-panel]")),
+      chatRaised: input.closest("[data-chat-panel]")?.hasAttribute("data-keyboard-raised") === true,
       panel: rect(panel),
       input: rect(input),
       send: rect(document.querySelector("[data-chat-send]")),

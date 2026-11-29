@@ -1,8 +1,3 @@
-// 채팅 패널의 키보드 배치 훅 (07-UI-SPEC "패널과 키보드" 배치 규칙, 리서치 Pattern 6·Pitfall 8·9).
-// - useKeyboardLift: 입력칸에 포커스가 있을 때만 visualViewport 로 키보드 높이(lift)를 읽어 CSS 변수로 쓴다.
-//
-// 쓰지 않는 것: window.scrollTo 로 억지 복구, 캔버스 크기를 키보드에 맞춰 바꾸기(UI-SPEC "쓰지 않을 것").
-// 입력 초점이 끝나면 WebKit 이 이전 visualViewport 값을 보내더라도 즉시 원위치로 돌린다.
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { KB_OPEN_MIN_LIFT } from "../game/chatUi";
@@ -11,6 +6,14 @@ import { KB_OPEN_MIN_LIFT } from "../game/chatUi";
 const SHEET_LAYER = ".mf-will-layer";
 const inSheetLayer = (t: EventTarget | null): boolean =>
   (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) && t.closest(SHEET_LAYER) !== null;
+
+const TEXT_INPUT_TYPES = new Set(["text", "search", "url", "tel", "email", "password", "number"]);
+
+export function isTextEntry(el: EventTarget | null): boolean {
+  if (el instanceof HTMLTextAreaElement) return !el.disabled && !el.readOnly;
+  if (el instanceof HTMLInputElement) return TEXT_INPUT_TYPES.has(el.type) && !el.disabled && !el.readOnly;
+  return el instanceof HTMLElement && el.isContentEditable;
+}
 
 /** 포커스·블러 뒤에 값을 한 번씩 더 읽는 시각(WebKit 은 이벤트 직후 값이 틀리고 지연 뒤 맞는 경우가 있다) */
 const REREAD_MS = [100, 300, 1000] as const;
@@ -30,17 +33,42 @@ export function useKeyboardLift(opts: {
 
   useEffect(() => {
     if (!enabled) return;
-    const isInput = (el: EventTarget | null) => el !== null && (el === inputRef.current || inSheetLayer(el));
-    let focused = isInput(document.activeElement);
+    const targetEl = target.current;
+    const isInput = (el: EventTarget | null) => isTextEntry(el) && (el === inputRef.current || inSheetLayer(el));
+    let tracked = isInput(document.activeElement);
     let raf = 0;
     let timers: ReturnType<typeof setTimeout>[] = [];
+    let raisedChat: HTMLElement | null = null;
+    let chatShift = 0;
 
-    const write = (kb: number, top: number) => {
-      const el = target.current;
-      el?.style.setProperty("--mf-kb-lift", `${kb}px`);
-      el?.style.setProperty("--mf-vv-top", `${top}px`);
+    const clearChat = () => {
+      raisedChat?.removeAttribute("data-keyboard-raised");
+      raisedChat?.style.removeProperty("--mf-chat-shift");
+      raisedChat?.style.removeProperty("--mf-chat-clip");
+      raisedChat = null;
+      chatShift = 0;
+    };
+    const raiseChat = (visibleTop: number, visibleBottom: number) => {
+      const chat = inputRef.current?.closest<HTMLElement>(".mf-room-chat [data-chat-panel]") ?? null;
+      if (chat !== raisedChat) clearChat();
+      if (chat === null) return;
+      const box = chat.getBoundingClientRect();
+      const shift = Math.max(0, box.bottom + chatShift - visibleBottom + 4);
+      const clip = Math.max(0, visibleTop - (box.top + chatShift - shift));
+      chat.style.setProperty("--mf-chat-shift", `${shift}px`);
+      chat.style.setProperty("--mf-chat-clip", `${clip}px`);
+      chat.setAttribute("data-keyboard-raised", "");
+      raisedChat = chat;
+      chatShift = shift;
+    };
+
+    const write = (kb: number, top: number, visibleHeight?: number) => {
+      targetEl?.style.setProperty("--mf-kb-lift", `${kb}px`);
+      targetEl?.style.setProperty("--mf-vv-top", `${top}px`);
+      if (visibleHeight === undefined) targetEl?.style.removeProperty("--mf-vv-height");
+      else targetEl?.style.setProperty("--mf-vv-height", `${visibleHeight}px`);
       liftRef.current = kb;
-      const nextOpen = focused && kb > KB_OPEN_MIN_LIFT;
+      const nextOpen = kb > 0;
       if (nextOpen !== openRef.current) {
         openRef.current = nextOpen;
         setOpen(nextOpen);
@@ -48,22 +76,31 @@ export function useKeyboardLift(opts: {
     };
 
     const read = () => {
-      if (!focused || !isInput(document.activeElement)) {
-        focused = false;
-        markSheet(false);
-        write(0, 0);
-        return;
+      const focused = isInput(document.activeElement);
+      if (focused) {
+        tracked = true;
+        markSheet(inSheetLayer(document.activeElement));
       }
       const viewport = window.visualViewport;
       const visibleTop = viewport?.offsetTop ?? 0;
-      const visibleBottom = visibleTop + (viewport?.height ?? window.innerHeight);
-      const room = target.current?.getBoundingClientRect();
+      const visibleHeight = viewport?.height ?? window.innerHeight;
+      const visibleBottom = visibleTop + visibleHeight;
+      const room = targetEl?.getBoundingClientRect();
       // 레이아웃 높이도 줄이는 키보드에서는 innerHeight와 visualViewport.height가 같아질 수 있다.
       // 방은 키보드가 열려도 높이를 고정하므로 패널을 배치한 실제 방의 가장자리를 기준으로 잰다.
       const roomBottom = room && room.height > 0 ? room.bottom : window.innerHeight;
       const roomTop = room && room.height > 0 ? room.top : 0;
-      markSheet(inSheetLayer(document.activeElement));
-      write(Math.max(0, roomBottom - visibleBottom), Math.max(0, visibleTop - roomTop));
+      const overlap = roomBottom - visibleBottom;
+      if (tracked && (focused || openRef.current) && overlap > (openRef.current ? 1 : KB_OPEN_MIN_LIFT)) {
+        write(overlap, Math.max(0, visibleTop - roomTop), visibleHeight);
+        if (inSheetRef.current) clearChat();
+        else raiseChat(visibleTop, visibleBottom);
+      } else {
+        tracked = focused;
+        if (!focused) markSheet(false);
+        clearChat();
+        write(0, 0);
+      }
     };
 
     // 한 프레임에 한 번만 계산한다
@@ -90,29 +127,14 @@ export function useKeyboardLift(opts: {
       setInSheet(on);
     };
     const onFocus = (e: Event) => {
-      if (!isInput(e.target)) {
-        // 시트가 닫히며 초점이 다른 요소(시트를 연 버튼)로 옮겨 가면 입력칸 blur 가 오지 않을 수 있다 — 입력 초점이 끝난 것으로 본다
-        if (focused) {
-          focused = false;
-          markSheet(false);
-          write(0, 0);
-        }
-        return;
-      }
-      focused = true;
-      markSheet(inSheetLayer(e.target));
+      if (isInput(e.target)) tracked = true;
+      if (!tracked) return;
       schedule();
       rereadLater();
     };
     const onBlur = (e: Event) => {
       if (!isInput(e.target)) return;
-      focused = false;
-      markSheet(false);
-      if (raf) {
-        cancelAnimationFrame(raf);
-        raf = 0;
-      }
-      write(0, 0);
+      schedule();
       rereadLater();
     };
 
@@ -125,7 +147,7 @@ export function useKeyboardLift(opts: {
     document.addEventListener("focus", onFocus, true);
     document.addEventListener("blur", onBlur, true);
     read();
-    if (focused) rereadLater();
+    if (tracked) rereadLater();
 
     return () => {
       vv?.removeEventListener("resize", schedule);
@@ -136,7 +158,8 @@ export function useKeyboardLift(opts: {
       document.removeEventListener("blur", onBlur, true);
       if (raf) cancelAnimationFrame(raf);
       clearTimers();
-      focused = false;
+      clearChat();
+      markSheet(false);
       write(0, 0);
     };
   }, [enabled, inputRef, target]);
@@ -144,10 +167,7 @@ export function useKeyboardLift(opts: {
   return { open, lift, inSheet };
 }
 
-/**
- * 보이는 화면(visualViewport) 높이. 시트가 열려 있는 동안(enabled)만 크기 변화를 듣는다 — 키보드가 올라오면 줄어든다.
- * 시트가 패널을 숨길지(패널 + 시트 > 높이 − 헤더)와 textarea 를 2줄로 줄일지(높이 < 300)를 정하는 재료다.
- */
+/** 시트가 열려 있는 동안 실제로 보이는 영역의 높이를 읽는다. */
 export function useVisualViewportHeight(enabled: boolean): number {
   const read = () => window.visualViewport?.height ?? window.innerHeight;
   const [height, setHeight] = useState(read);

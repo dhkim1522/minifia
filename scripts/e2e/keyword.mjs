@@ -137,20 +137,21 @@ export function kw6Correction(m) {
 }
 
 /**
- * KW7(P23-7) 키보드 열림 컴팩트 카드 기하. 카드가 머리와 겹치지 않고 메타·입력줄이 카드에 들어온다.
- * 보내기 44 이상, 시간 막대와 글자 수도 보인다.
+ * KW7: 키보드 위에 메타·입력줄을 두고 카드와 입력의 규격을 유지한다.
  */
-export function kw7CompactGeometry(m) {
-  const label = "키보드 열림: 머리 아래 컴팩트 카드 안에 입력줄·글자 수·보내기가 들어가고 모두 보임";
-  const parts = m && isNum(m.vw) && isNum(m.vh) && ["header", "card", "meta", "form", "input", "send", "gauge", "count"].every((k) => rectOk(m[k]));
-  if (!parts) return noMeasure("KW7", label, "머리·카드·메타·입력줄·보내기·시간 막대·글자 수 사각형");
+export function kw7WritingGeometry(m, closed) {
+  const label = "키보드 열림: 카드와 입력칸 크기를 유지하고 키보드 위에서 입력·전송 가능";
+  const parts = m && isNum(m.vw) && isNum(m.vh) && ["header", "stage", "card", "meta", "form", "input", "send", "gauge", "count"].every((k) => rectOk(m[k]));
+  if (!parts || !rectOk(closed?.card) || !rectOk(closed?.input)) return noMeasure("KW7", label, "입력 전후 카드·입력칸과 열릴 때의 헤더·무대·메타·보내기");
   const bad = [];
-  if (m.compact !== true) bad.push("카드가 컴팩트형(data-compact)이 아님");
-  const named = [["머리", m.header], ["카드", m.card], ["메타 줄", m.meta], ["입력줄", m.form]];
-  if (m.card.top < m.header.bottom - OVERLAP_EPS) bad.push("머리와 카드가 겹침");
+  for (const [name, key] of [["카드", "card"], ["입력칸", "input"]]) {
+    if (Math.abs(m[key].width - closed[key].width) > OVERLAP_EPS || Math.abs(m[key].height - closed[key].height) > OVERLAP_EPS) bad.push(`${name}의 크기가 바뀜`);
+  }
+  if (m.paper !== closed.paper) bad.push("카드 배경 크기가 바뀜");
+  const named = [["메타 줄", m.meta], ["입력줄", m.form]];
   if (overlaps(m.meta, m.form)) bad.push("메타 줄과 입력줄이 겹침");
-  for (const [n, r] of named.slice(2)) if (r.top < m.card.top - OVERLAP_EPS || r.bottom > m.card.bottom + OVERLAP_EPS || r.left < m.card.left - OVERLAP_EPS || r.right > m.card.right + OVERLAP_EPS) bad.push(`${n}이 카드 밖에 있음`);
-  for (const [n, r] of [...named, ["보내기", m.send]]) if (r.top < -OVERLAP_EPS || r.bottom > m.vh + OVERLAP_EPS || r.left < -OVERLAP_EPS || r.right > m.vw + OVERLAP_EPS) bad.push(`${n} 가 보이는 영역(${fmt(m.vw)}x${fmt(m.vh)}) 밖 ${fmt(r.left)},${fmt(r.top)}~${fmt(r.right)},${fmt(r.bottom)}`);
+  for (const [n, r] of named) if (r.top < m.card.top - OVERLAP_EPS || r.bottom > m.card.bottom + OVERLAP_EPS || r.left < m.card.left - OVERLAP_EPS || r.right > m.card.right + OVERLAP_EPS) bad.push(`${n}이 카드 밖에 있음`);
+  for (const [n, r] of [...named, ["보내기", m.send]]) if (r.top < m.stage.top - OVERLAP_EPS || r.bottom > Math.min(m.stage.bottom, m.vh) + OVERLAP_EPS || r.left < -OVERLAP_EPS || r.right > m.vw + OVERLAP_EPS) bad.push(`${n}이 보이는 영역 밖 ${fmt(r.left)},${fmt(r.top)}~${fmt(r.right)},${fmt(r.bottom)}`);
   for (const [n, r] of [["시간 막대", m.gauge], ["n/20", m.count]]) if (r.width <= 0 || r.height <= 0) bad.push(`${n} 가 안 보임`);
   // 공용 헤더의 좌우 패딩(14px, 10px) 차이 때문에 실제 가운데에서 2px 옆에 놓인다.
   if (Math.abs((m.gauge.left + m.gauge.right - m.header.left - m.header.right) / 2) > 2 + OVERLAP_EPS) bad.push("시간 막대가 머리 가운데에 있지 않음");
@@ -330,9 +331,10 @@ const readGeometry = (page) =>
     const q = (s) => document.querySelector(s);
     return {
       vw: window.innerWidth,
-      vh: vv ? vv.height : window.innerHeight,
-      compact: q("[data-keyword-card]")?.getAttribute("data-compact") === "true",
+      vh: vv ? vv.height + vv.offsetTop : window.innerHeight,
+      paper: q("[data-keyword-card]") ? getComputedStyle(q("[data-keyword-card]")).backgroundSize : null,
       header: rectOf(q(".mf-reveal__header")),
+      stage: rectOf(q(".mf-keyword .mf-reveal__stage")),
       card: rectOf(q("[data-keyword-card]")),
       meta: rectOf(q(".mf-keyword__meta")),
       form: rectOf(q(".mv-chat__form")),
@@ -749,7 +751,7 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
     }
   }
 
-  // ---- keyword-sizes: 폰 6종 — 단서 수정(KW6)과 키보드 열림 컴팩트 카드 기하(KW7, P23-6·7) ----
+  // ---- keyword-sizes: 폰 6종 — 단서 수정(KW6)과 키보드 열림 카드 이동(KW7) ----
   async function keywordSizesFlow(ctx) {
     const id = "keyword-sizes";
     const rec = recorder(ctx);
@@ -767,16 +769,22 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
       for (const p of pages) {
         await p.page.locator("[data-answer-input]").fill(KW_WORD);
         await p.page.locator("[data-answer-input]").focus();
+        p.closed = await readGeometry(p.page);
         await p.page.evaluate((k) => window.__mfVv.set(window.innerHeight - k, 0), K);
       }
       await sleep(700);
       for (const p of pages) {
         const geo = await readGeometry(p.page);
-        recLines(rec, `${id}/keyboard`, [kw7CompactGeometry(geo)], ` (${p.who}, ${ctx.size.label}, K ${K})`);
+        recLines(rec, `${id}/keyboard`, [kw7WritingGeometry(geo, p.closed)], ` (${p.who}, ${ctx.size.label}, K ${K})`);
+        await p.page.evaluate(() => window.__mfVv.set(window.innerHeight, 0));
+        await p.page.locator("[data-keyword-screen]:not([data-kb-open])").waitFor();
+        const restored = await readGeometry(p.page);
+        const draft = await p.page.locator("[data-answer-input]").inputValue();
+        rec(`${id}/keyboard`, "KW7c", `닫으면 같은 카드 위치와 초안으로 돌아온다 (${p.who})`,
+          !!restored.card && !!p.closed.card && Math.abs(restored.card.top - p.closed.card.top) <= 1 && draft === KW_WORD);
         // 키보드가 열려도 단계가 그대로 키워드다
       }
       rec(`${id}/keyboard`, "KW7b", `키보드를 열어도 단계가 그대로 키워드다 (${ctx.size.label})`, ht.last().phase === "keyword", `단계 ${ht.last().phase}`);
-      for (const p of pages) await p.page.evaluate(() => window.__mfVv.set(window.innerHeight, 0));
     } finally {
       await closeGame(game);
     }

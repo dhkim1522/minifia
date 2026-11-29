@@ -579,7 +579,7 @@ describe("연결 끊김 (UI-SPEC 433행)", () => {
 
 // ---- Task 3: 키보드 배치 -----------------------------------------------------------------------------------
 
-describe("키보드 배치 — 패널 숨김 · compact · 초점 복귀 (UI-SPEC 282·442행)", () => {
+describe("키보드 배치 — 패널 숨김 · 입력 높이 유지 · 초점 복귀", () => {
   const INNER_H = 800;
   const PANEL_H = 250;
   const SHEET_H = 226;
@@ -606,7 +606,7 @@ describe("키보드 배치 — 패널 숨김 · compact · 초점 복귀 (UI-SPE
     Object.defineProperty(window, "innerHeight", { value: INNER_H, configurable: true, writable: true });
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
       if (this.classList.contains("mf-game__panel")) return PANEL_H;
-      if (this.classList.contains("mf-will-layer")) return SHEET_H;
+      if (this.classList.contains("mv-will")) return SHEET_H;
       if (this.classList.contains("mf-game__header")) return 62;
       return 0;
     });
@@ -616,7 +616,7 @@ describe("키보드 배치 — 패널 숨김 · compact · 초점 복귀 (UI-SPE
     Reflect.deleteProperty(window, "visualViewport");
   });
 
-  it("시트 textarea 초점도 키보드 lift 를 읽는다: --mf-kb-lift 가 방 틀에 쓰이고, 닫으면 0 으로 돌아간다", () => {
+  it("시트 textarea 초점도 키보드 lift 를 읽고, 키보드가 닫히면 0 으로 돌아간다", () => {
     const vv = installVV(500);
     const m = mount(makeView());
     fireEvent.click(willBtn(m.container)!);
@@ -624,19 +624,21 @@ describe("키보드 배치 — 패널 숨김 · compact · 초점 복귀 (UI-SPE
     expect(roomOf(m.container).style.getPropertyValue("--mf-kb-lift")).toBe("300px");
     expect(vv.height).toBe(500);
     fireEvent.click(closeBtn(m.container));
-    frame();
+    resize(vv, INNER_H);
     expect(roomOf(m.container).style.getPropertyValue("--mf-kb-lift")).toBe("0px");
   });
 
-  it("패널 + 시트 + 8 이 visualViewport 높이 − 62 를 넘으면 패널을 숨기고(data-will-hide-panel) 시트만 키보드 위에 붙는다", () => {
-    const vv = installVV(500); // 250 + 226 + 8 = 484 > 500 − 62
+  it("시트 입력 중에는 패널을 숨기고 시트만 키보드 위에 붙인다", () => {
+    const vv = installVV(500);
     const m = mount(makeView());
     fireEvent.click(willBtn(m.container)!);
     frame();
     expect(panelOf(m.container).getAttribute("data-will-hide-panel")).toBe("true");
     expect(m.container.querySelector(".mf-will-layer")?.getAttribute("data-panel-hidden")).toBe("true");
-    // 높이가 충분하면 패널이 다시 보인다
-    resize(vv, 700); // 484 <= 700 − 62
+    expect(m.container.querySelector(".mf-will-layer")?.getAttribute("data-writing-keyboard")).toBe("true");
+    resize(vv, 700);
+    expect(panelOf(m.container).getAttribute("data-will-hide-panel")).toBe("true");
+    resize(vv, INNER_H);
     expect(panelOf(m.container).getAttribute("data-will-hide-panel")).toBeNull();
     expect(m.container.querySelector(".mf-will-layer")?.getAttribute("data-panel-hidden")).toBeNull();
     // 닫으면 숨김이 풀린 채 남지 않는다
@@ -656,16 +658,20 @@ describe("키보드 배치 — 패널 숨김 · compact · 초점 복귀 (UI-SPE
     expect(panelOf(m.container).getAttribute("data-will-hide-panel")).toBeNull();
   });
 
-  it("visualViewport 높이가 300 미만이면 시트 textarea 가 2줄(compact), 300 이상이면 3줄이다", () => {
-    const vv = installVV(280);
+  it("가시 높이가 바뀌어도 입력 노드와 줄 수, 초안을 유지한다", () => {
+    const vv = installVV(INNER_H);
     const m = mount(makeView());
     fireEvent.click(willBtn(m.container)!);
     frame();
-    expect(Number(area(m.container).rows)).toBe(2);
-    resize(vv, 300);
-    expect(Number(area(m.container).rows)).toBe(3);
-    resize(vv, 299);
-    expect(Number(area(m.container).rows)).toBe(2);
+    const textarea = area(m.container);
+    const rows = textarea.rows;
+    fireEvent.change(textarea, { target: { value: "쓰던 글" } });
+    resize(vv, 280);
+    expect(area(m.container)).toBe(textarea);
+    expect(textarea.rows).toBe(rows);
+    expect(textarea.value).toBe("쓰던 글");
+    resize(vv, INNER_H);
+    expect(textarea.rows).toBe(rows);
   });
 
   it("시트 textarea 초점·입력·blur 가 채팅 입력 중 상태를 켜지 않는다: typing 0회, 입력 중 알약 없음", () => {

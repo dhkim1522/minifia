@@ -5,13 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../helpers/singleLineErrors";
 import type { ClientMessage, PublicPlayer, RoomView } from "../../shared/protocol";
 import type { WorldStageProps } from "../../src/components/WorldStage";
-import { DISCUSSION_KB_LOG_H, DISCUSSION_LOG_H, DISCUSSION_PANEL_EXTRA, LOBBY_PANEL_EXTRA } from "../../src/game/chatUi";
+import { DISCUSSION_LOG_H, DISCUSSION_PANEL_EXTRA, LOBBY_PANEL_EXTRA } from "../../src/game/chatUi";
 import { ChatStore } from "../../src/net/chatStore";
 import { WorldStore } from "../../src/world/store";
 
-/** 키보드 열림 패널 = 14 + 기록 칸 + 8 + 입력줄 48 + 아래 여백 8 (UI-SPEC B 계약 4: 146) */
 const PANEL = DISCUSSION_LOG_H + DISCUSSION_PANEL_EXTRA;
-const KB_PANEL = DISCUSSION_KB_LOG_H + (6 + 44 + 6 + 2) + (8 + 44 + 8);
 
 // 06-15: 대기실은 지하 재즈 바 맵(WorldStage) 위에 승인 로비 틀(헤더·알림·행동 줄·시트)을 얹는다.
 // WorldStage 는 가벼운 가짜로 바꾼다 — 캔버스·런타임은 worldStage.test 가 따로 본다. 가짜는 받은 props 만 기억한다.
@@ -305,7 +303,7 @@ describe("Lobby — 하단 [봇] 조작", () => {
       act(() => void vv.dispatchEvent(new Event("resize")));
       advance(20);
       expect(container.querySelector("main.mf-lobby")?.getAttribute("data-kb-open")).toBe("true");
-      expect(botButton(container)).toBeNull();
+      expect(botButton(container)).toHaveProperty("inert", true);
     } finally {
       Reflect.deleteProperty(window, "visualViewport");
       Object.defineProperty(window, "innerHeight", { value: realInnerH, configurable: true, writable: true });
@@ -966,7 +964,7 @@ describe("Lobby — 스타일 계약 (lobby.css)", () => {
 
 // ---------- 07-19: 키보드 배치 (CHAT-05, UI-SPEC 패널과 키보드, 사용자 확정 D3) ----------
 
-describe("Lobby — 키보드가 열리면 패널이 올라가고 행동 줄이 숨는다 (CHAT-05, D3)", () => {
+describe("Lobby — 키보드 위 입력 면과 원래 패널 치수를 유지한다", () => {
   const INNER_H = 844;
   const realInnerH = window.innerHeight;
   const lobbyView = makeView([player(0, "민수"), player(1, "서준")], 0);
@@ -1031,56 +1029,59 @@ describe("Lobby — 키보드가 열리면 패널이 올라가고 행동 줄이 
 
   const logHeight = (c: HTMLElement) => (c.querySelector("[data-chat-log].is-fixed") as HTMLElement).style.height;
 
-  it("포커스 + lift 336: 루트 data-kb-open true, 행동 줄 없음, 기록 칸 42, 스테이지 아래는 패널과 키보드 합", () => {
+  it("키보드가 열리면 입력 면을 올리고 기록 칸 높이와 카메라 안전선을 유지한다", () => {
     const vv = installVV(INNER_H);
     const { container } = render(lobby(lobbyView));
     expect(props().stageInsets).toEqual({ top: 62, bottom: PANEL });
     expect(actionButtons(container)).toBe(1);
     focusWithKeyboard(container, vv, 336);
-    panelH = KB_PANEL;
     remeasure();
     expect(rootOf(container).getAttribute("data-kb-open")).toBe("true");
     expect(rootOf(container).style.getPropertyValue("--mf-kb-lift")).toBe("336px");
     expect(actionButtons(container)).toBe(0);
-    expect(logHeight(container)).toBe(`${DISCUSSION_KB_LOG_H}px`);
-    expect(container.querySelector(".mv-chat.is-compact")).not.toBeNull();
-    expect(container.querySelector(".mf-lobby__panel")?.classList.contains("mf-lobby__panel--kb")).toBe(true);
-    expect(props().stageInsets).toEqual({ top: 62, bottom: KB_PANEL + 336 });
+    expect(logHeight(container)).toBe(`${DISCUSSION_LOG_H}px`);
+    expect(container.querySelector("[data-chat-panel][data-keyboard-raised]")).not.toBeNull();
+    expect(props().stageInsets).toEqual({ top: 62, bottom: PANEL });
   });
 
-  it("lift 가 바뀌면(키보드 높이 340) 다시 그리지 않아도 스테이지 아래 끝이 따라간다", () => {
+  it("키보드 높이가 변하는 중에도 카메라 안전선은 움직이지 않는다", () => {
     const vv = installVV(INNER_H);
     const { container } = render(lobby(lobbyView));
     focusWithKeyboard(container, vv, 336);
-    panelH = KB_PANEL;
-    remeasure();
     vv.height = INNER_H - 340;
     act(() => void vv.dispatchEvent(new Event("resize")));
     advance(20);
-    expect(props().stageInsets?.bottom).toBe(KB_PANEL + 340);
+    expect(rootOf(container).style.getPropertyValue("--mf-kb-lift")).toBe("340px");
+    expect(props().stageInsets?.bottom).toBe(PANEL);
   });
 
-  it("포커스 중 lift 60(열림 경계 80 아래): data-kb-open 없음, 행동 줄 있음, 기록 칸은 같은 높이", () => {
+  it("포커스 중 높이 손실이 60px이면 키보드로 보지 않는다", () => {
     const vv = installVV(INNER_H);
     const { container } = render(lobby(lobbyView));
     focusWithKeyboard(container, vv, 60);
     expect(rootOf(container).hasAttribute("data-kb-open")).toBe(false);
     expect(actionButtons(container)).toBe(1);
     expect(logHeight(container)).toBe(`${DISCUSSION_LOG_H}px`);
-    expect(container.querySelector(".mf-lobby__panel")?.classList.contains("mf-lobby__panel--kb")).toBe(false);
+    expect(container.querySelector("[data-chat-panel][data-keyboard-raised]")).toBeNull();
   });
 
-  it("블러하면 원래대로: data-kb-open 없음, 행동 줄 복귀, 기록 칸과 스테이지의 높이가 복귀", () => {
+  it("입력 초점이 먼저 풀려도 실제 화면이 돌아올 때까지 입력 면을 유지한다", () => {
     const vv = installVV(INNER_H);
     const { container } = render(lobby(lobbyView));
     focusWithKeyboard(container, vv, 336);
-    panelH = KB_PANEL;
-    remeasure();
     act(() => inputOf(container).blur());
-    panelH = PANEL;
-    remeasure();
+    advance(20);
+    expect(rootOf(container).hasAttribute("data-kb-open")).toBe(true);
+    vv.height = INNER_H - 36;
+    act(() => void vv.dispatchEvent(new Event("resize")));
+    advance(20);
+    expect(rootOf(container).style.getPropertyValue("--mf-kb-lift")).toBe("36px");
+    vv.height = INNER_H;
+    act(() => void vv.dispatchEvent(new Event("resize")));
+    advance(20);
     expect(rootOf(container).hasAttribute("data-kb-open")).toBe(false);
     expect(rootOf(container).style.getPropertyValue("--mf-kb-lift")).toBe("0px");
+    expect(container.querySelector("[data-chat-panel][data-keyboard-raised]")).toBeNull();
     expect(actionButtons(container)).toBe(1);
     expect(logHeight(container)).toBe(`${DISCUSSION_LOG_H}px`);
     expect(props().stageInsets).toEqual({ top: 62, bottom: PANEL });
@@ -1108,10 +1109,11 @@ describe("Lobby — 키보드 배치 스타일 계약 (lobby.css, room.css)", ()
   const lobbyCss = readFileSync("src/styles/lobby.css", "utf8");
   const roomCss = readFileSync("src/styles/room.css", "utf8");
 
-  it("패널 --kb: bottom 이 --mf-kb-lift, 아래 여백 8", () => {
-    const rule = lobbyCss.match(/\.mf-lobby__panel--kb\s*\{[^}]*\}/)?.[0] ?? "";
-    expect(rule).toContain("bottom: var(--mf-kb-lift, 0px)");
-    expect(rule).toContain("padding-bottom: 8px");
+  it("채팅 면은 키보드 위로 이동하고 원래 레이아웃 자리를 유지한다", () => {
+    const chatCss = readFileSync("src/styles/room-chat.css", "utf8");
+    const rule = chatCss.match(/\.mv-chat\[data-keyboard-raised\]\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(rule).toContain("translate: 0 calc(0px - var(--mf-chat-shift, 0px))");
+    expect(rule).toContain("clip-path: inset");
   });
 
   it("헤더·위 알림·재접속 띠(떠 있는 변형)는 translateY(var(--mf-vv-top)) 로 보이는 영역 맨 위에 머문다", () => {

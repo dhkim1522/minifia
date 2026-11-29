@@ -20,7 +20,6 @@ interface HarnessProps {
   onClose?: (t: string) => void;
   saved?: boolean;
   disabled?: boolean;
-  compact?: boolean;
   title?: string;
   icon?: "quill" | "note";
   tone?: "mafia";
@@ -282,7 +281,7 @@ describe("WillSheet — 한글 조합 중 저장·닫기 (연구 Pitfall 11)", (
   });
 });
 
-describe("WillSheet — 쪽지 모드·compact (NIGHT-12, UI-SPEC Color)", () => {
+describe("WillSheet — 쪽지 모드·입력 규격 (NIGHT-12, UI-SPEC Color)", () => {
   it("title 쪽지·icon note·tone mafia → data-will-sheet=note, 루트 mv-will--mafia", () => {
     const { container } = render(<Harness title="쪽지" icon="note" tone="mafia" placeholder="이름 없이 아침에 공개돼요" />);
     const root = container.querySelector("[data-will-sheet]") as HTMLElement;
@@ -298,12 +297,11 @@ describe("WillSheet — 쪽지 모드·compact (NIGHT-12, UI-SPEC Color)", () =>
     expect(container.querySelector(".mv-will--mafia")).toBeNull();
   });
 
-  it("textarea rows: 기본 3, compact 면 2", () => {
-    const a = render(<Harness />);
-    expect(area(a.container).getAttribute("rows")).toBe("3");
-    cleanup();
-    const b = render(<Harness compact />);
-    expect(area(b.container).getAttribute("rows")).toBe("2");
+  it("유언과 쪽지의 입력칸은 기본 3줄이다", () => {
+    const { container, rerender } = render(<Harness />);
+    expect(area(container).getAttribute("rows")).toBe("3");
+    rerender(<Harness tone="mafia" />);
+    expect(area(container).getAttribute("rows")).toBe("3");
   });
 
   it("카운터는 tabular-nums 를 CSS 로 갖는다", () => {

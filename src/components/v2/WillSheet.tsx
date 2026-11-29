@@ -38,8 +38,6 @@ export interface WillSheetProps {
   max?: number;
   placeholder?: string;
   onClose(text: string): void;
-  /** 키보드가 열려 낮을 때 textarea 2줄 */
-  compact?: boolean;
   /** 연결 끊김: [저장] 이 aria-disabled 이고 눌러도 아무 일 없다 */
   disabled?: boolean;
   /** 저장 단추 글(22-11 P22-7). 유언 단계의 처형자는 "남기기". 없으면 "저장" */
@@ -71,7 +69,7 @@ export function clampGraphemes(s: string, max: number): string {
 }
 
 export function WillSheet(props: WillSheetProps) {
-  const { title = WILL_TEXT.title, icon = "quill", tone, value, onChange, onSave, saved, max = DEFAULT_MAX, placeholder = WILL_TEXT.placeholder, onClose, compact, disabled, saveLabel, savedLabel, secondsLeft } = props;
+  const { title = WILL_TEXT.title, icon = "quill", tone, value, onChange, onSave, saved, max = DEFAULT_MAX, placeholder = WILL_TEXT.placeholder, onClose, disabled, saveLabel, savedLabel, secondsLeft } = props;
   const areaRef = useRef<HTMLTextAreaElement | null>(null);
   const openedText = useRef(value);
   const composed = useComposedText(areaRef);
@@ -127,7 +125,7 @@ export function WillSheet(props: WillSheetProps) {
         id={inputId}
         className="mv-will__text"
         value={composed.composing() ? value : shown}
-        rows={compact ? 2 : 3}
+        rows={3}
         placeholder={placeholder}
         onChange={(e) => onInput(e.target.value)}
         onCompositionStart={composed.bind.onCompositionStart}

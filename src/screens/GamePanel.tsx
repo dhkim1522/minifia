@@ -29,10 +29,8 @@ export interface GamePanelProps {
   /** 연결이 열려 있어 서버로 보낼 수 있는가 */
   canSend: boolean;
   binding: RoomChatBinding;
-  /** 키보드가 열려 있는가 — 열려 있으면 행동 줄을 그리지 않고 패널이 키보드 위로 올라간다(7페이즈 규칙) */
+  /** 채팅에 키보드가 열려 있으면 텍스트 입력을 우선한다. */
   kbOpen?: boolean;
-  /** 키보드가 열려 있으면(시트 textarea 초점 포함) 패널이 키보드 위로 올라간다. 주지 않으면 kbOpen 을 따른다 */
-  lifted?: boolean;
   /** 유언·쪽지 시트가 키보드 위 자리를 차지해 패널을 가린다(패널 + 시트가 보이는 높이를 넘을 때, UI-SPEC 282행) */
   veiled?: boolean;
   /** 서버가 행동을 거절한 횟수. 늘어나면 내 낙관적 눌림을 서버 값으로 되돌린다(새 view 가 오지 않아도) */
@@ -71,7 +69,7 @@ export interface GamePanelProps {
  * 원탁에서 사람을 고르는 조작과 채팅·상시 도구는 모두 화면 아래에 둔다.
  * 눌림은 서버 view 가 기준이고, 내가 누른 즉시 바뀌는 것은 내 눌림 표시 하나뿐이다. 숫자는 서버 집계를 표시한다.
  */
-export function GamePanel({ view, introActive = false, send, canSend, binding, kbOpen = false, lifted, veiled = false, rejected = 0, onNightPickSent, onOpenWill, willOpen = false, onOpenNote, noteOpen = false, noteReady = false, willSaved = false, call, onCallUsed, inputRef, panelRef, suspect, notice, tableControls, tableFirstBallot = false, dock, answerPresentation, pauseNightEvent = false }: GamePanelProps) {
+export function GamePanel({ view, introActive = false, send, canSend, binding, kbOpen = false, veiled = false, rejected = 0, onNightPickSent, onOpenWill, willOpen = false, onOpenNote, noteOpen = false, noteReady = false, willSaved = false, call, onCallUsed, inputRef, panelRef, suspect, notice, tableControls, tableFirstBallot = false, dock, answerPresentation, pauseNightEvent = false }: GamePanelProps) {
   const playtest = view.playtest === true;
   const presenting = answerPresentation !== undefined;
   // 거절이 오면 서버 값으로 되돌린다. 처음 그릴 때(거절 0)는 아무것도 하지 않는다.
@@ -292,7 +290,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
         ref={panelRef}
         inert={introActive && !firstBallotAtTable && !dock}
         data-phase-panel-paused={introActive ? "" : undefined}
-        className={`mf-game__panel${lifted ?? kbOpen ? " mf-game__panel--kb" : ""}${dock ? " mf-game__panel--dock" : showChat ? " mf-game__panel--chat" : ""}${!dock && panelEmpty ? " mf-game__panel--empty" : ""}`}
+        className={`mf-game__panel${dock ? " mf-game__panel--dock" : showChat ? " mf-game__panel--chat" : ""}${!dock && panelEmpty ? " mf-game__panel--empty" : ""}`}
         data-world-panel=""
         data-answer-panel={presenting ? "" : undefined}
         {...(veiled ? { "data-will-hide-panel": "true" } : {})}

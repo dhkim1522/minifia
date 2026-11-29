@@ -106,13 +106,14 @@ describe("useKeyboardLift: 포커스 게이트 lift (CHAT-05)", () => {
     expect(result.current.lift()).toBe(0);
   });
 
-  it("포커스 중 lift 60 이면 60px 이고 열림은 아니다", () => {
+  it("처음 감지한 60px 변화는 키보드로 간주하지 않고 CSS 변수도 움직이지 않는다", () => {
     const vv = installVV(INNER_H - 60);
     const { result } = mount();
     act(() => input.focus());
     act(() => void vv.dispatchEvent(new Event("resize")));
     frame();
-    expect(css("--mf-kb-lift")).toBe("60px");
+    expect(css("--mf-kb-lift")).toBe("0px");
+    expect(css("--mf-vv-height")).toBe("");
     expect(result.current.open).toBe(false);
   });
 
@@ -138,18 +139,31 @@ describe("useKeyboardLift: 포커스 게이트 lift (CHAT-05)", () => {
     expect(css("--mf-kb-lift")).toBe("216px");
   });
 
-  it("블러하면 타이머를 기다리지 않고 즉시 0px, open false", () => {
+  it("블러한 뒤에도 실제 뷰포트가 복원될 때까지 키보드 위 위치를 유지한다", () => {
     const vv = installVV(508, 120);
     const { result } = mount();
     act(() => input.focus());
     frame();
     expect(result.current.open).toBe(true);
     act(() => input.blur());
+    frame();
+    expect(css("--mf-kb-lift")).toBe("216px");
+    expect(css("--mf-vv-height")).toBe("508px");
+    expect(result.current.open).toBe(true);
+    vv.height = INNER_H - 40;
+    vv.offsetTop = 0;
+    act(() => void vv.dispatchEvent(new Event("resize")));
+    frame();
+    expect(css("--mf-kb-lift")).toBe("40px");
+    expect(result.current.open).toBe(true);
+    vv.height = INNER_H;
+    act(() => void vv.dispatchEvent(new Event("resize")));
+    frame();
     expect(css("--mf-kb-lift")).toBe("0px");
     expect(css("--mf-vv-top")).toBe("0px");
+    expect(css("--mf-vv-height")).toBe("");
     expect(result.current.open).toBe(false);
     expect(result.current.lift()).toBe(0);
-    expect(vv).toBeDefined();
   });
 
   it("포커스 뒤 100·300·1000ms 에 한 번씩 다시 읽는다", () => {
@@ -233,7 +247,7 @@ describe("useKeyboardLift: 한 줄 시트(귓속말, 09.1.1-09)의 입력칸도 
     expect(result.current.inSheet).toBe(true);
   });
 
-  it("시트 입력칸을 블러하면 즉시 0px 이고 inSheet 가 거짓이다", () => {
+  it("시트 입력칸을 블러해도 키보드가 닫히는 동안 시트 입력 상태를 보존한다", () => {
     const vv = installVV(508);
     const layer = document.createElement("div");
     layer.className = "mf-will-layer";
@@ -245,6 +259,12 @@ describe("useKeyboardLift: 한 줄 시트(귓속말, 09.1.1-09)의 입력칸도 
     act(() => void vv.dispatchEvent(new Event("resize")));
     frame();
     act(() => lineInput.blur());
+    frame();
+    expect(css("--mf-kb-lift")).toBe("336px");
+    expect(result.current.inSheet).toBe(true);
+    vv.height = INNER_H;
+    act(() => void vv.dispatchEvent(new Event("resize")));
+    frame();
     expect(css("--mf-kb-lift")).toBe("0px");
     expect(result.current.inSheet).toBe(false);
   });

@@ -97,9 +97,6 @@ const PICK_REPLY_MS = 3000;
 /** 스테이지 사각형을 아직 못 쟀을 때 WorldStage 기본값(헤더 아래 62 · 패널 250)과 같은 값 — 장면 표의 확대 판정에만 쓴다 */
 const DEFAULT_INSET_TOP = 62;
 const DEFAULT_INSET_BOTTOM = 250;
-/** 보이는 화면(visualViewport) 높이가 이보다 낮으면 유언 시트 입력칸을 2줄로 줄인다(UI-SPEC 282행) */
-const COMPACT_VV_MAX = 300;
-
 /** 거절 알림이 머무는 시간(P24-7, 2.5초) */
 const SUSPECT_NOTICE_MS = 2500;
 
@@ -269,7 +266,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   );
   // 머리용 view: 튜토리얼은 마감을 지워 시간 링이 없다. 스테이지·연출 부품은 원래 view 를 받는다
   const headerView = useMemo<RoomView>(() => (timeless ? { ...view, phaseEndsAt: null, phaseDurationMs: null } : view), [view, timeless]);
-  // 키보드가 시트의 textarea 때문에 열린 것이면 채팅 패널을 줄이거나 행동 줄을 숨기지 않는다(시트를 연 버튼이 남아야 닫을 때 초점이 돌아온다). 패널은 키보드 위로 올라간다(lifted).
+  // 시트가 키보드를 쓰는 동안에도 아래 패널을 유지해야 닫을 때 연 단추에 초점이 돌아온다.
   const kbOpen = kbLifted && !kbInSheet;
   const motion = useMyMotion(store, view.me.seat, () => Date.now() + offset);
   const { typingSeats, liveWhisperIn, ...binding } = useChat({ store: chat, connection: { send, canSend }, view, motion });
@@ -407,7 +404,8 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const ghost = spectate !== undefined;
 
   // 장면 표(보임·유령·카메라·조명·긴장): 서버 공개 정보로만 만든다. view 가 바뀔 때만 새로 만든다(타이머 틱으로 WorldStage 를 흔들지 않는다).
-  const stageH = Math.max(0, window.innerHeight - (stageInsets?.top ?? DEFAULT_INSET_TOP) - (stageInsets?.bottom ?? DEFAULT_INSET_BOTTOM));
+  const roomH = rootRef.current?.clientHeight || window.innerHeight;
+  const stageH = Math.max(0, roomH - (stageInsets?.top ?? DEFAULT_INSET_TOP) - (stageInsets?.bottom ?? DEFAULT_INSET_BOTTOM));
 
   // 지목 단계(DAY-04): 산 사람은 나를 뺀 산 사람의 이름표를 눌러 가리킨다. 내 선택만 서버 응답 전에 보이고(낙관적), 서버 view 가 오면 서버 값(day.points 의 내 줄, 가정 A1)이 이긴다.
   // 남의 지목·득표·선두·과반은 서버가 보낸 day.points 로만 그린다(T-08-38).
@@ -658,9 +656,8 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const layerKind: "will" | "claim" | "line" | "speak" | null =
     will.open !== null ? "will" : badge.open && badge.allowed ? "claim" : whisper.target !== null && whisper.allowed ? "line" : speakOpen && speakWriting ? "speak" : null;
   const centeredSheet = sheetReplacesPanel || layerKind === "speak";
-  const sheetLayer = useSheetLayer({ open: layerKind !== null, panelRef, stageTop: stageInsets?.top ?? DEFAULT_INSET_TOP, centered: centeredSheet });
-  const { layerRef, vvHeight } = sheetLayer;
-  const veiled = sheetLayer.veiled;
+  const writingKeyboard = kbLifted && kbInSheet && layerKind !== null && layerKind !== "claim";
+  const { layerRef, veiled } = useSheetLayer({ open: layerKind !== null, panelRef, stageTop: stageInsets?.top ?? DEFAULT_INSET_TOP, keyboard: writingKeyboard });
 
   // 이름표 모서리 배지: 서버 view.players 에서만 만든다(내 좌석만 낙관 값을 겹친다). 기존 키는 덮어쓰지 않는다. 주장이 하나도 없고 낙관 값도 없으면 기존 함수 그대로(이름표에 넘기는 속성이 없다)
   const badgeFx = useBadgeFx(view, epoch, reducedMotion);
@@ -834,7 +831,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
     suspectHold,
     onChoose: tableDock && (tableBallot || dockSuspect || firstBallotOpen) ? lookAtTableSeat : chooseTableSeat,
   };
-  const standaloneRoster = firstBallotOpen ? dockAction?.roster : tableOn && (!kbLifted || (tableBallot && pick !== undefined)) ? tableRoster : undefined;
+  const standaloneRoster = firstBallotOpen ? dockAction?.roster : tableOn ? tableRoster : undefined;
   const standalonePlayers = standaloneRoster?.self && standaloneRoster.pick
     ? [standaloneRoster.self, ...standaloneRoster.players]
     : standaloneRoster?.players;
@@ -1023,7 +1020,6 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
           canSend={canSend}
           binding={binding}
           kbOpen={kbOpen}
-          lifted={kbLifted}
           veiled={veiled}
           answerPresentation={presentation !== undefined ? (
             <AnswerPresentation turn={presentation} player={speaker} mySeat={view.me.seat} marked={speakerMarked}
@@ -1129,7 +1125,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
         </PhaseEvent>
       ) : null}
       {!introActive && layerKind !== null ? (
-        <div ref={layerRef} className={centeredSheet ? "mf-will-layer mf-will-layer--centered" : "mf-will-layer"} data-sheet-layer={layerKind} data-phase-event={sheetReplacesPanel ? "final-will" : layerKind === "speak" ? "showdown-word" : undefined} {...(veiled ? { "data-panel-hidden": "true" } : {})}>
+        <div ref={layerRef} className={centeredSheet ? "mf-will-layer mf-will-layer--centered" : "mf-will-layer"} data-sheet-layer={layerKind} data-phase-event={sheetReplacesPanel ? "final-will" : layerKind === "speak" ? "showdown-word" : undefined} data-writing-keyboard={writingKeyboard ? "true" : undefined} {...(veiled ? { "data-panel-hidden": "true" } : {})}>
           {layerKind === "will" && will.open !== null ? (
             <DefenseAwareWillSheet
               key={will.open}
@@ -1140,7 +1136,6 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
               onSave={will.save}
               onClose={will.close}
               saved={will.saved}
-              {...(vvHeight < COMPACT_VV_MAX ? { compact: true } : {})}
               {...(canSend ? {} : { disabled: true })}
             />
           ) : layerKind === "speak" ? (

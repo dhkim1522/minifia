@@ -88,6 +88,16 @@ test("WF-G1: 시트 윗변이 화면 위로 나가거나 아랫변이 보이는 
   assert.equal(ids(willSheetChecks(sheetGood({ vh: 224, sheet: rect(10, 12, 340, 236) }), { kb: true }))["WF-G1"], false, "키보드 위 영역(224)을 넘는다");
 });
 
+test("WF-G1·G4: 시트의 윗부분은 스크롤할 수 있고 글칸과 저장은 처음부터 보인다", () => {
+  const result = (area) => ids(willSheetChecks(sheetGood({
+    vh: 224, sheet: rect(10, -20, 340, 236), layer: rect(0, 0, 360, 216),
+    area, save: rect(244, 156, 96, 48), close: rect(296, -8, 44, 44),
+  }), { kb: true }));
+  assert.equal(result(rect(22, 46, 316, 98))["WF-G1"], true);
+  assert.equal(result(rect(22, 46, 316, 98))["WF-G4"], true);
+  assert.equal(result(rect(22, -4, 316, 98))["WF-G4"], false);
+});
+
 test("WF-G2: [남기기]·[닫기]·글칸이 하나라도 겹치면 실패, 변만 닿으면 통과", () => {
   assert.equal(ids(willSheetChecks(sheetGood({ save: rect(244, 440, 96, 48) })))["WF-G2"], false, "글칸 위로 [남기기]가 겹친다");
   assert.equal(ids(willSheetChecks(sheetGood({ close: rect(296, 350, 44, 44) })))["WF-G2"], false, "[닫기]가 글칸과 겹친다");

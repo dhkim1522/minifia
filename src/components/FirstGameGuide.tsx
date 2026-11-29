@@ -153,6 +153,7 @@ export function FirstGameGuide({ rootRef, session, scope, steps }: {
     viewport?.addEventListener("resize", schedule);
     viewport?.addEventListener("scroll", schedule);
     window.addEventListener("resize", schedule);
+    root.addEventListener("scroll", schedule, { capture: true, passive: true });
     root.addEventListener("focusin", schedule);
     root.addEventListener("animationend", schedule);
     root.addEventListener("transitionend", schedule);
@@ -165,6 +166,7 @@ export function FirstGameGuide({ rootRef, session, scope, steps }: {
       viewport?.removeEventListener("resize", schedule);
       viewport?.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
+      root.removeEventListener("scroll", schedule, true);
       root.removeEventListener("focusin", schedule);
       root.removeEventListener("animationend", schedule);
       root.removeEventListener("transitionend", schedule);

@@ -166,9 +166,9 @@ describe("직업 배지 CSS 규칙 (09.1.1-08)", () => {
     for (const k of keyframes) for (const decl of (k[2] ?? "").matchAll(/\{([^{}]*)\}/g)) for (const prop of (decl[1] ?? "").split(";").map((d) => d.split(":")[0]?.trim()).filter(Boolean)) expect(["transform", "opacity"], `${k[1]}: ${prop}`).toContain(prop);
   });
 
-  it("떠 있는 버튼 묶음은 키보드 올림 + 패널 높이 + 8 위에 앉고 시트(z-overlay) 아래다", () => {
+  it("떠 있는 버튼 묶음은 패널 높이 + 8 위에서 키보드와 독립적인 위치를 유지한다", () => {
     const body = mine(GAME, /\.mf-float/)[0]?.body ?? "";
-    expect(body).toMatch(/--mf-kb-lift/);
+    expect(body).not.toMatch(/--mf-kb-lift/);
     expect(body).toMatch(/--mf-panel-h/);
     expect(body).toMatch(/var\(--space-sm\)/);
     expect(body).toMatch(/right:\s*var\(--space-md\)/);

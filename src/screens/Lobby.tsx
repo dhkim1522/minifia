@@ -186,7 +186,7 @@ export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offs
   const connected = connectedCount(view.players);
   const isHost = view.me.isHost;
   const botsOn = isHost && view.me.testBots !== undefined;
-  const showBots = botsOn && !kbOpen && !dressOpen;
+  const showBots = botsOn && !dressOpen;
   const hasDress = !playtest || myAnimal !== undefined;
   useEffect(() => {
     if (sheet?.kind === "bots" && !botsOn) setSheet(null);
@@ -264,7 +264,7 @@ export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offs
           />
         </div>
       ) : null}
-      <section ref={panelRef} className={kbOpen ? "mf-lobby__panel mf-lobby__panel--kb" : "mf-lobby__panel"} data-world-panel="">
+      <section ref={panelRef} className="mf-lobby__panel" data-world-panel="">
         <RoomChatDock
           binding={playtest ? { ...binding, emotes: [] } : binding}
           kbOpen={kbOpen}
@@ -272,12 +272,12 @@ export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offs
           actions={hasDress || showBots ? (
             <>
               {hasDress ? (
-                <button ref={dressBtnRef} type="button" className="mf-room-tool" data-float="dress" data-room-tool="dress" aria-label={myAnimal ? "캐릭터 꾸미기" : DRESS_TEXT.open} hidden={kbOpen} inert={dressOpen} disabled={!canSend || exiting} onClick={openDress}>
+                <button ref={dressBtnRef} type="button" className="mf-room-tool" data-float="dress" data-room-tool="dress" aria-label={myAnimal ? "캐릭터 꾸미기" : DRESS_TEXT.open} inert={dressOpen || kbOpen} disabled={!canSend || exiting} onClick={openDress}>
                   <V2Icon name="hanger" size={22} />
                 </button>
               ) : null}
               {showBots ? (
-                <button ref={botBtnRef} type="button" className="mf-room-tool" data-room-tool="bots" aria-label="봇" aria-haspopup="dialog" aria-expanded={sheet?.kind === "bots"} disabled={!canSend || exiting}
+                <button ref={botBtnRef} type="button" className="mf-room-tool" data-room-tool="bots" aria-label="봇" aria-haspopup="dialog" aria-expanded={sheet?.kind === "bots"} inert={kbOpen} disabled={!canSend || exiting}
                   onClick={() => {
                     inputRef.current?.blur();
                     setSheet({ kind: "bots" });

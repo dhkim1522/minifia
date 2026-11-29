@@ -12,7 +12,7 @@ import {
   kw4ImmediateInput,
   kw5InputLimit,
   kw6Correction,
-  kw7CompactGeometry,
+  kw7WritingGeometry,
   kw8AnswerTurns,
   kw9Reconnect,
   kw10Reveal,
@@ -104,9 +104,10 @@ test("KW6: 제시어 안내와 입력을 유지하고 단서를 고쳐 제출할
 const geo = (over = {}) => ({
   vw: 360,
   vh: 224,
-  compact: true,
   header: rect(0, 0, 360, 48),
-  card: rect(16, 56, 328, 160),
+  stage: rect(0, 56, 360, 168),
+  card: rect(16, 14, 328, 202),
+  paper: "106% 119%",
   meta: rect(28, 132, 304, 20),
   form: rect(28, 156, 304, 56),
   input: rect(28, 160, 304, 48),
@@ -115,18 +116,21 @@ const geo = (over = {}) => ({
   count: rect(289, 134, 40, 16),
   ...over,
 });
-test("KW7: 컴팩트 카드 한 장에 답을 쓸 수 있고 머리와 겹치지 않으면 통과", () => {
-  assert.equal(kw7CompactGeometry(geo()).ok, true);
-  assert.equal(kw7CompactGeometry(geo({ compact: false })).ok, false);
-  assert.equal(kw7CompactGeometry(geo({ card: rect(24, 30, 312, 70) })).ok, false); // 머리와 겹침
-  assert.equal(kw7CompactGeometry(geo({ card: rect(16, 56, 328, 145) })).ok, false); // 입력줄이 카드 밖
-  assert.equal(kw7CompactGeometry(geo({ send: rect(292, 160, 40, 40) })).ok, false);
-  assert.equal(kw7CompactGeometry(geo({ send: rect(332, 160, 48, 48) })).ok, false);
-  assert.equal(kw7CompactGeometry(geo({ form: rect(12, 190, 336, 56) })).ok, false); // 보이는 높이 밖
-  assert.equal(kw7CompactGeometry(geo({ gauge: rect(0, 0, 0, 0) })).ok, false);
-  assert.equal(kw7CompactGeometry(geo({ gauge: rect(40, 24, 80, 8) })).ok, false);
-  assert.equal(kw7CompactGeometry(geo({ count: rect(0, 0, 0, 0) })).ok, false);
-  assert.ok(noMeasure(kw7CompactGeometry(geo({ card: null }))));
+test("KW7: 카드 크기를 보존하고 키보드 위의 스크롤 영역 안에서 입력·전송한다", () => {
+  const closed = geo({ card: rect(16, 144, 328, 202) });
+  const check = (over) => kw7WritingGeometry(geo(over), closed).ok;
+  assert.equal(check(), true);
+  assert.equal(check({ paper: "107% 122%" }), false);
+  assert.equal(check({ card: rect(24, 30, 312, 186) }), false);
+  assert.equal(check({ card: rect(16, 0, 328, 202) }), false); // 입력줄이 카드 밖
+  assert.equal(check({ send: rect(292, 160, 40, 40) }), false);
+  assert.equal(check({ send: rect(332, 160, 48, 48) }), false);
+  assert.equal(check({ stage: rect(0, 142, 360, 82) }), false); // 메타가 스크롤 영역 밖
+  assert.equal(check({ form: rect(12, 190, 336, 56) }), false);
+  assert.equal(check({ gauge: rect(0, 0, 0, 0) }), false);
+  assert.equal(check({ gauge: rect(40, 24, 80, 8) }), false);
+  assert.equal(check({ count: rect(0, 0, 0, 0) }), false);
+  assert.ok(noMeasure(kw7WritingGeometry(geo({ card: null }), closed)));
 });
 
 // ---- KW8·KW9 ----

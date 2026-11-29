@@ -143,13 +143,14 @@ import {
 } from "./lib.mjs";
 import { makeAvatarFlows } from "./avatar.mjs";
 import { makeDayFlows } from "./day.mjs";
+import { makeEntryKeyboardFlow } from "./entryKeyboard.mjs";
 import { makeKeywordFlows } from "./keyword.mjs";
 import { readResultHidden, readTimedResult, resultHiddenChecks, timedResultChecks } from "./result.mjs";
 import { makePoliticsFlows } from "./politics.mjs";
 import { makeSoundFlows } from "./sound.mjs";
 import { makeFirstBallotDockFlow, makeNightDockFlow, makeTableDockFlow } from "./tableDock.mjs";
 import { makeHostFlows } from "./host.mjs";
-import { CHAT_OPEN_STAGE_MIN, ghostViewChecks, liveGhostChecks, makePolishFlows, readLiveGhost } from "./polish.mjs";
+import { ghostViewChecks, liveGhostChecks, makePolishFlows, readLiveGhost } from "./polish.mjs";
 
 // Windows 에서 URL.pathname 은 "/C:/..." 라 mkdir 이 "C:\C:\..." 로 깨진다 — fileURLToPath 로 바꾼다(21-16).
 export const OUT_DIR = fileURLToPath(new URL("./out/", import.meta.url));
@@ -794,14 +795,8 @@ async function chatImeFlow(ctx) {
 
 // ---- chat-keyboard (가상 visualViewport 로 본 키보드 배치, 07-19, CHAT-05 — 합격 검사 1·2·3·6 의 자동 몫) ----
 
-// 키보드 열림 치수(UI-SPEC 패널과 키보드). src/game/chatUi.ts 의 값을 그대로 옮긴 사본이다.
 /** 가상 키보드 높이(폰 크기 표의 K) */
 const KB_LIFT = 336;
-/** 키보드 열림 시 기록 42 + 도구 58 + 입력줄 및 여백 60. */
-const KB_DOCK_LOG = 42;
-const KB_DOCK_REST = 118;
-/** 큰 폰(390x844 이상)은 캐릭터 발과 이름표(입력 중 칸 포함)가 남은 스테이지 안에 모두 있어야 한다. 그 아래 작은 폰은 캐릭터 몸만 본다(가정 A2, 합격 검사 3) */
-const KB_BIG_MIN_H = 800;
 const KB_EPS = 0.5;
 
 /** 내 자리에서 가장 먼, 맵 입력 면 위에 있고 화면 안에 보이는 걸을 수 있는 칸. 없으면 null. */
@@ -816,17 +811,11 @@ async function farWalkableOnSurface(page, size, from) {
   return probe.find((_, i) => hits[i]) ?? null;
 }
 
-/**
- * 로비 가상 키보드 흐름: 입력칸에 포커스를 주고 visualViewport 를 K=336 만큼 줄인다(addInitScript 로 바꾼 가짜).
- * 포커스 후 300·1000ms 에 패널이 키보드 위에 붙고, 캔버스가 크기를 바꾸지 않고(ResizeObserver 0), 내 캐릭터가 남은 스테이지에 보이는지 본다.
- * 이어서 vv.offsetTop 120 에서 헤더가 따라 내려오는지, 줄을 보낸 뒤에도 포커스·패널 위치가 그대로인지, 입력 중 맵 탭이 걷지 않고 키보드만 닫는지(D4)를 본다.
- * 가짜 값은 앱의 배치 식만 시험한다 — 실제 iOS·Android 키보드는 07-21 사람 확인(가정 A1).
- */
+/** 보이는 영역만 줄어드는 키보드와 레이아웃도 줄어드는 키보드에서 입력 위치와 레이아웃을 비교한다. */
 async function chatKeyboardFlow(ctx) {
   const rec = recorder(ctx);
   const sc = "chat-keyboard/lobby";
   const { w, h } = ctx.size;
-  const big = h >= KB_BIG_MIN_H;
   const host = await startHost(ctx, "chat-keyboard", { nickname: LOBBY_HOST_NICK, initScripts: [installFakeViewport] });
   const { page, tracker } = host;
   const mySeat = tracker.last().me.seat;
@@ -852,42 +841,33 @@ async function chatKeyboardFlow(ctx) {
     return readKeyboardState(page, mySeat);
   };
   const opened = { 300: await sampleAt(300), 1000: await sampleAt(1000) };
+  const sameSize = (a, b) => !!a && !!b && near(a.width, b.width) && near(a.height, b.height);
+  const stableLayout = (k) => sameSize(k.panel, closed.panel) && near(k.panel.top, closed.panel.top)
+    && sameSize(k.chat, closed.chat) && sameSize(k.input, closed.input) && sameSize(k.send, closed.send)
+    && sameSize(k.log, closed.log);
+  const aboveKeyboard = (k) => {
+    const bottom = k.vv.height + k.vv.offsetTop;
+    return k.chatRaised && near(k.chat.bottom, bottom - 4, 1)
+      && k.input.top >= k.vv.offsetTop && k.input.bottom <= bottom
+      && k.send.top >= k.vv.offsetTop && k.send.bottom <= bottom;
+  };
   for (const ms of [300, 1000]) {
     const k = opened[ms];
     if (!k) {
       rec(sc, `KB-${ms}`, `포커스 ${ms}ms 에 상태를 읽음`, false, "로비를 읽지 못함");
       continue;
     }
-    const vvBottom = k.vv.height + k.vv.offsetTop;
-    const stageTop = k.headerBottom;
-    const stageBottom = k.panel.top;
-    rec(sc, `KB1-${ms}`, `포커스 ${ms}ms: 패널·입력줄 아래 ≤ 보이는 영역 아래(검사 1), 패널은 키보드 바로 위`, k.panel.bottom <= vvBottom + KB_EPS && k.input.bottom <= vvBottom + KB_EPS && near(k.panel.bottom, vvBottom, 1), `패널 아래 ${r1(k.panel.bottom)} · 입력줄 아래 ${r1(k.input.bottom)} · 보이는 영역 아래 ${r1(vvBottom)}`);
-    rec(sc, `KB2-${ms}`, `포커스 ${ms}ms: 시작 버튼 숨김·고정 기록 ${KB_DOCK_LOG}px·입력과 도구 유지`, k.kbOpen === "true" && k.actionButtons === 0 && near(k.log.height, KB_DOCK_LOG, 1) && near(k.panel.height, KB_DOCK_REST + KB_DOCK_LOG, 1), `열림 ${k.kbOpen} · 시작 버튼 ${k.actionButtons} · 기록 칸 ${r1(k.log.height)} · 패널 ${r1(k.panel.height)}`);
-    rec(sc, `KB3-${ms}`, `포커스 ${ms}ms: 캔버스 크기 불변·ResizeObserver 호출 0(검사 2)`, k.roCalls === 0 && k.host.w === closed.host.w && k.host.h === closed.host.h && k.canvas?.attrW === closed.canvas?.attrW && k.canvas?.attrH === closed.canvas?.attrH && k.canvas?.cssW === closed.canvas?.cssW && k.canvas?.cssH === closed.canvas?.cssH, `호출 ${k.roCalls} · 호스트 ${k.host.w}x${k.host.h}(기준 ${closed.host.w}x${closed.host.h}) · canvas ${k.canvas?.attrW}x${k.canvas?.attrH} css ${k.canvas?.cssW}x${k.canvas?.cssH}(기준 ${closed.canvas?.attrW}x${closed.canvas?.attrH} css ${closed.canvas?.cssW}x${closed.canvas?.cssH})`);
-    const feet = k.feet?.sy;
-    const headY = k.stack ? k.stack.bottom : null;
-    const stageH = stageBottom - stageTop;
-    if (big) {
-      // 0083-4: 키보드 + 늘어난 기록 칸은 스테이지를 일부러 줄인다 — 띠 아랫변과 패널 윗변 사이가 OPEN_STAGE_MIN(120) 이상이면 계약대로다. 이름표 스택(입력 중 칸 포함)은 이 높이에 다 못 들 수 있어 판정이 아니라 참고다.
-      const bandBottom = Math.max(stageTop, k.hostBottom);
-      const openStageH = stageBottom - bandBottom;
-      const ok = feet !== undefined && feet >= bandBottom - KB_EPS && feet <= stageBottom + KB_EPS && openStageH >= CHAT_OPEN_STAGE_MIN - 1 && k.typing === true;
-      rec(sc, `KB4-${ms}`, `포커스 ${ms}ms: 내 캐릭터 발이 남은 스테이지(띠 아랫변~패널 윗변) 안이고 그 높이 ≥ ${CHAT_OPEN_STAGE_MIN}(검사 3, 큰 폰, 0083-4 바뀐 계약)`, ok, `스테이지 ${r1(bandBottom)}~${r1(stageBottom)}(높이 ${r1(openStageH)}) · 발 ${r1(feet)} · 입력 중 ${k.typing} · 이름표 스택 ${r1(k.stack?.top)}~${r1(k.stack?.bottom)}(참고)`);
-    } else {
-      // 작은 폰: 스테이지가 128 미만이라 이름표·입력 중 칸이 잘릴 수 있다(알려진 한계, 가정 A2) — 몸(머리 ~ 발)이 스테이지와 겹치는지만 본다
-      const ok = feet !== undefined && headY !== null && Math.max(headY, stageTop) <= Math.min(feet, stageBottom) + KB_EPS;
-      rec(sc, `KB4-${ms}`, `포커스 ${ms}ms: 내 캐릭터 몸이 남은 스테이지와 겹침(검사 3, 작은 폰은 몸만)`, ok, `스테이지 ${r1(stageTop)}~${r1(stageBottom)}(높이 ${r1(stageH)}) · 몸 ${r1(headY)}~${r1(feet)}`);
-    }
-  }
-  if (big && opened[1000]) {
-    infoRow(ctx, sc, "KB-INFO", "큰 폰 남은 스테이지 높이(참고: 띠 아랫변~패널 윗변, 늘어난 기록 칸 계약은 120 이상)", `${r1(opened[1000].panel.top - Math.max(opened[1000].headerBottom, opened[1000].hostBottom))}px`);
+    rec(sc, `KB1-${ms}`, `포커스 ${ms}ms: 입력줄과 보내기가 키보드 위에 보임`, aboveKeyboard(k), `입력 아래 ${r1(k.input.bottom)} · 보내기 아래 ${r1(k.send.bottom)} · 입력 면 아래 ${r1(k.chat.bottom)}`);
+    rec(sc, `KB2-${ms}`, `포커스 ${ms}ms: 패널·기록·입력과 보내기 치수 고정`, k.kbOpen === "true" && k.actionButtons === 0 && stableLayout(k), `열림 ${k.kbOpen} · 시작 ${k.actionButtons} · 기록 ${r1(k.log.height)} · 패널 ${r1(k.panel.height)}`);
+    rec(sc, `KB3-${ms}`, `포커스 ${ms}ms: 캔버스 크기 불변·ResizeObserver 호출 0`, k.roCalls === 0 && k.host.w === closed.host.w && k.host.h === closed.host.h && k.canvas?.attrW === closed.canvas?.attrW && k.canvas?.attrH === closed.canvas?.attrH && k.canvas?.cssW === closed.canvas?.cssW && k.canvas?.cssH === closed.canvas?.cssH, `호출 ${k.roCalls} · 호스트 ${k.host.w}x${k.host.h} · 캔버스 ${k.canvas?.attrW}x${k.canvas?.attrH}`);
+    rec(sc, `KB4-${ms}`, `포커스 ${ms}ms: 카메라 구도가 고정되고 입력 중 표식은 표시됨`, near(k.feet?.sx, closed.feet?.sx, 1) && near(k.feet?.sy, closed.feet?.sy, 1) && k.typing === true, `발 ${r1(k.feet?.sx)},${r1(k.feet?.sy)} · 입력 중 ${k.typing}`);
   }
 
   // iOS 가 화면을 위로 밀면(vv.offsetTop 120) 헤더가 그만큼 내려오고, 창 스크롤로 되돌리지 않는다(scrollY 0)
   await page.evaluate((k) => window.__mfVv.set(window.innerHeight - k - 120, 120), KB_LIFT);
   await page.waitForTimeout(300);
   const pushed = await readKeyboardState(page, mySeat);
-  rec(sc, "KB5", "vv.offsetTop 120: 헤더가 120 내려와 있고 패널은 여전히 키보드 바로 위, 창 스크롤 0", !!pushed && near(pushed.headerTop, 120, 1) && near(pushed.panel.bottom, pushed.vv.height + pushed.vv.offsetTop, 1) && pushed.scrollY === 0, `헤더 위 ${r1(pushed?.headerTop)} · 패널 아래 ${r1(pushed?.panel.bottom)} · 보이는 영역 아래 ${r1(pushed ? pushed.vv.height + pushed.vv.offsetTop : NaN)} · scrollY ${pushed?.scrollY}`);
+  rec(sc, "KB5", "vv.offsetTop 120: 헤더가 120 내려와 있고 입력은 여전히 키보드 바로 위, 창 스크롤 0", !!pushed && near(pushed.headerTop, 120, 1) && aboveKeyboard(pushed) && stableLayout(pushed) && pushed.scrollY === 0, `헤더 위 ${r1(pushed?.headerTop)} · 입력 면 아래 ${r1(pushed?.chat.bottom)} · 보이는 영역 아래 ${r1(pushed ? pushed.vv.height + pushed.vv.offsetTop : NaN)} · scrollY ${pushed?.scrollY}`);
   await page.evaluate((k) => window.__mfVv.set(window.innerHeight - k, 0), KB_LIFT);
   await page.waitForTimeout(300);
   const back = await readKeyboardState(page, mySeat);
@@ -900,7 +880,7 @@ async function chatKeyboardFlow(ctx) {
     const w = { min: Infinity, max: -Infinity, closedSeen: false, stop: false };
     window.__kbWatch = w;
     const loop = () => {
-      const panel = document.querySelector(".mf-lobby__panel");
+      const panel = document.querySelector(".mf-lobby [data-chat-panel]");
       const root = document.querySelector("main.mf-lobby");
       if (panel) {
         const b = panel.getBoundingClientRect().bottom;
@@ -924,7 +904,7 @@ async function chatKeyboardFlow(ctx) {
   const afterSend = await readKeyboardState(page, mySeat);
   rec(sc, "KB7", "보낸 줄이 기록에 보임", sent.ok, sent.detail);
   rec(sc, "KB8", "보낸 뒤 입력칸 포커스 유지·열림 유지(검사 6)", !!afterSend && afterSend.focusOnInput === true && afterSend.kbOpen === "true" && (await input.inputValue()) === "", `포커스 ${afterSend?.focusOnInput} · 열림 ${afterSend?.kbOpen} · 입력칸 "${await input.inputValue()}"`);
-  rec(sc, "KB9", "보내는 동안 패널 위치가 변하지 않고 열림이 한 번도 풀리지 않음(검사 6)", !!beforeSend && !!afterSend && watch.max - watch.min <= KB_EPS && watch.closedSeen === false && near(beforeSend.panel.bottom, afterSend.panel.bottom), `패널 아래 변동 ${r1(watch.max - watch.min)}px · 열림 풀림 ${watch.closedSeen} · 보내기 전 ${r1(beforeSend?.panel.bottom)} → 후 ${r1(afterSend?.panel.bottom)}`);
+  rec(sc, "KB9", "보내는 동안 패널 위치가 변하지 않고 열림이 한 번도 풀리지 않음(검사 6)", !!beforeSend && !!afterSend && watch.max - watch.min <= KB_EPS && watch.closedSeen === false && near(beforeSend.chat.bottom, afterSend.chat.bottom), `패널 아래 변동 ${r1(watch.max - watch.min)}px · 열림 풀림 ${watch.closedSeen} · 보내기 전 ${r1(beforeSend?.panel.bottom)} → 후 ${r1(afterSend?.panel.bottom)}`);
 
   // D4: 입력칸 포커스 중 맵의 걸을 수 있는 곳을 누르면 걷지 않고 키보드만 닫힌다
   await input.focus();
@@ -941,7 +921,7 @@ async function chatKeyboardFlow(ctx) {
     const meAfter = await sampleWorld(page, mySeat);
     const still = !!me && !!meAfter && Math.hypot(me.x - meAfter.x, me.z - meAfter.z) < 0.01;
     rec(sc, "KB10", "D4: 포커스 중 맵 탭 → 걷기 요청 없음(위치·구간·링 그대로)", still && moveN() === nBefore && afterTap?.ring === null, `위치 변화 ${me && meAfter ? r1(Math.hypot(me.x - meAfter.x, me.z - meAfter.z)) : "?"} · 새 구간 ${moveN() - nBefore} · 링 ${afterTap?.ring}`);
-    rec(sc, "KB11", "D4: 입력칸이 blur 되고 열림 표식이 사라짐", !!afterTap && afterTap.focusOnInput === false && afterTap.kbOpen === null, `포커스 ${afterTap?.focusOnInput} · 열림 ${afterTap?.kbOpen}`);
+    rec(sc, "KB11", "D4: 입력 초점이 풀리고 키보드가 가리는 동안에는 입력 위치 유지", !!afterTap && afterTap.focusOnInput === false && afterTap.kbOpen === "true" && aboveKeyboard(afterTap), `포커스 ${afterTap?.focusOnInput} · 열림 ${afterTap?.kbOpen}`);
 
   }
 
@@ -953,7 +933,7 @@ async function chatKeyboardFlow(ctx) {
   if (restored) {
     const stageTop = restored.headerBottom;
     const stageBottom = restored.panel.top;
-    rec(sc, "KB12", "닫힌 뒤: 시작 버튼 복귀·패널 원래 높이·카메라가 닫힌 스테이지에 다시 맞음", restored.actionButtons >= 1 && near(restored.panel.height, closed.panel.height, 1) && restored.feet.sy >= stageTop - KB_EPS && restored.feet.sy <= stageBottom + KB_EPS, `시작 버튼 ${restored.actionButtons} · 패널 ${r1(restored.panel.height)}(기준 ${r1(closed.panel.height)}) · 발 ${r1(restored.feet.sy)} · 스테이지 ${r1(stageTop)}~${r1(stageBottom)}`);
+    rec(sc, "KB12", "닫힌 뒤: 시작 버튼 복귀·패널 원래 높이·카메라가 닫힌 스테이지에 다시 맞음", restored.actionButtons >= 1 && restored.kbOpen === null && !restored.chatRaised && stableLayout(restored) && restored.feet.sy >= stageTop - KB_EPS && restored.feet.sy <= stageBottom + KB_EPS, `시작 버튼 ${restored.actionButtons} · 패널 ${r1(restored.panel.height)}(기준 ${r1(closed.panel.height)}) · 발 ${r1(restored.feet.sy)} · 스테이지 ${r1(stageTop)}~${r1(stageBottom)}`);
     rec(sc, "KB13", "처음부터 끝까지 캔버스 크기 불변·ResizeObserver 호출 0", restored.roCalls === 0 && restored.host.w === closed.host.w && restored.host.h === closed.host.h && restored.canvas?.attrW === closed.canvas?.attrW && restored.canvas?.attrH === closed.canvas?.attrH, `호출 ${restored.roCalls} · 호스트 ${restored.host.w}x${restored.host.h}(기준 ${closed.host.w}x${closed.host.h}) · canvas ${restored.canvas?.attrW}x${restored.canvas?.attrH}(기준 ${closed.canvas?.attrW}x${closed.canvas?.attrH})`);
   } else {
     rec(sc, "KB12", "닫힌 뒤 상태를 읽음", false, "로비를 읽지 못함");
@@ -973,10 +953,9 @@ async function chatKeyboardFlow(ctx) {
     await page.setViewportSize({ width: w, height: h - KB_LIFT });
     await sleep(300);
     const resized = await readKeyboardState(page, mySeat);
-    rec(sc, "KB15", "창과 가상 화면이 함께 줄어도 입력줄과 패널이 키보드 위에 있다",
+    rec(sc, "KB15", "창과 가상 화면이 함께 줄어도 입력줄은 키보드 위에 있고 패널 치수는 고정된다",
       !!resized && resized.innerHeight === resized.vv.height && resized.kbOpen === "true" && resized.focusOnInput
-      && near(resized.panel.bottom, resized.vv.height, 1) && resized.input.bottom <= resized.vv.height + KB_EPS
-      && resized.roomH === closed.roomH,
+      && aboveKeyboard(resized) && stableLayout(resized) && resized.roomH === closed.roomH,
       `창 ${resized?.innerHeight} · 방 ${resized?.roomH} · 올림 ${resized?.lift} · 입력줄 아래 ${r1(resized?.input.bottom)}`);
   } finally {
     await page.setViewportSize({ width: w, height: h });
@@ -985,8 +964,24 @@ async function chatKeyboardFlow(ctx) {
   const resizedBack = await readKeyboardState(page, mySeat);
   rec(sc, "KB16", "키보드만 닫으면 입력 초점과 초안은 그대로이고 패널은 아래로 돌아간다",
     !!resizedBack && resizedBack.kbOpen === null && resizedBack.focusOnInput
-    && near(resizedBack.panel.bottom, closed.panel.bottom, 1) && (await input.inputValue()) === "쓰던 글");
-  await input.blur();
+    && stableLayout(resizedBack) && !resizedBack.chatRaised && (await input.inputValue()) === "쓰던 글");
+  try {
+    await page.setViewportSize({ width: w, height: h - KB_LIFT });
+    await sleep(200);
+    await input.blur();
+    await page.setViewportSize({ width: w, height: h - 40 });
+    await sleep(200);
+    const closing = await readKeyboardState(page, mySeat);
+    rec(sc, "KB17", "초점이 먼저 풀려 실제 창이 복원되는 도중에도 크기를 유지한다",
+      !!closing && !closing.focusOnInput && closing.roomH === closed.roomH && stableLayout(closing));
+  } finally {
+    await page.setViewportSize({ width: w, height: h });
+  }
+  await sleep(200);
+  const fullyRestored = await readKeyboardState(page, mySeat);
+  rec(sc, "KB18", "창 복원이 끝나면 입력 위치가 원래대로 돌아오고 초안이 남는다",
+    !!fullyRestored && !fullyRestored.chatRaised && stableLayout(fullyRestored)
+    && near(fullyRestored.input.bottom, closed.input.bottom) && (await input.inputValue()) === "쓰던 글");
   await checkState(ctx, "chat-keyboard", "lobby");
   await leaveLobby(page);
 }
@@ -3889,6 +3884,7 @@ const firstBallotDockFlow = makeFirstBallotDockFlow({ recorder, startHost, openG
 const nightDockFlow = makeNightDockFlow({ recorder, openGame, closeGame, checkRoomWidth });
 
 export const FLOWS = [
+  { id: "entry-keyboard", run: makeEntryKeyboardFlow({ createTestRoom, recorder }) },
   // lobby·world 는 LOBBY_SIZES 6개 크기로 돈다: 기본 크기 4개에 더해 390x844·402x874 (run.mjs 의 extraSizes)
   { id: "lobby", run: lobbyFlow, extraSizes: LOBBY_EXTRA_SIZES },
   { id: "bot-fill", run: botFillFlow },

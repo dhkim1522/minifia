@@ -150,7 +150,7 @@ export function ResultPanel(props: ResultPanelProps) {
   }, [tab, focusDay]);
 
   const style: CSSProperties | undefined = expanded && expandedHeight !== undefined ? { height: expandedHeight } : undefined;
-  const cls = ["mf-result__panel", kb && "mf-result__panel--kb", expanded && "is-expanded"].filter(Boolean).join(" ");
+  const cls = expanded ? "mf-result__panel is-expanded" : "mf-result__panel";
 
   let body: ReactNode;
   if (tab === "all") body = allSlot;
@@ -161,8 +161,8 @@ export function ResultPanel(props: ResultPanelProps) {
 
   return (
     <section ref={panelRef} className={cls} style={style} data-world-panel="" data-result-panel="" data-expanded={String(expanded)} data-tab={tab}>
-      {!kb && shown.length > 1 ? (
-        <div className="mf-result__tabs" role="tablist" aria-label="결과 기록">
+      {shown.length > 1 ? (
+        <div className="mf-result__tabs" role="tablist" aria-label="결과 기록" inert={kb}>
           {shown.map((id) => {
             const selected = id === tab;
             const dot = DOT_TABS.includes(id) && !opened.has(id);

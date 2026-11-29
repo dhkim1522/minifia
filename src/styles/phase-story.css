@@ -45,16 +45,17 @@
 .mf-game .mf-will-layer--centered {
   top: calc(max(62px, var(--mf-host-bottom, 0px)) + var(--mf-vv-top, 0px));
   display: flex;
-  align-items: center;
+  align-items: safe center;
   justify-content: center;
   padding-block: 6px;
   box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
   pointer-events: none;
 }
 .mf-will-layer--centered > :is(.mv-will, .mv-line-sheet) {
   max-width: 380px;
-  max-height: 100%;
-  overflow: auto;
   pointer-events: auto;
 }
 

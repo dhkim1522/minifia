@@ -10,6 +10,13 @@
   font-family: var(--font-ui);
   pointer-events: auto;
 }
+/* 입력 면은 같은 레이아웃 치수를 유지하고 키보드 위로 이동한다. */
+.mf-room-chat .mv-chat[data-keyboard-raised] {
+  z-index: 1;
+  translate: 0 calc(0px - var(--mf-chat-shift, 0px));
+  clip-path: inset(var(--mf-chat-clip, 0px) 0 0 round var(--noir-surface-radius));
+  background: var(--noir-panel);
+}
 .mf-room-chat::before {
   content: "";
   position: absolute;
@@ -27,14 +34,13 @@
   box-shadow: none;
   mask-image: linear-gradient(transparent, black 7px);
 }
-@media (max-width: 359px) and (max-height: 600px) {
-  .mf-game[data-phase="discussion"]:not([data-kb-open="true"]) .mf-game__panel:has(.mf-table-controls > :nth-child(5)) .mf-room-chat .mv-chat__log {
+@container mf-room (max-width: 359px) and (max-height: 600px) {
+  .mf-game[data-phase="discussion"] .mf-game__panel:has(.mf-table-controls > :nth-child(5)) .mf-room-chat .mv-chat__log {
     max-height: calc(max(var(--mf-room-chat-short-log), var(--mf-room-h, 100dvh) - var(--mf-room-chat-viewport-allowance)) - 22px);
   }
 }
 .mf-room-chat .mv-chat__name { line-height: 1.25; }
 .mf-room-chat .mv-chat__text { padding-block: 2px; line-height: 1.35; }
-.mf-room-chat .mv-chat.is-compact .mv-chat__log { padding-block: 2px; }
 .mf-room-chat .mv-chat__form { gap: 6px; padding: 8px 9px; }
 .mf-room-chat .mv-chat__form::before {
   content: "";
@@ -44,7 +50,6 @@
   pointer-events: none;
 }
 .mf-keyword__answer .mv-chat__form { margin-top: var(--space-xs); }
-.mf-room-chat .mv-chat.is-compact .mv-chat__form { padding-bottom: 4px; }
 .mf-room-chat .mv-chat__input,
 .mf-keyword__answer .mv-chat__input { height: var(--tap-min); padding-inline: 9px; border-color: var(--noir-control-line); border-radius: 7px; background: var(--noir-inset); }
 .mf-room-chat .mv-chat__input::placeholder,
@@ -66,7 +71,6 @@
 .mf-room-toolbar > [hidden] { display: none; }
 .mf-room-toolbar > :not([hidden]) { pointer-events: auto; }
 .mf-room-toolbar > [data-room-tool="dress"][inert] { visibility: hidden; }
-.is-compact .mf-room-toolbar { padding-block: 7px; }
 .mf-room-tool {
   position: relative;
   display: inline-flex;
@@ -118,7 +122,6 @@
   box-shadow: var(--noir-rail), var(--shadow-card);
   pointer-events: auto;
 }
-.is-compact .mf-room-chat__surface { max-height: clamp(44px, calc(var(--mf-room-h, 844px) - var(--mf-kb-lift, 0px) - 168px), 180px); }
 .mf-room-chat__surface:focus-visible { outline: 2px solid var(--noir-paper); outline-offset: -2px; }
 /* 원탁 좌석까지 포함한 패널 위에 안내를 얹어 좌석 클릭과 카메라 위치를 보존한다. */
 .mf-game__panel:has(.mf-table-controls) :is(.mf-room-chat, .mf-room-chat__tools):has([data-suspect-guidance]) { position: static; }
@@ -130,14 +133,14 @@
 .mf-room-chat__reactions[data-quick-reactions] .mv-emote-tray { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 
 /* 짧은 대기실에서는 감정 표현판을 도구 아래에 두어 얼굴과 이름표를 가리지 않는다. */
-@media (max-width: 430px) and (max-height: 600px) {
-  .mf-lobby .mf-room-chat:not(.is-compact) .mf-room-chat__reactions {
+@container mf-room (max-width: 430px) and (max-height: 600px) {
+  .mf-lobby .mf-room-chat .mf-room-chat__reactions {
     position: relative;
     inset: auto;
     margin: 4px 12px;
     max-height: none;
   }
-  .mf-lobby .mf-room-chat:not(.is-compact):has(.mf-room-chat__reactions) .mv-chat__log { max-height: 60px; }
+  .mf-lobby .mf-room-chat:has(.mf-room-chat__reactions) .mv-chat__log { max-height: 60px; }
 }
 
 .mf-game .mf-game__panel--chat,
@@ -152,7 +155,7 @@
 .mf-game__panel--chat > :not(.mf-room-chat) { padding: 6px 12px; background: var(--noir-panel); pointer-events: auto; }
 .mf-lobby:has(.mf-room-chat__surface) .mf-lobby__start { visibility: hidden; }
 .mf-room-header__actions { display: flex; flex: none; justify-content: flex-end; min-width: var(--tap-min); gap: 6px; }
-@media (max-height: 420px) and (orientation: landscape) {
+@container mf-room (max-height: 420px) and (orientation: landscape) {
   .mf-room-chat .mv-chat__log { max-height: 48px; }
   .mf-room-toolbar { padding-block: 5px; }
 }

@@ -1,44 +1,106 @@
-// 방 높이 고정 훅(RoomScreen 에서 옮김, 17-04) — 동작은 그대로다.
 import { useLayoutEffect } from "react";
 import type { RefObject } from "react";
+import { isTextEntry } from "./useKeyboardLift";
+import { KB_OPEN_MIN_LIFT } from "../game/chatUi";
 
-/** 채팅 입력칸에 포커스가 있는가(키보드가 열려 있을 수 있는 동안) */
-function typingInChat(): boolean {
-  const el = document.activeElement;
-  return el instanceof HTMLElement && el.hasAttribute("data-chat-input");
+interface LayoutViewport {
+  width: number;
+  height: number;
+  owners: number;
+  expiresAt: number;
+}
+
+// 키보드가 레이아웃 뷰포트까지 줄이는 동안 새 화면이나 시트는 직전 화면의 기준 높이를 이어받는다.
+const HANDOFF_MS = 1500;
+let sharedViewport: LayoutViewport | undefined;
+
+function occludedViewport(): LayoutViewport | undefined {
+  const viewport = sharedViewport;
+  if (!viewport) return;
+  if (viewport.width !== window.innerWidth || viewport.height - window.innerHeight <= 1
+      || (viewport.owners === 0 && performance.now() > viewport.expiresAt)) {
+    sharedViewport = undefined;
+    return;
+  }
+  return viewport;
 }
 
 /**
- * 방 높이를 px 로 고정한다(07-19, UI-SPEC 패널과 키보드): 처음 그릴 때와 화면이 바뀔 때(방향 전환·주소창·창 크기)만 `--mf-room-h` 에 px 로 쓴다.
- * 채팅 입력칸에 포커스가 있는 동안(키보드)의 resize 는 무시한다 — 100dvh 로 키보드를 따라가면 캔버스가 크기를 바꾸고(WebGL 재할당·카메라 튐) 안 된다.
- * 측정은 변수를 잠깐 치워 CSS 의 100dvh 식(안전 영역 제외)이 준 높이를 읽는다. 읽은 높이가 0 이면(레이아웃 없는 환경) 변수를 쓰지 않아 그 식이 그대로 쓰인다.
+ * CSS가 정한 화면 높이를 픽셀로 고정한다. 글을 쓸 때는 캔버스와 주변 UI의 크기를 보존하고,
+ * 입력 초점이 먼저 풀려도 실제 뷰포트가 복구될 때까지 키보드 높이로 다시 재지 않는다.
  */
-export function useFixedRoomHeight(ref: RefObject<HTMLElement | null>): void {
+export function useFixedRoomHeight(ref: RefObject<HTMLElement | null>, cssVariable = "--mf-room-h", enabled = true): void {
   useLayoutEffect(() => {
+    if (!enabled) return;
     const el = ref.current;
     if (el === null) return;
     let raf = 0;
-    const measure = (): void => {
-      el.style.removeProperty("--mf-room-h");
-      const h = el.offsetHeight;
-      if (h > 0) el.style.setProperty("--mf-room-h", `${h}px`);
+    let width = window.innerWidth;
+    let viewportHeight = window.innerHeight;
+    let editing = isTextEntry(document.activeElement);
+    let keyboardViewport: LayoutViewport | undefined;
+    const releaseViewport = (): void => {
+      if (!keyboardViewport) return;
+      keyboardViewport.owners--;
+      keyboardViewport.expiresAt = performance.now() + HANDOFF_MS;
+      keyboardViewport = undefined;
+    };
+    const holdViewport = (viewport: LayoutViewport): void => {
+      viewport.owners++;
+      keyboardViewport = viewport;
+    };
+    const detectKeyboard = (): void => {
+      if (keyboardViewport || !editing || width !== window.innerWidth || viewportHeight - window.innerHeight <= KB_OPEN_MIN_LIFT) return;
+      const viewport = occludedViewport() ?? { width, height: viewportHeight, owners: 0, expiresAt: 0 };
+      sharedViewport = viewport;
+      holdViewport(viewport);
+    };
+    const measure = (retained?: LayoutViewport): void => {
+      el.style.removeProperty(cssVariable);
+      const measured = el.offsetHeight;
+      if (measured > 0) {
+        // 화면별 안전 영역은 CSS 측정값에 이미 포함된다. 내용이 더 큰 화면은 자기 높이를 유지한다.
+        const inset = Math.max(0, window.innerHeight - measured);
+        const height = retained ? Math.max(measured, retained.height - inset) : measured;
+        el.style.setProperty(cssVariable, `${height}px`);
+      }
+      width = window.innerWidth;
+      viewportHeight = retained?.height ?? window.innerHeight;
     };
     const onChange = (): void => {
-      if (typingInChat()) return;
-      // 방향 이벤트 직후에는 높이가 아직 옛 값일 수 있어 한 프레임 뒤에 읽는다
-      if (raf) cancelAnimationFrame(raf);
+      detectKeyboard();
+      if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
-        if (!typingInChat()) measure();
+        const focused = isTextEntry(document.activeElement);
+        const sameWidth = width === window.innerWidth;
+        if (sameWidth && keyboardViewport && keyboardViewport.height - window.innerHeight > 1) return;
+        if (keyboardViewport === sharedViewport) sharedViewport = undefined;
+        releaseViewport();
+        if (sameWidth && focused) return;
+        editing = focused;
+        measure();
       });
     };
-    measure();
+    const onFocus = (event: FocusEvent): void => {
+      if (isTextEntry(event.target)) editing = true;
+    };
+    const retained = occludedViewport();
+    if (retained) holdViewport(retained);
+    measure(retained);
+    document.addEventListener("focus", onFocus, true);
+    document.addEventListener("blur", onChange, true);
     window.addEventListener("resize", onChange);
     window.addEventListener("orientationchange", onChange);
     return () => {
+      detectKeyboard();
+      releaseViewport();
+      document.removeEventListener("focus", onFocus, true);
+      document.removeEventListener("blur", onChange, true);
       window.removeEventListener("resize", onChange);
       window.removeEventListener("orientationchange", onChange);
       if (raf) cancelAnimationFrame(raf);
+      el.style.removeProperty(cssVariable);
     };
-  }, [ref]);
+  }, [cssVariable, enabled, ref]);
 }

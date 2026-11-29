@@ -1,8 +1,8 @@
 /* 시간 게이지와 하단 채팅 사이에서 크기를 정한다. 카드 바깥은 맵과 채팅을 가리지 않는다. */
 .mf-phase-event {
   position: absolute;
-  inset-block-start: var(--mf-event-top, calc(max(62px, var(--mf-host-bottom, 0px)) + var(--mf-vv-top, 0px)));
-  inset-block-end: var(--mf-event-bottom, calc(var(--mf-panel-h, 0px) + var(--mf-kb-lift, 0px)));
+  inset-block-start: var(--mf-event-top, max(62px, var(--mf-host-bottom, 0px)));
+  inset-block-end: var(--mf-event-bottom, var(--mf-panel-h, 0px));
   inset-inline: 0;
   z-index: calc(var(--z-toast) + 6);
   display: flex;
