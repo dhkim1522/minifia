@@ -423,15 +423,38 @@ describe("링크 참가 화면 미리보기 폴링 (E2 populated, Pitfall 18)", 
     expect(getCount(fetchMock)).toBe(2);
   });
 
-  it("게임이 시작되면 더 받지 않는다", async () => {
+  it("열어 둔 초대장은 게임이 시작됐다가 같은 방 대기실이 열리면 닉네임과 참가 버튼을 복구한다", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const fetchMock = stubRoom([() => json(seatedRoom(2)), () => json(preview({ phase: "roleReveal", players: [] }))]);
+    const fetchMock = stubRoom([
+      () => json(seatedRoom(2)),
+      () => json(preview({ phase: "roleReveal", players: [] })),
+      () => json(seatedRoom(3)),
+    ]);
     renderJoin();
     await settle();
+    fireEvent.change(screen.getByLabelText("닉네임"), { target: { value: "복귀손님" } });
     await advance(POLL_MS);
     expect(screen.queryByRole("heading", { name: "이미 게임이 시작된 방이에요" })).not.toBeNull();
-    await advance(POLL_MS * 6);
-    expect(getCount(fetchMock)).toBe(2);
+    expect(screen.queryByRole("button", { name: "참가하기" })).toBeNull();
+    await advance(POLL_MS);
+    expect(getCount(fetchMock)).toBe(3);
+    expect(screen.queryByText("3 / 8명이 모였어요")).not.toBeNull();
+    expect((screen.getByLabelText("닉네임") as HTMLInputElement).value).toBe("복귀손님");
+    expect((screen.getByRole("button", { name: "참가하기" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("참가 직전에 방이 시작됐다는 응답을 받아도 다음 대기실에 참가할 수 있다", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    stubRoom([() => json(seatedRoom(2)), () => json(seatedRoom(3))], () => json({ error: "GAME_STARTED" }, 409));
+    renderJoin();
+    await settle();
+    fireEvent.change(screen.getByLabelText("닉네임"), { target: { value: "복귀손님" } });
+    fireEvent.click(screen.getByRole("button", { name: "참가하기" }));
+    await settle();
+    expect(screen.queryByRole("heading", { name: "이미 게임이 시작된 방이에요" })).not.toBeNull();
+    await advance(POLL_MS);
+    expect((screen.getByLabelText("닉네임") as HTMLInputElement).value).toBe("복귀손님");
+    expect((screen.getByRole("button", { name: "참가하기" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("언마운트한 뒤에는 받지 않는다", async () => {

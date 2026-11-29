@@ -490,7 +490,7 @@ describe("메타모픽 (iii) 밤 조기 마감 — 역할만 다른 두 판의 �
     expect((await storedRoom(room.code)).phaseEndsAt).toBe(origin); // 마지막 한 명 전까지는 줄지 않는다
 
     const marks = socks.map((s) => mark(s));
-    send(order[3]!.sock, { t: "pick", target: 1 });
+    send(order[3]!.sock, hostRole === "citizen" ? { t: "nightDone" } : { t: "pick", target: 1 });
     const got: ServerMessage[][] = [];
     for (let i = 0; i < socks.length; i += 1) got.push(await settle(socks[i]!, marks[i]!));
     const stored = (await storedRoom(room.code)).phaseEndsAt!;
@@ -499,10 +499,10 @@ describe("메타모픽 (iii) 밤 조기 마감 — 역할만 다른 두 판의 �
       return state!.view;
     });
 
-    // 줄어든 뒤 방장이 마음을 바꿔도 마감은 그대로이고(연장 없음, D-25) 방장(과 같은 편 마피아)에게만 프레임이 간다.
+    // 줄어든 뒤의 마피아 선택 변경과 시민의 중복 완료는 다른 소켓에 방송되지 않는다.
     await pause(40);
     const marks2 = socks.map((s) => mark(s));
-    send(room.host, { t: "pick", target: 2 });
+    send(room.host, hostRole === "citizen" ? { t: "nightDone" } : { t: "pick", target: 2 });
     const after: ServerMessage[][] = [];
     for (let i = 0; i < socks.length; i += 1) after.push(await settle(socks[i]!, marks2[i]!));
     return {
@@ -545,12 +545,11 @@ describe("메타모픽 (iii) 밤 조기 마감 — 역할만 다른 두 판의 �
     expect(b.roles[0]).toBe("citizen");
   }, 60_000);
 
-  it("줄어든 뒤 선택 변경은 마감을 바꾸지 않고(연장 없음) 마피아가 바꾸든 시민이 바꾸든 마피아가 아닌 다른 소켓에는 프레임이 없다 (D-25)", async () => {
+  it("줄어든 뒤 선택 변경과 중복 완료는 마감을 바꾸지 않고 다른 진영에 프레임을 보내지 않는다", async () => {
     for (const hostRole of ["mafia", "citizen"] as const) {
       const run = await earlyNight(hostRole);
       expect(run.changedStored, hostRole).toBe(run.stored);
-      // 방장 소켓(0번)은 한 장, 마피아가 아닌 다른 사람 소켓은 0장.
-      expect(run.afterChange[0], hostRole).toBe("[state:night]");
+      expect(run.afterChange[0], hostRole).toBe(hostRole === "mafia" ? "[state:night]" : "[]");
       run.roles.forEach((role, i) => {
         if (i === 0 || role === "mafia") return;
         expect(run.afterChange[i], `${hostRole}:${i}`).toBe("[]");

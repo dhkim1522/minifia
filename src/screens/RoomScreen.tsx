@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { isAlive } from "../../shared/game/alive";
 import { MAP_PHASES } from "../../shared/game/movement";
@@ -23,6 +23,7 @@ import { V2Icon } from "../components/v2/V2Icon";
 import { MORNING_TEXT, morningText } from "../game/eliminationText";
 import { READY_TEXT } from "../game/resultText";
 import { keywordPresentationOf } from "../game/keywordView";
+import { isMyTurn } from "../game/pickTurn";
 import { noExecutionPrefix, winnerText } from "../game/verdict";
 import { preloadDuskAssets, preloadRoleAssets } from "../net/assets";
 import { ownAnimalOf } from "../game/playerIdentity";
@@ -111,7 +112,7 @@ function nightAnnounceBase(view: RoomView): string {
     case "doctor":
       return `${head}지킬 사람을 고르세요`;
     case "citizen":
-      return `${head}${view.playtest === true ? "아침 준비를 눌러요" : "밤이 되었어요"}`;
+      return `${head}밤 마치기를 눌러요`;
     default:
       return `${head}밤이 되었어요`;
   }
@@ -357,6 +358,18 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
     setRoleCard({ open: false, tab: "role" });
     setNewCount(0);
   };
+
+  // 투표가 실제로 열리는 순간에만 가림막이 되는 메뉴와 역할 카드를 접는다.
+  const me = shown?.players.find((player) => player.seat === shown.me.seat);
+  const voteIsOpen = shown !== null && !shown.resting && introAt === undefined && me !== undefined && isAlive(me)
+    && ((shown.phase === "verdict" && shown.day?.firstBallot?.result === undefined) || isMyTurn(shown));
+  const voteWindow = voteIsOpen ? phaseKey({ phase: shown.phase, day: shown.day?.n, round: shown.round }) : null;
+  useLayoutEffect(() => {
+    if (voteWindow === null) return;
+    setGameMenu((open) => open === "menu" ? null : open);
+    setRoleCard((card) => card.open ? { open: false, tab: "role" } : card);
+    setNewCount(0);
+  }, [voteWindow]);
 
   // 새 판(대기실·배정)으로 돌아가면 앞면을 본 적 없는 상태로 되돌리고 시트를 닫는다.
   // 읽은 개수도 0 으로 되돌린다 — 같은 방 코드로 새 판이 열려도 옛 값이 남지 않는다.

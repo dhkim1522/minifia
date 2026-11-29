@@ -34,7 +34,7 @@ import { answerOpenOf, keywordAnswerBlocked, knowsKeyword } from "./keywordAnswe
 import { keywordPresentationOf } from "./keywordPresentation";
 import { genreLabelOf } from "./keywords";
 import { MAP_PHASES } from "./movement";
-import { confirmedTarget, nightPickOf } from "./night";
+import { confirmedTarget, nightDoneOf, nightPickOf } from "./night";
 import { pointLinesOf, turnViewOf } from "./nomination";
 import { runoffVotersOf, runoffViewOf } from "./runoff";
 import { showdownViewOf } from "./showdown";
@@ -312,10 +312,10 @@ export function buildView(state: RoomState, playerId: string, now: number): Room
 
   // 본인 선택은 본인에게만(D-06) — 남의 nightPick 은 어떤 키로도 싣지 않는다. 밤에 살아 있는 본인이 고른 값이 있을 때만 키를 만든다.
   if (state.phase === "night" && isAlive(me)) {
-    const pick = nightPickOf(me);
+    const pick = nightPickOf(state, me);
     if (pick !== undefined) myInfo.pick = pick;
   }
-  if (state.playtest === true && state.phase === "night" && isAlive(me) && me.role === "citizen" && me.nightDone === true) {
+  if (state.phase === "night" && isAlive(me) && me.role === "citizen" && nightDoneOf(me)) {
     myInfo.nightDone = true;
   }
 
@@ -395,7 +395,7 @@ export function buildView(state: RoomState, playerId: string, now: number): Room
     const picked = new Set<number>();
     for (const q of state.players) {
       if (q.role !== "mafia" || q.id === me.id || !isAlive(q)) continue;
-      const target = nightPickOf(q);
+      const target = nightPickOf(state, q);
       if (target !== undefined) picked.add(target);
     }
     myInfo.allyPicks = [...picked].sort((a, b) => a - b);
@@ -459,7 +459,7 @@ export function buildView(state: RoomState, playerId: string, now: number): Room
         const picked = new Set<number>();
         for (const p of state.players) {
           if (p.role !== role || !isAlive(p)) continue;
-          const target = nightPickOf(p);
+          const target = nightPickOf(state, p);
           if (target !== undefined) picked.add(target);
         }
         return [...picked].sort((a, b) => a - b);

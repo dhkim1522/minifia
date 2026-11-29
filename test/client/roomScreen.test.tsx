@@ -62,6 +62,67 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("RoomScreen: 게임 메뉴", () => {
+  const playing: RoomView = {
+    ...view,
+    phase: "discussion",
+    phaseEndsAt: 10_000,
+    phaseDurationMs: 9_000,
+    me: { ...view.me, role: "police", chat: "all" },
+    day: { n: 1, roles: ["citizen", "police", "mafia"] },
+  };
+
+  it.each([false, true])("찬반이나 첫 지목이 시작되면 활동 기록을 한 번 접는다 (실험방 %s)", (playtest) => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(1_000);
+      const current = { ...playing, ...(playtest ? { playtest: true as const } : {}) };
+      connectionMock.current = conn({ view: current });
+      const ui = <RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />;
+      const r = render(ui);
+      const openRole = () => {
+        fireEvent.click(screen.getByRole("button", { name: "메뉴" }));
+        fireEvent.click(screen.getByRole("button", { name: "내 역할" }));
+        fireEvent.click(screen.getByRole("tab", { name: "활동 기록" }));
+      };
+      openRole();
+      const verdict: RoomView = {
+        ...current,
+        phase: "verdict",
+        phaseStartsAt: 2_000,
+        day: { ...playing.day!, ...(playtest ? { firstBallot: { count: 0 } } : {}) },
+      };
+      connectionMock.current = conn({ view: verdict });
+      r.rerender(<RoomScreen {...ui.props} />);
+      expect(screen.queryByRole("dialog", { name: "역할 카드" })).not.toBeNull();
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(screen.queryByRole("dialog", { name: "역할 카드" })).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "메뉴" }));
+
+      openRole();
+      connectionMock.current = conn({ view: { ...verdict, serverNow: 2_100 } });
+      r.rerender(<RoomScreen {...ui.props} />);
+      expect(screen.queryByRole("dialog", { name: "역할 카드" })).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("다른 참가자의 지목 차례에는 메뉴를 두고 내 차례가 열리면 접는다", () => {
+    const withTurn = (i: number): RoomView => ({
+      ...playing, phase: "nomination", day: { ...playing.day!, turn: { order: [1, 0], i } },
+    });
+    connectionMock.current = conn({ view: withTurn(0) });
+    const props = { code: "0042", token: "t".repeat(43), onExit: vi.fn() };
+    const r = render(<RoomScreen {...props} />);
+    const open = screen.getByRole("button", { name: "메뉴" });
+    fireEvent.click(open);
+    expect(screen.queryByRole("dialog", { name: "게임 메뉴" })).not.toBeNull();
+    connectionMock.current = conn({ view: withTurn(1) });
+    r.rerender(<RoomScreen {...props} />);
+    expect(screen.queryByRole("dialog", { name: "게임 메뉴" })).toBeNull();
+    expect(document.activeElement).toBe(open);
+  });
+
   it("가운데 메뉴를 Esc로 닫으면 상단 조작으로 포커스가 돌아간다", () => {
     vi.useFakeTimers();
     try {

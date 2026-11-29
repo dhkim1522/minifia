@@ -19,6 +19,7 @@ export interface FaceItem {
   /** 자리 구분색(var(--seat-N)) */
   color: string;
   self?: boolean;
+  ally?: boolean;
   /** 고를 수 없는 칸. 쓰는 쪽이 정한다 */
   disabled?: boolean;
 }
@@ -55,18 +56,20 @@ export function FaceList({ faces, value, onPick, icon, label = "대상", disable
         const broken = failed.has(f.seat);
         const call = !blocked && callSeats?.has(f.seat) === true;
         const name = ariaLabel ? ariaLabel(f.name) : f.name;
+        const identity = f.self ? "나" : f.ally ? "동료" : null;
         return (
           <button
             key={f.seat}
             type="button"
             className={["mv-face", on && "is-on", call && "is-call"].filter(Boolean).join(" ")}
             data-face={f.seat}
+            data-night-ally={f.ally ? "" : undefined}
             data-call={call ? "" : undefined}
             data-face-fallback={broken ? "true" : undefined}
             aria-pressed={on}
             aria-disabled={blocked ? "true" : undefined}
-            aria-label={f.self ? `${name}, 나` : name}
-            disabled={f.self && blocked}
+            aria-label={identity !== null ? `${name}, ${identity}` : name}
+            disabled={identity !== null && blocked}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               if (blocked || on) return;
@@ -86,7 +89,7 @@ export function FaceList({ faces, value, onPick, icon, label = "대상", disable
                 onError={() => setFailed((prev) => new Set(prev).add(f.seat))}
               />
             )}
-            <PlayerName className="mv-face__name" seat={f.seat}>{f.name}{f.self ? " (나)" : ""}</PlayerName>
+            <PlayerName className="mv-face__name" seat={f.seat}>{f.name}{identity !== null ? ` (${identity})` : ""}</PlayerName>
             {on && (
               <span className="mv-face__mark" data-mark-icon={icon ?? "check"}>
                 <V2Icon name={icon ?? "check"} size={18} />

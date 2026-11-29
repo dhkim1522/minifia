@@ -22,7 +22,7 @@ export interface TableControlsProps {
   extra?: ReactNode;
   cards?: boolean;
   pagedPlayers?: readonly PublicPlayer[] | undefined;
-  night?: { tally: ReadonlyMap<number, number>; sure?: number; callSeats?: ReadonlySet<number> };
+  night?: { tally: ReadonlyMap<number, number>; sure?: number; callSeats?: ReadonlySet<number>; allies: ReadonlySet<number> };
   onChoose(seat: number): void;
 }
 
@@ -34,8 +34,10 @@ export function TableControls({ players, self, focus, selected, readOnly = false
         const seat = player.seat;
         const count = notes?.get(seat)?.length ?? 0;
         const isSelf = self?.seat === seat;
+        const isAlly = night?.allies.has(seat) === true;
+        const identity = isSelf ? "나" : isAlly ? "동료" : null;
         const myNote = cards && myNoteTarget === seat;
-        const playerName = <PlayerName className="mf-table-controls__name" seat={seat}>{player.nickname}{isSelf && !cards ? " (나)" : ""}</PlayerName>;
+        const playerName = <PlayerName className="mf-table-controls__name" seat={seat}>{player.nickname}{identity !== null && !cards ? ` (${identity})` : ""}</PlayerName>;
         const cardName = index === 0 && pagedPlayers ? (
           <span className="mf-table-controls__name-stack">
             {playerName}
@@ -48,7 +50,7 @@ export function TableControls({ players, self, focus, selected, readOnly = false
         const portrait = cards ? (
           <span className="mf-table-controls__portrait">
             <PlayerPortrait seat={seat} animal={player.animal} variant="participant" look={player.look} />
-            {isSelf ? <span className="mf-table-controls__self-badge" aria-hidden="true">나</span> : null}
+            {identity !== null ? <span className="mf-table-controls__self-badge" aria-hidden="true">{identity}</span> : null}
           </span>
         ) : <PlayerPortrait seat={seat} animal={player.animal} />;
         const countBadge = count > 0 ? (
@@ -71,16 +73,17 @@ export function TableControls({ players, self, focus, selected, readOnly = false
         const sure = night?.sure === seat;
         const chooseDisabled = readOnly || (pick !== undefined && (pick.disabled === true || !pick.seats.has(seat)));
         const call = !chooseDisabled && night?.callSeats?.has(seat) === true;
-        const canHold = cards && !isSelf && suspectHold?.seats.has(seat) === true;
+        const canHold = cards && identity === null && suspectHold?.seats.has(seat) === true;
         const disabled = chooseDisabled && !canHold;
         const actionName = chooseDisabled ? player.nickname : pick?.label(player.nickname, player.seat) ?? `${player.nickname} 님 바라보기`;
-        const name = isSelf ? `${actionName}, 나` : actionName;
+        const name = identity !== null ? `${actionName}, ${identity}` : actionName;
         const label = count > 0 ? `${name}, ${SUSPECT_TEXT.count(count)}${myNote ? ", 내 딱지 있음" : ""}`
           : sure ? `${name}, 확정` : tally > 0 ? `${name}, ${tally}명 선택` : name;
         const pressed = (pick ? pick.mine : selected ?? focus) === seat;
         return (
           <button key={seat} type="button" className={`mf-table-controls__seat${call ? " is-call" : ""}`}
-            data-face={night && (isSelf || pick?.seats.has(seat)) ? seat : undefined} data-call={call ? "" : undefined}
+            data-face={night && (identity !== null || pick?.seats.has(seat)) ? seat : undefined} data-call={call ? "" : undefined}
+            data-night-ally={isAlly ? "" : undefined}
             data-suspect-holdable={canHold ? "" : undefined}
             data-table-seat={seat} data-table-self={isSelf ? "" : undefined} data-table-readonly={readOnly ? "" : undefined} {...(pick !== undefined && pick.seats.has(seat) ? {
               "data-pick": seat,

@@ -59,10 +59,11 @@ describe("earlyReady (D-11·D-12)", () => {
     expect(earlyReady(withVotes(kill(s, 2), [0, 1, 3, 4]))).toBe(true);
   });
 
-  it("night: 산 사람 전원(봇 포함)이 nightPick 을 가져야 참", () => {
+  it("night: 시민 봇을 제외한 산 사람이 모두 선택하거나 밤을 마치면 참", () => {
     const s = stateIn("night");
     expect(earlyReady(withPicks(s, [0, 1, 2, 3, 4]))).toBe(true);
-    expect(earlyReady(withPicks(s, [0, 1, 2, 3]))).toBe(false);
+    expect(earlyReady(withPicks(s, [0, 1, 2, 3]))).toBe(true);
+    expect(earlyReady(withPicks(s, [0, 1, 2]))).toBe(false);
   });
 
   it("night: 저장된 자기 선택은 의사의 보호일 때만 조기 진행에 센다", () => {

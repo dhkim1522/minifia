@@ -118,15 +118,15 @@ test("PHASE_NEXT: 표마다 가리키는 단계가 모두 표의 키다", () => 
   }
 });
 
-test("전이 표: 역할 확인 → 키워드 → 낮 시작 발표 → 토론, 처형 뒤·지목 0표는 밤, 아침 다음은 낮 시작 발표다", () => {
+test("전이 표: 첫날에는 낮 시작 발표와 토론 사이에 정답을 공개할 수 있다", () => {
   const g = PHASE_NEXT;
   assert.deepEqual(g.roleReveal, ["keyword"]); // 첫날 키워드 카드(23-01, D-01)
   assert.deepEqual(g.keyword, ["dayAnnounce"]);
-  assert.deepEqual(g.dayAnnounce, ["discussion"]);
+  assert.deepEqual(g.dayAnnounce.slice().sort(), ["answerReveal", "discussion"]);
   assert.deepEqual(g.nomination.slice().sort(), ["answerReveal", "defense", "night"]); // 첫날 처형 없는 낮은 정답 공개(23-05, D-02)
   assert.deepEqual(g.verdict.slice().sort(), ["answerReveal", "night", "nomination"]);
   assert.deepEqual(g.execution.slice().sort(), ["answerReveal", "ended", "night"]);
-  assert.deepEqual(g.answerReveal, ["night"]);
+  assert.deepEqual(g.answerReveal.slice().sort(), ["discussion", "night"]);
   assert.deepEqual(g.morning.slice().sort(), ["dayAnnounce", "ended"]);
   assert.equal(Object.hasOwn(g, "errand"), false); // errand 0건
 });

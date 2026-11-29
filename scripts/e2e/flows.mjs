@@ -1621,9 +1621,13 @@ async function seatedOpeningFlow(ctx) {
     rec(`${id}/${phase}`, "SO6", `${title}에서도 같은 좌석과 눈높이를 유지한다`, sameChair);
   }
 
-  await page.waitForSelector("[data-face]", { timeout: 8000 });
-  const target = (await readNightFaces(page)).faceSeats.find(seat => seat !== reveal.me.seat);
-  if (target !== undefined) await tapFace(page, target);
+  if (tracker.last().me.role === "citizen") {
+    await page.locator("[data-night-done]").click({ timeout: 8000 });
+  } else {
+    await page.waitForSelector("[data-face]", { timeout: 8000 });
+    const target = (await readNightFaces(page)).faceSeats.find(seat => seat !== reveal.me.seat && !tracker.last().me.allies?.includes(seat));
+    if (target !== undefined) await tapFace(page, target);
+  }
   await skipTo(page, tracker, "morning");
   await eye();
   rec(`${id}/morning`, "SO7", "아침에도 같은 좌석과 눈높이를 유지한다", await sameStage() && await atOwnChair());
@@ -2471,6 +2475,7 @@ function readNight(page) {
         return {
           seat: Number(b.getAttribute("data-face")),
           self: b.hasAttribute("data-table-self") || b.querySelector(".mv-face__name")?.textContent?.endsWith(" (나)") === true,
+          ally: b.hasAttribute("data-night-ally"),
           disabled: b.matches(":disabled"),
           pressed: b.getAttribute("aria-pressed") === "true",
           cell: box(b),
@@ -2479,6 +2484,7 @@ function readNight(page) {
         };
       }),
       willButton: !!q("[data-will-button]"),
+      nightDone: q("[data-night-done]")?.textContent?.trim() ?? null,
       noteButton: note ? { disabled: note.getAttribute("aria-disabled") === "true" } : null,
       willSheet: q("[data-will-sheet]")?.getAttribute("data-will-sheet") ?? null,
       chalk: q("[data-chalk]")?.getAttribute("data-chalk") ?? null,
@@ -2817,6 +2823,8 @@ function faceListChecks(rec, sc, who, n, expectN) {
   const own = n.faces.filter((face) => face.self);
   rec(sc, "FL-SELF", `${who}: 내 카드 한 장을 표시하고 의사만 자기 카드를 선택할 수 있다`,
     own.length === 1 && own[0].disabled === (who !== "의사"), `내 카드 ${own.length}개, 비활성 ${own[0]?.disabled}`);
+  rec(sc, "FL-ALLY", `${who}: 동료 배지는 마피아에게만 보이고 표시된 칸은 비활성이다`,
+    n.faces.every((face) => !face.ally || (who === "마피아" && face.disabled)));
   const bad = n.faces.filter((f) => !faceNameFits({ cell: f.cell, name: f.name }));
   rec(sc, "FL2", `${who}: 8자 이름이 칸 안에 들어간다(faceNameFits)`, n.faces.length > 0 && bad.length === 0, `칸 밖 또는 측정 없음 ${bad.map((f) => f.seat).join(",") || "없음"}`);
   const card = n.faceCard;
@@ -3070,15 +3078,17 @@ async function nightVictim(ctx, shared) {
     const nightEntry = await readSeen(hp);
     rec(sc, "VC1", "첫날 찬반에서 밤으로 이어질 때 무대를 덮지 않는다", nightEntry.curtain === 0 && nightEntry.curtainGone === 0, `막 나타남 ${nightEntry.curtain}회, 사라짐 ${nightEntry.curtainGone}회`);
     await settle(hp);
-    await hp.locator("[data-face-list]").waitFor({ timeout: 8000 });
+    const citizenDone = hp.locator("[data-night-done]");
+    await citizenDone.waitFor({ timeout: 8000 });
     const n = await readNightWithTools(hp);
     rec(sc, "VC2", "내 직업이 시민이다", ht.last().me.role === "citizen", `직업 ${ht.last().me.role}`);
     shared.dark.citizen = n.nightDark;
     sideChecks(rec, sc, "시민", n, g);
-    faceListChecks(rec, sc, "시민", n, aliveOf(ht.last()).length); // 15-08: 시민도 같은 얼굴 목록(88 고정 빈 패널은 없어졌다)
     recTagInStageFaces(rec, sc, "VC4", "시민", n);
-    rec(sc, "VC5", "시민 밤 화면에는 얼굴 목록이 있고 쪽지 버튼은 없다", n.faceList === true && n.noteButton === null, `얼굴 목록 ${n.faceList}, 쪽지 ${JSON.stringify(n.noteButton)}`);
+    rec(sc, "VC5", "시민 밤 화면에는 밤 마치기 버튼이 있고 선택 목록은 없다", n.nightDone === "밤 마치기" && !n.faceList && n.noteButton === null);
     await gameGH(ctx, id, "night-citizen", host);
+    await citizenDone.click();
+    await ht.waitFor((v) => v.me.nightDone === true, 3000, "시민의 개인 밤 완료");
     // 봇 마피아가 알람으로 방장(가장 낮은 seat)을 고른다. 밤 30초가 자연스럽게 끝나기를 기다린다
     const morningView = await ht.waitFor((v) => v.phase === "morning", 40_000, "밤 뒤 아침(서버 타이머)");
     const eliminated = morningView.day?.morning?.eliminated;
@@ -3211,7 +3221,7 @@ async function nightSizesFlow(ctx) {
     try {
       const n = await readNightWithTools(game.hp);
       sideChecks(rec, sc, "시민", n, g);
-      faceListChecks(rec, sc, "시민", n, aliveOf(game.ht.last()).length);
+      rec(sc, "SZ-CITIZEN", "시민에게 밤 마치기만 표시된다", n.nightDone === "밤 마치기" && !n.faceList);
       recTagInStageFaces(rec, sc, "SZ6", "시민", n);
     } finally {
       await closeGame(game);
@@ -3521,7 +3531,8 @@ async function hostHandoffFlow(ctx) {
       await playRematchGame(game);
       const before = await G.tracker.waitFor((v) => v.phase === "ended" && v.result !== undefined, 5000, "종료 도달(손님)");
       await clearToasts(G.page);
-      await hp.locator('.mf-result [aria-label="나가기"]').first().click({ timeout: 2500 });
+      await hp.locator(".mf-result [data-game-menu]").click({ timeout: 2500 });
+      await hp.locator("[data-game-menu-leave]").click({ timeout: 2500 });
       await hp.locator("dialog[open]").getByRole("button", { name: "나가기", exact: true }).click({ timeout: 2500 });
       const handed = await G.tracker.waitFor((v) => v.phase === "ended" && v.me.isHost === true, 5000, "결과에서 손님이 새 방장");
       const toasts = hostToasts(await toastsOf(G.page));

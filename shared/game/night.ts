@@ -9,17 +9,27 @@ import type { Player, RoomState } from "./room";
 
 export type NightError = "WRONG_PHASE" | "BAD_MESSAGE";
 
-/** 이전 버전에서 저장된 자기 선택도 의사의 보호만 사용한다. */
-export function nightPickOf(player: Player): number | undefined {
-  return player.nightPick !== player.seat || player.role === "doctor" ? player.nightPick : undefined;
+function allowsNightTarget(actor: Player, chosen: Player): boolean {
+  return isAlive(chosen) &&
+    (chosen.seat !== actor.seat || actor.role === "doctor") &&
+    (actor.role !== "mafia" || chosen.role !== "mafia");
+}
+
+/** 이전 버전이 저장한 선택도 현재 후보 규칙에 맞을 때만 사용한다. */
+export function nightPickOf(state: RoomState, player: Player): number | undefined {
+  if (player.nightPick === undefined || player.role === "citizen") return undefined;
+  const chosen = state.players.find((p) => p.seat === player.nightPick);
+  return chosen && allowsNightTarget(player, chosen) ? chosen.seat : undefined;
+}
+
+export function nightDoneOf(player: Player): boolean {
+  // 기존 일반방의 시민 선택은 대상 효과가 없었으므로 완료 상태만 이어받는다.
+  return player.nightDone === true || (player.nightPick !== undefined && player.nightPick !== player.seat);
 }
 
 /**
- * 밤에 한 명 고르기. 실험방에서는 밤 능력이 있는 사람만 대상을 고른다.
- * 고른 값은 그 사람의 nightPick 에 저장되고, 효과가 있는지(마피아 팀 확정·경찰 조사·의사 보호)는 판정(resolveNight·confirmedTarget)이 역할로 가른다.
- * 시민의 다른 대상 선택과 마피아 동료 선택은 기존대로 효과 없이 받는다. 자기 선택은 의사의 보호만 가능하다.
- * 검사 순서가 계약이다: 단계(night 아니면 WRONG_PHASE) → 행위자(방에 있고 생존, 아니면 BAD_MESSAGE)
- * → 대상(정수·앉은 생존자·의사 외 자신 제외, 아니면 BAD_MESSAGE) → 같은 값이면 입력 상태 그대로 ok → 그 사람의 nightPick 만 바꾼 새 상태.
+ * 밤 능력의 대상 한 명을 고른다. 의사만 자신을 보호할 수 있고 마피아는 동료를 암살할 수 없다.
+ * 예전 일반방 화면에서 시민이 유효한 대상 번호를 보내면 개인 완료만 기록한다.
  */
 export function pickTarget(
   state: RoomState,
@@ -28,10 +38,11 @@ export function pickTarget(
 ): { ok: true; state: RoomState } | { ok: false; error: NightError } {
   if (state.phase !== "night") return { ok: false, error: "WRONG_PHASE" };
   const actor = state.players.find((p) => p.id === actorId);
-  if (!actor || !isAlive(actor)) return { ok: false, error: "BAD_MESSAGE" };
-  if (state.playtest === true && (actor.role === undefined || actor.role === "citizen" || actor.left === true)) return { ok: false, error: "BAD_MESSAGE" };
+  if (!actor?.role || !isAlive(actor) || actor.left === true) return { ok: false, error: "BAD_MESSAGE" };
+  if (state.playtest === true && actor.role === "citizen") return { ok: false, error: "BAD_MESSAGE" };
   const chosen = Number.isInteger(target) ? state.players.find((p) => p.seat === target) : undefined;
-  if (!chosen || !isAlive(chosen) || (target === actor.seat && actor.role !== "doctor")) return { ok: false, error: "BAD_MESSAGE" };
+  if (!chosen || !allowsNightTarget(actor, chosen)) return { ok: false, error: "BAD_MESSAGE" };
+  if (actor.role === "citizen") return completeNight(state, actorId);
   if (actor.nightPick === target) return { ok: true, state };
   return {
     ok: true,
@@ -39,13 +50,12 @@ export function pickTarget(
   };
 }
 
-/** 실험방 시민은 대상을 고르지 않고 자기 행동을 마친다. */
+/** 시민은 대상을 고르지 않고 자기 행동을 마친다. */
 export function completeNight(state: RoomState, actorId: string): ReturnType<typeof pickTarget> {
-  if (state.playtest !== true) return { ok: false, error: "BAD_MESSAGE" };
   if (state.phase !== "night") return { ok: false, error: "WRONG_PHASE" };
   const actor = state.players.find((p) => p.id === actorId);
   if (actor?.role !== "citizen" || !isAlive(actor) || actor.left === true) return { ok: false, error: "BAD_MESSAGE" };
-  if (actor.nightDone === true) return { ok: true, state };
+  if (nightDoneOf(actor)) return { ok: true, state };
   return {
     ok: true,
     state: { ...state, players: state.players.map((p) => (p.id === actorId ? { ...p, nightDone: true as const } : p)) },
@@ -123,7 +133,7 @@ export function resolveNight(state: RoomState): ResolvedNight {
   const records: Array<{ playerId: string; record: InvestigationRecord }> = [];
   for (const p of living) {
     if (p.role !== "police") continue;
-    const t = seated(nightPickOf(p));
+    const t = seated(nightPickOf(state, p));
     if (!t || !isAlive(t)) continue;
     records.push({ playerId: p.id, record: { n: state.day ?? 1, target: t.seat, isMafia: t.role === "mafia" } });
   }
@@ -204,6 +214,7 @@ const bySeat = (a: Player, b: Player): number => a.seat - b.seat;
  */
 export function pickRecipientIds(state: RoomState, actorId: string): string[] {
   const actor = state.players.find((p) => p.id === actorId);
+  if (actor?.role === "citizen") return [actor.id];
   const actorSide =
     actor?.role === "mafia" ? state.players.filter((p) => p.role === "mafia" && isAlive(p)) : actor ? [actor] : [];
   const spectators = state.players.filter((p) => !isAlive(p));

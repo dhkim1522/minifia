@@ -34,7 +34,7 @@ async function peoplePage(page) {
   return page.locator('[data-dock-pane="people"] [data-table-seat]').evaluateAll((cards) => cards.map((card) => {
     const { left, right, top, bottom, width, height } = card.getBoundingClientRect();
     return { seat: Number(card.getAttribute("data-table-seat")), self: card.hasAttribute("data-table-self"), vote: card.hasAttribute("data-pick"),
-      disabled: card.matches(":disabled"), rect: { left, right, top, bottom, width, height } };
+      disabled: card.matches(":disabled"), ally: card.hasAttribute("data-night-ally"), rect: { left, right, top, bottom, width, height } };
   }));
 }
 
@@ -203,23 +203,26 @@ export function makeNightDockFlow({ recorder, openGame, closeGame, checkRoomWidt
       const observer = guests.find(g => g.tracker.last()?.me.role !== "mafia");
       if (!observer) throw new SetupError("재즈 바 밤의 시민 편 관찰자를 찾지 못함");
       const targets = '[data-dock-pane="people"] [data-night-targets]';
-      const activePages = [hp, ...guests.map(g => g.page)];
-      await Promise.all(activePages.map(async (page) => {
-        await page.locator(targets).waitFor({ timeout: 8000 });
+      const active = [{ page: hp, tracker: ht }, ...guests];
+      await Promise.all(active.map(async ({ page, tracker }) => {
+        const ready = tracker.last()?.me.role === "citizen" ? "[data-night-done]" : targets;
+        await page.locator(ready).waitFor({ timeout: 8000 });
         await page.waitForFunction(() => window.__mfWorld?.nightSeats?.()?.length === 8, undefined, { timeout: 5000 });
       }));
       const cards = await readPeoplePages(hp, peoplePage);
       await checkRoomWidth(ctx, id, hp, GAME_RAILS, [targets]);
-      rec(id, "ND1", "밤 참가자 8명과 유효한 대상 7명이 구분되며 하단에 두 페이지로 들어간다",
+      const allies = ht.last().me.allies ?? [];
+      rec(id, "ND1", "밤 참가자 8명 중 나와 동료는 표시되며 암살 대상으로 고를 수 없다",
         peoplePagesFit(cards, ctx.size) && cards.length === 2 && cards.every(p => p.length === 4) &&
-        new Set(cards.flat().map(c => c.seat)).size === 8 && cards.flat().filter(c => c.vote && !c.disabled).length === 7 &&
+        new Set(cards.flat().map(c => c.seat)).size === 8 && cards.flat().filter(c => c.vote && !c.disabled).length === 7 - allies.length &&
+        cards.flat().filter(c => c.ally && c.disabled && allies.includes(c.seat)).length === allies.length &&
         cards[0]?.[0]?.self && cards[0][0].disabled && await hp.locator('[data-phase-event="night-action"]').count() === 0);
 
       const publicBefore = await readPublicNight(observer.page);
       const ownBefore = await readPublicNight(hp);
       const face = (seat) => `[data-face="${seat}"]`;
       const firstSeat = cards[0].find(c => c.vote && !c.disabled).seat;
-      const secondSeat = cards[1].find(c => !(ht.last().me.allies ?? []).includes(c.seat)).seat;
+      const secondSeat = cards[1].find(c => c.vote && !c.disabled).seat;
       await swipe(hp, face(firstSeat), -1, ctx.size.mobile !== false, "x");
       await hp.locator("[data-people-page]").filter({ hasText: "2/2" }).waitFor({ timeout: 3000 });
       const selected = hp.locator(face(secondSeat));
@@ -237,7 +240,7 @@ export function makeNightDockFlow({ recorder, openGame, closeGame, checkRoomWidt
         markColor === "rgb(242, 85, 106)" && ht.last().me.pick === undefined && observer.tracker.last().me.pick === undefined, markColor);
       await selected.click();
       await ht.waitFor(view => view.me.pick === secondSeat, 3000, "둘째 페이지 밤 선택 서버 반영");
-      await swipe(hp, face(cards[1].find(c => c.seat !== secondSeat).seat), 1, ctx.size.mobile !== false, "x");
+      await swipe(hp, face(cards[1].find(c => c.seat !== secondSeat && c.vote && !c.disabled).seat), 1, ctx.size.mobile !== false, "x");
       await hp.locator("[data-people-page]").filter({ hasText: "1/2" }).waitFor({ timeout: 3000 });
       await hp.locator("[data-people-next]").click();
       rec(id, "ND3", "대상 선택과 마피아 집계는 다른 페이지를 거쳐도 유지된다",
@@ -250,7 +253,8 @@ export function makeNightDockFlow({ recorder, openGame, closeGame, checkRoomWidt
       await openTableDockPane(hp, "people");
       rec(id, "ND3b", "밤 선택 뒤 참가자 탭을 닫았다 열어도 고른 대상이 표시된다",
         await selected.getAttribute("aria-pressed") === "true" && ht.last().me.pick === secondSeat);
-      await showPeopleTarget(observer.page, face(secondSeat));
+      const observingCitizen = observer.tracker.last().me.role === "citizen";
+      if (!observingCitizen) await showPeopleTarget(observer.page, face(secondSeat));
       const publicAfter = await readPublicNight(observer.page);
       const ownAfter = await readPublicNight(hp);
       const stageKey = ({ nightSeats }) => JSON.stringify(nightSeats);
@@ -259,11 +263,18 @@ export function makeNightDockFlow({ recorder, openGame, closeGame, checkRoomWidt
         stageKey(publicBefore) === stageKey(publicAfter) && stageKey(publicBefore) === stageKey(ownAfter) &&
         [publicBefore, ownBefore, publicAfter, ownAfter].every(scene => scene.signals === 0));
       rec(id, "ND5", "다른 편의 같은 카드와 수신 상태에는 내 선택과 마피아 집계가 나타나지 않는다",
-        await observer.page.locator(face(secondSeat)).getAttribute("aria-pressed") === "false" &&
+        (observingCitizen ? await observer.page.locator("[data-night-done]").isEnabled() :
+          await observer.page.locator(face(secondSeat)).getAttribute("aria-pressed") === "false") &&
+        await observer.page.locator("[data-night-ally]").count() === 0 &&
         await observer.page.locator(".mv-face__count").count() === 0 &&
         observer.tracker.last().me.nightTally === undefined && observer.tracker.last().me.pick === undefined);
       for (const guest of guests) {
         const role = guest.tracker.last()?.me.role;
+        if (role === "citizen") {
+          await guest.page.locator("[data-night-done]").click();
+          await guest.tracker.waitFor(view => view.me.nightDone === true, 3000, "시민의 개인 밤 완료");
+          continue;
+        }
         const targetSeat = role === "mafia" ? secondSeat : role === "doctor" ? guest.seat : game.hostSeat;
         const target = await showPeopleTarget(guest.page, face(targetSeat));
         await target.click();

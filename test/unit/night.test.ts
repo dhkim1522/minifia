@@ -203,7 +203,7 @@ describe("pickTarget 검사 순서 (D-02, ELIM-01)", () => {
     expect(out.join(" ")).toBe("BAD_MESSAGE BAD_MESSAGE BAD_MESSAGE BAD_MESSAGE BAD_MESSAGE");
   });
 
-  it("마피아는 자신을 고를 수 없으며 동료 선택은 기존처럼 효과 없이 받는다", () => {
+  it("마피아는 자신과 동료를 고를 수 없다", () => {
     const night = nightOf(6, 11);
     const [m1, m2] = withRole(night, "mafia") as [Player, Player];
     const out = [
@@ -211,9 +211,7 @@ describe("pickTarget 검사 순서 (D-02, ELIM-01)", () => {
       outcome(pickTarget(night, m1.id, m2.seat)),
       outcome(pickTarget(night, m2.id, m1.seat)),
     ];
-    expect(out.join(" ")).toBe("BAD_MESSAGE ok ok");
-    const stored = pickTarget(night, m1.id, m2.seat);
-    expect(stored.ok && stored.state.players.find((p) => p.id === m1.id)?.nightPick).toBe(m2.seat);
+    expect(out.join(" ")).toBe("BAD_MESSAGE BAD_MESSAGE BAD_MESSAGE");
   });
 
   it("의사만 자신을 고를 수 있다", () => {
@@ -295,18 +293,16 @@ describe("pickTarget 검사 순서 (D-02, ELIM-01)", () => {
     expect(JSON.stringify(night) === before).toBe(true);
   });
 
-  it("pickTarget 은 역할을 읽지 않는다: 같은 자리에서 역할만 바꿔도 결과 상태의 nightPick 이 같다", () => {
+  it("일반방의 구버전 시민 대상 입력은 대상 대신 개인 완료를 기록한다", () => {
     const night = nightOf(6, 11);
     const target = withRole(night, "police")[0]!;
     const actor = withRole(night, "citizen")[0]!;
-    const base = pickTarget(night, actor.id, target.seat);
-    for (const role of ["mafia", "police", "doctor"] as const) {
-      const swapped: RoomState = { ...night, players: night.players.map((p) => (p.id === actor.id ? { ...p, role } : p)) };
-      const r = pickTarget(swapped, actor.id, target.seat);
-      expect(`${role}:${r.ok && r.state.players.find((p) => p.id === actor.id)?.nightPick}`).toBe(
-        `${role}:${base.ok && base.state.players.find((p) => p.id === actor.id)?.nightPick}`,
-      );
-    }
+    const result = pickTarget(night, actor.id, target.seat);
+    if (!result.ok) throw new Error(result.error);
+    const stored = result.state.players.find((p) => p.id === actor.id);
+    expect(stored?.nightDone).toBe(true);
+    expect(stored?.nightPick).toBeUndefined();
+    expect(pickTarget(result.state, actor.id, target.seat)).toEqual({ ok: true, state: result.state });
   });
 });
 

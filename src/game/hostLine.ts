@@ -73,7 +73,7 @@ export const HOST_LINES: Readonly<Record<HostKey, string>> = {
   "night.mafia": "없앨 사람의 얼굴을 눌러 주세요",
   "night.police": "조사할 사람의 얼굴을 눌러 주세요",
   "night.doctor": "지킬 사람의 얼굴을 눌러 주세요",
-  "night.citizen": "한 명의 얼굴을 눌러 주세요",
+  "night.citizen": "밤 마치기를 눌러요",
   "night.ghost": "모두의 밤 행동을 지켜봐 주세요",
   // 큰 글(아침 결과)이 말한다
   morning: "",
@@ -144,6 +144,7 @@ export function hostKeyOf(view: RoomView, local: HostLocal = {}): HostKey {
 export function hostLineOf(view: RoomView, local: HostLocal = {}): string {
   // 답안 발표 중에는 카드에서 참가자와 답을 읽는다.
   if (keywordPresentationOf(view) !== undefined) return "";
+  if (view.phase === "night" && view.me.role === "citizen" && view.me.nightDone && !isGhost(view)) return "다른 사람을 기다려요";
   if (view.playtest === true) {
     const line = playtestHostLine(view);
     if (line !== undefined) return line;
@@ -161,9 +162,6 @@ function playtestHostLine(view: RoomView): string | undefined {
     case "verdict":
       if (view.day?.firstBallot?.result) return "";
       if (view.day?.firstBallot && !isGhost(view)) return "한 명을 고르거나 건너뛰어요";
-      break;
-    case "night":
-      if (!isGhost(view) && view.me.role === "citizen") return view.me.nightDone ? "다른 사람을 기다려요" : "아침 준비를 눌러요";
       break;
   }
   return playtestResultLine(view);
@@ -242,11 +240,9 @@ export function callTargetsOf(view: RoomView, local: HostLocal = {}): CallTarget
     case "verdict.act":
       return { kind: "tool", tool: "verdict" };
     case "night.mafia":
-    case "night.citizen":
     case "night.police":
     case "night.doctor": {
-      // 밤 고르기는 역할과 무관하다(D-05) — 산 사람 모두 나를 포함한 산 사람 전원이 같이 빛난다
-      const seats = aliveSeats(view, true);
+      const seats = aliveSeats(view, key === "night.doctor");
       return seats.length === 0 ? null : { kind: "tag", seats };
     }
     default:

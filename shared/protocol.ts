@@ -265,7 +265,7 @@ export type ClientMessage =
   | { t: "ping"; c: number }
   | { t: "start" } // 방장만 대기실에서(결정 0089-15: 옛 tutorial 옵션은 22페이즈에서 없어졌다 — 덧붙은 키는 스키마가 거부한다)
   | { t: "roleReady" } // 본인 역할 확인 완료
-  | { t: "nightDone" } // 실험방 시민 본인의 밤 완료
+  | { t: "nightDone" } // 시민 본인의 밤 완료
   | { t: "firstBallot"; target: number | null } // 실험방 첫날 비공개 지목 또는 보류(null)
   | { t: "leave" }
   | { t: "kick"; seat: number }
@@ -330,7 +330,7 @@ export interface MyInfo {
   isHost: boolean;
   role?: RoleId; // 내 역할 — 채우는 일은 01-07
   roleReady?: true; // 역할 확인 단계에 준비를 누른 본인에게만
-  nightDone?: true; // 실험방 밤 단계에 완료를 누른 시민 본인에게만
+  nightDone?: true; // 밤 단계에 완료를 누른 시민 본인에게만
   firstBallot?: number | null; // 닫히기 전의 본인 투표만, null은 보류
   allies?: number[]; // 같은 마피아 동료의 seat — 채우는 일은 01-07
   pick?: number; // 밤에 본인이 고른 seat(본인에게만)

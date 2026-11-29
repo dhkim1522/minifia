@@ -296,9 +296,9 @@ const faceOf = (c: ParentNode, seat: number): HTMLElement | null => c.querySelec
 const pressed = (c: ParentNode, seat: number): string | null => faceOf(c, seat)?.getAttribute("aria-pressed") ?? null;
 const pickMsgs = (send: ReturnType<typeof vi.fn<(m: ClientMessage) => boolean>>): ClientMessage[] => send.mock.calls.map(([x]) => x).filter((x) => x.t === "pick");
 
-describe("밤 산 사람 모두 — 같은 얼굴 목록(D-05, TRACE-01, T-15-31)", () => {
-  it("네 역할은 나를 포함한 6개 얼굴을 보고, 의사만 자기 카드가 활성이다", () => {
-    for (const mySeat of [0, 1, 2, 3]) {
+describe("밤 대상 목록과 시민의 완료", () => {
+  it("밤 능력이 있는 사람은 나를 포함한 6개 얼굴을 보고, 의사만 자신을 고를 수 있다", () => {
+    for (const mySeat of [0, 1, 2]) {
       const { container } = mount(makeView({ mySeat }));
       expect(container.querySelector("[data-face-list]")?.getAttribute("aria-label"), `seat ${mySeat}`).toBe("밤 대상");
       expect(faceSeats(container), `seat ${mySeat}`).toEqual([0, 1, 2, 3, 4, 5]);
@@ -307,19 +307,21 @@ describe("밤 산 사람 모두 — 같은 얼굴 목록(D-05, TRACE-01, T-15-31
       expect(container.querySelectorAll("[data-face] svg"), `seat ${mySeat}: eye·heal 0`).toHaveLength(0);
       expect(faceOf(container, mySeat)?.textContent).toContain("(나)");
       expect(faceOf(container, mySeat)).toHaveProperty("disabled", mySeat !== 2);
-      expect(container.querySelectorAll('[data-face][aria-disabled="true"]')).toHaveLength(mySeat === 2 ? 0 : 1);
+      const disabledCount = mySeat === 0 ? 2 : mySeat === 1 ? 1 : 0;
+      expect(container.querySelectorAll('[data-face][aria-disabled="true"]')).toHaveLength(disabledCount);
+      expect(container.querySelectorAll("[data-night-ally]")).toHaveLength(mySeat === 0 ? 1 : 0);
       expect(pickSeats(container)).toEqual([]);
       expect(container.querySelector("[data-chat-panel]")).toBeNull();
-      expect(container.querySelectorAll("[data-face][data-call]"), `seat ${mySeat}: 빛남`).toHaveLength(mySeat === 2 ? 6 : 5);
+      expect(container.querySelectorAll("[data-face][data-call]"), `seat ${mySeat}: 빛남`).toHaveLength(6 - disabledCount);
       expect(titleText(container)).toBe("밤");
       cleanup();
     }
   });
 
-  it("고른 뒤에도 역할 아이콘(eye·heal)은 없고 V 체크만 있고 고른 칸만 is-on·aria-pressed, 빛남은 모두 꺼진다 — 네 역할 같다", () => {
-    for (const mySeat of [0, 1, 2, 3]) {
+  it("고른 칸에 역할 아이콘 대신 V 체크가 붙고 빛남이 꺼진다", () => {
+    for (const mySeat of [0, 1, 2]) {
       const m = mount(makeView({ mySeat }));
-      const target = mySeat === 2 ? mySeat : 4;
+      const target = mySeat === 2 ? mySeat : 3;
       fireEvent.click(faceOf(m.container, target)!);
       expect(pressed(m.container, target), `seat ${mySeat}`).toBe("true");
       expect(faceOf(m.container, target)?.className).toContain("is-on");
@@ -331,12 +333,15 @@ describe("밤 산 사람 모두 — 같은 얼굴 목록(D-05, TRACE-01, T-15-31
     }
   });
 
-  it("마피아 시점에서 동료 선택은 보내고 자기 카드는 눌러도 보내지 않는다", () => {
+  it("마피아 시점에서 내 카드와 동료 카드를 눌러도 선택을 보내지 않는다", () => {
     const send = vi.fn<(m: ClientMessage) => boolean>(() => true);
     const { container } = mount(makeView({ mySeat: 0 }), { send });
-    fireEvent.click(faceOf(container, 4)!); // 동료
+    const ally = faceOf(container, 4)!;
+    expect(ally).toHaveProperty("disabled", true);
+    expect(ally.textContent).toContain("(동료)");
+    fireEvent.click(ally);
     fireEvent.click(faceOf(container, 0)!); // 나
-    expect(pickMsgs(send)).toEqual([{ t: "pick", target: 4 }]);
+    expect(pickMsgs(send)).toEqual([]);
   });
 
   it("탈락한 좌석은 얼굴 목록에 없다", () => {
@@ -399,7 +404,7 @@ describe("밤 산 사람 모두 — 같은 얼굴 목록(D-05, TRACE-01, T-15-31
     expect(container.querySelector(".mf-game__panel")?.textContent).not.toMatch(/고르지|선택 안|경고/);
   });
 
-  it("행동 줄: 산 마피아 [쪽지] 하나, 산 시민·경찰·의사 [유언] 하나, 얼굴 목록 하나 — 88 고정 빈 패널은 없다", () => {
+  it("행동 줄: 산 마피아 [쪽지], 산 시민·경찰·의사 [유언]을 유지한다", () => {
     const note = mount(makeView({ mySeat: 0 })).container;
     expect(note.querySelectorAll("[data-note-button]")).toHaveLength(1);
     expect(note.querySelectorAll("[data-will-button]")).toHaveLength(0);
@@ -408,9 +413,22 @@ describe("밤 산 사람 모두 — 같은 얼굴 목록(D-05, TRACE-01, T-15-31
       const c = mount(makeView({ mySeat })).container;
       expect(c.querySelectorAll("[data-will-button]"), `seat ${mySeat}`).toHaveLength(1);
       expect(c.querySelectorAll("[data-note-button]"), `seat ${mySeat}`).toHaveLength(0);
-      expect(c.querySelectorAll("[data-face-list]")).toHaveLength(1);
+      expect(c.querySelectorAll("[data-face-list]")).toHaveLength(mySeat === 3 ? 0 : 1);
       cleanup();
     }
+  });
+
+  it("일반방 시민은 밤을 마치고 서버 확인 뒤에는 중복 제출할 수 없다", () => {
+    const send = vi.fn<(m: ClientMessage) => boolean>(() => true);
+    const view = makeView({ mySeat: 3 });
+    const game = mount(view, { send });
+    const done = game.container.querySelector<HTMLButtonElement>("[data-night-done]")!;
+    expect(done.textContent).toBe("밤 마치기");
+    expect(game.container.querySelector("[data-face-list]")).toBeNull();
+    fireEvent.click(done);
+    expect(send).toHaveBeenCalledWith({ t: "nightDone" });
+    game.show({ ...view, me: { ...view.me, nightDone: true } });
+    expect(done.disabled).toBe(true);
   });
 
   it("유령 화면에는 얼굴 목록이 없다", () => {

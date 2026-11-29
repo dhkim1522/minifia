@@ -118,16 +118,15 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
   // 채팅 패널은 서버가 보낸 view.me.chat 이 그 채널일 때만 그린다(서버 값이 기준, T-08-47). 산 마피아의 밤 채팅은 그리지 않는다.
   const night = view.phase === "night";
   const myRole = view.me.role;
-  const citizenNight = playtest && night && meAlive && myRole === "citizen";
+  const citizenNight = night && meAlive && myRole === "citizen";
   const nightDone = view.me.nightDone === true;
-  const nightFaces = night && meAlive && (!playtest || myRole === "mafia" || myRole === "police" || myRole === "doctor");
+  const nightFaces = night && meAlive && (myRole === "mafia" || myRole === "police" || myRole === "doctor");
   const chatChannelOk = !night || view.me.chat === "ghost";
-  // 다른 대상은 기존 방 모드에 따른 후보 규칙을 유지한다.
-  const nightPlayers = !nightFaces ? [] : view.players
-    .filter((p) => isAlive(p) && (p.seat === view.me.seat ||
-      !playtest || (myRole !== "police" && myRole !== "mafia") || !view.me.allies?.includes(p.seat)))
-    .sort((a, b) => a.seat - b.seat);
-  const nightSeats = new Set(nightPlayers.filter((p) => myRole === "doctor" || p.seat !== view.me.seat).map((p) => p.seat));
+  const nightPlayers = nightFaces ? view.players.filter(isAlive).sort((a, b) => a.seat - b.seat) : [];
+  const nightAllies = new Set(myRole === "mafia" ? view.me.allies : undefined);
+  const nightSeats = new Set(nightPlayers
+    .filter((p) => (myRole === "doctor" || p.seat !== view.me.seat) && !nightAllies.has(p.seat))
+    .map((p) => p.seat));
   const selectedNightSeat = nightPick !== undefined && nightSeats.has(nightPick) ? nightPick : undefined;
   // 마피아의 합의 수단(결정 0074): 서버가 산 마피아 본인에게만 보낸 집계를 칸 안 작은 배지로 그린다. 다른 역할 view 에는 값이 없고 읽지도 않는다.
   const tally = new Map<number, number>();
@@ -145,9 +144,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
     title: nightTitle,
     roster: {
       self: nightPlayers.find((player) => player.seat === view.me.seat),
-      players: view.players.filter((player) => player.seat !== view.me.seat &&
-        (nightSeats.has(player.seat) || dock.roster.suspectHold?.seats.has(player.seat)))
-        .sort((a, b) => a.seat - b.seat),
+      players: nightPlayers.filter((player) => player.seat !== view.me.seat),
       pick: {
         seats: nightSeats,
         ...(selectedNightSeat !== undefined ? { mine: selectedNightSeat } : {}),
@@ -157,6 +154,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
         onPick: pickFace,
       },
       night: {
+        allies: nightAllies,
         tally,
         ...(myRole === "mafia" && view.me.nightSure !== undefined ? { sure: view.me.nightSure } : {}),
         ...(call?.faces !== undefined ? { callSeats: call.faces } : {}),
@@ -171,8 +169,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
   // 재즈 바의 밤에는 하단 더 보기에서 유언을 연다. 독립 패널은 기존의 역할별 방식을 사용한다.
   // 채팅 입력줄이 있는 화면(낮·아침)은 깃펜, 산 사람 + 지도 단계에만(유령·로비·역할 확인에는 없다, UI-SPEC 281·286행)
   // 유언 단계에는 입력줄이 잠기고 마지막 유언을 중앙에서 쓴다.
-  // 정답 공개(answerReveal, 23-07 P23-21): 12초 동안 큰 글을 보는 단계라 유언 단계와 같은 잠긴 입력줄을 쓴다(패널 높이 그대로) — 서버도 채팅을 받지 않는다(CHAT_PHASES 미가입).
-  // 깃펜은 그리지 않는다: 서버 MAP_PHASES 에는 answerReveal 이 있어 유언 저장을 받지만 화면은 이 3초에 쓰는 길을 열지 않는다(처형자 조건은 유언 단계에만).
+  // 정답 공개 동안 답안 카드에 공간을 내어 주고 채팅과 도구를 닫는다.
   const defense = view.phase === "defense";
   const answerReveal = view.phase === "answerReveal";
   const chatLocked = defense || answerReveal;
@@ -182,7 +179,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
   const noteHintId = useId();
   const selectionChat = dock !== undefined && (view.phase === "nomination" || firstBallotAtTable) && view.me.chat !== undefined;
   const playtestChat = discussion || selectionChat || (!chatLocked && view.me.chat === "ghost");
-  const showChat = !presenting && chatChannelOk && (!playtest || playtestChat);
+  const showChat = !answerReveal && !presenting && chatChannelOk && (!playtest || playtestChat);
   const canReact = !chatLocked && (!playtest || discussion);
   const showRoleTool = !presenting && (showNoteRow || penOn);
   const panelEmpty = !presenting && !showChat && !showRoleTool && !notice && !tableControls;
@@ -272,7 +269,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
           <FaceList
             faces={nightPlayers.map((p) => ({
               seat: p.seat, name: p.nickname, img: faceSrc(p.seat, p.animal), color: playerColor(p.seat, p.animal),
-              self: p.seat === view.me.seat, disabled: !nightSeats.has(p.seat),
+              self: p.seat === view.me.seat, ally: nightAllies.has(p.seat), disabled: !nightSeats.has(p.seat),
             }))}
             {...(selectedNightSeat !== undefined ? { value: selectedNightSeat } : {})}
             onPick={pickFace}
@@ -287,7 +284,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
       ) : !pauseNightEvent && citizenNight ? (
         <PhaseEvent kind="night-action" title="아침을 기다려요" interactive={!nightDone}>
           <Button block data-night-done="" disabled={!canSend || nightDone} onClick={() => send({ t: "nightDone" })} icon={<V2Icon name={nightDone ? "check" : "sunrise"} size={22} />}>
-            {nightDone ? "준비 완료" : "아침 준비"}
+            {nightDone ? "준비 완료" : "밤 마치기"}
           </Button>
         </PhaseEvent>
       ) : null)}

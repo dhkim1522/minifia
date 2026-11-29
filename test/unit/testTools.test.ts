@@ -596,7 +596,7 @@ describe("skipPhase: 밤을 넘길 때 마피아 봇은 같은 대상으로 모�
     expect(targets.size).toBeGreaterThan(1);
   });
 
-  it("시민·경찰·의사 봇이 randInt(후보 수) 를 seat 오름차순으로 한 번씩 부르고 마피아 봇은 난수를 부르지 않는다 (15-03: 시민 봇도 고른다)", () => {
+  it("경찰·의사 봇만 좌석 순서대로 후보를 무작위로 고른다", () => {
     const state = arrangedNight({ 2: "mafia", 4: "mafia", 3: "police", 5: "doctor" });
     const calls: number[] = [];
     const inner = seededRandInt(5);
@@ -605,8 +605,8 @@ describe("skipPhase: 밤을 넘길 때 마피아 봇은 같은 대상으로 모�
       return inner(n);
     });
     if (!r.ok) throw new Error(r.error);
-    // 시민 봇 seat 1 → 자기를 뺀 산 사람 5, 경찰 seat 3 → 5, 의사 seat 5 → 자신 포함 산 사람 6. 그 뒤 tick 이 부르는 난수는 이 셋 뒤에 온다.
-    expect(calls.slice(0, 3).join(",")).toBe("5,5,6");
+    // 경찰 seat 3은 자신을 제외한 5명, 의사 seat 5는 자신을 포함한 6명이 후보다.
+    expect(calls.slice(0, 2)).toEqual([5, 6]);
   });
 
   it("이미 고른 봇의 선택은 바뀌지 않는다", () => {

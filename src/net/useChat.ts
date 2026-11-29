@@ -46,9 +46,14 @@ export function useChat({ store, connection, view, motion }: { store: ChatStore;
   const getRevision = useCallback(() => store.revision(), [store]);
   const revision = useSyncExternalStore(subscribe, getRevision);
 
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(() => store.resultDraftForLobby(view));
   const valueRef = useRef(value);
   valueRef.current = value;
+  const updateValue = useCallback((text: string) => {
+    valueRef.current = text;
+    setValue(text);
+    store.saveResultDraft(view, text);
+  }, [store, view]);
   // 입력 중: 내 입력칸이 비어 있다가 첫 글자가 들어가면 켜고, 칸이 비면 끈다(보냄도 칸을 비우므로 끝난다).
   const [typingOn, setTypingOn] = useState(false);
   const lastSent = useRef("");
@@ -193,12 +198,11 @@ export function useChat({ store, connection, view, motion }: { store: ChatStore;
   }, [emitTyping, stopTyping]);
   const onChange = useCallback(
     (v: string) => {
-      valueRef.current = v;
-      setValue(v);
+      updateValue(v);
       if (v === "") stopTyping(true);
       else touchTyping();
     },
-    [stopTyping, touchTyping],
+    [stopTyping, touchTyping, updateValue],
   );
   // 조합 시작은 빈 칸에서도 첫 글자로 센다(글자가 칸에 닿기 전). 글자 없이 조합이 끝나면(취소) 끈다.
   const onComposingChange = useCallback(
@@ -229,7 +233,9 @@ export function useChat({ store, connection, view, motion }: { store: ChatStore;
       const sentOk = send({ t: "chat", text, pk });
       if (sentOk === false) {
         // 소켓이 막 닫혀 못 보냈다: ChatPanel 이 이어서 칸을 비우므로, 그 뒤에 쓴 글을 되돌려 놓는다(글이 사라지지 않게).
-        queueMicrotask(() => setValue((v) => (v === "" ? text : v)));
+        queueMicrotask(() => {
+          if (valueRef.current === "") updateValue(text);
+        });
         return;
       }
       lastSent.current = text;
@@ -240,7 +246,7 @@ export function useChat({ store, connection, view, motion }: { store: ChatStore;
         setSendDim(false);
       }, SEND_DIM_MS);
     },
-    [send, canSend, pk],
+    [send, canSend, pk, updateValue],
   );
 
   // 동작 보내기(10-05): id 와 단계 키만 간다. 채널·수신자는 서버가 정한다. 미리 재생하지 않는다(D-9).
@@ -260,8 +266,8 @@ export function useChat({ store, connection, view, motion }: { store: ChatStore;
     if (rejectN === seenReject.current) return;
     seenReject.current = rejectN;
     clearDim();
-    if (valueRef.current === "" && lastSent.current !== "") setValue(lastSent.current);
-  }, [rejectN, clearDim]);
+    if (valueRef.current === "" && lastSent.current !== "") updateValue(lastSent.current);
+  }, [rejectN, clearDim, updateValue]);
 
   // 막힘 알림 수명: 저장소는 시각을 읽지 않으니 만료 시각에 타이머를 걸어 다시 그린다.
   const [now, setNow] = useState(() => Date.now());

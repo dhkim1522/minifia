@@ -103,7 +103,7 @@ describe("첫날 실험방의 최소 조작", () => {
     const node = (room: RoomView) => <GamePanel view={room} send={send} binding={binding} canSend />;
     const { container, rerender } = render(node(view));
     expect(screen.queryByRole("group", { name: "밤 대상" })).toBeNull();
-    const ready = screen.getByRole("button", { name: "아침 준비" });
+    const ready = screen.getByRole("button", { name: "밤 마치기" });
     expect(ready.closest('[data-phase-event="night-action"]')).not.toBeNull();
     expect(container.querySelector("[data-world-panel] [data-night-done]")).toBeNull();
     fireEvent.click(ready);

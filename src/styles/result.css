@@ -12,7 +12,7 @@
 /* 위쪽 가림막: 헤더 글씨 대비를 지킨다. 입력을 가로채지 않는다 */
 .mf-result__scrim { position: absolute; top: 0; left: 0; right: 0; height: 120px; z-index: 2; pointer-events: none; background: linear-gradient(to bottom, color-mix(in srgb, var(--night-900) 88%, transparent) 0, color-mix(in srgb, var(--night-900) 60%, transparent) 70px, transparent 120px); }
 
-/* 헤더 62: [나가기] + 제목(가운데) + 오른쪽 빈 칸. 맵 탭을 가로채지 않도록 버튼만 입력을 받는다 */
+/* 헤더 62: 왼쪽 여백 + 가운데 제목 + 오른쪽 방 메뉴. 맵 탭을 가로채지 않도록 버튼만 입력을 받는다 */
 .mf-result__header { position: absolute; top: 0; left: 0; right: 0; z-index: var(--z-toast); box-sizing: border-box; height: 62px; padding: var(--space-sm) var(--space-md) 0; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-sm); pointer-events: none; }
 .mf-result__header .mf-btn, .mf-result__header .mv-tool { pointer-events: auto; }
 .mf-result__header-gap { flex: none; width: var(--tap-min); height: var(--tap-min); }

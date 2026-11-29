@@ -1106,12 +1106,15 @@ async function stageFull(url, args) {
   if (doctorClient) doctorClient.ws.send(JSON.stringify({ t: "pick", target: doctorClient.seat }));
   const actors = [...mafiaClients.map((m) => [m, targetX]), [policeClient, policeTarget], ...(doctorClient ? [[doctorClient, doctorClient.seat]] : [])];
   await waitUntil(() => actors.every(([c, seat]) => hasPicked(c, seat)), STATE_LIMIT_MS, "밤 행동 뒤 본인 선택(me.pick)이 행위자 화면에 오지 않음");
-  // (14a) 밤 고르기 통일(15페이즈 D-05, 결정 0074): 시민도 같은 입력을 보낼 수 있고 마피아·경찰·의사와 같은 응답(오류 없는 state)을 받는다. 선택은 판정에 영향이 없다.
-  const citizenPicker = citizenClients.at(-1);
-  const pickerFrom = citizenPicker.frames.length;
-  citizenPicker.ws.send(JSON.stringify({ t: "pick", target: policeTarget }));
-  await waitUntil(() => hasPicked(citizenPicker, policeTarget), STATE_LIMIT_MS, "시민의 밤 pick 뒤 본인 선택(me.pick)이 오지 않음 — 모든 역할이 같은 응답을 받아야 한다");
-  if (citizenPicker.frames.slice(pickerFrom).some((f) => f.msg?.t === "error")) fail("시민의 밤 pick 이 오류로 거절됨 — 모든 역할이 같은 응답을 받아야 한다");
+  // (14a) 시민은 대상 없이 밤을 마치고 본인 화면에서 완료를 확인한다.
+  const readyCitizen = citizenClients.at(-1);
+  const readyFrom = readyCitizen.frames.length;
+  readyCitizen.ws.send(JSON.stringify({ t: "nightDone" }));
+  await waitUntil(() => lastView(readyCitizen)?.phase === "night" && lastView(readyCitizen).me.nightDone === true,
+    STATE_LIMIT_MS, "시민의 밤 마치기 뒤 본인 완료(me.nightDone)가 오지 않음");
+  if (lastView(readyCitizen).me.pick !== undefined || readyCitizen.frames.slice(readyFrom).some((f) => f.msg?.t === "error")) {
+    fail("시민의 밤 마치기가 거절되거나 대상 선택으로 기록됨");
+  }
   const nightTown = clients.filter((c) => c.role !== "mafia" && !dead.has(c)); // 밤에 산 시민 편(시민·경찰·의사)
   // 마피아 한 명이 밤 채팅·입력 중 → ch mafia 로 마피아(보낸 사람 포함)에게만. 살아 있는 비마피아에게는 chat·typing 프레임이 가지 않는다(CHAT-02).
   const talker = mafiaClients[0];

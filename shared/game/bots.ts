@@ -149,10 +149,10 @@ export function botMafiaTarget(state: RoomState, bot: Player): number | undefine
 
 /**
  * 밤에 이 봇이 고를 대상 seat. 마피아는 botMafiaTarget(난수 없음, 결정 0061-18), 의사는 자신 포함 살아 있는 모두,
- * 경찰·시민은 살아 있는 다른 사람(셋 다 seat 오름차순 후보에서 randInt 한 번). 탈락한 봇·후보 없음은 undefined(randInt 를 부르지 않는다).
+ * 경찰은 살아 있는 다른 사람(의사·경찰 모두 seat 오름차순 후보에서 randInt 한 번). 시민·탈락한 봇·후보 없음은 고르지 않는다.
  */
 export function botNightTarget(state: RoomState, bot: Player, randInt: RandInt): number | undefined {
-  if (!isAlive(bot)) return undefined;
+  if (!isAlive(bot) || bot.role === "citizen") return undefined;
   if (bot.role === "mafia") return botMafiaTarget(state, bot);
   const living = state.players.filter(isAlive).sort(bySeat);
   let candidates: Player[];
@@ -326,8 +326,7 @@ function planFor(state: RoomState, bot: Player, now: number, randInt: RandInt): 
     const agree = botExecAgree(randInt, state.testBotVote?.exec);
     add(now + VERDICT_BASE_MS + randInt(VERDICT_SPAN_MS), { t: "verdict", agree });
   } else if (state.phase === "night") {
-    // 모든 역할의 산 봇이 한 명을 고른다(D-05) — 시민 봇의 고르기도 같은 pickTarget 을 지나 효과 없이 저장된다.
-    const target = state.playtest === true && bot.role === "citizen" ? undefined : botNightTarget(state, bot, randInt);
+    const target = botNightTarget(state, bot, randInt);
     if (target !== undefined) add(now + NIGHT_PICK_BASE_MS + randInt(NIGHT_PICK_SPAN_MS), { t: "pick", target });
     if (bot.role === "mafia" && randInt(10) < NIGHT_CHAT_TENTHS) {
       const at = now + NIGHT_CHAT_BASE_MS + randInt(NIGHT_CHAT_SPAN_MS);

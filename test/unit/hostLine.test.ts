@@ -120,7 +120,7 @@ describe("사회자 문구 표 (D-03, UI-SPEC)", () => {
     ["밤 마피아", { phase: "night", role: "mafia" }, "없앨 사람의 얼굴을 눌러 주세요", "night.mafia"],
     ["밤 경찰", { phase: "night", role: "police" }, "조사할 사람의 얼굴을 눌러 주세요", "night.police"],
     ["밤 의사", { phase: "night", role: "doctor" }, "지킬 사람의 얼굴을 눌러 주세요", "night.doctor"],
-    ["밤 시민", { phase: "night", role: "citizen" }, "한 명의 얼굴을 눌러 주세요", "night.citizen"],
+    ["밤 시민", { phase: "night", role: "citizen" }, "밤 마치기를 눌러요", "night.citizen"],
     ["밤 유령", { phase: "night", role: "police", ghost: true }, "모두의 밤 행동을 지켜봐 주세요", "night.ghost"],
     ["아침 피해자", { phase: "morning", morning: { eliminated: 2 } }, "", "morning"],
     ["아침 구출", { phase: "morning", morning: { saved: true } }, "", "morning"],
@@ -305,12 +305,12 @@ describe("빛남 대상 callTargetsOf (HOST-03·04)", () => {
     expect(callTargetsOf(makeView({ phase: "verdict", ghost: true }))).toBeNull();
   });
 
-  it("밤: 산 마피아·경찰·의사·시민 모두 나를 포함한 산 사람 전원(네 시점 같음), 유령 → null (D-05)", () => {
-    const roles: RoleId[] = ["mafia", "police", "doctor", "citizen"];
-    for (const role of roles) {
-      expect(callTargetsOf(makeView({ phase: "night", role, seat: 1 })), role).toEqual(tag(0, 1, 2, 3));
-      expect(callTargetsOf(makeView({ phase: "night", role, seat: 1, dead: [3] })), `${role} 한 명 탈락`).toEqual(tag(0, 1, 2));
+  it("밤: 의사만 자신을 포함하고 시민은 얼굴 칸을 강조하지 않는다", () => {
+    for (const role of ["mafia", "police", "doctor"] as const) {
+      expect(callTargetsOf(makeView({ phase: "night", role, seat: 1 })), role).toEqual(role === "doctor" ? tag(0, 1, 2, 3) : tag(0, 2, 3));
+      expect(callTargetsOf(makeView({ phase: "night", role, seat: 1, dead: [3] })), role).toEqual(role === "doctor" ? tag(0, 1, 2) : tag(0, 2));
     }
+    expect(callTargetsOf(makeView({ phase: "night", role: "citizen" }))).toBeNull();
     expect(callTargetsOf(makeView({ phase: "night", role: "police", ghost: true }))).toBeNull();
     expect(callTargetsOf(makeView({ phase: "night", role: "mafia", ghost: true }))).toBeNull();
   });
@@ -392,6 +392,7 @@ const ALLOWED_EXACT: ReadonlySet<string> = new Set([
   "me",
   "me.seat",
   "me.role",
+  "me.nightDone",
   "me.isHost",
   // 23-09(P23-8): 키워드 단계 띠 — 제출 여부(final)만 읽는다. 글(text)은 읽지 않는다
   "me.answer",

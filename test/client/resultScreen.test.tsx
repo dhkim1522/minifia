@@ -249,6 +249,63 @@ describe("서버 마감이 있는 승리 발표", () => {
     expect(timer.firstElementChild).toHaveProperty("style.width", "37.5%");
     expect(sigs.got.filter((signal) => signal.kind === "result")).toEqual([]);
   });
+
+  it.each(["bar", "plaza"] as const)("%s 결과에서 쓰던 글을 같은 방의 자동 복귀 대기실로 옮긴다", (map) => {
+    const result = { ...timedView({ round: 4 }), map };
+    const r = renderRoom(result);
+    const input = () => r.container.querySelector<HTMLInputElement>("[data-chat-input]")!;
+    fireEvent.change(input(), { target: { value: "먼저 쓴 문장" } });
+    fireEvent.click(screen.getByRole("button", { name: "보내기" }));
+    expect(input().value).toBe("");
+    fireEvent.change(input(), { target: { value: "이어서 쓰고 있어요" } });
+
+    const lobby: RoomView = { ...result, phase: "lobby", round: 5, phaseEndsAt: null, phaseDurationMs: null };
+    r.rerenderRoom(lobby);
+    expect(input().value).toBe("이어서 쓰고 있어요");
+    r.rerenderRoom({ ...lobby, serverNow: lobby.serverNow + 10 });
+    expect(input().value).toBe("이어서 쓰고 있어요");
+    fireEvent.click(screen.getByRole("button", { name: "보내기" }));
+    expect(r.send).toHaveBeenCalledWith({ t: "chat", text: "이어서 쓰고 있어요", pk: phaseKey({ phase: "lobby", day: lobby.day?.n, round: 5 }) });
+    expect(input().value).toBe("");
+  });
+
+  it("결과에서 보낸 입력은 대기실 복귀 때 다시 나타나지 않는다", () => {
+    const result = timedView({ round: 1 });
+    const r = renderRoom(result);
+    const input = () => r.container.querySelector<HTMLInputElement>("[data-chat-input]")!;
+    fireEvent.change(input(), { target: { value: "보낸 메시지" } });
+    fireEvent.click(screen.getByRole("button", { name: "보내기" }));
+    r.rerenderRoom({ ...result, phase: "lobby", round: 2, phaseEndsAt: null, phaseDurationMs: null });
+    expect(input().value).toBe("");
+  });
+
+  it("결과에서 소켓으로 보내지 못한 글은 대기실 복귀 후 다시 보낼 수 있다", async () => {
+    const result = timedView({ round: 1 });
+    const send = vi.fn<(message: Parameters<RoomConnection["send"]>[0]) => boolean>()
+      .mockImplementation((message) => message.t !== "chat" || message.pk.endsWith(":lobby"));
+    const r = renderRoom(result, { send });
+    const input = () => r.container.querySelector<HTMLInputElement>("[data-chat-input]")!;
+    fireEvent.change(input(), { target: { value: "전송하지 못한 문장" } });
+    fireEvent.click(screen.getByRole("button", { name: "보내기" }));
+    await act(async () => {});
+    r.rerenderRoom({ ...result, phase: "lobby", round: 2, phaseEndsAt: null, phaseDurationMs: null });
+    expect(input().value).toBe("전송하지 못한 문장");
+    fireEvent.click(screen.getByRole("button", { name: "보내기" }));
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ t: "chat", text: "전송하지 못한 문장", pk: expect.stringMatching(/:lobby$/) }));
+    expect(input().value).toBe("");
+  });
+
+  it("다른 방 또는 동일 판 되돌리기로 들어간 대기실은 결과 초안을 복원하지 않는다", () => {
+    for (const override of [{ code: "0043", round: 2 }, { code: "0042", round: 1 }]) {
+      const result = timedView({ round: 1 });
+      const r = renderRoom(result);
+      const input = () => r.container.querySelector<HTMLInputElement>("[data-chat-input]")!;
+      fireEvent.change(input(), { target: { value: "결과 초안" } });
+      r.rerenderRoom({ ...result, ...override, phase: "lobby", phaseEndsAt: null, phaseDurationMs: null });
+      expect(input().value).toBe("");
+      r.unmount();
+    }
+  });
 });
 
 describe("결과 화면: 3D 무대 위 한 장면의 최종 상태 (D-1, A-5)", () => {
@@ -414,23 +471,21 @@ describe("아래 패널: 전체 채팅 한 줄 (D-11)", () => {
 
 describe("나가기 (D-11)", () => {
   const openLeave = (c: HTMLElement) => {
-    fireEvent.click(screen.getByRole("button", { name: "나가기" }));
-    return c.querySelector("dialog")!;
+    const header = c.querySelector<HTMLElement>(".mf-result__header")!;
+    fireEvent.click(within(header).getByRole("button", { name: "메뉴" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "게임 메뉴" })).getByRole("button", { name: "방 나가기" }));
+    return screen.getByRole("dialog", { name: "방에서 나갈까요?" });
   };
   const confirmButton = (dialog: Element) => Array.from(dialog.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === "나가기")!;
 
-  it("헤더 [나가기] 는 글 없는 아이콘 단추이고 이름은 aria-label '나가기' 다(TOOL-04)", () => {
+  it("헤더에는 방 메뉴만 있고 왼쪽 여백으로 제목을 가운데 둔다", () => {
     const r = renderRoom(makeView());
-    const btn = r.container.querySelector<HTMLElement>(".mf-result__header button");
-    expect(btn?.hasAttribute("data-tool-label")).toBe(false);
-    expect(btn?.getAttribute("aria-label")).toBe("나가기");
-    expect(btn?.querySelector(".mv-tool__label")).toBeNull();
-    expect(btn?.textContent).toBe("");
-    expect(btn?.querySelector("svg")).not.toBeNull();
-    expect(btn?.classList.contains("mv-tool")).toBe(true);
+    const header = r.container.querySelector<HTMLElement>(".mf-result__header")!;
+    expect(within(header).getAllByRole("button")).toEqual([within(header).getByRole("button", { name: "메뉴" })]);
+    expect(header.firstElementChild?.className).toBe("mf-result__header-gap");
   });
 
-  it("헤더 [나가기] → 확인 시트 `방에서 나갈까요?` → 확인하면 leave 를 보내고 onExit(\"left\")", () => {
+  it("메뉴의 [방 나가기]는 확인하면 leave 를 보내고 onExit(\"left\")", () => {
     const r = renderRoom(makeView());
     const dialog = openLeave(r.container);
     expect(text(dialog.querySelector("h2"))).toBe("방에서 나갈까요?");
@@ -459,12 +514,12 @@ describe("나가기 (D-11)", () => {
     expect(r.onExit).not.toHaveBeenCalled();
   });
 
-  it("leave 가 보내지지 않았으면(소켓 닫힘) 나가지 않고 알린다", () => {
+  it("leave 가 보내지지 않았으면(소켓 닫힘) 확인 시트에 남는다", () => {
     const send = vi.fn(() => false);
     const r = renderRoom(makeView(), { send });
     fireEvent.click(confirmButton(openLeave(r.container)));
     expect(r.onExit).not.toHaveBeenCalled();
-    expect(r.container.textContent).toContain("연결이 불안정해요");
+    expect(screen.getByRole("dialog", { name: "방에서 나갈까요?" })).not.toBeNull();
   });
 });
 

@@ -187,28 +187,29 @@ describe("찬반 — 산 사람 전원이 투표하면 일찍 넘어가고 번�
 });
 
 describe("밤 — 산 사람 전원이 고르면 일찍 넘어가고 연장은 없다 (D-11·D-25)", () => {
-  /** 전원이 같은 좌석(0)을 고른다. 마지막은 방장(좌석 0) 소켓. */
+  /** 마지막은 방장(좌석 0)의 완료 또는 선택이다. */
   async function nightGame(): Promise<{ room: Seated; socks: TestSocket[]; origin: number }> {
     const { room, socks } = await gameAt(3, "night");
     return { room, socks, origin: (await storedRoom(room.code)).phaseEndsAt! };
   }
 
-  it("셋까지는 본인에게만 응답하고 마감 그대로, 마지막 pick 에서 모든 소켓이 같은 새 마감을 받는다. 그 뒤 pick 변경은 마감 그대로이고 본인에게만 간다", async () => {
+  it("마지막 밤 행동 뒤에만 전원이 같은 새 마감을 받고, 조사 대상 변경은 경찰에게만 돌아간다", async () => {
     const { room, socks, origin } = await nightGame();
     const actors = actorsOf(room);
     const order = [...actors].sort((a, b) => b.seat - a.seat); // 좌석 큰 쪽부터, 좌석 0 이 마지막
-    for (const a of order.slice(0, 3)) send(a.sock, { t: "pick", target: 0 });
+    for (const a of order.slice(0, 3)) send(a.sock, a.role === "citizen" ? { t: "nightDone" } : { t: "pick", target: 0 });
     await flushAll(socks);
     expect((await storedRoom(room.code)).phaseEndsAt).toBe(origin);
 
-    const got = await actAndSettle(socks, () => send(order[3]!.sock, { t: "pick", target: 1 }));
+    const last = order[3]!;
+    const got = await actAndSettle(socks, () => send(last.sock, last.role === "citizen" ? { t: "nightDone" } : { t: "pick", target: 1 }));
     const shrunk = (await storedRoom(room.code)).phaseEndsAt!;
     expectShrunk(got, shrunk, origin, 30_000);
     noEarlyFrom(socks);
     expect(await alarmOf(room.code)).toBe(shrunk);
 
     // 줄어든 뒤의 변경: 받아들여지지만 마감 그대로, 시민 편(마피아가 아닌) 본인에게만 프레임이 간다(연장 방송 없음).
-    const changer = actors.find((a) => a.role !== "mafia")!;
+    const changer = actors.find((a) => a.role === "police")!;
     const newTarget = actors.find((a) => a.seat !== changer.seat && a.seat !== (changer.seat === 0 ? 1 : 0))!.seat;
     await pause(40);
     const change = await actAndSettle(socks, () => send(changer.sock, { t: "pick", target: newTarget }));
@@ -234,7 +235,7 @@ describe("밤 — 산 사람 전원이 고르면 일찍 넘어가고 연장은 �
     await flushAll(live);
     await actAndSettle(live, () => {
       for (const actor of actorsOf(room).filter((actor) => live.includes(actor.sock))) {
-        send(actor.sock, { t: "pick", target: actor.seat === 0 ? 1 : 0 });
+        send(actor.sock, actor.role === "citizen" ? { t: "nightDone" } : { t: "pick", target: actor.seat === 0 ? 1 : 0 });
       }
     });
     expect((await storedRoom(room.code)).phaseEndsAt).toBe(origin);

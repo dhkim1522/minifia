@@ -298,14 +298,13 @@ describe("정답 공개 화면 — 띠·제목·패널 (23-07, P23-21)", () => {
     expect(c.querySelector("[data-host-line]")?.textContent).toBe("");
     expect(c.querySelector("[data-phase-gauge]")).not.toBeNull();
     expect(c.querySelector("[data-host-time]")).toBeNull();
-    const panel = c.querySelector("[data-chat-panel]")!;
-    expect(panel.hasAttribute("data-chat-locked")).toBe(true);
-    const input = c.querySelector<HTMLInputElement>("[data-chat-input]")!;
-    expect(input.getAttribute("aria-disabled")).toBe("true");
+    expect(c.querySelector("[data-chat-panel], [data-chat-input], [data-dock-peek]")).toBeNull();
     expect(c.querySelectorAll("[data-chat-send], [data-will-button], [data-emote-button]")).toHaveLength(0);
+    const chat = c.querySelector<HTMLButtonElement>('[data-dock-tab="chat"]');
+    if (chat) expect(chat.disabled).toBe(true);
   };
 
-  it("산 사람: 제목 '제시어', 띠는 초만, 채팅 패널 입력줄이 잠기고 동작 단추·보내기·유언 깃펜이 없다", () => {
+  it("산 사람: 제목 '제시어'와 시간 막대를 표시하고 채팅 영역을 접는다", () => {
     const { container } = mount(makeView({ role: "citizen" }));
     checks(container);
   });
@@ -316,10 +315,14 @@ describe("정답 공개 화면 — 띠·제목·패널 (23-07, P23-21)", () => {
     checks(mount(makeView({ role: "citizen", ghost: true })).container);
   });
 
-  it("채팅 기록 칸 높이가 바뀌지 않는다 — 처형 단계의 산 사람 패널과 같다", () => {
-    const logH = (c: HTMLElement) => c.querySelector<HTMLElement>("[data-chat-log]")!.style.height;
-    const a = logH(mount(makeView({ phase: "execution" })).container);
-    cleanup();
-    expect(logH(mount(makeView()).container)).toBe(a);
+  it("재즈 바에서는 기존 하단 탭을 유지하고 토론이 되면 채팅이 다시 열린다", () => {
+    const reveal = { ...makeView({ role: "citizen" }), map: "bar" as const };
+    const game = mount(reveal);
+    expect(game.container.querySelector('[data-dock-tab="chat"]')).toHaveProperty("disabled", true);
+    expect(game.container.querySelector('[data-dock-tab="people"]')).not.toBeNull();
+    expect(game.container.querySelector("[data-chat-log]")).toBeNull();
+    game.show({ ...reveal, phase: "discussion" });
+    expect(game.container.querySelector('[data-dock-tab="chat"]')?.getAttribute("aria-expanded")).toBe("true");
+    expect(game.container.querySelector("[data-chat-log]")).not.toBeNull();
   });
 });

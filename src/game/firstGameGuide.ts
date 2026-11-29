@@ -49,7 +49,10 @@ const NIGHT_MAFIA: FirstGameGuideStep = { ...NIGHT_TARGET, text: "마피아 전�
 const NIGHT_POLICE: FirstGameGuideStep = { ...NIGHT_TARGET, text: "조사할 사람을 골라 주세요." };
 const NIGHT_DOCTOR: FirstGameGuideStep = { ...NIGHT_TARGET, text: "보호할 사람을 골라 주세요." };
 const NIGHT_TAB: FirstGameGuideStep = { ...NIGHT_TARGET, target: "[data-dock-tab='people'][data-dock-pending]", text: "밤 선택을 열어 대상을 골라요." };
-const MORNING_READY: FirstGameGuideStep = { ...NIGHT_TARGET, target: "[data-night-done]", text: "아침 준비를 누르고 다음 날을 기다려요.", preferBelow: true };
+const NIGHT_DONE: FirstGameGuideStep = {
+  id: "night", title: "밤 행동", text: "밤 마치기를 누르고 다음 날을 기다려요.",
+  target: "[data-night-done]:enabled", preferBelow: true,
+};
 const GHOST_CHAT: FirstGameGuideStep = {
   id: "ghost-chat", title: "유령 채팅", text: "여기서 다른 유령과 이야기할 수 있어요.",
   target: "[data-dock-tab='chat'][aria-expanded='false']",
@@ -84,7 +87,7 @@ export function firstGameGuideSteps(view: RoomView, options: {
       case "mafia": steps.push(NIGHT_MAFIA, NIGHT_TAB); break;
       case "police": steps.push(NIGHT_POLICE, NIGHT_TAB); break;
       case "doctor": steps.push(NIGHT_DOCTOR, NIGHT_TAB); break;
-      case "citizen": if (view.playtest === true) steps.push(MORNING_READY); break;
+      case "citizen": steps.push(NIGHT_DONE); break;
     }
   }
   if (options.ghostChat) steps.push(GHOST_INPUT, GHOST_CHAT);

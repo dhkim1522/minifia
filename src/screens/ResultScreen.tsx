@@ -8,8 +8,6 @@ import { emitSignal } from "../audio/signals";
 import { Button } from "../components/Button";
 import { ConfirmSheet } from "../components/ConfirmSheet";
 import { Sheet } from "../components/Sheet";
-import { ToolButton } from "../components/ToolButton";
-import { Icon } from "../components/Icon";
 import { PlayerName } from "../components/PlayerName";
 import { PlayerPortrait } from "../components/PlayerPortrait";
 import { RoomChatDock } from "../components/v2/RoomChatDock";
@@ -76,7 +74,7 @@ export interface ResultScreenProps {
 // 산 사람은 직업 의상을 입고 탈락자는 유령 그림으로 서며(0083-2), 진 팀은 어둡고 이긴 팀은 무대 가운데 조명을 받는다. 읽는 글은 헤더의 승리 한 줄뿐이다(결정 0051).
 // 직업은 view.result.seats 에서만 읽고(resultDirector.castOf) 판 중 장면 경로(visibleSeats)에는 두지 않는다(T-11-15).
 // 연출 값(누가 어디에 서고 언제 뒤집히는지)은 resultDirector 만 계산하고 이 파일은 그 값을 그린다.
-// 아래 패널은 접힌 게임 패널과 같은 높이의 전체 채팅 한 줄이다(동작 버튼 없음). 헤더 [나가기]는 로비와 같은 확인 시트를 연다.
+// 아래 패널은 접힌 게임 패널과 같은 높이의 전체 채팅 한 줄이다(동작 버튼 없음). 방 나가기는 공용 메뉴에서 연다.
 
 /** 결과 화면 장면: 재즈 바는 자기 의자 시점과 승리 조명을 쓴다. */
 function sceneOf(cast: ReturnType<typeof castOf>, state: ResultState, sat: readonly number[], mapId?: MapId): SceneLook {
@@ -526,8 +524,7 @@ export function ResultScreen({ view, store, chat, resultLog, send, canSend, offs
       {stageHost ? null : <WorldStage {...stageProps} />}
       <div className="mf-result__scrim" aria-hidden="true" />
       <header ref={headerRef} className="mf-result__header">
-        {/* 머리 단추: 아이콘 단추, 이름은 aria-label "나가기" */}
-        <ToolButton name="나가기" icon={<Icon name="back" />} disabled={!canSend} onClick={() => setLeaveOpen(true)} />
+        <div className="mf-result__header-gap" aria-hidden="true" />
         <h1 className="mf-result__title" data-title={state.title}>
           {state.title === "result" ? null : (
             <V2Icon name={state.title === "mafiaWin" ? "roleMafia" : "roleCitizen"} size={28} className={state.title === "mafiaWin" ? "mf-result__title-icon is-mafia" : "mf-result__title-icon"} />

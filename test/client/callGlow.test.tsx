@@ -409,7 +409,8 @@ describe("맵 화면 빛남 (HOST-03·04·05)", () => {
         { mySeat: 3, role: "citizen" as RoleId },
       ]) {
         const { container, unmount } = mount(mapView({ phase: "night", ...o }));
-        expect(faceCalls(container), JSON.stringify(o)).toEqual(["0", "1", "2", "3"].filter((seat) => o.role === "doctor" || seat !== String(o.mySeat)));
+        expect(faceCalls(container), JSON.stringify(o)).toEqual(o.role === "citizen" ? [] :
+          ["0", "1", "2", "3"].filter((seat) => o.role === "doctor" || seat !== String(o.mySeat)));
         expect(tagCalls(4), JSON.stringify(o)).toEqual([]);
         unmount();
       }

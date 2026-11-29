@@ -80,6 +80,24 @@ async function pick(a: Actor, target: number | Record<string, unknown>): Promise
 }
 
 describe("밤 행동 한 줄 (NIGHT-02)", () => {
+  it("동료를 고른 마피아만 거절을 받으며 일반방 시민의 완료는 본인에게만 돌아간다", async () => {
+    const room = await startedAtNight(6);
+    const actors = actorsOf(room);
+    const [mafia, ally] = withRole(actors, "mafia") as [Actor, Actor];
+    const citizen = withRole(actors, "citizen")[0]!;
+    const rejected = await sendAndSettle(mafia, { t: "pick", target: ally.seat }, actors.filter((a) => a !== mafia));
+    expect(summary(rejected.own)).toBe("[error:BAD_MESSAGE,state:night]");
+    expect((rejected.own[1] as Extract<ServerMessage, { t: "state" }>).view.me.pick).toBeUndefined();
+    for (const messages of rejected.seen.values()) expect(summary(messages)).toBe("[]");
+
+    const done = await sendAndSettle(citizen, { t: "nightDone" }, actors.filter((a) => a !== citizen));
+    expect(summary(done.own)).toBe("[state:night]");
+    const me = (done.own[0] as Extract<ServerMessage, { t: "state" }>).view.me;
+    expect(me).toMatchObject({ nightDone: true });
+    expect(me.pick).toBeUndefined();
+    for (const messages of done.seen.values()) expect(summary(messages)).toBe("[]");
+  });
+
   it("경찰의 pick 은 경찰 소켓에만 me.pick state 로 가고 살아 있는 다른 소켓은 프레임을 받지 않는다", async () => {
     const r = await startedAtNight(5);
     const actors = actorsOf(r);

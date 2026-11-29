@@ -63,7 +63,7 @@ export function JoinByLink({ code, notice, onEnterRoom, onHome }: JoinByLinkProp
   const inputRef = useRef<HTMLInputElement>(null);
   const focused = useRef(false);
   const viewportHeight = useVisualViewportHeight(true);
-  // 방이 없어졌거나 시작되면 더 받지 않는다. 참가 거절로 알게 된 경우도 같다.
+  // 진행 중인 방도 다음 판 대기실로 돌아온다. 방이 사라진 경우에만 폴링을 끝낸다.
   const stopped = useRef(false);
 
   const showCard = preview !== null && blocked === null;
@@ -123,7 +123,6 @@ export function JoinByLink({ code, notice, onEnterRoom, onHome }: JoinByLinkProp
         shown = true;
         setPreview(result.data);
         if (result.data.phase !== "lobby") {
-          stopped.current = true;
           setBlocked("started");
         } else if (result.data.playerCount >= result.data.maxPlayers) {
           // 정원이 찬 방은 자리가 날 수 있어 계속 받는다.
@@ -185,7 +184,7 @@ export function JoinByLink({ code, notice, onEnterRoom, onHome }: JoinByLinkProp
     if (message.place === "nickname") {
       setServerNicknameError(message.text);
     } else if (message.place === "card" && reason) {
-      if (reason !== "full") stopped.current = true;
+      if (reason === "not_found") stopped.current = true;
       setBlocked(reason);
     } else {
       show(message.text);

@@ -468,20 +468,11 @@ describe("botNightTarget", () => {
     expect(self >= 1).toBe(true);
   });
 
-  it("시민 봇도 자기가 아닌 산 사람을 고르고(randInt 한 번), 후보가 없으면 randInt 를 부르지 않는다 (15-03 D-05)", () => {
+  it("시민 봇과 후보가 없는 마피아 봇은 대상 선택 없이 난수를 소비하지 않는다", () => {
     const state = stateAt(1, 5, 4, "night");
     const citizen = botsOf(state).find((b) => b.role === "citizen");
     if (citizen === undefined) throw new Error("no citizen bot for this seed");
-    for (let seed = 1; seed <= 30; seed += 1) {
-      const calls: number[] = [];
-      const inner = seededRandInt(seed);
-      const seat = botNightTarget(state, citizen, (n) => {
-        calls.push(n);
-        return inner(n);
-      });
-      const target = state.players.find((p) => p.seat === seat);
-      expect(`${seed}:${target !== undefined && target.seat !== citizen.seat && target.alive !== false}:${calls.join(",")}`).toBe(`${seed}:true:${state.players.length - 1}`);
-    }
+    expect(botNightTarget(state, citizen, THROWING)).toBeUndefined();
     const lone: RoomState = { ...state, players: state.players.map((p) => (p.id === citizen.id ? p : { ...p, alive: false })) };
     expect(String(botNightTarget(lone, citizen, THROWING))).toBe("undefined");
     // 마피아 후보가 없는 판(모든 비마피아 탈락)
@@ -657,13 +648,13 @@ describe("botPlanKey·syncBotPlan·planBotSteps", () => {
     }
   });
 
-  it("night 는 살아 있는 모든 역할 봇마다 pick 하나이고(15-03 D-05) pickTarget 에 통과하며, chat 은 마피아 봇만 최대 하나(BOT_NIGHT_LINES 안)이고 사람과 같은 규칙을 통과한다", () => {
+  it("밤 능력이 있는 살아 있는 봇마다 유효한 선택 한 건, 채팅은 마피아 봇만 최대 한 건이다", () => {
     for (let seed = 1; seed <= 30; seed += 1) {
       let state = markDead(stateAt(1, 5, seed, "night"), 4);
       const steps = planBotSteps(state, nowOf(state), seededRandInt(seed));
       for (const bot of botsOf(state)) {
         const picks = steps.filter((s) => s.botId === bot.id && s.act.t === "pick");
-        const acting = bot.alive !== false;
+        const acting = bot.alive !== false && bot.role !== "citizen";
         expect(`${seed}:${bot.seat}:${picks.length}`).toBe(`${seed}:${bot.seat}:${acting ? 1 : 0}`);
         const chats = steps.filter((s) => s.botId === bot.id && s.act.t === "chat");
         expect(`${seed}:${bot.seat}:${bot.role === "mafia" && bot.alive !== false ? chats.length <= 1 : chats.length === 0}`).toBe(`${seed}:${bot.seat}:true`);
@@ -687,24 +678,19 @@ describe("botPlanKey·syncBotPlan·planBotSteps", () => {
     }
   });
 
-  it("night 마피아가 아닌 봇의 난수 순서는 [후보 수, 5000] 이다 — 시민 봇도 같다 (15-03 D-05)", () => {
-    let found: { state: RoomState; botId: string; candidates: number } | null = null;
+  it("밤 시민 봇은 선택 시간이나 대상에 난수를 소비하지 않는다", () => {
+    let found: { state: RoomState; botId: string } | null = null;
     for (let seed = 1; seed <= 60 && found === null; seed += 1) {
       const base = stateAt(1, 5, seed, "night");
       const bot = botsOf(base).find((b) => b.role === "citizen");
       if (bot !== undefined) {
         const only = markDead(base, ...botsOf(base).filter((b) => b.id !== bot.id).map((b) => b.seat));
-        found = { state: only, botId: bot.id, candidates: only.players.filter((p) => p.alive !== false && p.id !== bot.id).length };
+        found = { state: only, botId: bot.id };
       }
     }
     if (found === null) throw new Error("no seed with a citizen bot");
-    const { state, botId, candidates } = found;
-    const calls: number[] = [];
-    const steps = planBotSteps(state, nowOf(state), (n) => {
-      calls.push(n);
-      return 0;
-    });
-    expect(`${calls.join(",")}|${steps.filter((s) => s.botId === botId).map((s) => s.act.t).join(",")}`).toBe(`${candidates},5000|pick`);
+    const { state, botId } = found;
+    expect(planBotSteps(state, nowOf(state), THROWING).filter((s) => s.botId === botId)).toEqual([]);
   });
 
   it("night 마피아 봇의 chat 은 randInt(10) < 6 일 때만 서고 난수 순서는 [5000, 10, 6000, 3] 이다 (09-02 재고정: 마피아 대상 난수 없음)", () => {
@@ -1007,7 +993,7 @@ describe("봇 투표·변론 계획: 회귀", () => {
       const steps = planBotSteps(state, nowOf(state), seededRandInt(42)).filter((st) => st.act.t !== "will" && st.act.t !== "typing");
       return digest(canon(steps));
     });
-    expect(got.join(",")).toBe("131523613,715181244");
+    expect(got.join(",")).toBe("131523613,909380351");
   });
 
   it("discussion 계획은 발언 두 줄의 지연과 문구를 고른다", () => {
@@ -1295,14 +1281,14 @@ describe("봇 유언·다가가기 계획 (09-12, 결정 0061-18, 가정 A3)", (
     expect(calls.length).toBe(botsOf(state).length * 4);
   });
 
-  it("night: 어떤 봇에도 걷기 행동이 없다 — 산 봇마다 pick 하나뿐이다(마피아 접근 걷기는 없어졌다, 15-03 D-05)", () => {
+  it("밤 봇은 걷지 않고 능력이 있는 봇만 한 번 고른다", () => {
     for (let seed = 1; seed <= 20; seed += 1) {
       const state = markDead(stateAt(1, 5, seed, "night"), 4);
       const steps = planBotSteps(state, nowOf(state), seededRandInt(seed));
       expect(`${seed}:${steps.some((s) => !["pick", "chat", "typing"].includes(s.act.t))}`).toBe(`${seed}:false`);
       for (const bot of botsOf(state)) {
         const picks = steps.filter((s) => s.botId === bot.id && s.act.t === "pick");
-        expect(`${seed}:${bot.seat}:${picks.length}`).toBe(`${seed}:${bot.seat}:${bot.alive !== false ? 1 : 0}`);
+        expect(`${seed}:${bot.seat}:${picks.length}`).toBe(`${seed}:${bot.seat}:${bot.alive !== false && bot.role !== "citizen" ? 1 : 0}`);
       }
     }
   });

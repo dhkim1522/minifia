@@ -2,7 +2,7 @@
 // me 안에서는 허용 키 밖이 없으며 아침 결과의 키 집합이 viewer 가 달라도 같다.
 import { describe, expect, it } from "vitest";
 import { isAlive } from "../../shared/game/alive";
-import { pickTarget } from "../../shared/game/night";
+import { completeNight, pickTarget } from "../../shared/game/night";
 import type { Player, RoomState } from "../../shared/game/room";
 import { tick } from "../../shared/game/tick";
 import { buildView } from "../../shared/game/view";
@@ -14,6 +14,7 @@ import { START_AT, startedAt } from "../helpers/voteState";
 const ME_ALLOWED: ReadonlySet<string> = new Set([
   "seat", "isHost", "role", "allies", "pick", "allyPicks", "records", "chat", "endDiscussion", "verdictVote",
   "whisperUsed", "ballot", "nightTally", "nightSure", "will", "note",
+  "nightDone", // 밤에 완료한 시민 본인에게만 공개한다.
 ]);
 const SEEDS = [1, 42, 20260101] as const;
 const SIZES = [4, 6, 8] as const;
@@ -43,9 +44,9 @@ function stateOf(phase: PhaseId, n: number, seed: number): RoomState {
   const living = s.players.filter(isAlive).sort((a, b) => a.seat - b.seat);
   const target = living.find((p) => p.role !== "mafia")!.seat;
   for (const p of living) {
-    // 모든 역할이 같은 입력으로 고른다(시민도 포함, D-05). 마피아는 같은 대상을 골라 확정한다.
-    const r = pickTarget(s, p.id, p.role === "mafia" ? target : living[(p.seat + 1) % living.length]!.seat);
-    if (!r.ok) throw new Error(`pickTarget failed: ${r.error}`);
+    const r = p.role === "citizen" ? completeNight(s, p.id)
+      : pickTarget(s, p.id, p.role === "mafia" ? target : living[(p.seat + 1) % living.length]!.seat);
+    if (!r.ok) throw new Error(`night action failed: ${r.error}`);
     s = r.state;
   }
   if (phase === "night") return s;
@@ -95,6 +96,8 @@ describe("공유 view — 같은 생존 상태의 viewer 사이에서 me 밖은 
           for (const s of [stateOf(phase, n, seed), ghostOf(stateOf(phase, n, seed))]) {
             for (const { p, v } of viewsOf(s)) {
               for (const k of Object.keys(v.me)) if (!ME_ALLOWED.has(k)) bad.push(`${phase}/${n}/${seed}/seat${p.seat}:me.${k}`);
+              const done = phase === "night" && isAlive(p) && p.role === "citizen";
+              if (("nightDone" in v.me) !== done) bad.push(`${phase}/${n}/${seed}/seat${p.seat}:nightDone`);
               // 서버 전용 이름은 어떤 깊이의 키로도 없다(me 밖 포함).
               const text = JSON.stringify(v);
               for (const name of ["errandPlaces", "errandDone", "errandNear", "errandSeen", "errandTickAt", "errandLast", "nightPick"]) {

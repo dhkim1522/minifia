@@ -502,7 +502,7 @@ describe("밤·아침 라우팅과 안내 (UI-SPEC C5·접근성, RESEARCH A6)",
     };
     expect(say({ role: "police" })).toBe("1일차 밤. 조사할 사람을 고르세요");
     expect(say({ role: "doctor" })).toBe("1일차 밤. 지킬 사람을 고르세요");
-    expect(say({ role: "citizen" })).toBe("1일차 밤. 밤이 되었어요");
+    expect(say({ role: "citizen" })).toBe("1일차 밤. 밤 마치기를 눌러요");
     expect(say({ role: "police", day: 2 })).toBe("2일차 밤. 조사할 사람을 고르세요");
   });
 

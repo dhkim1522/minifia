@@ -174,10 +174,10 @@ describe("로컬 첫날 실험 규칙", () => {
     expect(reset).toMatchObject({ ok: true, state: { playtest: true, mapChoice: "bar" } });
   });
 
-  it("일반 방에는 실험 프로토콜과 규칙이 적용되지 않는다", () => {
+  it("일반방도 시민의 밤 완료를 받으며 특별 투표는 실험방에서만 받는다", () => {
     const { playtest: _test, ...legacy } = room();
     expect(castFirstBallot(legacy, "p0", 1)).toEqual({ ok: false, error: "BAD_MESSAGE" });
-    expect(completeNight({ ...legacy, phase: "night" }, "p2")).toEqual({ ok: false, error: "BAD_MESSAGE" });
+    expect(completeNight({ ...legacy, phase: "night" }, "p2")).toMatchObject({ ok: true });
     expect(buildView(legacy, "p0", 190_000)).not.toHaveProperty("playtest");
     expect(buildView(legacy, "p0", 190_000).day?.verdictCount).toEqual({ yes: 0, no: 0 });
     expect(tick(legacy, 200_000).phase).toBe("answerReveal");

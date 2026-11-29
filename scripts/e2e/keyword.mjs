@@ -371,6 +371,9 @@ const readAnnounce = (page) =>
       titlePx: label ? parseFloat(getComputedStyle(label).fontSize) : null,
       textPx: text ? parseFloat(getComputedStyle(text).fontSize) : null,
       gaugeVisible: (gauge?.getBoundingClientRect().width ?? 0) > 0,
+      chatClosed: !document.querySelector("[data-chat-panel], [data-chat-input], [data-dock-peek]") &&
+        document.querySelector('[data-dock-tab="chat"]')?.matches(":disabled") === true,
+      peopleVisible: !!document.querySelector('[data-dock-tab="people"]'),
       redundantCue: !!card?.querySelector("[data-public-answer-scroll-hint]") ||
         !!card?.innerText.includes("아래에 답안 더 있음"),
     };
@@ -640,6 +643,8 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
       }));
       rec(`${id}/reveal`, "KW10-CUES", "제시어 공개에서 상단에 시간 막대가 보이고 목록에 스크롤 안내가 없다",
         reveal.every((frame) => frame.gaugeVisible && !frame.redundantCue));
+      rec(`${id}/reveal`, "KW10-CHAT", "제시어 공개 동안 채팅만 닫히고 참가자 탭은 남아 있다",
+        reveal.every((frame) => frame.chatClosed && frame.peopleVisible));
       const mafiaHits = mafiaWs.hits[word] ?? 0;
       const citizenHits = citizenWs.hits[word] ?? 0;
       mafiaWs.stop();

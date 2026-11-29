@@ -492,9 +492,10 @@ describe("방 화면 전수 — 이름표 0건·접근성 이름 (TOOL-04)", () 
       for (const vp of ["citizen", "spectator"] as const) {
         const { unmount } = renderRoom(endedView(vp, winner));
         expect(violations(`ended/${winner}/${vp}`)).toEqual([]);
-        // 결과 머리 [나가기] 는 이름만 단다
-        expect(document.body.querySelector('.mf-result__header [aria-label="나가기"]')).not.toBeNull();
+        // 결과 퇴장 조작은 방 메뉴 한 곳에 둔다.
+        expect(document.body.querySelector('.mf-result__header [aria-label="나가기"]')).toBeNull();
         fireEvent.click(document.body.querySelector("[data-game-menu]")!);
+        expect(document.body.querySelector("[data-game-menu-leave]")).not.toBeNull();
         expect(document.body.querySelector("[data-sound-button]"), `ended/${winner}/${vp}: [소리]`).not.toBeNull();
         unmount();
       }

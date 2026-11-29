@@ -4,7 +4,7 @@ import { CHAT_KEEP_LINES, NOTICE_MS, TYPING_EXPIRE_MS } from "../game/chatUi";
 import type { ChatTextPart } from "../game/chatText";
 import { MAX_PLAYERS } from "../../shared/protocol";
 import { WILL_REVEAL_MS } from "../../shared/game/phases";
-import type { ChatChannel, ChatLogFrame, ChatLineFrame, ChatRejectFrame, ChatRejectWhy, ChatLineWire, TypingFrame } from "../../shared/protocol";
+import type { ChatChannel, ChatLogFrame, ChatLineFrame, ChatRejectFrame, ChatRejectWhy, ChatLineWire, RoomView, TypingFrame } from "../../shared/protocol";
 import type { V2IconName } from "../components/v2/V2Icon";
 
 /** 아침에 받은 서버 카드(유언·쪽지)가 채팅창에 나타나기까지의 보류 ms — 화면 몫이고 서버는 진입 즉시 보낸다(UI-SPEC 263행, 결정 0061-11) */
@@ -78,6 +78,19 @@ export class ChatStore {
   private rev = 0;
   private views = new Map<ChatChannel, readonly ChatStoreLine[]>();
   private listeners = new Set<ChatStoreListener>();
+  private resultDraft: { code: string; seat: number; lobbyRound: number; text: string } | null = null;
+
+  /** 결과에서 대기실로 화면이 바뀔 때만 이어 쓰는 입력이다. 서버 줄이나 재접속 기록과 섞이지 않는다. */
+  saveResultDraft(view: RoomView, text: string): void {
+    if (view.phase !== "ended" || view.phaseEndsAt === null || view.resting) return;
+    this.resultDraft = { code: view.code, seat: view.me.seat, lobbyRound: (view.round ?? 1) + 1, text };
+  }
+
+  resultDraftForLobby(view: RoomView): string {
+    const draft = this.resultDraft;
+    return view.phase === "lobby" && !view.resting && draft !== null && draft.code === view.code
+      && draft.seat === view.me.seat && draft.lobbyRound === (view.round ?? 1) ? draft.text : "";
+  }
 
   /** 연결 epoch 와 함께 프레임을 적용한다. now 는 받은 시각(입력 중·막힘 알림의 만료 기준) */
   apply(frame: ChatStoreFrame, epoch: number, now: number): void {
@@ -341,6 +354,7 @@ export class ChatStore {
     this.replay = false;
     this.holdFloor = 0;
     this.liveWhispers = [];
+    this.resultDraft = null;
     if (changed) this.bump();
   }
 
