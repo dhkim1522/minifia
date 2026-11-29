@@ -13,6 +13,7 @@
 // 봇 계획 키("단계:마감")도 새 마감으로 같이 갈아 끼운다 — 마감이 바뀌었다는 이유로 syncBotPlan 이 계획을 다시 세우지(난수를 쓰고 봇이 다시 던지지) 않게 한다(Pitfall 5).
 import { isAlive } from "./alive";
 import { botPlanKey, isBot } from "./bots";
+import { nightPickOf } from "./night";
 import { firstPlaytestDay } from "./playtest";
 import type { RoomState } from "./room";
 import { runoffVotersOf } from "./runoff";
@@ -50,9 +51,9 @@ export function earlyReady(state: RoomState): boolean {
       if (state.playtest === true) {
         return alive.length > 0 && alive.every((p) => p.role === "citizen"
           ? p.nightDone === true || isBot(p)
-          : p.nightPick !== undefined);
+          : nightPickOf(p) !== undefined);
       }
-      return alive.length > 0 && alive.every((p) => p.nightPick !== undefined);
+      return alive.length > 0 && alive.every((p) => nightPickOf(p) !== undefined);
     default:
       return false;
   }

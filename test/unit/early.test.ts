@@ -30,7 +30,7 @@ function stateIn(phase: PhaseId, opts: { day?: number } = {}): RoomState {
 }
 const withKeywordSubmits = (s: RoomState, seats: number[]): RoomState => ({ ...s, answerSubmits: seats.map((seat) => ({ seat, text: `답${seat}` })) });
 const withVotes = (s: RoomState, seats: number[]): RoomState => ({ ...s, players: s.players.map((p) => (seats.includes(p.seat) ? { ...p, verdictVote: true } : p)) });
-const withPicks = (s: RoomState, seats: number[]): RoomState => ({ ...s, players: s.players.map((p) => (seats.includes(p.seat) ? { ...p, nightPick: 1 } : p)) });
+const withPicks = (s: RoomState, seats: number[]): RoomState => ({ ...s, players: s.players.map((p) => (seats.includes(p.seat) ? { ...p, nightPick: p.seat === 1 ? 2 : 1 } : p)) });
 const kill = (s: RoomState, seat: number): RoomState => ({ ...s, players: s.players.map((p) => (p.seat === seat ? { ...p, alive: false } : p)) });
 
 describe("earlyReady (D-11·D-12)", () => {
@@ -63,6 +63,14 @@ describe("earlyReady (D-11·D-12)", () => {
     const s = stateIn("night");
     expect(earlyReady(withPicks(s, [0, 1, 2, 3, 4]))).toBe(true);
     expect(earlyReady(withPicks(s, [0, 1, 2, 3]))).toBe(false);
+  });
+
+  it("night: 저장된 자기 선택은 의사의 보호일 때만 조기 진행에 센다", () => {
+    const s = withPicks(stateIn("night"), [0, 1, 2, 3, 4]);
+    const withSelf = { ...s, players: s.players.map((p) => p.seat === 1 ? { ...p, nightPick: 1 } : p) };
+    expect(earlyReady(withSelf)).toBe(false);
+    const withDoctor = { ...withSelf, players: withSelf.players.map((p) => p.seat === 1 ? { ...p, role: "doctor" as const } : p) };
+    expect(earlyReady(withDoctor)).toBe(true);
   });
 
   it("그 밖 단계는 늘 거짓 — 연출 단계·토론·유언은 못 넘긴다(D-12)", () => {

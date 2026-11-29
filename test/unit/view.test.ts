@@ -477,7 +477,7 @@ function nightActions(state: RoomState): RoomState {
   let s = state;
   for (const p of living) {
     if (p.role === "mafia") s = actAt(s, p.seat, target);
-    else if (p.role === "police") s = actAt(s, p.seat, living[0]!.seat);
+    else if (p.role === "police") s = actAt(s, p.seat, living.find((q) => q.seat !== p.seat)!.seat);
     else if (p.role === "doctor") s = actAt(s, p.seat, p.seat !== target ? p.seat : mafiaSeat);
   }
   return s;
@@ -495,7 +495,7 @@ function richStateAt(phase: PhaseId, n: number, seed: number): RoomState {
   }
   if (phase === "ended") return endedState(n, seed, seed % 2 === 0 ? "mafia" : "citizen");
   if (phase === "night" || phase === "morning") {
-    // 밤: 마피아 → 가장 작은 살아 있는 비마피아 seat, 경찰 → 살아 있는 첫 seat, 의사 → 자신(지목된 사람이면 마피아). 아침은 그 밤 뒤(한 명 탈락).
+    // 밤: 마피아 → 가장 작은 살아 있는 비마피아 seat, 경찰 → 자신을 뺀 첫 생존 좌석, 의사 → 자신(지목된 사람이면 마피아). 아침은 그 밤 뒤(한 명 탈락).
     const d = richStateAt("discussion", n, seed);
     const s = nightActions(advanceTo(d, "night", seed)); // 토론 뒤 지목(표 없음 → 밤)을 지나 밤에 닿는다
     if (phase === "night") return s;
@@ -913,6 +913,16 @@ describe("buildView 낮 뷰 — 토론·이튿날 (D-02, D-05, D-15)", () => {
 });
 
 describe("buildView 밤 — 생존·본인 선택 (ELIM-01, D-06)", () => {
+  it("이전 버전에서 저장된 자기 선택은 의사 본인에게만 남는다", () => {
+    const night = stateAt("night", 5, 1);
+    const stored = { ...night, players: night.players.map((player) => ({ ...player, nightPick: player.seat })) };
+    for (const player of stored.players) {
+      const view = buildView(stored, player.id, START_AT);
+      expect(view.me.pick).toBe(player.role === "doctor" ? player.seat : undefined);
+      if (player.role === "mafia") expect(view.me.nightTally).toEqual([]);
+    }
+  });
+
   it("night view: day 에 첫날 제시어 기록과 처형 무효 이유가 있고 플레이어는 모두 산 상태다", () => {
     const s = stateAt("night", 5, 1);
     const dayKeys = s.players.map((p) => Object.keys(buildView(s, p.id, START_AT).day ?? {}).sort().join(","));

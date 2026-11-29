@@ -9,12 +9,17 @@ import type { Player, RoomState } from "./room";
 
 export type NightError = "WRONG_PHASE" | "BAD_MESSAGE";
 
+/** 이전 버전에서 저장된 자기 선택도 의사의 보호만 사용한다. */
+export function nightPickOf(player: Player): number | undefined {
+  return player.nightPick !== player.seat || player.role === "doctor" ? player.nightPick : undefined;
+}
+
 /**
  * 밤에 한 명 고르기. 실험방에서는 밤 능력이 있는 사람만 대상을 고른다.
  * 고른 값은 그 사람의 nightPick 에 저장되고, 효과가 있는지(마피아 팀 확정·경찰 조사·의사 보호)는 판정(resolveNight·confirmedTarget)이 역할로 가른다.
- * 시민의 고르기·마피아가 동료나 자신을 고르는 것은 효과 없이 받는다 — 응답으로 역할이 갈라지지 않게 한다(D-08).
+ * 시민의 다른 대상 선택과 마피아 동료 선택은 기존대로 효과 없이 받는다. 자기 선택은 의사의 보호만 가능하다.
  * 검사 순서가 계약이다: 단계(night 아니면 WRONG_PHASE) → 행위자(방에 있고 생존, 아니면 BAD_MESSAGE)
- * → 대상(정수·앉은 생존자, 자기 자신 포함, 아니면 BAD_MESSAGE) → 같은 값이면 입력 상태 그대로 ok → 그 사람의 nightPick 만 바꾼 새 상태.
+ * → 대상(정수·앉은 생존자·의사 외 자신 제외, 아니면 BAD_MESSAGE) → 같은 값이면 입력 상태 그대로 ok → 그 사람의 nightPick 만 바꾼 새 상태.
  */
 export function pickTarget(
   state: RoomState,
@@ -26,7 +31,7 @@ export function pickTarget(
   if (!actor || !isAlive(actor)) return { ok: false, error: "BAD_MESSAGE" };
   if (state.playtest === true && (actor.role === undefined || actor.role === "citizen" || actor.left === true)) return { ok: false, error: "BAD_MESSAGE" };
   const chosen = Number.isInteger(target) ? state.players.find((p) => p.seat === target) : undefined;
-  if (!chosen || !isAlive(chosen)) return { ok: false, error: "BAD_MESSAGE" };
+  if (!chosen || !isAlive(chosen) || (target === actor.seat && actor.role !== "doctor")) return { ok: false, error: "BAD_MESSAGE" };
   if (actor.nightPick === target) return { ok: true, state };
   return {
     ok: true,
@@ -95,7 +100,7 @@ export interface ResolvedNight {
  *   일부만 고름 · 갈림 · 아무도 안 고름           → 확정 없음: 지목 없음, 탈락 없음, morning {} (연결 상태는 읽지 않는다)
  *   저장된 지목이 탈락자·마피아                   → 확정 없음(방어적 재검증)
  *   의사 보호 = 확정 대상                         → 탈락 없음, saved true — 공개 차이는 saved 하나뿐이다(MORN-03). 자기 보호 허용
- *   경찰 조사                                     → { n: day ?? 1, target, isMafia } 를 그 경찰의 investigations 끝에 (D-09). 자기 조사 = false
+ *   경찰 조사                                     → { n: day ?? 1, target, isMafia } 를 그 경찰의 investigations 끝에 (D-09). 이전에 저장된 자기 조사는 무효
  *   그 밤에 지목되는 경찰·의사                    → 조사·보호는 그대로 적용 — 동시 해결 (A1)
  *   마피아 암살일지                               → 확정 대상이 있으면 밤 시작 때 생존 마피아 모두에게 같은 { n: day ?? 1, target, died } 한 줄. 의사가 막으면 died false. 확정이 없으면 줄이 없다 (D-09·D-10)
  *   의사 치료일지                                 → 밤 시작 때 생존 의사마다 고른 앉은 생존자가 있으면 { n, target } 한 줄(자기 포함, 구출 여부 키 없음) (D-10)
@@ -118,7 +123,7 @@ export function resolveNight(state: RoomState): ResolvedNight {
   const records: Array<{ playerId: string; record: InvestigationRecord }> = [];
   for (const p of living) {
     if (p.role !== "police") continue;
-    const t = seated(p.nightPick);
+    const t = seated(nightPickOf(p));
     if (!t || !isAlive(t)) continue;
     records.push({ playerId: p.id, record: { n: state.day ?? 1, target: t.seat, isMafia: t.role === "mafia" } });
   }

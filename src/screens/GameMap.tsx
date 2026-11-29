@@ -539,7 +539,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
         ...(canSend ? {} : { disabled: true as const }),
         label: (nickname) => (runoffVoting ? `${nickname} 님에게 투표` : showdownPointing ? SHOWDOWN_COPY.pointLabel(nickname) : `${nickname} 님 가리키기`),
         onPick: (seat) => {
-          if (seat === mine) return; // 이미 고른 후보를 다시 눌러도 보내지 않는다. 다른 후보를 누르면 마감까지 바꿀 수 있다(결선)
+          if (!canSend || !pickSeats.has(seat) || seat === mine) return;
           if (send({ t: "point", target: seat }) === false) return; // 소켓이 닫혀 못 보냈으면 표시도 바꾸지 않는다
           pointSent.current = { target: seat, at: Date.now() };
           chooseMine(seat);
@@ -785,7 +785,8 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const dockVoting = tableBallot && !introActive && pick !== undefined && pick.seats.size > 0;
   const firstChoice = view.me.firstBallot;
   const chooseFirst = (target: number | null): void => {
-    if (meAlive && canSend && firstBallotOpen && layerKind === null && firstChoice !== target) send({ t: "firstBallot", target });
+    if (!meAlive || !canSend || !firstBallotOpen || layerKind !== null || firstChoice === target) return;
+    if (target === null || tablePlayers.some((player) => player.seat === target)) send({ t: "firstBallot", target });
   };
   const firstTarget: WorldPick | undefined = firstBallotOpen && !introActive && meAlive ? {
     seats: new Set(tablePlayers.map((player) => player.seat)),
@@ -813,6 +814,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
     ...(!dockSuspect && firstTarget ? { firstBallot: true, footer: firstHold } : {}),
     roster: {
       players: tablePlayers,
+      self: dockSuspect ? undefined : me,
       pick: layerKind === null ? dockTarget : { ...dockTarget, disabled: true },
       notes: suspectStack,
       myNoteTarget: view.me.suspectTo,
@@ -833,6 +835,9 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
     onChoose: tableDock && (tableBallot || dockSuspect || firstBallotOpen) ? lookAtTableSeat : chooseTableSeat,
   };
   const standaloneRoster = firstBallotOpen ? dockAction?.roster : tableOn && (!kbLifted || (tableBallot && pick !== undefined)) ? tableRoster : undefined;
+  const standalonePlayers = standaloneRoster?.self && standaloneRoster.pick
+    ? [standaloneRoster.self, ...standaloneRoster.players]
+    : standaloneRoster?.players;
   const guideBlocked = !firstGameGuide || !canSend || inEnding || pauseGuide || layerKind !== null || !tableCameraOn || letter !== null || moment.active;
   const guideVote = !dockSuspect && (firstBallotOpen && firstChoice === undefined || canPick);
   const guideNight = nighting && meAlive && (!nightWithoutExecution || nightIntroSummary !== undefined);
@@ -1024,7 +1029,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
             <AnswerPresentation turn={presentation} player={speaker} mySeat={view.me.seat} marked={speakerMarked}
               canSuspect={canSuspectSpeaker} {...(timeless ? {} : { onSuspect: suspectSpeaker })} />
           ) : undefined}
-          tableControls={!tableDock && standaloneRoster ? <TableControls {...standaloneRoster} extra={firstHold} /> : undefined}
+          tableControls={!tableDock && standaloneRoster ? <TableControls {...standaloneRoster} players={standalonePlayers ?? standaloneRoster.players} extra={firstHold} /> : undefined}
           tableFirstBallot={firstBallot !== undefined}
           dock={tableDock ? { chatStore: chat, roster: tableRoster, ...(dockAction ? { peopleAction: dockAction } : {}) } : undefined}
           suspect={suspect.visible && (!playtest || layerKind === null) ? {

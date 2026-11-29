@@ -95,13 +95,16 @@ describe("밤 행동 한 줄 (NIGHT-02)", () => {
     for (const a of others) expect(summary(await settle(a.sock, marks.get(a)!))).toBe("[]");
   });
 
-  it("같은 대상을 다시 보내면 경찰 소켓도 state 를 받지 않고 저장된 선택은 그대로다", async () => {
+  it("경찰 자신의 선택을 거절해도 이전 선택은 유지하고, 같은 대상을 다시 보내면 무응답이다", async () => {
     const r = await startedAtNight(5);
     const actors = actorsOf(r);
     const police = withRole(actors, "police")[0]!;
     const citizen = withRole(actors, "citizen")[0]!;
     await pick(police, citizen.seat);
 
+    const rejected = await pick(police, police.seat);
+    expect(summary(rejected)).toBe("[error:BAD_MESSAGE,state:night]");
+    expect((rejected[1] as Extract<ServerMessage, { t: "state" }>).view.me.pick).toBe(citizen.seat);
     expect(summary(await pick(police, citizen.seat))).toBe("[]");
     const stored = (await storedRoom(r.code)).players as Array<{ seat: number; nightPick?: number }>;
     const saved = stored.find((p) => p.seat === police.seat)!;

@@ -33,7 +33,8 @@ async function nicknameColor(parent, seat) {
 async function peoplePage(page) {
   return page.locator('[data-dock-pane="people"] [data-table-seat]').evaluateAll((cards) => cards.map((card) => {
     const { left, right, top, bottom, width, height } = card.getBoundingClientRect();
-    return { seat: Number(card.getAttribute("data-table-seat")), self: card.hasAttribute("data-table-self"), vote: card.hasAttribute("data-pick"), rect: { left, right, top, bottom, width, height } };
+    return { seat: Number(card.getAttribute("data-table-seat")), self: card.hasAttribute("data-table-self"), vote: card.hasAttribute("data-pick"),
+      disabled: card.matches(":disabled"), rect: { left, right, top, bottom, width, height } };
   }));
 }
 
@@ -87,8 +88,9 @@ export function makeFirstBallotDockFlow({ recorder, startHost, openGuest, checkR
       await hostBallot.waitFor({ timeout: 4000 });
       await checkRoomWidth(ctx, id, page, GAME_RAILS, ["[data-first-ballot]"]);
       const hostPages = await readPeoplePages(page, peoplePage);
-      rec(id, "FB1", "첫날 지목은 후보 7명과 안 뽑기 하나를 같은 하단 판에 표시한다",
-        peoplePagesFit(hostPages, ctx.size) && hostPages.flat().filter(card => card.vote).length === 7
+      rec(id, "FB1", "첫날 지목은 비활성 내 카드, 후보 7명, 안 뽑기 하나를 같은 하단 판에 표시한다",
+        peoplePagesFit(hostPages, ctx.size) && hostPages.flat().length === 8 && hostPages.flat().filter(card => card.vote).length === 7
+        && hostPages[0]?.[0]?.self && hostPages[0][0].disabled
         && await hostBallot.locator("[data-first-ballot-hold]").count() === 1
         && await page.locator('[data-phase-event="first-ballot"]').count() === 0);
 
@@ -99,8 +101,8 @@ export function makeFirstBallotDockFlow({ recorder, startHost, openGuest, checkR
       const votePages = await readPeoplePages(guest.page, peoplePage);
       rec(id, "FB3", "바라보기와 첫날 지목에서 후보 좌석 순서가 같다",
         votePages.flat().filter(card => card.vote).length === 7 &&
-        votePages.flat().every(card => !card.self)
-        && JSON.stringify(lookPages.flat().filter(card => !card.self).map(card => card.seat)) === JSON.stringify(votePages.flat().map(card => card.seat)));
+        votePages[0]?.[0]?.self && votePages[0][0].disabled
+        && JSON.stringify(lookPages.flat().map(card => card.seat)) === JSON.stringify(votePages.flat().map(card => card.seat)));
 
       const secondPageSeat = hostPages[1]?.[0]?.seat;
       const target = secondPageSeat ?? seat;
@@ -208,14 +210,15 @@ export function makeNightDockFlow({ recorder, openGame, closeGame, checkRoomWidt
       }));
       const cards = await readPeoplePages(hp, peoplePage);
       await checkRoomWidth(ctx, id, hp, GAME_RAILS, [targets]);
-      rec(id, "ND1", "밤의 여덟 후보가 하단 참가자 탭에 한 줄씩 두 페이지로 들어간다",
+      rec(id, "ND1", "밤 참가자 8명과 유효한 대상 7명이 구분되며 하단에 두 페이지로 들어간다",
         peoplePagesFit(cards, ctx.size) && cards.length === 2 && cards.every(p => p.length === 4) &&
-        new Set(cards.flat().map(c => c.seat)).size === 8 && await hp.locator('[data-phase-event="night-action"]').count() === 0);
+        new Set(cards.flat().map(c => c.seat)).size === 8 && cards.flat().filter(c => c.vote && !c.disabled).length === 7 &&
+        cards[0]?.[0]?.self && cards[0][0].disabled && await hp.locator('[data-phase-event="night-action"]').count() === 0);
 
       const publicBefore = await readPublicNight(observer.page);
       const ownBefore = await readPublicNight(hp);
       const face = (seat) => `[data-face="${seat}"]`;
-      const firstSeat = cards[0][0].seat;
+      const firstSeat = cards[0].find(c => c.vote && !c.disabled).seat;
       const secondSeat = cards[1].find(c => !(ht.last().me.allies ?? []).includes(c.seat)).seat;
       await swipe(hp, face(firstSeat), -1, ctx.size.mobile !== false, "x");
       await hp.locator("[data-people-page]").filter({ hasText: "2/2" }).waitFor({ timeout: 3000 });
@@ -253,7 +256,8 @@ export function makeNightDockFlow({ recorder, openGame, closeGame, checkRoomWidt
         await observer.page.locator(".mv-face__count").count() === 0 &&
         observer.tracker.last().me.nightTally === undefined && observer.tracker.last().me.pick === undefined);
       for (const guest of guests) {
-        const targetSeat = guest.tracker.last()?.me.role === "mafia" ? secondSeat : guest.seat;
+        const role = guest.tracker.last()?.me.role;
+        const targetSeat = role === "mafia" ? secondSeat : role === "doctor" ? guest.seat : game.hostSeat;
         const target = await showPeopleTarget(guest.page, face(targetSeat));
         await target.click();
         await guest.tracker.waitFor(view => view.me.pick === targetSeat, 3000, "참가자의 밤 선택 서버 반영");
@@ -422,8 +426,9 @@ export function makeTableDockFlow({ recorder, openGame, closeGame, writeSheet, g
       await dockMode(hp, "people").waitFor({ timeout: 3000 });
       const voteTab = hp.locator('[data-dock-tab="people"]');
       const choices = roster.locator("[data-pick]");
-      rec(voteScenario, "TD10", "자기 차례에만 얼굴판이 자동으로 열리고 자신을 뺀 후보를 고른다",
+      rec(voteScenario, "TD10", "자기 차례에 얼굴판이 열리고 비활성 내 카드와 후보를 표시한다",
         await voteTab.getAttribute("data-dock-vote") !== null && await choices.count() === 3
+        && await roster.locator(`[data-table-seat="${game.hostSeat}"][data-table-self]:disabled`).count() === 1
         && await roster.locator(`[data-pick="${game.hostSeat}"]`).count() === 0
         && await first.page.locator("[data-pick]").count() === 0);
 

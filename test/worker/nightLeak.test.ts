@@ -483,14 +483,14 @@ describe("메타모픽 (iii) 밤 조기 마감 — 역할만 다른 두 판의 �
     const origin = (await storedRoom(room.code)).phaseEndsAt!;
     const actors = actorsOf(room);
     expect(actors.find((a) => a.seat === 0)!.role).toBe(hostRole);
-    // 같은 순서(좌석 큰 쪽부터, 방장이 마지막)로 모두 좌석 0 을 고른다.
+    // 좌석 큰 쪽부터 0번을 고르고 방장이 마지막에 다른 사람을 고른다.
     const order = [...actors].sort((a, b) => b.seat - a.seat);
     for (const a of order.slice(0, 3)) send(a.sock, { t: "pick", target: 0 });
     for (const sock of socks) await settle(sock, mark(sock));
     expect((await storedRoom(room.code)).phaseEndsAt).toBe(origin); // 마지막 한 명 전까지는 줄지 않는다
 
     const marks = socks.map((s) => mark(s));
-    send(order[3]!.sock, { t: "pick", target: 0 });
+    send(order[3]!.sock, { t: "pick", target: 1 });
     const got: ServerMessage[][] = [];
     for (let i = 0; i < socks.length; i += 1) got.push(await settle(socks[i]!, marks[i]!));
     const stored = (await storedRoom(room.code)).phaseEndsAt!;
@@ -502,7 +502,7 @@ describe("메타모픽 (iii) 밤 조기 마감 — 역할만 다른 두 판의 �
     // 줄어든 뒤 방장이 마음을 바꿔도 마감은 그대로이고(연장 없음, D-25) 방장(과 같은 편 마피아)에게만 프레임이 간다.
     await pause(40);
     const marks2 = socks.map((s) => mark(s));
-    send(room.host, { t: "pick", target: 1 });
+    send(room.host, { t: "pick", target: 2 });
     const after: ServerMessage[][] = [];
     for (let i = 0; i < socks.length; i += 1) after.push(await settle(socks[i]!, marks2[i]!));
     return {

@@ -82,6 +82,9 @@ describe("첫날 실험방의 최소 조작", () => {
     const event = container.querySelector('[data-phase-event="first-ballot"]')!;
     expect(event.contains(screen.getByRole("button", { name: "하린" }))).toBe(true);
     expect(container.querySelector("[data-world-panel] [data-face-list]")).toBeNull();
+    const self = screen.getByRole("button", { name: "민준, 나" });
+    expect(self).toHaveProperty("disabled", true);
+    fireEvent.click(self);
     fireEvent.click(screen.getByRole("button", { name: "하린" }));
     fireEvent.click(screen.getByRole("button", { name: "오늘은 안 뽑기" }));
     expect(send.mock.calls).toEqual([[{ t: "firstBallot", target: 2 }], [{ t: "firstBallot", target: null }]]);
@@ -94,7 +97,7 @@ describe("첫날 실험방의 최소 조작", () => {
     expect(screen.getByText("최다 득표 0표 · 안 뽑기 4표")).toBeTruthy();
   });
 
-  it("밤 시민에게 선택이 없고 경찰은 자신을 제외한 사람을 고른다", () => {
+  it("밤 시민에게 선택이 없고 경찰은 자기 카드를 볼 수 있지만 고를 수 없다", () => {
     const view = fixture({ phase: "night" });
     const send = vi.fn();
     const node = (room: RoomView) => <GamePanel view={room} send={send} binding={binding} canSend />;
@@ -109,7 +112,10 @@ describe("첫날 실험방의 최소 조작", () => {
     expect(screen.getByRole("button", { name: "준비 완료" })).toHaveProperty("disabled", true);
     const police = { ...view, me: { ...view.me, role: "police" as const } };
     rerender(node(police));
-    expect(screen.queryByRole("button", { name: "민준 고르기" })).toBeNull();
+    const self = screen.getByRole("button", { name: "민준 고르기, 나" });
+    expect(self).toHaveProperty("disabled", true);
+    fireEvent.click(self);
+    expect(send).not.toHaveBeenCalledWith({ t: "pick", target: view.me.seat });
     expect(screen.getByRole("group", { name: "밤 대상" }).closest('[data-phase-event="night-action"]')).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "지호 고르기" }));
     expect(send).toHaveBeenCalledWith({ t: "pick", target: 1 });

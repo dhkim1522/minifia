@@ -201,7 +201,7 @@ describe("밤 — 산 사람 전원이 고르면 일찍 넘어가고 연장은 �
     await flushAll(socks);
     expect((await storedRoom(room.code)).phaseEndsAt).toBe(origin);
 
-    const got = await actAndSettle(socks, () => send(order[3]!.sock, { t: "pick", target: 0 }));
+    const got = await actAndSettle(socks, () => send(order[3]!.sock, { t: "pick", target: 1 }));
     const shrunk = (await storedRoom(room.code)).phaseEndsAt!;
     expectShrunk(got, shrunk, origin, 30_000);
     noEarlyFrom(socks);
@@ -209,8 +209,9 @@ describe("밤 — 산 사람 전원이 고르면 일찍 넘어가고 연장은 �
 
     // 줄어든 뒤의 변경: 받아들여지지만 마감 그대로, 시민 편(마피아가 아닌) 본인에게만 프레임이 간다(연장 방송 없음).
     const changer = actors.find((a) => a.role !== "mafia")!;
+    const newTarget = actors.find((a) => a.seat !== changer.seat && a.seat !== (changer.seat === 0 ? 1 : 0))!.seat;
     await pause(40);
-    const change = await actAndSettle(socks, () => send(changer.sock, { t: "pick", target: 1 }));
+    const change = await actAndSettle(socks, () => send(changer.sock, { t: "pick", target: newTarget }));
     expect((await storedRoom(room.code)).phaseEndsAt).toBe(shrunk);
     change.forEach((views, i) => {
       if (socks[i] === changer.sock) {
@@ -231,7 +232,11 @@ describe("밤 — 산 사람 전원이 고르면 일찍 넘어가고 연장은 �
     await closed(gone);
     const live = socks.slice(0, 3);
     await flushAll(live);
-    await actAndSettle(live, () => send3(live, { t: "pick", target: 0 }));
+    await actAndSettle(live, () => {
+      for (const actor of actorsOf(room).filter((actor) => live.includes(actor.sock))) {
+        send(actor.sock, { t: "pick", target: actor.seat === 0 ? 1 : 0 });
+      }
+    });
     expect((await storedRoom(room.code)).phaseEndsAt).toBe(origin);
   });
 });

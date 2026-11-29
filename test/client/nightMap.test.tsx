@@ -297,46 +297,46 @@ const pressed = (c: ParentNode, seat: number): string | null => faceOf(c, seat)?
 const pickMsgs = (send: ReturnType<typeof vi.fn<(m: ClientMessage) => boolean>>): ClientMessage[] => send.mock.calls.map(([x]) => x).filter((x) => x.t === "pick");
 
 describe("밤 산 사람 모두 — 같은 얼굴 목록(D-05, TRACE-01, T-15-31)", () => {
-  it("네 역할(마피아·경찰·의사·시민) 시점: 얼굴 목록 하나·같은 묶음 '밤 대상'·나 포함 산 사람 6칸·칸 이름 '{닉네임} 고르기'·같은 클래스, 아이콘·aria-disabled 0개", () => {
-    const sigs: string[] = [];
+  it("네 역할은 나를 포함한 6개 얼굴을 보고, 의사만 자기 카드가 활성이다", () => {
     for (const mySeat of [0, 1, 2, 3]) {
       const { container } = mount(makeView({ mySeat }));
       expect(container.querySelector("[data-face-list]")?.getAttribute("aria-label"), `seat ${mySeat}`).toBe("밤 대상");
       expect(faceSeats(container), `seat ${mySeat}`).toEqual([0, 1, 2, 3, 4, 5]);
-      expect(faceOf(container, 2)?.getAttribute("aria-label")).toBe("서준 고르기");
+      expect(faceOf(container, 2)?.getAttribute("aria-label")).toBe(mySeat === 2 ? "서준 고르기, 나" : "서준 고르기");
       expect(faceOf(container, 2)?.querySelector("img")?.getAttribute("src")).toBe(faceSrc(2));
       expect(container.querySelectorAll("[data-face] svg"), `seat ${mySeat}: eye·heal 0`).toHaveLength(0);
-      expect(container.querySelectorAll('[data-face][aria-disabled="true"]'), `seat ${mySeat}: 막힌 칸 0`).toHaveLength(0);
+      expect(faceOf(container, mySeat)?.textContent).toContain("(나)");
+      expect(faceOf(container, mySeat)).toHaveProperty("disabled", mySeat !== 2);
+      expect(container.querySelectorAll('[data-face][aria-disabled="true"]')).toHaveLength(mySeat === 2 ? 0 : 1);
       expect(pickSeats(container)).toEqual([]);
       expect(container.querySelector("[data-chat-panel]")).toBeNull();
-      expect(container.querySelectorAll("[data-face][data-call]"), `seat ${mySeat}: 빛남`).toHaveLength(6);
+      expect(container.querySelectorAll("[data-face][data-call]"), `seat ${mySeat}: 빛남`).toHaveLength(mySeat === 2 ? 6 : 5);
       expect(titleText(container)).toBe("밤");
-      sigs.push(faceSig(container));
       cleanup();
     }
-    expect(new Set(sigs).size).toBe(1);
   });
 
   it("고른 뒤에도 역할 아이콘(eye·heal)은 없고 V 체크만 있고 고른 칸만 is-on·aria-pressed, 빛남은 모두 꺼진다 — 네 역할 같다", () => {
     for (const mySeat of [0, 1, 2, 3]) {
       const m = mount(makeView({ mySeat }));
-      fireEvent.click(faceOf(m.container, 3)!);
-      expect(pressed(m.container, 3), `seat ${mySeat}`).toBe("true");
-      expect(faceOf(m.container, 3)?.className).toContain("is-on");
+      const target = mySeat === 2 ? mySeat : 4;
+      fireEvent.click(faceOf(m.container, target)!);
+      expect(pressed(m.container, target), `seat ${mySeat}`).toBe("true");
+      expect(faceOf(m.container, target)?.className).toContain("is-on");
       expect(m.container.querySelectorAll("[data-face] svg")).toHaveLength(1); // 역할과 무관한 V 체크(고른 칸 원 안)
-      expect(faceOf(m.container, 3)?.querySelector(".mv-face__mark svg")).not.toBeNull();
-      m.show(makeView({ mySeat, pick: 3 }));
+      expect(faceOf(m.container, target)?.querySelector(".mv-face__mark svg")).not.toBeNull();
+      m.show(makeView({ mySeat, pick: target }));
       expect(m.container.querySelectorAll("[data-face][data-call]")).toHaveLength(0);
       cleanup();
     }
   });
 
-  it("마피아 시점의 동료 칸·내 칸도 누르면 pick 이 간다(막지 않는다, 거절 알림 없음)", () => {
+  it("마피아 시점에서 동료 선택은 보내고 자기 카드는 눌러도 보내지 않는다", () => {
     const send = vi.fn<(m: ClientMessage) => boolean>(() => true);
     const { container } = mount(makeView({ mySeat: 0 }), { send });
     fireEvent.click(faceOf(container, 4)!); // 동료
     fireEvent.click(faceOf(container, 0)!); // 나
-    expect(pickMsgs(send)).toEqual([{ t: "pick", target: 4 }, { t: "pick", target: 0 }]);
+    expect(pickMsgs(send)).toEqual([{ t: "pick", target: 4 }]);
   });
 
   it("탈락한 좌석은 얼굴 목록에 없다", () => {

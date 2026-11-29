@@ -14,7 +14,7 @@ import { pickFreeAnimal } from "./animalRoster";
 import { BOT_NAMES, botCount, botExecAgree, botFirstBallotTarget, botNightTarget, botPointTarget, botRunoffTarget, isBot } from "./bots";
 import { testRoleOptions } from "./roles";
 import type { RoleId } from "./roles";
-import { pickTarget } from "./night";
+import { nightPickOf, pickTarget } from "./night";
 import { castFirstBallot, firstPlaytestDay } from "./playtest";
 import { resetRoomForLobby } from "./rematch";
 import { lowestFreeSeat } from "./room";
@@ -131,7 +131,7 @@ export function finishShowdown(state: RoomState, randInt: RandInt): RoomState {
  */
 function botsPickNow(state: RoomState, randInt: RandInt): RoomState {
   let next = state;
-  for (const bot of state.players.filter((p) => isBot(p) && isAlive(p) && p.nightPick === undefined).sort((a, b) => a.seat - b.seat)) {
+  for (const bot of state.players.filter((p) => isBot(p) && isAlive(p) && nightPickOf(p) === undefined).sort((a, b) => a.seat - b.seat)) {
     const target = botNightTarget(next, bot, randInt);
     if (target === undefined) continue;
     const picked = pickTarget(next, bot.id, target);

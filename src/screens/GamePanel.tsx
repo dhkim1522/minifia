@@ -114,7 +114,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
     onCallUsed?.();
   };
 
-  // 밤(UI-SPEC "밤 고르기 계약", D-05): 산 사람은 역할과 무관하게 같은 얼굴 목록(나 포함 산 사람 전원)으로 고른다 — 유령은 유령 채널 채팅.
+  // 밤 대상판은 내 카드를 보여 주며, 의사만 자신을 보호 대상으로 선택할 수 있다.
   // 채팅 패널은 서버가 보낸 view.me.chat 이 그 채널일 때만 그린다(서버 값이 기준, T-08-47). 산 마피아의 밤 채팅은 그리지 않는다.
   const night = view.phase === "night";
   const myRole = view.me.role;
@@ -122,31 +122,35 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
   const nightDone = view.me.nightDone === true;
   const nightFaces = night && meAlive && (!playtest || myRole === "mafia" || myRole === "police" || myRole === "doctor");
   const chatChannelOk = !night || view.me.chat === "ghost";
-  // 후보: 산 사람 전원(나 포함). 좌석 오름차순. 후보가 없으면 목록을 그리지 않는다(E1 #1).
+  // 다른 대상은 기존 방 모드에 따른 후보 규칙을 유지한다.
   const nightPlayers = !nightFaces ? [] : view.players
-    .filter((p) => isAlive(p) && (!playtest || (myRole !== "police" && myRole !== "mafia") || p.seat !== view.me.seat && !view.me.allies?.includes(p.seat)))
+    .filter((p) => isAlive(p) && (p.seat === view.me.seat ||
+      !playtest || (myRole !== "police" && myRole !== "mafia") || !view.me.allies?.includes(p.seat)))
     .sort((a, b) => a.seat - b.seat);
+  const nightSeats = new Set(nightPlayers.filter((p) => myRole === "doctor" || p.seat !== view.me.seat).map((p) => p.seat));
+  const selectedNightSeat = nightPick !== undefined && nightSeats.has(nightPick) ? nightPick : undefined;
   // 마피아의 합의 수단(결정 0074): 서버가 산 마피아 본인에게만 보낸 집계를 칸 안 작은 배지로 그린다. 다른 역할 view 에는 값이 없고 읽지도 않는다.
   const tally = new Map<number, number>();
   if (nightFaces && myRole === "mafia") for (const t of view.me.nightTally ?? []) if (t.n >= 1) tally.set(t.seat, t.n);
   const pickFace = (seat: number): void => {
-    if (!canSend || seat === nightPick) return;
+    if (!canSend || !nightSeats.has(seat) || seat === selectedNightSeat) return;
     if (send({ t: "pick", target: seat }) === false) return; // 소켓이 닫혀 못 보냈으면 눌림도 바꾸지 않는다
     onNightPickSent?.(seat);
     chooseNightPick(seat);
     onCallUsed?.();
   };
   const nightTitle = myRole === "police" ? "조사할 사람" : myRole === "doctor" ? "보호할 사람" : myRole === "mafia" ? "암살할 사람" : "밤 대상";
-  const nightSeats = new Set(nightPlayers.map((player) => player.seat));
   const nightAction: PeopleAction | undefined = dock && !introActive && !pauseNightEvent && nightPlayers.length > 0 ? {
     kind: "night",
     title: nightTitle,
     roster: {
-      players: view.players.filter((player) => nightSeats.has(player.seat) || dock.roster.suspectHold?.seats.has(player.seat))
+      self: nightPlayers.find((player) => player.seat === view.me.seat),
+      players: view.players.filter((player) => player.seat !== view.me.seat &&
+        (nightSeats.has(player.seat) || dock.roster.suspectHold?.seats.has(player.seat)))
         .sort((a, b) => a.seat - b.seat),
       pick: {
         seats: nightSeats,
-        ...(nightPick !== undefined ? { mine: nightPick } : {}),
+        ...(selectedNightSeat !== undefined ? { mine: selectedNightSeat } : {}),
         ...(!canSend || willOpen || noteOpen ? { disabled: true } : {}),
         label: (name) => `${name} 고르기`,
         group: nightTitle,
@@ -265,8 +269,11 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
       ) : !dock && !pauseNightEvent && nightPlayers.length > 0 ? (
         <PhaseEvent kind="night-action" title={hostLineOf(view)} className="mf-event-choice">
           <FaceList
-            faces={nightPlayers.map((p) => ({ seat: p.seat, name: p.nickname, img: faceSrc(p.seat, p.animal), color: playerColor(p.seat, p.animal) }))}
-            {...(nightPick !== undefined ? { value: nightPick } : {})}
+            faces={nightPlayers.map((p) => ({
+              seat: p.seat, name: p.nickname, img: faceSrc(p.seat, p.animal), color: playerColor(p.seat, p.animal),
+              self: p.seat === view.me.seat, disabled: !nightSeats.has(p.seat),
+            }))}
+            {...(selectedNightSeat !== undefined ? { value: selectedNightSeat } : {})}
             onPick={pickFace}
             label="밤 대상"
             ariaLabel={(name) => `${name} 고르기`}
@@ -347,17 +354,21 @@ function PlaytestBallot({ view, ballot, canVote, send }: {
   }
   const chosen = view.me.firstBallot;
   const alive = [...view.players].filter(isAlive).sort((a, b) => a.seat - b.seat);
-  const faces = alive.filter((player) => player.seat !== view.me.seat).map((player) => ({
+  const faces = alive.map((player) => ({
     seat: player.seat,
     name: player.nickname,
     img: faceSrc(player.seat, player.animal),
     color: playerColor(player.seat, player.animal),
+    self: player.seat === view.me.seat,
+    disabled: player.seat === view.me.seat,
   }));
   return (
     <div className="mf-playtest__ballot" data-first-ballot="">
       {canVote || alive.some((player) => player.seat === view.me.seat) ? (
         <>
-          <FaceList faces={faces} label="지목할 사람" disabled={!canVote} {...(typeof chosen === "number" ? { value: chosen } : {})} onPick={(target) => send({ t: "firstBallot", target })} />
+          <FaceList faces={faces} label="지목할 사람" disabled={!canVote} {...(typeof chosen === "number" && chosen !== view.me.seat ? { value: chosen } : {})} onPick={(target) => {
+            if (canVote && target !== view.me.seat) send({ t: "firstBallot", target });
+          }} />
           <button type="button" className="mf-btn mf-btn--secondary" data-first-ballot-hold="" disabled={!canVote} aria-pressed={chosen === null} onClick={() => {
             if (chosen !== null) send({ t: "firstBallot", target: null });
           }}>오늘은 안 뽑기</button>

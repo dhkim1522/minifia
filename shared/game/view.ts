@@ -34,7 +34,7 @@ import { answerOpenOf, keywordAnswerBlocked, knowsKeyword } from "./keywordAnswe
 import { keywordPresentationOf } from "./keywordPresentation";
 import { genreLabelOf } from "./keywords";
 import { MAP_PHASES } from "./movement";
-import { confirmedTarget } from "./night";
+import { confirmedTarget, nightPickOf } from "./night";
 import { pointLinesOf, turnViewOf } from "./nomination";
 import { runoffVotersOf, runoffViewOf } from "./runoff";
 import { showdownViewOf } from "./showdown";
@@ -311,8 +311,9 @@ export function buildView(state: RoomState, playerId: string, now: number): Room
   if (me.id === state.hostId && state.phase === "lobby") myInfo.testBots = botCount(state);
 
   // 본인 선택은 본인에게만(D-06) — 남의 nightPick 은 어떤 키로도 싣지 않는다. 밤에 살아 있는 본인이 고른 값이 있을 때만 키를 만든다.
-  if (state.phase === "night" && isAlive(me) && me.nightPick !== undefined) {
-    myInfo.pick = me.nightPick;
+  if (state.phase === "night" && isAlive(me)) {
+    const pick = nightPickOf(me);
+    if (pick !== undefined) myInfo.pick = pick;
   }
   if (state.playtest === true && state.phase === "night" && isAlive(me) && me.role === "citizen" && me.nightDone === true) {
     myInfo.nightDone = true;
@@ -393,7 +394,9 @@ export function buildView(state: RoomState, playerId: string, now: number): Room
   if (state.phase === "night" && isAlive(me) && me.role === "mafia") {
     const picked = new Set<number>();
     for (const q of state.players) {
-      if (q.role === "mafia" && q.id !== me.id && isAlive(q) && q.nightPick !== undefined) picked.add(q.nightPick);
+      if (q.role !== "mafia" || q.id === me.id || !isAlive(q)) continue;
+      const target = nightPickOf(q);
+      if (target !== undefined) picked.add(target);
     }
     myInfo.allyPicks = [...picked].sort((a, b) => a - b);
   }
@@ -455,7 +458,9 @@ export function buildView(state: RoomState, playerId: string, now: number): Room
       const picksOf = (role: "mafia" | "police" | "doctor"): number[] => {
         const picked = new Set<number>();
         for (const p of state.players) {
-          if (p.role === role && isAlive(p) && p.nightPick !== undefined) picked.add(p.nightPick);
+          if (p.role !== role || !isAlive(p)) continue;
+          const target = nightPickOf(p);
+          if (target !== undefined) picked.add(target);
         }
         return [...picked].sort((a, b) => a - b);
       };

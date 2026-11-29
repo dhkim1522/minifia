@@ -203,7 +203,7 @@ describe("pickTarget 검사 순서 (D-02, ELIM-01)", () => {
     expect(out.join(" ")).toBe("BAD_MESSAGE BAD_MESSAGE BAD_MESSAGE BAD_MESSAGE BAD_MESSAGE");
   });
 
-  it("마피아가 자신 또는 동료를 골라도 효과 없이 받는다(저장되고 같은 ok, D-05) — 판정이 걸러낸다", () => {
+  it("마피아는 자신을 고를 수 없으며 동료 선택은 기존처럼 효과 없이 받는다", () => {
     const night = nightOf(6, 11);
     const [m1, m2] = withRole(night, "mafia") as [Player, Player];
     const out = [
@@ -211,18 +211,18 @@ describe("pickTarget 검사 순서 (D-02, ELIM-01)", () => {
       outcome(pickTarget(night, m1.id, m2.seat)),
       outcome(pickTarget(night, m2.id, m1.seat)),
     ];
-    expect(out.join(" ")).toBe("ok ok ok");
+    expect(out.join(" ")).toBe("BAD_MESSAGE ok ok");
     const stored = pickTarget(night, m1.id, m2.seat);
     expect(stored.ok && stored.state.players.find((p) => p.id === m1.id)?.nightPick).toBe(m2.seat);
   });
 
-  it("모든 역할이 자신을 고를 수 있다(칸 수가 역할마다 같다, D-05)", () => {
+  it("의사만 자신을 고를 수 있다", () => {
     const night = nightOf(6, 11);
     const out = (["mafia", "police", "doctor", "citizen"] as const).map((role) => {
       const actor = withRole(night, role)[0]!;
       return outcome(pickTarget(night, actor.id, actor.seat));
     });
-    expect(out.join(" ")).toBe("ok ok ok ok");
+    expect(out.join(" ")).toBe("BAD_MESSAGE BAD_MESSAGE ok BAD_MESSAGE");
   });
 
   it("거절 사유는 역할과 무관하다: 같은 잘못된 입력에 네 역할이 같은 응답을 받는다", () => {
@@ -279,7 +279,7 @@ describe("pickTarget 검사 순서 (D-02, ELIM-01)", () => {
     const target = withRole(state, "citizen")[0]!;
     for (const p of state.players) {
       if (p.role === "citizen") continue;
-      const t = p.role === "mafia" ? target : p;
+      const t = p.role === "doctor" ? p : target;
       state = pickAs(state, p, t);
     }
     expect(state.phase).toBe("night");
@@ -436,7 +436,7 @@ describe("판정 규칙표 (NIGHT-01·02·03)", () => {
     expect(alivePlayer(otherSave, doctor)).toBe(false);
   });
 
-  it("경찰 조사: 마피아는 true, 시민·자기 자신은 false 로 그 경찰의 investigations 에 쌓인다", () => {
+  it("경찰 조사: 마피아는 true, 시민은 false로 기록하고 이미 저장된 자기 조사는 무시한다", () => {
     const { night, m1, police, c1 } = cast6();
     const rec = (state: RoomState): string =>
       String(JSON.stringify(state.players.find((p) => p.id === police.id)?.investigations));
@@ -446,9 +446,8 @@ describe("판정 규칙표 (NIGHT-01·02·03)", () => {
     expect(rec(enterMorning(picks(night, [police, c1])))).toBe(
       JSON.stringify([{ n: 1, target: c1.seat, isMafia: false }]),
     );
-    expect(rec(enterMorning(picks(night, [police, police])))).toBe(
-      JSON.stringify([{ n: 1, target: police.seat, isMafia: false }]),
-    );
+    const oldSelfPick = { ...night, players: night.players.map((p) => p.id === police.id ? { ...p, nightPick: police.seat } : p) };
+    expect(rec(enterMorning(oldSelfPick))).toBe("undefined");
     expect(rec(enterMorning(night))).toBe("undefined");
   });
 

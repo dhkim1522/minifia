@@ -2470,6 +2470,8 @@ function readNight(page) {
         const line = style ? parseFloat(style.lineHeight) : Number.NaN;
         return {
           seat: Number(b.getAttribute("data-face")),
+          self: b.hasAttribute("data-table-self") || b.querySelector(".mv-face__name")?.textContent?.endsWith(" (나)") === true,
+          disabled: b.matches(":disabled"),
           pressed: b.getAttribute("aria-pressed") === "true",
           cell: box(b),
           name: textBox(name),
@@ -2812,6 +2814,9 @@ function sideChecks(rec, sc, who, n, g) {
 /** 밤 선택 카드 전체가 헤더와 하단 도구 사이에 들어간다. */
 function faceListChecks(rec, sc, who, n, expectN) {
   rec(sc, "FL1", `${who}: 얼굴 목록([data-face-list])에 칸이 ${expectN}개`, n.faceList && n.faces.length === expectN, `목록 ${n.faceList}, 칸 ${n.faces.length}개`);
+  const own = n.faces.filter((face) => face.self);
+  rec(sc, "FL-SELF", `${who}: 내 카드 한 장을 표시하고 의사만 자기 카드를 선택할 수 있다`,
+    own.length === 1 && own[0].disabled === (who !== "의사"), `내 카드 ${own.length}개, 비활성 ${own[0]?.disabled}`);
   const bad = n.faces.filter((f) => !faceNameFits({ cell: f.cell, name: f.name }));
   rec(sc, "FL2", `${who}: 8자 이름이 칸 안에 들어간다(faceNameFits)`, n.faces.length > 0 && bad.length === 0, `칸 밖 또는 측정 없음 ${bad.map((f) => f.seat).join(",") || "없음"}`);
   const card = n.faceCard;
