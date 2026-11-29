@@ -232,6 +232,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
   const chatTools = showChat && (penOn || (canReact && binding.onEmote !== undefined && ((playtest && discussion) || (binding.emotes?.length ?? 0) > 0)));
   const channel = view.me.chat ?? null;
   const peopleAction = dock?.peopleAction?.kind === "suspect" ? dock.peopleAction : nightAction ?? dock?.peopleAction;
+  const dockPhaseScope = `${view.round ?? 1}:${view.day?.n ?? 0}:${view.phase}`;
   const waitingToNominate = view.phase === "nomination" && dock !== undefined && peopleAction?.kind !== "vote";
   const peek = waitingToNominate && showChat && channel !== null
     ? [...binding.messages].reverse().find((message) => message.kind === "player" && message.ch === channel)
@@ -305,10 +306,12 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
         {dock && firstBallotAtTable && !peopleAction ? firstBallotCount : null}
         {dock && (!presenting || suspect !== undefined) ? (
           <GameDock
-            scope={`${view.round ?? 1}:${view.day?.n ?? 0}:${view.phase}:${peopleAction?.title ?? ""}`}
+            scope={`${dockPhaseScope}:${peopleAction?.title ?? ""}`}
+            phaseScope={dockPhaseScope}
             initialPane={peopleAction ? "people" : discussion ? "chat" : "closed"}
             preserveWriting={view.phase === "nomination" || firstBallotAtTable}
             keepLooking={view.phase === "nomination" || firstBallotAtTable || (night && nightPlayers.length > 0)}
+            keepPeopleAfterVote={view.phase === "nomination"}
             keepToolsOpen={willOpen || noteOpen}
             paused={introActive}
             inputRef={inputRef}

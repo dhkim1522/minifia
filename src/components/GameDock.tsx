@@ -48,10 +48,12 @@ export interface PeopleAction {
 
 interface GameDockProps {
   scope: string;
+  phaseScope?: string;
   initialPane: DockPane;
   peopleAction?: PeopleAction;
   preserveWriting: boolean;
   keepLooking: boolean;
+  keepPeopleAfterVote?: boolean;
   keepToolsOpen: boolean;
   paused: boolean;
   inputRef?: RefObject<HTMLInputElement | null>;
@@ -64,9 +66,9 @@ interface GameDockProps {
   tools: ReactNode;
 }
 
-export function GameDock({ scope, initialPane, peopleAction, preserveWriting, keepLooking, keepToolsOpen, paused, inputRef, chatStore, channel, mySeat, latest, chat, people, tools }: GameDockProps) {
+export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction, preserveWriting, keepLooking, keepPeopleAfterVote, keepToolsOpen, paused, inputRef, chatStore, channel, mySeat, latest, chat, people, tools }: GameDockProps) {
   const id = useId();
-  const [selection, setSelection] = useState({ scope, pane: initialPane, waiting: false, action: peopleAction?.kind });
+  const [selection, setSelection] = useState({ scope, phaseScope, pane: initialPane, waiting: false, action: peopleAction?.kind });
   const voting = peopleAction?.kind === "vote";
   const actionNeedsConfirmation = voting || peopleAction?.kind === "night";
   const armed = selection.scope === scope && !selection.waiting;
@@ -122,22 +124,26 @@ export function GameDock({ scope, initialPane, peopleAction, preserveWriting, ke
     if (selection.scope === scope) return;
     const field = inputRef?.current;
     const writing = preserveWriting && pane === "chat" && field !== null && field !== undefined && field === document.activeElement;
+    const samePhase = selection.phaseScope === phaseScope;
     // 이미 상대를 바라보는 중이라면 얼굴을 누르던 조작이 새 투표가 되지 않게 한다.
     const waiting = actionNeedsConfirmation && pane === "people";
     const wasMarking = selection.action === "suspect";
+    // 차례가 끝나도 같은 단계에서는 지목 카드만 일반 참가자 보기로 바꾼다.
+    const keepingVotePane = !!keepPeopleAfterVote && samePhase && pane === "people" && selection.action === "vote" && !peopleAction;
     const looking = keepLooking && pane === "people" && selection.action === undefined;
-    const next = waiting || looking || writing || (keepToolsOpen && pane === "tools") ? pane
+    const next = waiting || keepingVotePane || looking || writing || (keepToolsOpen && pane === "tools") ? pane
       : wasMarking && !peopleAction ? (pane === "people" ? "closed" : pane)
       : initialPane;
     if (pane !== "closed" && pane !== next && paneRef.current?.contains(document.activeElement)) {
       tabs.current[pane]?.focus({ preventScroll: true });
     }
     if (peopleAction?.kind === "suspect" && next === "people") tabs.current.people?.focus({ preventScroll: true });
-    if (selection.action && pane === "people" && next === "closed" && document.activeElement === document.body) {
+    if (selection.action && pane === "people" && (next === "closed" || keepingVotePane) && document.activeElement === document.body) {
       tabs.current.people?.focus({ preventScroll: true });
     }
-    setSelection({ scope, pane: next, waiting, action: peopleAction?.kind });
-  }, [scope, selection.scope, selection.action, initialPane, pane, inputRef, preserveWriting, keepLooking, keepToolsOpen, peopleAction, actionNeedsConfirmation]);
+    if (keepingVotePane) setPeoplePage(actionPage?.scope === selection.scope ? actionPage.page : undefined);
+    setSelection({ scope, phaseScope, pane: next, waiting, action: peopleAction?.kind });
+  }, [scope, phaseScope, selection.scope, selection.phaseScope, selection.action, initialPane, pane, inputRef, preserveWriting, keepLooking, keepPeopleAfterVote, keepToolsOpen, peopleAction, actionNeedsConfirmation, actionPage]);
 
   // Store를 읽는 GameMap의 구독이 새 채팅 줄을 그린다. 열린 채널만 읽은 것으로 표시한다.
   useLayoutEffect(() => {
@@ -148,7 +154,7 @@ export function GameDock({ scope, initialPane, peopleAction, preserveWriting, ke
   const open = (next: DockPane) => {
     if (next !== "chat") inputRef?.current?.blur();
     if (pane === "people" && next !== "people") peopleAction?.onLeave?.();
-    setSelection({ scope, pane: next, waiting: false, action: peopleAction?.kind });
+    setSelection({ scope, phaseScope, pane: next, waiting: false, action: peopleAction?.kind });
   };
   const startRosterGesture = (event: PointerEvent<HTMLDivElement>) => {
     if (!event.isPrimary || event.button !== 0) return;

@@ -243,6 +243,13 @@ export function makeNightDockFlow({ recorder, openGame, closeGame, checkRoomWidt
       rec(id, "ND3", "대상 선택과 마피아 집계는 다른 페이지를 거쳐도 유지된다",
         ht.last().me.pick === secondSeat && await selected.getAttribute("aria-pressed") === "true" &&
         await selected.locator(".mv-face__count").count() === 1);
+      const peopleTab = hp.locator('[data-dock-tab="people"]');
+      if (ctx.size.mobile === false) await peopleTab.click();
+      else await peopleTab.tap();
+      await dockMode(hp, "closed").waitFor({ timeout: 3000 });
+      await openTableDockPane(hp, "people");
+      rec(id, "ND3b", "밤 선택 뒤 참가자 탭을 닫았다 열어도 고른 대상이 표시된다",
+        await selected.getAttribute("aria-pressed") === "true" && ht.last().me.pick === secondSeat);
       await showPeopleTarget(observer.page, face(secondSeat));
       const publicAfter = await readPublicNight(observer.page);
       const ownAfter = await readPublicNight(hp);
@@ -449,9 +456,14 @@ export function makeTableDockFlow({ recorder, openGame, closeGame, writeSheet, g
       await tapTurnPick(hp, first.seat);
       await ht.waitFor((view) => view.day?.points?.some((point) => point.seat === game.hostSeat && point.target === first.seat),
         4000, "방장 지목 서버 반영");
+      await hp.locator('[data-dock-tab="people"][aria-expanded="true"]:not([data-dock-vote])').waitFor({ timeout: 3000 });
+      rec(voteScenario, "TD11", "지목이 기록된 뒤 참가자 판은 열린 채 바라보기로 돌아간다",
+        await dockMode(hp, "people").count() === 1 && await hp.locator("[data-pick]").count() === 0);
+      if (mobile) await voteTab.tap();
+      else await voteTab.click();
       await dockMode(hp, "closed").waitFor({ timeout: 3000 });
-      rec(voteScenario, "TD11", "얼굴을 고르면 서버에 기록되고 얼굴판이 자동으로 접힌다",
-        await hp.locator("[data-pick]").count() === 0);
+      rec(voteScenario, "TD11b", "사용자가 참가자 탭을 다시 누르면 판이 닫힌다",
+        await voteTab.getAttribute("aria-expanded") === "false");
 
       await first.tracker.waitFor(({ day, me }) => day?.turn?.order[day.turn.i] === me.seat && day.turn.doneAt === undefined,
         5000, "다음 사람 지목 차례");

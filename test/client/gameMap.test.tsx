@@ -1201,10 +1201,12 @@ describe("GameMap — 순차 지목 이름표 (22-10, D-12)", () => {
   const sendOf = (): ReturnType<typeof vi.fn> => (connectionMock.current as RoomConnection).send as ReturnType<typeof vi.fn>;
   const tag = (seat: number) => stage.props?.tagProps?.(seat) ?? {};
 
-  it("재즈 바 지목은 얼굴판에서만 보낸다. 확정 뒤 후보에게 이름표 강조나 핀 조명을 주지 않는다", () => {
+  it("재즈 바 지목은 얼굴판에서만 보내고, 확정 뒤에도 직접 닫을 때까지 참가자 판을 유지한다", () => {
     const view: RoomView = { ...voteView(), map: "bar" };
     const m = mount(view);
     const face = () => m.container.querySelector<HTMLButtonElement>('[data-table-seat="2"]')!;
+    const dock = m.container.querySelector("[data-table-dock]")!;
+    const peopleTab = dock.querySelector('[data-dock-tab="people"]')!;
     expect(stage.props?.pick).toBeUndefined();
     expect(tag(2)).toEqual({});
     expect(stage.props?.scene?.pin).toEqual({ mode: "turn", seat: 0 });
@@ -1212,20 +1214,28 @@ describe("GameMap — 순차 지목 이름표 (22-10, D-12)", () => {
 
     act(() => stage.props?.onTableSeat?.(2));
     expect(sendOf()).not.toHaveBeenCalled();
+    act(() => face().focus());
     fireEvent.click(face());
     expect(sendOf()).toHaveBeenCalledExactlyOnceWith({ t: "point", target: 2 });
-    expect(face()).toBeNull();
-    expect(m.container.querySelector("[data-table-dock]")?.getAttribute("data-dock-open")).toBe("closed");
+    expect(dock.getAttribute("data-dock-open")).toBe("people");
+    expect(document.activeElement).toBe(peopleTab);
+    expect(face().getAttribute("aria-pressed")).toBe("true");
+    expect(face().hasAttribute("data-pick")).toBe(false);
     expect(tag(2)).toEqual({});
 
     const done = voteView([[0, 2]]);
     m.show({ ...done, map: "bar", day: { ...done.day!, turn: { ...done.day!.turn!, doneAt: NOW } } });
     expect(stage.props?.scene?.pin).toEqual({ mode: "turn", seat: 0 });
     expect(stage.props?.scene?.seats[0]?.pointAt).toBe(2);
-    fireEvent.click(m.container.querySelector('[data-dock-tab="people"]')!);
+    expect(peopleTab.getAttribute("aria-expanded")).toBe("true");
     expect(face().getAttribute("aria-pressed")).toBe("true");
     expect(face().hasAttribute("data-pick")).toBe(false);
     expect(tag(2)).toEqual({});
+
+    fireEvent.click(peopleTab);
+    expect(dock.getAttribute("data-dock-open")).toBe("closed");
+    expect(peopleTab.getAttribute("aria-expanded")).toBe("false");
+    expect(face()).toBeNull();
   });
 
   it("다른 사람 차례의 채팅을 쓰다 내 차례가 오면 초점을 유지하고, 지목 후 초안을 이어 쓴다", () => {
@@ -1272,7 +1282,9 @@ describe("GameMap — 순차 지목 이름표 (22-10, D-12)", () => {
     expect(send.mock.calls.some(([message]) => message.t === "point")).toBe(false);
     fireEvent.click(container.querySelector('[data-table-seat="6"]')!);
     expect(send).toHaveBeenCalledWith({ t: "point", target: 6 });
-    expect(mode()).toBe("closed");
+    expect(mode()).toBe("people");
+    expect(container.querySelector('[data-table-seat="6"]')?.getAttribute("aria-pressed")).toBe("true");
+    expect(page()).toBe("2/2");
     fireEvent.click(container.querySelector('[data-dock-tab="chat"]')!);
     expect(container.querySelector<HTMLInputElement>("[data-chat-input]")?.value).toBe("쓰던 단서");
   });
@@ -1363,13 +1375,14 @@ describe("GameMap — 순차 지목 이름표 (22-10, D-12)", () => {
     }
   });
 
-  it("차례가 마감되면 다음 프레임을 받기 전에도 지목 얼굴판을 접는다", () => {
+  it("차례가 마감되면 다음 프레임을 받기 전에도 열린 얼굴판을 참가자 보기로 바꾼다", () => {
     const { container } = mount({ ...voteView(), map: "bar" });
     const dock = container.querySelector("[data-table-dock]")!;
     expect(dock.getAttribute("data-dock-open")).toBe("people");
     act(() => vi.advanceTimersByTime(8000));
-    expect(dock.getAttribute("data-dock-open")).toBe("closed");
+    expect(dock.getAttribute("data-dock-open")).toBe("people");
     expect(dock.querySelector("[data-dock-vote]")).toBeNull();
+    expect(dock.querySelector("[data-pick]")).toBeNull();
     expect(sendOf()).not.toHaveBeenCalled();
   });
 
@@ -1377,7 +1390,20 @@ describe("GameMap — 순차 지목 이름표 (22-10, D-12)", () => {
     const m = mount({ ...voteView(), map: "bar" });
     fireEvent.click(m.container.querySelector('[data-pick="2"]')!);
     expect(m.container.querySelector("[data-dock-vote]")).toBeNull();
+    m.show({ ...makeView({ phase: "morning", n: 2 }), map: "bar" });
+    expect(m.container.querySelector("[data-table-dock]")?.getAttribute("data-dock-open")).toBe("closed");
     m.show({ ...voteView([], { n: 2 }), map: "bar" });
+    expect(m.container.querySelector('[data-dock-pane="people"] [data-pick="2"]')).not.toBeNull();
+  });
+
+  it("참가자 판을 연 채 다음 날 지목을 받으면 탭에서 새 지목을 먼저 연다", () => {
+    const m = mount({ ...voteView(), map: "bar" });
+    fireEvent.click(m.container.querySelector('[data-pick="2"]')!);
+    m.show({ ...voteView([], { n: 2 }), map: "bar" });
+    const peopleTab = m.container.querySelector('[data-dock-tab="people"]')!;
+    expect(peopleTab.hasAttribute("data-dock-pending")).toBe(true);
+    expect(m.container.querySelector('[data-dock-pane="people"] [data-pick]')).toBeNull();
+    fireEvent.click(peopleTab);
     expect(m.container.querySelector('[data-dock-pane="people"] [data-pick="2"]')).not.toBeNull();
   });
 

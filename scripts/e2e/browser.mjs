@@ -1645,16 +1645,17 @@ export async function tapPick(page, seat) {
   await page.waitForSelector(`[data-pick="${seat}"][aria-pressed="true"]`, { timeout: 3000 });
 }
 
-/**
- * 순차 지목이 열리면 얼굴판의 대상을 누른다. 라이브 게임의 얼굴판은 전송 직후 접힌다.
- */
+/** 순차 지목 대상을 누르고 참가자 판의 선택 표시나 다음 단계 전환을 기다린다. */
 export async function tapTurnPick(page, seat) {
-  const inNomination = await page.locator('[data-game-stage][data-phase="nomination"], main[data-phase="nomination"]').count() > 0;
+  const nomination = '[data-game-stage][data-phase="nomination"], main[data-phase="nomination"]';
+  const inNomination = await page.locator(nomination).count() > 0;
   const dock = inNomination && await openTableDockPane(page, "people");
   const btn = await showPeopleTarget(page, `[data-pick="${seat}"]`);
   await btn.click({ timeout: 4000 });
   const pressed = `[data-table-seat="${seat}"][aria-pressed="true"], [data-seat="${seat}"] .mv-head[data-mine]`;
-  await page.waitForSelector(dock ? `${pressed}, [data-table-dock][data-dock-open="closed"]` : pressed, { timeout: 3000, state: "attached" });
+  await page.waitForFunction(({ pressed, dock, nomination }) =>
+    document.querySelector(pressed) !== null || (dock && document.querySelector(nomination) === null),
+  { pressed, dock, nomination }, { timeout: 3000 });
 }
 
 /** 찬반 버튼을 눌러 그 쪽이 aria-pressed 가 될 때까지 기다린다. */
