@@ -18,7 +18,6 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   type Object3D,
-  Raycaster,
   RingGeometry,
   Shape,
   SphereGeometry,
@@ -37,7 +36,7 @@ import { applyDetailedFace, detailedAnimalHead } from "./barAssets/animal-detail
 import type { HeadDensity } from "./barAssets/head-sculpt";
 import { MOVE_SPEED } from "../../shared/game/world";
 import { animalGhostMaterial, buildGhost3d, type Ghost3d } from "./ghost3d";
-import { createNoteRig, HAT_INNER_RADIUS, type NoteRig } from "./postit";
+import { createNoteRig, type NoteRig } from "./postit";
 import { emoteCycles, REDUCED_Y_SCALE } from "./emoteCap";
 import { createExecutionDust } from "./executionDust";
 import { EXECUTION_COLLAPSE_MS, EXECUTION_DUST_MS } from "../game/dayView";
@@ -847,40 +846,6 @@ function animalParts(animal: AnimalId): { fig: Fig; parts: Record<JointName, Par
   return accessory;
 }
 
-const costumeNoteHeights = new Map<string, number>();
-
-/** 머리 중심에 놓은 고깔 밑단이 의상 모자와 닿는 높이를 잰다. */
-function animalCostumeNoteBaseY(animal: AnimalId, hat: string): number | undefined {
-  const key = `${animal}:${hat}`;
-  const cached = costumeNoteHeights.get(key);
-  if (cached !== undefined) return cached;
-  const hatParts = animalParts(animal).parts.head.filter(({ tag }) => tag === `hat:${hat}`);
-  if (hatParts.length === 0) return undefined;
-  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
-  const probe = new Mesh(hatParts[0].geo, DUMMY);
-  function nearestSurface(): number {
-    let distance = Infinity;
-    for (const { geo } of hatParts) {
-      probe.geometry = geo;
-      const hit = ray.intersectObject(probe)[0];
-      if (hit) distance = Math.min(distance, hit.distance);
-    }
-    return distance;
-  }
-  const radius = HAT_INNER_RADIUS;
-  const heights = ([[0, radius], [0, -radius], [radius, 0], [-radius, 0]] as const).map(([x, z]) => {
-    ray.ray.origin.set(x, 2, z);
-    return 2 - nearestSurface();
-  });
-  const contacts = heights.filter(Number.isFinite);
-  if (contacts.length === 0) return undefined;
-  const restingHeight = contacts.reduce((sum, height) => sum + height, 0) / contacts.length - 0.012;
-  const front = heights[0];
-  const y = Number.isFinite(front) ? Math.min(front + 0.02, Math.max(front - 0.035, restingHeight)) : restingHeight;
-  costumeNoteHeights.set(key, y);
-  return y;
-}
-
 /** 의상·표정에 따라 이 부품을 병합에 넣을지(원문 applyOutfit 의 visible 전환 규칙) */
 function isShown(tag: string, o: Outfit, fig: Fig, face: string): boolean {
   const hat = o.hat === null ? fig.hat : o.hat;
@@ -1192,6 +1157,7 @@ export function createCharacter(
   const model = () => species !== undefined ? animalParts(species) : { fig: FIGS[visibleFigure], parts: figParts(visibleFigure) };
   const surfaceMaterial = () => species === undefined ? bodyMaterial : animalMaterial;
   const appearanceKey = () => `${species ?? visibleFigure}|${outfitId}`;
+  const outfitHat = () => OUTFITS[outfitId].hat ?? (species === undefined ? FIGS[visibleFigure].hat : "");
   const initialOutfit = outfitId;
   // 에셋 렌더에서만 카드 팔레트를 덮는다. 공개 의상 표와 지오메트리 캐시는 공유 상태를 바꾸지 않는다.
   const portraitOutfit = portraitColors === undefined ? undefined : { ...OUTFITS[initialOutfit], ...portraitColors };
@@ -1237,6 +1203,7 @@ export function createCharacter(
   root.add(body);
   /** 의심 고깔을 처음 받을 때 목 관절 아래에 별도의 리그를 붙인다. */
   let noteRig: NoteRig | null = null;
+  let noteHatOn = false;
   let noteView: number | undefined;
   const disc = new Mesh(shadowGeometry, shadowMaterial);
   disc.rotation.x = -Math.PI / 2;
@@ -1263,17 +1230,19 @@ export function createCharacter(
     groups[j] = g;
   }
 
-  // 병합 캐시: 몸통·팔·다리는 의상 키, 머리는 (의상, 표정) 키. 이 캐릭터가 만든 지오메트리는 owned 에 모은다
+  // 머리는 의상 모자의 표시 상태도 키에 넣는다. 전환할 때 이전 상태의 머리 병합을 정리한다.
   const cache = new Map<string, Merged>();
   const owned = new Set<BufferGeometry>();
   function merged(j: JointName, faceId: string = face): Merged {
     const detailed = j === "head" && species !== undefined && detailedHead;
-    const key = j === "head" ? `${appearanceKey()}|${j}|${detailed ? headDensity : faceId}` : `${appearanceKey()}|${j}`;
+    const hideHat = j === "head" && noteHatOn && outfitHat() !== "";
+    const jointKey = `${appearanceKey()}|${j}`;
+    const key = j === "head" ? `${jointKey}|${detailed ? headDensity : faceId}${hideHat ? "|no-hat" : ""}` : jointKey;
     let m = cache.get(key);
     if (!m) {
       const colors = (outfitId === initialOutfit ? portraitOutfit : undefined) ?? OUTFITS[outfitId];
       const { fig, parts } = model();
-      m = mergeJoint(parts[j], colors, fig, faceId, species === undefined ? SKIN : animalSkin(species),
+      m = mergeJoint(parts[j], hideHat ? { ...colors, hat: "" } : colors, fig, faceId, species === undefined ? SKIN : animalSkin(species),
         detailed ? detailedAnimalHead(species!, headDensity) : undefined);
       owned.add(m.geo);
       if (dim) paint(m, true);
@@ -1357,10 +1326,8 @@ export function createCharacter(
 
   function fitNoteCrown(): void {
     if (!noteRig) return;
-    const costumeHat = OUTFITS[outfitId].hat;
     if (species !== undefined) {
-      const costumeY = costumeHat && costumeHat !== "hood" ? animalCostumeNoteBaseY(species, costumeHat) : undefined;
-      noteRig.setBaseY(costumeY ?? animalNoteBaseY(species, detailedHead));
+      noteRig.setBaseY(animalNoteBaseY(species, detailedHead));
       return;
     }
     const geometry = meshes.head.geometry;
@@ -1392,6 +1359,22 @@ export function createCharacter(
       fitNoteCrown();
     }
     refreshGlass();
+  }
+  function setNoteHeadwear(on: boolean): void {
+    if (noteHatOn === on) return;
+    noteHatOn = on;
+    if (outfitHat() === "") {
+      fitNoteCrown();
+      return;
+    }
+    refresh(["head"]);
+    const prefix = `${appearanceKey()}|head|`;
+    for (const [key, m] of cache) {
+      if (!key.startsWith(prefix) || key.endsWith("|no-hat") === on) continue;
+      m.geo.dispose();
+      owned.delete(m.geo);
+      cache.delete(key);
+    }
   }
   /**
    * 의상을 바꾼 뒤 이전 의상의 병합·돋보기 유리 지오메트리를 해제한다(최근 의상 하나만 남긴다, UI-SPEC B-3, 위험 3).
@@ -1687,12 +1670,13 @@ export function createCharacter(
       }
       if (!ghostOn) {
         resetExecutionDust();
+        noteRig?.clear();
+        setNoteHeadwear(false);
         ghostOn = true;
         transitionMat?.dispose();
         transitionMat = null;
         ghostAlpha = GHOST_ART_OPACITY;
         ghostTint = 1;
-        noteRig?.clear();
       }
       if (opts?.animalForm !== undefined && opts.animalForm !== animalGhost) {
         animalGhost = opts.animalForm;
@@ -1815,11 +1799,12 @@ export function createCharacter(
     },
     setNotes(fromSeats, opts) {
       if (disposed || ghostOn) return;
+      const on = fromSeats.length > 0;
       if (!noteRig) {
-        if (fromSeats.length === 0) return;
+        if (!on) return;
         noteRig = createNoteRig(groups.head);
-        fitNoteCrown();
       }
+      setNoteHeadwear(on);
       noteRig.set(fromSeats, opts);
     },
     setNoteView(yaw) {

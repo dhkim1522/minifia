@@ -1798,7 +1798,7 @@ describe("의심 고깔 setNotes", () => {
     return Math.abs(hat.position.y - (surface?.point.y ?? Infinity));
   }
 
-  it.each(ANIMAL_IDS)("%s 고깔의 중심과 공용 크기를 유지하며 머리 또는 의상 표면에 얹는다", (animal) => {
+  it.each(ANIMAL_IDS)("%s 고깔의 중심과 공용 크기를 유지하며 두상에 얹는다", (animal) => {
     const c = createCharacter(0, "coat", undefined, animal);
     c.setNotes([1, 2, 3, 4], { animate: false });
     const hats = noteMeshes(c);
@@ -1820,12 +1820,46 @@ describe("의심 고깔 setNotes", () => {
     expectCenteredHats();
 
     c.setDetailedHead(true);
+    const baseY = hats[0].position.y;
     for (const outfit of ["hood", "mafia", "police", "detective", "noir", "reporter", "coat"] as const) {
       c.applyOutfit(outfit);
       expectCenteredHats();
+      expect(hats[0].position.y).toBe(baseY);
     }
     c.dispose();
   });
+  it("첫 고깔에 의상 모자만 숨기고 마지막 제거에 현재 의상의 모자를 복원한다", () => {
+    const c = createCharacter(0, "mafia", undefined, "penguin");
+    const coat = c.bodyMeshes()[0].geometry;
+    expect(countColor(headMesh(c).geometry, "#8e0b21")).toBeGreaterThan(0); // 중절모의 붉은 띠
+
+    c.setNotes([1, 2], { animate: true });
+    const noHat = headMesh(c).geometry;
+    expect(countColor(noHat, "#8e0b21")).toBe(0);
+    expect(countColor(noHat, "#14161c")).toBeGreaterThan(0); // 마피아 선글라스
+    expect(c.bodyMeshes()[0].geometry).toBe(coat);
+
+    c.setNotes([2], { animate: true });
+    expect(headMesh(c).geometry).toBe(noHat);
+    c.applyOutfit("police");
+    expect(countColor(headMesh(c).geometry, "#2a4372")).toBe(0);
+
+    c.setNotes([], { animate: true });
+    expect(noteMeshes(c)).toHaveLength(0);
+    expect(countColor(headMesh(c).geometry, "#2a4372")).toBeGreaterThan(0); // 경찰 모자
+    c.dispose();
+  });
+
+  it("기본 의상에 모자가 있는 인물도 고깔을 벗으면 복원한다", () => {
+    const c = createCharacter(3, "coat");
+    const hattedCount = vcount(headMesh(c).geometry);
+    c.setNotes([1], { animate: false });
+    expect(vcount(headMesh(c).geometry)).not.toBe(hattedCount);
+    c.setNotes([], { animate: false });
+    expect(vcount(headMesh(c).geometry)).toBe(hattedCount);
+    c.dispose();
+  });
+
   it("머리에 고깔을 붙여 이름표를 올리고 자기 자리 시점에서는 목과 함께 숨긴다", () => {
     const c = createCharacter(0, "coat");
     const headY = c.update(0, 0, false).headY;
@@ -1871,10 +1905,12 @@ describe("의심 고깔 setNotes", () => {
   });
 
   it("유령이 되는 순간 고깔을 떼고 유령인 동안 받은 고깔을 그리지 않는다", () => {
-    const c = createCharacter(0, "coat");
+    const c = createCharacter(0, "mafia", undefined, "penguin");
     c.setNotes([1, 2, 3], { animate: false });
-    c.setGhost(true);
+    expect(countColor(headMesh(c).geometry, "#8e0b21")).toBe(0);
+    c.setGhost(true, { animalForm: true });
     expect(noteMeshes(c)).toHaveLength(0);
+    expect(countColor(headMesh(c).geometry, "#8e0b21")).toBeGreaterThan(0);
     c.setNotes([1], { animate: true });
     expect(noteMeshes(c)).toHaveLength(0);
     c.setGhost(false);
