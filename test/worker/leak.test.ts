@@ -2,6 +2,7 @@
 import { env, exports } from "cloudflare:workers";
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import { HOST_GRACE_MS, LOBBY_PRUNE_MS } from "../../shared/game/continuity";
 import { RULES, politicsOn } from "../../shared/game/ruleset";
 import type { Ruleset } from "../../shared/game/ruleset";
 import type { RoleId, RoomView, ServerMessage } from "../../shared/protocol";
@@ -1739,7 +1740,9 @@ describe("방 연속성 프레임 전수 (D-14·D-17·D-18, L43)", () => {
     r.host.ws.close();
     g3.sock.ws.close();
     await until("두 끊김 기록", async () => (await storedRoom(r.code)).players.filter((p) => (p as unknown as { disconnectedAt?: number }).disconnectedAt !== undefined).length === 2);
-    await editRoom(r.code, (room) => mapPlayers(room, (p) => (p.id === hostId.id ? { ...p, disconnectedAt: Date.now() - 4000 } : p.seat === g3.seat ? { ...p, disconnectedAt: Date.now() - 20_000 } : p)));
+    await editRoom(r.code, (room) => mapPlayers(room, (p) => (p.id === hostId.id
+      ? { ...p, disconnectedAt: Date.now() - HOST_GRACE_MS - 1_000 }
+      : p.seat === g3.seat ? { ...p, disconnectedAt: Date.now() - LOBBY_PRUNE_MS - 1_000 } : p)));
     expect(await runDurableObjectAlarm(env.ROOM.getByName(r.code))).toBe(true);
     await nextFrame(g1.sock, (m) => m.t === "state" && m.view.me.isHost);
     for (const g of [g1, g2]) await flush(g.sock);

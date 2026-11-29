@@ -4,6 +4,7 @@
 import { env } from "cloudflare:workers";
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import { LOBBY_PRUNE_MS } from "../../shared/game/continuity";
 import type { ServerMessage } from "../../shared/protocol";
 import { actorsOf, advanceTo, chatKeysOf, chatLogOf, chatRecordsOf, chatSend, chatsOf, connect, createRoom, editRoom, framesOf, hello, helloForLog, joinOk, lineText, mapPlayers, mark, nextFrame, pickAs, seat, send, settle, skipThrough, startedGame, storedRoom, until } from "./helpers";
 import type { Actor, Seated } from "./helpers";
@@ -357,7 +358,9 @@ describe("채팅 복원 — 로비 좌석 재사용 (WR-01)", () => {
     await bulkChat(s.code, 0, ["입장 전 줄"]);
     g2.sock.ws.close();
     await until("끊김 기록", async () => ((await storedRoom(s.code)).players as Array<{ seat?: number; disconnectedAt?: number }>).find((p) => p.seat === g2.seat)?.disconnectedAt !== undefined);
-    await editRoom(s.code, (room) => mapPlayers(room, (p) => (p.seat === g2.seat ? { ...p, disconnectedAt: Date.now() - 10_000 } : p)));
+    await editRoom(s.code, (room) => mapPlayers(room, (p) => (p.seat === g2.seat
+      ? { ...p, disconnectedAt: Date.now() - LOBBY_PRUNE_MS - 1_000 }
+      : p)));
     expect(await runDurableObjectAlarm(env.ROOM.getByName(s.code))).toBe(true);
     await nextFrame(g1.sock, (m) => m.t === "state" && !m.view.players.some((p) => p.seat === g2.seat));
     const b = await newcomerReplay(s.code, "새사람");
