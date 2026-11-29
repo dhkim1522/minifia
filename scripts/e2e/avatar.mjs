@@ -348,7 +348,7 @@ export function makeAvatarFlows(helpers) {
       /** 닫힌 때의 버튼을 읽고(AD1) 눌러 시트를 연 뒤 시트·카드를 읽어(AD2) 같은 검사 줄로 기록한다. 끝나면 시트는 열려 있다. */
       const measure = async (who, page) => {
         const closed = await readDressUi(page);
-        const expectedTools = page === hp ? "dress,bots" : "dress";
+        const expectedTools = page === hp ? "reaction,dress,bots" : "reaction,dress";
         const idle = closed.sheet === null && closed.float !== null && closed.floatLabel === "캐릭터 꾸미기" && closed.tools.join(",") === expectedTools;
         rec(`${sc}-${who}`, "AD1a", `${who}: 로비 도구줄에 꾸미기가 있고 봇은 방장만 사용하며 시트는 닫혀 있음`, idle, `이름 ${closed.floatLabel} · 도구 ${closed.tools.join(",")} · 시트 ${closed.sheet ? "열림" : "닫힘"}`);
         await page.locator(DRESS_FLOAT).click({ timeout: 3000 });
