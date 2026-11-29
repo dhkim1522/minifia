@@ -62,15 +62,12 @@ export function paintHat(ctx: HatCanvas, count: number): void {
   ctx.lineWidth = 3;
   ctx.strokeStyle = "#630d2a";
   ctx.fillStyle = NOTE_COLORS.paper;
+  const hasCount = count > NOTE_MAX_VISIBLE;
+  const label = hasCount ? String(count) : "의심";
+  ctx.font = hasCount ? "900 62px system-ui, sans-serif" : '900 49px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
   for (let x = width / 8; x < width; x += width / 4) {
-    ctx.font = '900 49px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif';
-    ctx.strokeText("의심", x, 79);
-    ctx.fillText("의심", x, 79);
-    if (count > NOTE_MAX_VISIBLE) {
-      ctx.font = "900 32px system-ui, sans-serif";
-      ctx.strokeText(String(count), x, 45);
-      ctx.fillText(String(count), x, 45);
-    }
+    ctx.strokeText(label, x, 79);
+    ctx.fillText(label, x, 79);
   }
 }
 

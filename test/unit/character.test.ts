@@ -1,6 +1,6 @@
 // 06-11 3D 캐릭터 — 원본 design/v2.0/blockout/character.js(결정 0048)를 관절 병합으로 옮긴 모듈 (MAP-01, MAP-02).
 // WebGL 없이 node 에서 장면 그래프로 검사한다.
-import { Box3, BufferGeometry, CircleGeometry, Color, EqualDepth, Euler, type Group, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, Quaternion, Raycaster, Vector3 } from "three";
+import { Box3, BufferGeometry, CircleGeometry, Color, DoubleSide, EqualDepth, Euler, type Group, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, Quaternion, Raycaster, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOVE_SPEED } from "../../shared/game/world";
 import { ANIMAL_IDS } from "../../shared/game/animals";
@@ -101,6 +101,44 @@ describe("착석 동물 리그", () => {
       expect(head.geometry).toBe(standing);
       character.dispose();
     }
+  });
+
+  it.each([
+    ["penguin", 0.18, 0.47, 0.449, 0.18],
+    ["frog", 0.28, 0.731, 0.710, 0.15],
+  ] as const)("%s의 마피아 렌즈는 눈을 가리고 안경다리 끝은 관자와 맞물린다", (animal, eyeX, eyeY, templeY, templeZ) => {
+    const bare = createCharacter(0, "coat", undefined, animal);
+    const dressed = createCharacter(0, "mafia", undefined, animal);
+    const material = new MeshBasicMaterial({ side: DoubleSide });
+    const sunglasses = new Color("#14161c");
+    const headOf = (character: WorldCharacter) => meshes(joint(character.root, "neck"))[0].geometry;
+
+    for (const density of ["close", "world"] as const) {
+      bare.setHeadDensity(density);
+      dressed.setHeadDensity(density);
+      const head = new Mesh(headOf(bare), material);
+      const styled = new Mesh(headOf(dressed), material);
+      const colors = styled.geometry.getAttribute("color");
+      const ray = new Raycaster();
+      const shades = () => ray.intersectObject(styled).filter(({ face }) => face
+        && Math.abs(colors.getX(face.a) - sunglasses.r) < 0.001
+        && Math.abs(colors.getY(face.a) - sunglasses.g) < 0.001
+        && Math.abs(colors.getZ(face.a) - sunglasses.b) < 0.001);
+
+      ray.set(new Vector3(eyeX, eyeY, 2), new Vector3(0, 0, -1));
+      const eye = ray.intersectObject(head)[0].point.z;
+      const lens = shades();
+      expect(lens[0].point.z).toBeGreaterThan(eye);
+      expect(lens.at(-1)!.point.z - eye).toBeLessThan(0.02);
+
+      ray.set(new Vector3(2, templeY, templeZ), new Vector3(-1, 0, 0));
+      const temple = ray.intersectObject(head)[0].point.x;
+      expect(Math.abs(shades()[0].point.x - temple)).toBeLessThan(0.024);
+    }
+
+    material.dispose();
+    dressed.dispose();
+    bare.dispose();
   });
 
   it("관전 유령은 원래 동물 관절에 반투명을 적용하고 복귀 시 공유 재질을 되돌린다", () => {

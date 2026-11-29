@@ -166,12 +166,12 @@
   box-sizing: border-box;
   min-width: 20px;
   height: 20px;
-  padding: 0 3px;
+  padding: 0 2px;
   border: 1px solid #bdcee5;
   border-radius: 5px;
   background: #24334b;
   color: #edf5ff;
-  font: 800 12px/1 var(--font-ui);
+  font: 800 14px/1 var(--font-ui);
 }
 .mf-game-dock .mf-table-controls__portrait .mf-player-portrait {
   display: block;

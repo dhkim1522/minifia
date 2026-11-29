@@ -3,17 +3,19 @@ import { describe, expect, it, vi } from "vitest";
 import { createNoteRig, HAT_HEIGHT, HAT_SETTLE_MS, HAT_STEP, paintHat } from "../../src/world/postit";
 
 describe("의심 고깔 배치", () => {
-  it("네 방향에 표시하고, 넘치는 경우 숫자를 각각 인쇄한다", () => {
+  it("네 방향에 표시하고, 네 개부터 맨 위 고깔에 큰 숫자만 인쇄한다", () => {
     const ctx = { fillRect: vi.fn(), fillText: vi.fn(), strokeText: vi.fn() } as unknown as CanvasRenderingContext2D;
     paintHat(ctx, 3);
     expect(vi.mocked(ctx.fillText).mock.calls).toEqual([
       ["의심", 64, 79], ["의심", 192, 79], ["의심", 320, 79], ["의심", 448, 79],
     ]);
     vi.mocked(ctx.fillText).mockClear();
-    paintHat(ctx, 7);
-    expect(vi.mocked(ctx.fillText).mock.calls.filter(([text]) => text === "7")).toEqual([
-      ["7", 64, 45], ["7", 192, 45], ["7", 320, 45], ["7", 448, 45],
-    ]);
+    vi.mocked(ctx.strokeText).mockClear();
+    paintHat(ctx, 4);
+    expect(ctx.font).toContain("62px");
+    const countLabel = [["4", 64, 79], ["4", 192, 79], ["4", 320, 79], ["4", 448, 79]];
+    expect(vi.mocked(ctx.fillText).mock.calls).toEqual(countLabel);
+    expect(vi.mocked(ctx.strokeText).mock.calls).toEqual(countLabel);
   });
 
   it("마지막 세 고깔을 같은 중심에 낮게 포개고 가장 위에만 개수를 매긴다", () => {

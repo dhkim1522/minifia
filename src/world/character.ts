@@ -267,18 +267,27 @@ function buildAnimalFaces(head: Object3D, animal: AnimalId): void {
   hoodFold.position.set(0, -0.284, -0.289);
 
   const shades = group("acc:shades");
+  // 얼굴이 둥근 펭귄과 눈이 솟은 개구리는 렌즈를 눈에 맞추고 관자까지 다리를 잇는다.
+  const glasses = animal === "penguin"
+    ? { x: 0.18, y: 0.034, z: 0.499, wrap: 0.18, templeX: 0.44, templeZ: 0.18 }
+    : animal === "frog"
+      ? { x: 0.28, y: 0.295, z: 0.472, wrap: 0.28, templeX: 0.402, templeZ: 0.15 }
+      : { x, y, z: z + 0.053, wrap: 0, templeX: x + 0.113, templeZ: z - (animal === "crocodile" ? 0.188 : 0.15) };
   for (const side of [-1, 1]) {
-    const px = side * x;
-    scenePart(shades, faceSphere(0.133, "#14161c", 1.04, 0.78, 0.33), px, y + 0.005, z + 0.053);
-    scenePart(shades, faceBox(0.075, 0.014, "#78889b"), px - 0.020, y + 0.038, z + 0.098, 0.23);
-    const from = new Vector3(px + 0.098 * side, y + 0.013, z + 0.045);
-    const to = new Vector3(side * (x + 0.113), y - 0.008, z - (animal === "frog" || animal === "crocodile" ? 0.188 : 0.15));
+    const lens = new Group();
+    lens.position.set(side * glasses.x, glasses.y, glasses.z);
+    lens.rotation.y = side * glasses.wrap;
+    shades.add(lens);
+    scenePart(lens, faceSphere(0.133, "#14161c", 1.04, 0.78, 0.33), 0, 0.005, 0);
+    scenePart(lens, faceBox(0.075, 0.014, "#78889b"), -0.020, 0.038, 0.045, 0.23);
+    const from = new Vector3(0.098 * side, 0.013, -0.008).applyEuler(lens.rotation).add(lens.position);
+    const to = new Vector3(side * glasses.templeX, glasses.y - (glasses.wrap ? 0.016 : 0.008), glasses.templeZ);
     const direction = to.clone().sub(from);
     const temple = part(shades, new CylinderGeometry(0.014, 0.014, direction.length(), 8), "#14161c");
     temple.position.copy(from).addScaledVector(direction, 0.5);
     temple.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), direction.normalize());
   }
-  if (animal !== "parrot") scenePart(shades, faceBox(x * 1.22, 0.033, "#14161c"), 0, y + 0.02, z + 0.063);
+  if (animal !== "parrot") scenePart(shades, faceBox(glasses.x * 1.22, 0.033, "#14161c"), 0, glasses.y + 0.02, glasses.z + 0.010);
 }
 
 // ---------- 모자 (원문 brimGeo·buildHats) ----------
