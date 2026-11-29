@@ -10,8 +10,9 @@ import { executionStartOf, momentAt, VERDICT_ZOOM } from "../game/verdictMoment"
 // 켜짐 조건은 찬반 기록이 아니라 처형자 존재(day.execution)다. 부결·동점·0표는 처형 단계가 없어 켜질 일이 없다.
 
 export interface WillCardState {
-  /** 카드 글: 처형자의 유언 또는 "말없이 떠났어요"(빈 유언) */
+  /** 카드 글과 빈 유언 안내 여부 */
   text: string;
+  empty: boolean;
   /** 처형 단계 0~3.0초 동안 참 */
   visible: boolean;
   /** 이 마운트의 첫 그림이 이미 시작 뒤(재접속·새로 고침)라 등장 모션 없이 바로 보인다 */
@@ -66,6 +67,6 @@ export function useVerdictMoment(view: RoomView, offset: number): VerdictMomentS
     active: true,
     darken: m.darken,
     zoom: elapsed >= PIN_OFF_EXEC_AT ? 1 : VERDICT_ZOOM,
-    will: { text: card.text, visible: elapsed < WILL_REVEAL_MS, still: joined >= LATE_JOIN_MS && joined < PIN_OFF_EXEC_AT },
+    will: { text: card.text, empty: card.empty, visible: elapsed < WILL_REVEAL_MS, still: joined >= LATE_JOIN_MS && joined < PIN_OFF_EXEC_AT },
   };
 }

@@ -455,7 +455,7 @@ describe("마지막 3인 — 처형 단계 (22-12: 처형자 존재가 켠다, �
     const { container } = mount(v);
     expect(container.querySelector("[data-ballots]")).toBeNull();
     expect(lastScene().pin).toMatchObject({ mode: "fixed", seat: 2 });
-    expect(container.querySelector("[data-will-reveal]")?.textContent).toBe("말없이 떠났어요");
+    expect(container.querySelector("[data-will-reveal]")?.textContent).toBe("남긴 유언이 없어요");
   });
 });
 

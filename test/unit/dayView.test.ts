@@ -196,10 +196,10 @@ describe("dayEvents — 단계 진입 줄 (DAY-05·06)", () => {
 });
 
 describe("dayEvents — 처형·처형 없음 (DAY-06, 22-12 P22-13)", () => {
-  it("찬반 → 처형: 득표 알림 없이 3.0초에 '{이름} 님 처형' 알림 3.0초와 유령 떠오름 (유언 카드가 0~3.0초)", () => {
+  it("찬반 → 처형: 득표 알림 없이 3.0초에 '{이름} 님이 처형됐어요' 알림과 먼지 연출 (유언 카드가 0~3.0초)", () => {
     const events = dayEvents(verdictView(), executionView("잘 있어"));
     same(events.lines, [{ kind: "hot", text: "지호 님 처형", at: 3000 }]);
-    same(events.announces, [{ text: "지호 님 처형", at: 3000, ms: 3000 }]);
+    same(events.announces, [{ text: "지호 님이 처형됐어요", at: 3000, ms: 3000 }]);
     same(events.fx, [{ kind: "executionDust", seat: 3, at: 3000 }]);
   });
 
@@ -212,10 +212,10 @@ describe("dayEvents — 처형·처형 없음 (DAY-06, 22-12 P22-13)", () => {
     same([events.lines, events.announces, events.fx], [[], [], []]);
   });
 
-  it("유언 카드 계획: 글 또는 '말없이 떠났어요', 처형 단계 0~3.0초만(willCardOf)", () => {
-    same(willCardOf(executionView("잘 있어")), { text: "잘 있어", ms: 3000 });
-    same(willCardOf(executionView()), { text: "말없이 떠났어요", ms: 3000 });
-    expect(DAY_COPY.willEmpty).toBe("말없이 떠났어요");
+  it("유언 카드 계획: 입력 여부를 구분하고 처형 단계에서만 3초 표시한다", () => {
+    same(willCardOf(executionView("잘 있어")), { text: "잘 있어", empty: false, ms: 3000 });
+    same(willCardOf(executionView()), { text: "남긴 유언이 없어요", empty: true, ms: 3000 });
+    expect(willCardOf(executionView(DAY_COPY.willEmpty))?.empty).toBe(false);
     expect(willCardOf(viewOf("defense", { day: { candidate: 3 } }))).toBeNull();
     expect(willCardOf(viewOf("execution", { day: { candidate: 3 } }))).toBeNull();
     expect(willCardOf(viewOf("night"))).toBeNull();

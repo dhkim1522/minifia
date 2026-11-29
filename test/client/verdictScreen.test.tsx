@@ -458,6 +458,7 @@ describe("처형 화면 (DAY-06, 22-12)", () => {
     expect(scene?.classList.contains("mf-execution-result")).toBe(false);
     const status = scene?.querySelector('[role="status"]');
     expect(status?.contains(card)).toBe(true);
+    expect(scene?.querySelector("h2")?.textContent).toBe("도윤 님의 유언");
     expect(status?.querySelector('[role="status"]')).toBeNull();
     expect(cardBox(m.container)).not.toBeNull();
     expect(announceText(m.container)).toBe("");
@@ -470,16 +471,20 @@ describe("처형 화면 (DAY-06, 22-12)", () => {
     expect(m.container.querySelector(".mv-quote--will")).toBeNull();
     expect(m.container.querySelector("[data-announce]")?.closest('[data-phase-event="execution"]')).toBe(scene);
     expect(scene?.classList.contains("mf-execution-result")).toBe(true);
-    expect(announceText(m.container)).toBe("도윤 님 처형");
+    expect(scene?.querySelector("h2")).toBeNull();
+    expect(status?.getAttribute("aria-labelledby")).toBeNull();
+    expect(announceText(m.container)).toBe("도윤 님이 처형됐어요");
     expect(hotLines(m.container)).toEqual(["도윤 님 처형"]);
   });
 
-  it("빈 유언(will 키 없음): 같은 카드·같은 3.0초에 '말없이 떠났어요'", () => {
+  it("빈 유언(will 키 없음): 3초 동안 인용 없이 '남긴 유언이 없어요'를 보여 준다", () => {
     const m = enter(passedView({ execution: {} }));
-    expect(willCard(m.container)?.textContent).toBe("말없이 떠났어요");
+    expect(willCard(m.container)?.textContent).toBe("남긴 유언이 없어요");
+    expect(cardBox(m.container)).toBeNull();
+    expect(willCard(m.container)?.classList.contains("mf-execution-empty")).toBe(true);
     advance(3001);
     expect(willCard(m.container)).toBeNull();
-    expect(announceText(m.container)).toBe("도윤 님 처형");
+    expect(announceText(m.container)).toBe("도윤 님이 처형됐어요");
   });
 
   it("유언 글은 텍스트 노드다: <b> 가 들어 있어도 HTML 이 되지 않는다(T-22-28)", () => {
@@ -571,20 +576,19 @@ describe("처형 화면 (DAY-06, 22-12)", () => {
     }
   });
 
-  it("8자 닉네임 알림: 글자 그대로 '○○○○○○○○ 님 처형' 한 요소에 담기고 CSS 는 36px 한 줄 규칙에 keep-all, 28px 로 줄이지 않는다", () => {
+  it("8자 닉네임 처형 문장: 한 요소에 담고 공백에서 줄을 바꿀 수 있다", () => {
     const nick = "가나다라마바사아";
     const nicknames = [...NAMES.slice(0, 4), nick, ...NAMES.slice(5)];
     const m = mount(makeView({ phase: "verdict", count: 8, candidate: 4, nicknames }));
     m.show(makeView({ phase: "execution", count: 8, candidate: 4, dead: [4], nicknames, execution: {}, phaseEndsAt: NOW + 6600 }));
     advance(3001);
-    expect(announceText(m.container)).toBe(`${nick} 님 처형`);
+    expect(announceText(m.container)).toBe(`${nick} 님이 처형됐어요`);
     expect(m.container.querySelectorAll(".mf-announce__text").length).toBe(1);
     const css = readFileSync("src/styles/game.css", "utf8");
     const rule = css.split("\n").find((l) => l.startsWith(".mf-announce__text ")) ?? "";
-    expect(rule).toMatch(/font:\s*var\(--type-headline\)/);
     expect(rule).toMatch(/word-break:\s*keep-all/);
     expect(rule).not.toMatch(/white-space:\s*nowrap/);
-    expect(css).not.toMatch(/\.mf-announce[^{]*\{[^}]*font-size:\s*28px/);
+    expect(css).toMatch(/\.mf-announce\.is-embedded \.mf-announce__text \{[^}]*font:\s*var\(--type-body-strong\)/);
   });
 
   it("처형 확인 시트가 없고 찬반 버튼·결과에 진홍·놋쇠 색 규칙이 없다(UI-SPEC)", () => {

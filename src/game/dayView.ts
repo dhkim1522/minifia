@@ -22,9 +22,11 @@ export const DAY_COPY = {
   /** 결선(09.1.1-14) 시작 채팅 시스템 줄 */
   runoffStart: "결선 시작",
   executedText: (name: string): string => `${name} 님 처형`,
+  executedAnnouncement: (name: string): string => `${name} 님이 처형됐어요`,
+  willTitle: (name: string): string => `${name} 님의 유언`,
   noExecution: "처형 없음",
   /** 유언 공개 카드(22-12 P22-12): 처형자가 유언을 남기지 않았을 때 같은 카드·같은 3.0초에 쓰는 한 줄 */
-  willEmpty: "말없이 떠났어요",
+  willEmpty: "남긴 유언이 없어요",
   /** 첫날 정답 공개 큰 글의 위 줄(23-07, P23-20) — 아래 줄이 키워드다 */
   answerLabel: "제시어",
   // ---- 결과 알림(36px) ----
@@ -62,10 +64,10 @@ export const DAY_COPY = {
 } as const;
 
 // ---- 결과 알림 시간표 (결정 0060-5, UI-SPEC 남은 위험 8, 22-12 P22-13) ----
-// 처형 단계 6.6초 한 표(phases.ts): 0~3.0초 유언 카드(알림·줄 없음 — willCardOf), 3.0~6.0초 "{이름} 님 처형" 큰 글과 유령, 6.0~6.6초 꼬리(핀·콘 끔).
+// 처형 단계 6.6초 한 표(phases.ts): 0~3.0초 유언 카드(알림·줄 없음 — willCardOf), 3.0~6.0초 "{이름} 님이 처형됐어요"와 먼지 연출, 6.0~6.6초 꼬리(핀·콘 끔).
 // 표시 시간이며 서버 단계를 넘기지 않는다: WILL_REVEAL_MS + ANNOUNCE_EXEC_MS + 꼬리 ≤ EXECUTION_MS. 알림이 단계 경계에서 잘리면 다음 단계 알림이 그것을 바꾼다(한 번에 하나).
 // 찬반 득표 알림("찬성 n · 반대 m")은 없다(D-14) — 부결은 처형 단계가 없어 night 진입 알림 '처형 없음' 한 가지다(P22-4).
-/** 처형 큰 글 "{이름} 님 처형"이 선 채 머무는 시간 — 유언 카드(WILL_REVEAL_MS) 뒤 3.0초 */
+/** 유언 카드(WILL_REVEAL_MS)가 끝난 뒤 처형 알림을 표시하는 시간 */
 export const ANNOUNCE_EXEC_MS = EXEC_ANNOUNCE_MS;
 /** 찬반 부결·지목 동률/0표: "처형 없음" 1.4초. 서버 상수와 한 값이다(23-07 D-22) — 첫날은 answerReveal 단계가 이 시간 만큼 길어진다(phaseDurationOf) */
 export const ANNOUNCE_NOEXEC_MS = NO_EXECUTION_MS;
@@ -175,14 +177,15 @@ const fitExecution = (at: number, ms: number): number => Math.min(ms, EXECUTION_
 
 /**
  * 유언 공개 카드 계획(22-12 P22-11·P22-12): 처형 단계에서 처형자(day.execution)가 있으면 카드 글과 보이는 시간. 글은 처형자의 유언이고,
- * 비어 있으면(키 없음) "말없이 떠났어요" — 같은 카드·같은 3.0초라 길이로 구별되지 않는다. 처형 단계가 아니거나 처형자가 없으면 null.
+ * 비어 있으면(키 없음) "남긴 유언이 없어요"를 안내로 표시한다. 처형 단계가 아니거나 처형자가 없으면 null.
  * 순수: view 의 공개 값(day.execution)만 읽는다 — 역할은 읽지 않는다.
  */
-export function willCardOf(view: RoomView): { text: string; ms: number } | null {
+export function willCardOf(view: RoomView): { text: string; empty: boolean; ms: number } | null {
   const execution = view.day?.execution;
   if (view.phase !== "execution" || execution === undefined) return null;
   const will = execution.will;
-  return { text: will === undefined || will === "" ? DAY_COPY.willEmpty : will, ms: WILL_REVEAL_MS };
+  if (will === undefined || will === "") return { text: DAY_COPY.willEmpty, empty: true, ms: WILL_REVEAL_MS };
+  return { text: will, empty: false, ms: WILL_REVEAL_MS };
 }
 
 /** 경찰 결과 카드 본문. 경찰 분기(policeResultOf 가 null 이 아닐 때) 밖에서 쓰지 않는다 */
@@ -252,9 +255,8 @@ function phaseEntry(prev: RoomView, cur: RoomView, day: NonNullable<RoomView["da
       if (seat === undefined) return;
       const name = nameOf(cur, seat);
       if (name === undefined) return;
-      const text = DAY_COPY.executedText(name);
-      out.lines.push({ kind: "hot", text, at: WILL_REVEAL_MS });
-      out.announces.push({ text, at: WILL_REVEAL_MS, ms: fitExecution(WILL_REVEAL_MS, ANNOUNCE_EXEC_MS) });
+      out.lines.push({ kind: "hot", text: DAY_COPY.executedText(name), at: WILL_REVEAL_MS });
+      out.announces.push({ text: DAY_COPY.executedAnnouncement(name), at: WILL_REVEAL_MS, ms: fitExecution(WILL_REVEAL_MS, ANNOUNCE_EXEC_MS) });
       out.fx.push({ kind: "executionDust", seat, at: WILL_REVEAL_MS });
       return;
     }

@@ -52,12 +52,15 @@
 .mf-announce__body { display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); max-width: 100%; }
 .mf-announce__icon { flex: none; color: var(--gray-300); filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--night-950) 70%, transparent)); }
 .mf-announce__text { display: block; max-width: 100%; text-align: center; font: var(--type-headline); color: var(--gray-50); text-shadow: var(--shadow-text); word-break: keep-all; overflow-wrap: anywhere; animation: mf-announce-in 600ms var(--ease-out) both; }
-.mf-announce:is(.has-label, .is-embedded) .mf-announce__text { font: var(--type-body); }
+.mf-announce.has-label .mf-announce__text { font: var(--type-body); }
+.mf-announce.is-embedded .mf-announce__text { font: var(--type-body-strong); }
 /* 처형과 유언 편지가 있는 아침에는 아래 편지가 가리지 않도록 위에 붙인다. */
 .mf-announce.is-top { align-items: flex-start; padding-top: calc(var(--mf-host-bottom, 62px) + var(--space-md)); }
-.mf-announce.is-with-letter-compact .mf-announce__body { flex-direction: row; justify-content: center; gap: 6px; }
-.mf-announce.is-with-letter-compact .mf-announce__icon { width: 24px; height: 24px; }
-.mf-announce.is-with-letter-compact .mf-announce__text { font: var(--type-body-strong); }
+.mf-announce:is(.is-with-letter, .is-elimination) .mf-announce__body { flex-direction: row; justify-content: center; gap: var(--space-sm); }
+.mf-announce:is(.is-with-letter, .is-elimination) .mf-announce__text { min-width: 0; font: var(--type-section); }
+@media (max-width: 350px) {
+  .mf-announce:is(.is-with-letter, .is-elimination) .mf-announce__text { font: var(--type-body-strong); }
+}
 /* 정답 공개처럼 제목이 있는 발표는 중앙 카드와 같은 제목 규격을 쓴다. */
 .mf-announce__label { display: block; text-align: center; font: var(--type-section); color: var(--gray-50); text-shadow: var(--shadow-text); animation: mf-announce-in 600ms var(--ease-out) both; }
 .mf-announce.is-still, .mf-announce.is-still .mf-announce__text, .mf-announce.is-still .mf-announce__label { animation: none; }

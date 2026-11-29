@@ -353,14 +353,14 @@ describe("공개 유언 본문과 시간표", () => {
 
 describe("아침 알림 위치: 큰 글은 띠 아래에서 시작한다 (C-2, 0083-10)", () => {
   const rule = (css: string, sel: string): string => css.split("\n").find((l) => l.startsWith(sel)) ?? "";
-  it("편지를 표시할 때만 알림을 위로 보내고 기존 큰 아이콘을 쓴다", () => {
+  it("편지가 있으면 본인 알림을 헤더 아래에 두고 아이콘을 줄인다", () => {
     const a = render(<ResultAnnounce text="알림" icon="ghost" />);
     expect(a.container.querySelector(".mf-announce")!.classList.contains("is-top")).toBe(false);
     expect(a.container.querySelector(".mf-announce__icon")!.getAttribute("width")).toBe("56");
     a.unmount();
     const b = render(<ResultAnnounce text="알림" icon="ghost" withLetter />);
     expect(b.container.querySelector(".mf-announce")!.classList.contains("is-top")).toBe(true);
-    expect(b.container.querySelector(".mf-announce__icon")!.getAttribute("width")).toBe("56");
+    expect(b.container.querySelector(".mf-announce__icon")!.getAttribute("width")).toBe("22");
   });
 
   it("game.css: .mf-announce.is-top 의 위 여백은 헤더 아랫변(--mf-host-bottom, 기본 62) + space-md 이고 고정 72 가 아니다", () => {

@@ -3,7 +3,7 @@ import "../styles/phase-event.css";
 
 interface PhaseEventProps {
   kind: string;
-  title: string;
+  title?: string;
   children?: ReactNode;
   className?: string;
   interactive?: boolean;
@@ -18,9 +18,9 @@ export function PhaseEvent({ kind, title, children, className, interactive = tru
         className="mf-phase-event__card"
         data-event-interactive={interactive ? "" : undefined}
         role={interactive ? "group" : "status"}
-        aria-labelledby={titleId}
+        aria-labelledby={title !== undefined ? titleId : undefined}
       >
-        <h2 id={titleId} className="mf-phase-event__title">{title}</h2>
+        {title !== undefined && <h2 id={titleId} className="mf-phase-event__title">{title}</h2>}
         {children}
       </section>
     </div>

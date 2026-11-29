@@ -16,7 +16,7 @@ const overlaps = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left)
 export const WILL_REVEAL_MS_COPY = 3000;
 export const WILL_REVEAL_TOL_MS = 600;
 /** 시트가 비어 있을 때 카드에 쓰는 글(UI-SPEC P22-6) */
-export const EMPTY_WILL_CARD_TEXT = "말없이 떠났어요";
+export const EMPTY_WILL_CARD_TEXT = "남긴 유언이 없어요";
 
 // ---- 순수 판정 ----
 
@@ -377,7 +377,7 @@ export function makeDayFlows({ recorder, attempt, openGame, closeGame, allAt, un
       }
     }
 
-    // (c) 빈 글: "말없이 떠났어요" 카드
+    // (c) 빈 글: "남긴 유언이 없어요" 카드
     {
       const sc = `${id}/empty`;
       const game = await openGame(ctx, id, OPEN3);

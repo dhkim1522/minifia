@@ -130,7 +130,7 @@ describe("ResultAnnounce label (23-07, P23-20)", () => {
   it("CSS: 제목과 본문은 위계를 나누고 모션 줄이기·is-still 에서 애니메이션을 끈다", () => {
     const css = readFileSync("src/styles/game.css", "utf8");
     expect(css).toMatch(/\.mf-announce__label\s*\{[^}]*font:\s*var\(--type-section\)/);
-    expect(css).toMatch(/\.mf-announce:is\(\.has-label, \.is-embedded\) \.mf-announce__text\s*\{[^}]*font:\s*var\(--type-body\)/);
+    expect(css).toMatch(/\.mf-announce\.has-label \.mf-announce__text\s*\{[^}]*font:\s*var\(--type-body\)/);
     expect(css).toMatch(/prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\.mf-announce__label/);
     expect(css).toMatch(/\.mf-announce\.is-still[^{]*\{[^}]*animation:\s*none/);
   });

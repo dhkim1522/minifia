@@ -812,14 +812,12 @@ test("announceChecks: 화면 너비에 맞는 32~36px 발표 크기를 확인한
   }
 });
 
-test("announceChecks: 처형 카드의 일반 제목은 20px, 축약 제목은 16px이다", () => {
-  const announcement = { viewportWidth: 390, titlePx: 20, fontPx: 16, lineCount: 1, wordBreak: "keep-all" };
-  assert.equal(idsOk(announceChecks(announcement, { titled: true })).AN1, true);
-  assert.equal(idsOk(announceChecks({ ...announcement, titlePx: 16 }, { titled: true })).AN1, false);
-  assert.equal(idsOk(announceChecks({ ...announcement, compactExecution: true }, { titled: true })).AN1, false);
-  assert.equal(idsOk(announceChecks({ ...announcement, compactExecution: true, titlePx: 16 }, { titled: true })).AN1, true);
-  assert.equal(idsOk(announceChecks({ ...announcement, fontPx: 36 }, { titled: true })).AN1, false);
-  assert.equal(idsOk(announceChecks({ ...announcement, titlePx: null }, { titled: true })).AN1, false);
+test("announceChecks: 압축된 결과의 글자 크기를 지정할 수 있다", () => {
+  for (const fontPx of [16, 20]) {
+    const announcement = { fontPx, lineCount: 1, wordBreak: "keep-all" };
+    assert.equal(idsOk(announceChecks(announcement, { fontPx })).AN1, true);
+    assert.equal(idsOk(announceChecks({ ...announcement, fontPx: 36 }, { fontPx })).AN1, false);
+  }
 });
 
 test("announceChecks: 값이 없으면 조용히 통과하지 않고 측정값 없음으로 실패한다", () => {

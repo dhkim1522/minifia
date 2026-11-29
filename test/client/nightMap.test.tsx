@@ -568,8 +568,9 @@ describe("아침 알림 (MORN-03, UI-SPEC 아침)", () => {
     expect(announceText(m.container)).toBe("서준 님이 밤사이 탈락했어요");
     expect(m.container.querySelector('[data-announce]')?.getAttribute("role")).toBe("status");
     const icon = m.container.querySelector<SVGElement>("[data-announce] svg");
-    expect(icon?.getAttribute("width")).toBe("56");
+    expect(icon?.getAttribute("width")).toBe("22");
     expect(icon?.classList.contains("is-death")).toBe(true);
+    expect(m.container.querySelector("[data-announce]")?.classList.contains("is-elimination")).toBe(true);
     expect(lastScene().lighting).toBe("morning");
     expect(rosterSeats(m.container)).toEqual([0, 1, 3, 4, 5]);
     expect(lastScene().seats[2]).toBeUndefined();

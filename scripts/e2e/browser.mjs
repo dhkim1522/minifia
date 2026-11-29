@@ -1728,8 +1728,8 @@ export function armAnnounceWatch(page, { nightSummary = false } = {}) {
         const cs = getComputedStyle(el);
         const card = el.closest(".mf-phase-event__card");
         const title = card?.querySelector(".mf-phase-event__title");
-        const compactExecution = card?.closest(".mf-execution-result") && window.matchMedia("(max-height: 640px)").matches;
-        log.push({ text, at: performance.now(), viewportWidth: window.innerWidth, fontPx: parseFloat(cs.fontSize), titlePx: title ? parseFloat(getComputedStyle(title).fontSize) : null, lineCount: lineCountOf(el), wordBreak: cs.wordBreak, ...(summary ? { nightSummary: true } : {}), ...(el.closest(".mf-announce.is-with-letter-compact") ? { compactLetter: true } : {}), ...(compactExecution ? { compactExecution: true } : {}) });
+        const icon = el.closest("[data-announce]")?.querySelector(".mf-announce__icon.is-death");
+        log.push({ text, at: performance.now(), viewportWidth: window.innerWidth, fontPx: parseFloat(cs.fontSize), titlePx: title ? parseFloat(getComputedStyle(title).fontSize) : null, lineCount: lineCountOf(el), wordBreak: cs.wordBreak, iconWidth: icon?.getBoundingClientRect().width ?? null, ...(summary ? { nightSummary: true } : {}) });
       } else log.push({ text: null, at: performance.now() });
     }, 40);
     window.__annWatch = { log, stop: () => clearInterval(timer) };
@@ -1852,6 +1852,9 @@ export function readLetter(page) {
     const headCs = head ? getComputedStyle(head) : null;
     const lineCs = lineEls[0] ? getComputedStyle(lineEls[0]) : null;
     const lines = lineEls.flatMap(textRects);
+    const textBox = rectOf(text);
+    const lineBox = rectOf(lineEls[0]);
+    const centerGap = textBox && lineBox ? Math.abs((textBox.top + textBox.bottom - lineBox.top - lineBox.bottom) / 2) : Infinity;
     return {
       vw: window.innerWidth,
       vh: window.innerHeight,
@@ -1860,6 +1863,7 @@ export function readLetter(page) {
       lineTexts: lineEls.map((el) => (el.textContent ?? "").trim()),
       seal: rectOf(seal),
       sealSize: seal ? seal.offsetWidth : null,
+      centerGap,
       head: head ? { text: (head.textContent ?? "").trim(), fontPx: parseFloat(headCs.fontSize), color: headCs.color } : null,
       paperBg: paper ? getComputedStyle(paper).backgroundColor : null,
       family: lineCs ? lineCs.fontFamily : null,

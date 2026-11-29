@@ -862,14 +862,14 @@ describe("GameMap — 낮 시작 결과 알림과 채팅 줄 (E5 #17~#19)", () =
     expect(logText(m.container)).not.toContain("2일차");
   });
 
-  it("처형 알림은 유언 카드(0~3.0초) 뒤에 선다: 3.0초 전에는 알림이 없고 3.0초에 '{이름} 님 처형' 하나, 큰 글 3.0초 뒤 사라진다(22-12 P22-13)", () => {
+  it("처형 알림은 유언 카드(0~3.0초) 뒤에 선다: 3.0초 전에는 알림이 없고 3.0초에 '{이름} 님이 처형됐어요'가 나타나고 3.0초 뒤 사라진다(22-12 P22-13)", () => {
     const m = mount(makeView({ phase: "verdict", candidate: 1 }));
     m.show(makeView({ phase: "execution", candidate: 1, execution: { seat: 1 } }));
     expect(announces(m.container).length).toBe(0);
     advance(2999);
     expect(announces(m.container).length).toBe(0);
     advance(1);
-    expect(announces(m.container).map((e) => e.textContent)).toEqual(["영희 님 처형"]);
+    expect(announces(m.container).map((e) => e.textContent)).toEqual(["영희 님이 처형됐어요"]);
     advance(3000);
     expect(announces(m.container).length).toBe(0);
   });
@@ -880,7 +880,7 @@ describe("GameMap — 낮 시작 결과 알림과 채팅 줄 (E5 #17~#19)", () =
     m.show(makeView({ phase: "execution", candidate: 1, nicknames: names, execution: { seat: 1 } }));
     advance(3000);
     const el = announces(m.container)[0]!;
-    expect(el.textContent).toBe("<b>영희</b> 님 처형");
+    expect(el.textContent).toBe("<b>영희</b> 님이 처형됐어요");
     expect(el.querySelector("b")).toBeNull();
   });
 

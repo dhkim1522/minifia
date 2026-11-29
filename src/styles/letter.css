@@ -35,8 +35,8 @@
   gap: 8px;
 }
 .mf-letter.is-morning .mf-letter__fold {
-  margin-top: var(--lw-announcement-space, 116px);
-  max-height: calc(100% - var(--lw-announcement-space, 116px));
+  margin-top: var(--lw-announcement-space, 62px);
+  max-height: calc(100% - var(--lw-announcement-space, 62px));
 }
 .mf-letter.is-folding .mf-letter__fold { animation: mf-letter-fold var(--lw-fold-duration) ease-in forwards; }
 .mf-letter__rise {
@@ -47,7 +47,7 @@
 }
 .mf-letter__paper {
   --lw-line: clamp(36px, 9.5vw, 40px);
-  --lw-seal-size: clamp(64px, 22vw, 84px);
+  --lw-seal-size: clamp(32px, 10vw, 40px);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -73,7 +73,7 @@
   white-space: nowrap;
 }
 .mf-letter__author { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.mf-letter__text { min-height: 0; margin-top: 8px; overflow: auto; overscroll-behavior: contain; }
+.mf-letter__text { flex: 1; min-height: 0; margin-top: 8px; align-content: safe center; overflow: auto; overscroll-behavior: contain; }
 .mf-letter__text[data-will-scroll] { pointer-events: auto; }
 .mf-letter__line {
   margin: 0;
@@ -89,7 +89,7 @@
   width: var(--lw-seal-size);
   height: var(--lw-seal-size);
   transform: rotate(-8deg);
-  filter: drop-shadow(0 3px 5px rgb(0 0 0 / 45%));
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 32%));
   animation: mf-letter-seal var(--lw-seal-duration) ease-out var(--lw-delay) both;
 }
 .mf-letter__seal > :is(img, svg) { display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -111,18 +111,11 @@
 .mf-letter__close { pointer-events: auto; min-width: var(--tap-min); min-height: var(--tap-min); }
 
 /* 채팅을 펼치거나 키보드가 올라오면 봉랍을 제목 옆으로 보내고 본문과 닫기 공간을 확보한다. */
-@container (max-height: 450px) {
-  .mf-letter.is-morning .mf-letter__paper { --lw-seal-size: clamp(48px, 17vw, 64px); }
-}
 @container (max-height: 310px) {
-  .mf-letter .mf-letter__paper { --lw-seal-size: 34px; padding-block: 12px 8px; }
-  .mf-letter__head { padding-inline-end: 42px; }
+  .mf-letter .mf-letter__paper { --lw-seal-size: 24px; padding-block: 12px 8px; }
+  .mf-letter__head { padding-inline-end: 32px; }
   .mf-letter__text { margin-top: 4px; }
   .mf-letter__seal { inset: 6px 10px auto auto; }
-  .mf-letter.is-morning .mf-letter__fold {
-    margin-top: var(--lw-announcement-space, 62px);
-    max-height: calc(100% - var(--lw-announcement-space, 62px));
-  }
 }
 
 .mf-letter__read { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
@@ -133,7 +126,7 @@
 }
 @keyframes mf-letter-progress { from { transform: scaleX(0); transform-origin: left; } to { transform: scaleX(1); transform-origin: left; } }
 @keyframes mf-letter-seal {
-  from { opacity: 0; transform: scale(1.8) rotate(-20deg); }
+  from { opacity: 0; transform: scale(1.12) rotate(-12deg); }
   to { opacity: 1; transform: rotate(-8deg); }
 }
 @keyframes mf-letter-fold {

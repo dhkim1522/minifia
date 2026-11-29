@@ -1901,7 +1901,7 @@ async function dayFlow(ctx) {
       await gameGH(ctx, id, "defense", host);
     }
 
-    // 처형(22페이즈 D-15): 0~3.0초 유언 카드(모두에게) → "{닉네임} 님 처형" 큰 글(36px·한두 줄·keep-all), 역할 글자 없음, 처형된 사람은 산 사람 화면에 유령 그림으로 남는다
+    // 처형: 0~3초 공개 유언 카드 뒤 하단에 대상의 처형 결과를 표시한다.
     {
       const sc = `${id}/execution`;
       await armAnnounceWatch(guests[0].page);
@@ -1917,11 +1917,17 @@ async function dayFlow(ctx) {
         for (const x of humans) await untilGame(x.page, (g) => g.willReveals.length === 1 && g.willReveals[0] === WILL_TEXT, 3000, "유언 카드");
       });
       rec(sc, "EX0b", "모든 페이지에 유언 카드(data-will-reveal)가 같은 글로 보인다", reveal.ok, reveal.detail);
+      const title = await guests[0].page.locator('[data-phase-event="execution"] .mf-phase-event__title').first().textContent({ timeout: 1000 }).catch(() => null);
+      rec(sc, "EX0c", "낮 유언 제목에 작성자가 표시된다", title === `${GAME_HOST_NICK} 님의 유언`, title ?? "제목 없음");
       const log = await waitAnnounces(guests[0].page, 1, 9000);
       const texts = log.filter((a) => a.text !== null);
-      const iExec = annIndex(log, (t) => t === `${GAME_HOST_NICK} 님 처형`);
-      rec(sc, "EX1", "결과 문장이 '{닉네임} 님 처형' 이다(찬반 집계 알림 없음)", iExec >= 0 && !texts.some((a) => TALLY_RE.test(a.text)), `알림 ${texts.map((a) => a.text).join(" → ") || "없음"}`);
-      if (iExec >= 0) recMany(rec, sc, announceChecks(log[iExec], { titled: true }), " (처형)");
+      const iExec = annIndex(log, (t) => t === `${GAME_HOST_NICK} 님이 처형됐어요`);
+      rec(sc, "EX1", "결과 문장이 '{닉네임} 님이 처형됐어요'다(찬반 집계 알림 없음)", iExec >= 0 && !texts.some((a) => TALLY_RE.test(a.text)), `알림 ${texts.map((a) => a.text).join(" → ") || "없음"}`);
+      if (iExec >= 0) {
+        const result = log[iExec];
+        recMany(rec, sc, announceChecks(result, { fontPx: 16 }), " (처형)");
+        rec(sc, "EX1a", "처형 결과는 중복 제목 없이 짧은 이름에서 한 줄이다", result.titlePx === null && result.lineCount === 1);
+      }
       else rec(sc, "AN0", "결과 알림 글자 판정 (처형)", false, "알림을 보지 못함");
       rec(sc, "EX2", "알림 어디에도 역할 글자가 없다", !texts.some((a) => ROLE_WORD_RE.test(a.text)), `알림 ${texts.map((a) => a.text).join(" → ")}`);
       // 18.1-09 R3: 처형 연출 뒤 산 사람 화면에는 처형된 사람이 마지막 자리에 유령 그림으로 남는다(C1·C2)
@@ -2649,6 +2655,9 @@ async function morningLetterChecks(ctx, sc, rec, game, { appearMaxMs, announceRe
     rec(sc, "LT13", "편지 본문은 30px 이상의 손글씨로 가운데 정렬되며 넘칠 때 스크롤할 수 있다",
       snap.lineFontPx >= 30 && (snap.scrollGap <= 1 || snap.canReadByScrolling) && snap.align === "center" && snap.penLoaded,
       `글꼴 ${snap.family}, ${snap.lineFontPx}px/${snap.lineHeightPx}px, 로드 ${snap.penLoaded}, ${snap.align}, 넘침 ${snap.scrollGap}px, 스크롤 ${snap.canReadByScrolling}`);
+    rec(sc, "LT16", "유언을 세로 가운데에 놓고 봉랍은 24~40px로 표시한다",
+      snap.sealSize >= 24 && snap.sealSize <= 40 && (snap.scrollGap > 1 || snap.centerGap <= 2),
+      `봉랍 ${snap.sealSize}px, 본문 중심 차이 ${snap.centerGap}px`);
     rec(sc, "LT15", "유언 게이지는 10초이며 닫기 버튼의 높이는 44px 이상이다",
       snap.gaugeDuration === LETTER_READ_MS && snap.closeHeight >= 44, `게이지 ${snap.gaugeDuration}ms, 버튼 ${snap.closeHeight}px`);
   }
@@ -2691,7 +2700,8 @@ async function openNight(ctx, flowId, opts) {
   await armSeenWatch(hp);
   await skipTo(hp, ht, "night");
   const g = await untilGame(hp, (x) => x.phase === "night", 9000, "밤 도착");
-  await hp.locator("[data-face-list]").waitFor({ state: "visible", timeout: 8000 });
+  const nightControl = gameOpts.role === "citizen" ? "[data-night-done]" : "[data-face-list]";
+  await hp.locator(nightControl).waitFor({ state: "visible", timeout: 8000 });
   await settle(hp);
   return { game, g };
 }
@@ -2763,8 +2773,10 @@ async function nightAssassin(ctx) {
     const chalk = await nightUntil(hp, (x) => x.chalk !== null, 2000);
     rec(sc, "MA1", "아침에 암살 현장 분필([data-chalk])이 있다", !!chalk && /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(chalk.chalk), `chalk ${chalk?.chalk ?? "없음"}`);
     rec(sc, "MA2", `아침 알림이 '${victim} 님이 밤사이 탈락했어요' 이다`, morning?.text === `${victim} 님이 밤사이 탈락했어요`, `알림 ${log.filter((a) => a.text).map((a) => a.text).join(" → ") || "없음"}`);
-    // 편지가 있는 아침의 큰 글은 띠·소리 단추를 피해 좁은 자리(.is-top)라 8자 이름이 세 줄까지 감길 수 있다(18.1-13)
-    if (morning) recMany(rec, sc, announceChecks(morning, { maxLines: 3 }), " (아침)");
+    if (morning) {
+      recMany(rec, sc, announceChecks(morning, { fontPx: ctx.size.w <= 350 ? 16 : 20 }), " (아침)");
+      rec(sc, "MA2b", "탈락 문장 옆 조준 아이콘이 22px이다", morning.iconWidth === 22, `폭 ${morning.iconWidth}px`);
+    }
     // 유언 편지(09.1-11): 일반 화면은 아침 0.4초에 편지가 뜨고 T0 + 5.0초에 접히며 카드가 채팅에 나온다. 편지가 걷힌 뒤에 아래 카드·G 검사를 본다.
     await morningLetterChecks(ctx, sc, rec, game, { appearMaxMs: ANNOUNCE_MORNING_AT + 600, announceRe: /님이 밤사이 탈락했어요$/, wills: BOT_WILL_TEXTS, name: victim });
     const cards = await nightUntil(hp, (x) => x.cards.some((c) => c.kind === "will"), 7000);
@@ -3113,7 +3125,7 @@ async function nightVictim(ctx, shared) {
     rec(sc, "VC11", n.tableNight ? "공통 밤 무대는 개인용 맥박 큐를 기록하지 않는다" : "시민 밤에 맥박 큐가 2~4개 기록된다", n.tableNight ? cueCount === 0 : cueCount >= 2 && cueCount <= 4, `큐 ${cueCount}개`);
     const { log, morning: victimAnn } = await waitMorningAnnounce(hp, 6000, /^암살당했습니다$/);
     rec(sc, "VC6", "피해자 본인 화면 알림이 '암살당했습니다' 이다", !!victimAnn, `알림 ${log.filter((a) => a.text).map((a) => a.text).join(" → ") || "없음"}`);
-    if (victimAnn) recMany(rec, sc, announceChecks(victimAnn), " (피해자)");
+    if (victimAnn) recMany(rec, sc, announceChecks(victimAnn, { fontPx: ctx.size.w <= 350 ? 16 : 20 }), " (편지가 있는 피해자)");
     await morningLetterChecks(ctx, sc, rec, game, { appearMaxMs: 700 + 600, announceRe: /^암살당했습니다$/, wills: [VICTIM_WILL], name: nickOf(ht.last(), hostSeat) });
     const kill = await attempt(async () => {
       const start = performance.now();

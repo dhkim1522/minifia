@@ -968,7 +968,7 @@ export function makePoliticsFlows(h) {
     const id = "politics-verdict";
     const rec = recorder(ctx);
     const WILL = "마지막 한마디 남깁니다";
-    // 방장(처형자) 닉네임을 8자로 두어 처형 알림 "○○○○○○○○ 님 처형"이 소리 단추 폭만큼 좁아진 큰 글 폭에서 여러 줄로 감기는 최악 모양에서도 큰 글이 띠·소리 단추를 피하는지(AC1·AC2, 3.2초)까지 본다.
+    // 8자 이름을 쓰고 공개 유언과 처형 결과가 헤더 및 소리 단추를 피하는지 확인한다.
     const OPEN = { guests: 0, bots: 7, role: "citizen", vote: { exec: "yes", pick: "host" }, to: "discussion", hostNick: "방장님이방장님이" };
     const sc = `${id}/main`;
 
@@ -1752,7 +1752,7 @@ export function makePoliticsFlows(h) {
           rec(s6, "SD9b", `공개 단계에는 위 한 줄이 없다 (${hs[k].who})`, rv.length >= 1 && rv.every((e) => e.line === ""), `줄 ${[...new Set(rv.map((e) => e.line))].join("/")}`);
           const ex = log.filter((e) => e.phase === "execution");
           const texts = [...new Set(ex.map((e) => e.announce).filter((t) => t !== ""))];
-          rec(s6, "SD9c", `처형 알림이 '${nameC} 님 처형' 이다 (${hs[k].who})`, texts.includes(`${nameC} 님 처형`), `알림 ${texts.length}개 · 처형 알림 ${texts.includes(`${nameC} 님 처형`)}`);
+          rec(s6, "SD9c", `처형 알림이 '${nameC} 님이 처형됐어요' 이다 (${hs[k].who})`, texts.includes(`${nameC} 님이 처형됐어요`), `알림 ${texts.length}개 · 처형 알림 ${texts.includes(`${nameC} 님이 처형됐어요`)}`);
           rec(s6, "SD9d", `'찬성 n · 반대 m' 알림이 없고 찬반 묶음([data-ballots])이 없다 (${hs[k].who})`, !texts.some((t) => /찬성|반대/.test(t)) && ex.every((e) => e.ballots === false), `찬반 알림 ${texts.filter((t) => /찬성|반대/.test(t)).length}개 · 묶음 ${ex.filter((e) => e.ballots).length}`); /* 0건 */
           const zooms = ex.map((e) => e.pin?.zoom).filter((z) => typeof z === "number");
           rec(s6, "SD9e", `처형 동안 카메라 줌이 올라가지 않는다 (__mfPin.zoom 1) (${hs[k].who})`, ex.length >= 1 && zooms.length >= 1 && zooms.every((z) => z === 1), `줌 ${[...new Set(zooms)].join("/") || "기록 없음"} · 처형 기록 ${ex.length}개`);

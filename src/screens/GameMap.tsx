@@ -287,7 +287,6 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const showLetterAnnounce = letterHasAnnounce && letterLive;
   const letterFrameRef = useRef<HTMLDivElement>(null);
   const letterAnnounceRef = useRef<HTMLDivElement>(null);
-  const [compactLetterAnnounce, setCompactLetterAnnounce] = useState(false);
   const nightWithoutExecution = view.phase === "night" && announce?.text === DAY_COPY.noExecution;
   const nightIntroSummary = nightWithoutExecution && view.phaseStartsAt !== undefined ? DAY_COPY.noExecution : undefined;
   const shownAnnounce: DayFx["announce"] = morningPolice !== null || nightIntroSummary !== undefined
@@ -299,14 +298,12 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
     const announcement = letterAnnounceRef.current;
     if (letterAnnounceText === undefined || frame === null || announcement === null) return;
     const update = () => {
-      setCompactLetterAnnounce(frame.clientHeight <= 310);
       // 헤더 기준 여백 차이와 기울어진 편지 모서리까지 포함한다.
       frame.style.setProperty("--lw-announcement-space", `${announcement.offsetHeight + 18}px`);
     };
     update();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(update);
-    observer.observe(frame);
     observer.observe(announcement);
     return () => observer.disconnect();
   }, [letterAnnounceText]);
@@ -742,7 +739,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const investigated = morningPolice === null ? undefined : view.players.find((player) => player.seat === morningPolice.seat);
   const willReveal = moment.will?.visible === true ? moment.will : null;
   const executed = view.players.find((player) => player.seat === view.day?.execution?.seat);
-  const executionResult = moment.active && willReveal === null && executed !== undefined && shownAnnounce?.text === DAY_COPY.executedText(executed.nickname)
+  const executionResult = moment.active && willReveal === null && executed !== undefined && shownAnnounce?.text === DAY_COPY.executedAnnouncement(executed.nickname)
     ? shownAnnounce
     : null;
   const whisperPeer = whisper.target === null ? undefined : view.players.find((player) => player.seat === whisper.target);
@@ -992,14 +989,19 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
         } : {})} />
       ) : moment.active ? (
         willReveal !== null || executionResult !== null ? (
-          <PhaseEvent kind="execution" title={willReveal !== null ? "마지막 유언" : "처형 결과"}
-            {...(willReveal === null ? { className: "mf-execution-result" } : {})} interactive={false}>
-            {willReveal !== null ? <QuoteCard text={willReveal.text} visible still={willReveal.still} will announce={false} /> : <ResultAnnounce text={executionResult?.text ?? null} embedded />}
+          <PhaseEvent kind="execution" {...(willReveal === null
+            ? { className: "mf-execution-result" }
+            : { title: executed === undefined ? "마지막 유언" : DAY_COPY.willTitle(executed.nickname) })} interactive={false}>
+            {willReveal === null
+              ? <ResultAnnounce text={executionResult?.text ?? null} still={executionResult?.still === true} embedded />
+              : willReveal.empty
+                ? <p className="mf-execution-empty" data-will-reveal="">{willReveal.text}</p>
+                : <QuoteCard text={willReveal.text} visible still={willReveal.still} will announce={false} />}
           </PhaseEvent>
         ) : null
       ) : !introActive ? (
         <ResultAnnounce text={shownAnnounce?.text || null} {...(shownAnnounce?.icon !== undefined ? { icon: shownAnnounce.icon } : {})} {...(shownAnnounce?.label !== undefined ? { label: shownAnnounce.label } : {})} still={shownAnnounce?.still === true}
-          withLetter={showLetterAnnounce} compactWithLetter={showLetterAnnounce && compactLetterAnnounce} bodyRef={showLetterAnnounce ? letterAnnounceRef : undefined} />
+          withLetter={showLetterAnnounce} bodyRef={showLetterAnnounce ? letterAnnounceRef : undefined} />
       ) : null}
       {letter !== null ? <WillLetter key={`${letter.t0}:${letter.seat}`} ref={letterFrameRef} letter={letter} reducedMotion={reducedMotion} withAnnounce={letterHasAnnounce} onLive={setLetterLive} /> : null}
       {morningPolice !== null ? (
