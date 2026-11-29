@@ -29,9 +29,6 @@
 .mf-keyword-review__label { font: var(--type-label-strong); color: #594b41; }
 .mf-keyword-review__word .mf-announce__text { font: var(--type-section); color: var(--noir-ink); text-align: center; }
 .mf-keyword-review__summary { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--noir-paper); font: var(--type-label-strong); padding: 0 6px; }
-.mf-keyword-review__scroll-hint { display: inline-flex; align-items: center; gap: 2px; margin-inline-start: auto; color: var(--noir-accent); }
-.mf-keyword-review__scroll-hint svg { transform: rotate(90deg); }
-.mf-btn.mf-keyword-records-open { padding-inline: 8px; font: var(--type-label-strong); white-space: nowrap; }
 .mf-phase-event.mf-keyword-review { justify-content: flex-end; padding-bottom: clamp(8px, calc(15dvh - var(--mf-panel-h, 0px)), 96px); }
 
 .mf-keyword-review__answers:has([data-public-suspect]) .mf-keyword-review__answer {

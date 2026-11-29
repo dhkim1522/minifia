@@ -525,7 +525,7 @@ describe("GameMap — 의심 모드 (P24-5·P24-8)", () => {
   it("내가 붙인 상대는 떼기로 표시되며 같은 대상을 다시 고르면 떼기만 요청한다", () => {
     const r = mountMap(makeView({ day: 1, suspectTo: 1, suspects: [{ from: 0, to: 1 }] }));
     fireEvent.click(suspectBtn(r.container)!);
-    expect(hintOf(r.container)).toBe("같은 사람을 눌러 해제하거나 다른 사람으로 옮겨요");
+    expect(hintOf(r.container)).toBeUndefined();
     const pick = stage.props!.pick!;
     expect(pick.label("영희", 1)).toBe("영희 님에 대한 의심 해제 (내 표시)");
     expect(pick.label("철수", 2)).toBe("철수 님에게 의심 표시");

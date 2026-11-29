@@ -71,10 +71,10 @@ test("KW3: 마피아 카드는 ??? 이고 DOM 원문·속성 어디에도 정답
 });
 
 // ---- KW4·KW5 ----
-test("KW4: 즉시 입력이 가능하고 35초 제한 및 줄어드는 남은 시간이 보이면 통과", () => {
-  const ok = { firstState: "open", readOnly: false, duration: 35_000, firstSeconds: 35, laterSeconds: 34 };
+test("KW4: 즉시 입력이 가능하고 상단 막대만 35초 제한을 표시하면 통과", () => {
+  const ok = { firstState: "open", readOnly: false, duration: 35_000, firstSeconds: 35, laterSeconds: 34, visibleSeconds: false };
   assert.equal(kw4ImmediateInput(ok).ok, true);
-  for (const edit of [{ firstState: "locked" }, { readOnly: true }, { duration: 30_000 }, { firstSeconds: 36 }, { laterSeconds: 35 }]) {
+  for (const edit of [{ firstState: "locked" }, { readOnly: true }, { duration: 30_000 }, { firstSeconds: 36 }, { laterSeconds: 35 }, { visibleSeconds: true }]) {
     assert.equal(kw4ImmediateInput({ ...ok, ...edit }).ok, false);
   }
   assert.ok(noMeasure(kw4ImmediateInput({ ...ok, laterSeconds: null })));
@@ -113,7 +113,6 @@ const geo = (over = {}) => ({
   send: rect(284, 160, 48, 48),
   gauge: rect(140, 24, 80, 8),
   count: rect(289, 134, 40, 16),
-  seconds: rect(253, 134, 30, 16),
   ...over,
 });
 test("KW7: 컴팩트 카드 한 장에 답을 쓸 수 있고 머리와 겹치지 않으면 통과", () => {
@@ -126,7 +125,7 @@ test("KW7: 컴팩트 카드 한 장에 답을 쓸 수 있고 머리와 겹치지
   assert.equal(kw7CompactGeometry(geo({ form: rect(12, 190, 336, 56) })).ok, false); // 보이는 높이 밖
   assert.equal(kw7CompactGeometry(geo({ gauge: rect(0, 0, 0, 0) })).ok, false);
   assert.equal(kw7CompactGeometry(geo({ gauge: rect(40, 24, 80, 8) })).ok, false);
-  assert.equal(kw7CompactGeometry(geo({ seconds: rect(289, 134, 40, 16) })).ok, false); // 글자 수와 겹침
+  assert.equal(kw7CompactGeometry(geo({ count: rect(0, 0, 0, 0) })).ok, false);
   assert.ok(noMeasure(kw7CompactGeometry(geo({ card: null }))));
 });
 

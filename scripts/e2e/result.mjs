@@ -60,6 +60,8 @@ export async function readTimedResult(page, stage) {
     const panel = root.querySelector("[data-result-panel]");
     const clean = (value) => value?.replace(/\s+/g, " ").trim() ?? "";
     const rows = [...summary.querySelectorAll("[data-result-role-row]")];
+    const timer = summary.querySelector('[role="timer"]');
+    const gauge = timer?.getBoundingClientRect();
     const forbidden = [...root.querySelectorAll("button")].filter((button) => {
       const label = clean(button.getAttribute("aria-label") ?? button.textContent);
       return /메인으로|처음으로|다음 판|다시 하기|꾸미기|옷장/.test(label) || button.matches('[data-ready-pill], [data-float="dress"]');
@@ -69,7 +71,8 @@ export async function readTimedResult(page, stage) {
       anchor: { left: bounds.left, width: bounds.width, bottom: bounds.bottom },
       panelTop: panel?.getBoundingClientRect().top ?? null,
       roles: rows.map((row) => ({ seat: row.getAttribute("data-result-role-row"), text: clean(row.textContent) })),
-      countdown: clean(summary.querySelector("[data-result-countdown]")?.textContent),
+      gaugeVisible: !!gauge && gauge.width > 0 && gauge.height > 0,
+      visibleSeconds: [...summary.children].some((child) => child.tagName !== "OL" && /\d+초/.test(child.innerText)),
       chat: root.querySelectorAll("[data-chat-input]").length,
       forbidden: forbidden.map((button) => clean(button.getAttribute("aria-label") ?? button.textContent)),
     };
@@ -92,7 +95,9 @@ export function timedResultChecks({ winner, seats, victory, roles, duration, bef
     result("RS1", "승리 카드가 역할 공개보다 먼저 나타난다", outcome && victory?.title === outcome && victory.roles?.length === 0 ? [] : [`승리 문구 '${victory?.title ?? ""}', 먼저 나온 역할 ${victory?.roles?.length ?? "없음"}`]),
     result("RS2", "같은 승리 진영 아래 실제 참가자 전원의 이름과 역할이 보인다", outcome && roles?.title === outcome && rowsMatch ? [] : [`승리 문구 '${roles?.title ?? ""}', 역할 ${roles?.roles?.length ?? 0}개 / 참가자 ${seats?.length ?? 0}명 또는 역할 불일치`]),
     result("RS3", "두 결과 카드의 위치와 폭이 같고 채팅을 가리지 않는다", aligned && aboveChat ? [] : [`승리 ${JSON.stringify(anchor)}, 역할 ${JSON.stringify(later)}, 채팅 위 ${aboveChat}`]),
-    result("RS4", "결과에서 승리 1.3초와 역할 8초의 서버 시간을 사용한다", duration === RESULT_WINNER_MS + RESULT_ROLES_MS && roles?.countdown && beforeLobby ? [] : [`서버 ${duration}ms, 카운트다운 '${roles?.countdown ?? ""}', 로비 직전 역할 ${beforeLobby}`]),
+    result("RS4", "결과는 승리 1.3초 뒤 역할을 8초 공개하며 시간 막대만 표시한다",
+      duration === RESULT_WINNER_MS + RESULT_ROLES_MS && roles?.gaugeVisible === true && roles.visibleSeconds === false && beforeLobby
+        ? [] : [`서버 ${duration}ms, 막대 ${roles?.gaugeVisible}, 초 표시 ${roles?.visibleSeconds}, 로비 직전 역할 ${beforeLobby}`]),
     result("RS7", "결과에 채팅은 있고 메인·옷장·다음 판 버튼은 없다", resultOnly ? [] : [`채팅 ${victory?.chat}/${roles?.chat}, 남은 버튼 ${[...victory?.forbidden ?? [], ...roles?.forbidden ?? []].join(", ")}`]),
     result("RS8", "결과 중 보낸 전체 채팅 한 줄이 보인다", chatEcho ? [] : ["채팅 수신 줄 없음"]),
   ];

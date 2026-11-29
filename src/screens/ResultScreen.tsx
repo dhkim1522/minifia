@@ -180,12 +180,9 @@ function TimedResultSummary({ cast, players, winner, rolesVisible, remaining }: 
     <section className="mf-result__summary" data-result-summary="" data-winner={winner}
       data-result-summary-step={rolesVisible ? "roles" : "winner"} style={style} aria-label="게임 결과">
       {rolesVisible ? <>
-        <div className="mf-result__summary-head">
-          <h2>{title}</h2>
-          <span data-result-countdown="">{seconds > 0 ? `대기실로 ${seconds}초` : "대기실로 이동 중"}</span>
-        </div>
-        <div className="mf-result__summary-time" aria-hidden="true">
-          <span style={{ width: `${Math.min(100, remaining / RESULT_ROLES_MS * 100)}%` }} />
+        <h2 className="mf-result__summary-title">{title}</h2>
+        <div className="mf-result__summary-time" role="timer" aria-label={seconds > 0 ? `대기실로 ${seconds}초` : "대기실로 이동 중"}>
+          <span aria-hidden="true" style={{ width: `${Math.min(100, remaining / RESULT_ROLES_MS * 100)}%` }} />
         </div>
         <ol className="mf-result__roles" aria-label="전원 역할">
           {cast.map(({ seat, job }) => {

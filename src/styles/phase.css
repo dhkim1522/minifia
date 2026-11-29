@@ -117,7 +117,6 @@
 .mf-keyword__meta[hidden] { display: none; }
 .mf-keyword__count { flex: none; min-width: 3ch; text-align: right; }
 .mf-keyword__count[data-full="true"] { font-weight: 700; }
-.mf-keyword__seconds { flex: none; min-width: 3ch; text-align: right; font-weight: 700; }
 .mf-keyword__status { flex: 1; min-width: 0; text-align: start; color: var(--crimson-700); word-break: keep-all; overflow-wrap: anywhere; }
 .mf-reveal .mf-card.is-call::before,
 .mf-keyword .mv-chat__field.is-call::before { animation-iteration-count: 1; }

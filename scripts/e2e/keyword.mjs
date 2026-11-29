@@ -96,17 +96,18 @@ export function kw3MafiaCard(m) {
   return result("KW3", label, bad);
 }
 
-/** KW4(P23-4) 첫 입력 상태, 서버 단계 길이, 입력칸 옆 남은 초를 확인한다. */
+/** KW4(P23-4) 첫 입력 상태, 서버 단계 길이, 상단 막대의 남은 시간을 확인한다. */
 export function kw4ImmediateInput(m) {
-  const label = "제시어가 뜨면 입력할 수 있고 35초 제한과 줄어드는 남은 시간을 표시한다";
+  const label = "제시어가 뜨면 입력할 수 있고 상단 막대로 35초 제한을 표시한다";
   if (!m || typeof m.firstState !== "string" || !isNum(m.duration) || !isNum(m.firstSeconds) || !isNum(m.laterSeconds)) {
-    return noMeasure("KW4", label, "입력 상태·제한 시간·남은 초");
+    return noMeasure("KW4", label, "입력 상태·제한 시간·시간 막대");
   }
   const bad = [];
   if (m.firstState !== "open" || m.readOnly !== false) bad.push(`처음 입력 상태 ${m.firstState}`);
   if (m.duration !== KEYWORD_MS_COPY) bad.push(`서버 제한 시간 ${m.duration}ms`);
   if (m.firstSeconds <= 0 || m.firstSeconds > KEYWORD_MS_COPY / 1000) bad.push(`처음 남은 시간 ${m.firstSeconds}초`);
   if (m.laterSeconds <= 0 || m.laterSeconds >= m.firstSeconds) bad.push(`뒤에 남은 시간 ${m.laterSeconds}초`);
+  if (m.visibleSeconds !== false) bad.push("입력칸에 초를 따로 표시함");
   return result("KW4", label, bad);
 }
 
@@ -137,12 +138,12 @@ export function kw6Correction(m) {
 
 /**
  * KW7(P23-7) 키보드 열림 컴팩트 카드 기하. 카드가 머리와 겹치지 않고 메타·입력줄이 카드에 들어온다.
- * 보내기 44 이상, 시간 막대·남은 초·글자 수도 보인다.
+ * 보내기 44 이상, 시간 막대와 글자 수도 보인다.
  */
 export function kw7CompactGeometry(m) {
   const label = "키보드 열림: 머리 아래 컴팩트 카드 안에 입력줄·글자 수·보내기가 들어가고 모두 보임";
-  const parts = m && isNum(m.vw) && isNum(m.vh) && ["header", "card", "meta", "form", "input", "send", "gauge", "count", "seconds"].every((k) => rectOk(m[k]));
-  if (!parts) return noMeasure("KW7", label, "머리·카드·메타·입력줄·보내기·시간 막대·글자 수·남은 초 사각형");
+  const parts = m && isNum(m.vw) && isNum(m.vh) && ["header", "card", "meta", "form", "input", "send", "gauge", "count"].every((k) => rectOk(m[k]));
+  if (!parts) return noMeasure("KW7", label, "머리·카드·메타·입력줄·보내기·시간 막대·글자 수 사각형");
   const bad = [];
   if (m.compact !== true) bad.push("카드가 컴팩트형(data-compact)이 아님");
   const named = [["머리", m.header], ["카드", m.card], ["메타 줄", m.meta], ["입력줄", m.form]];
@@ -150,8 +151,7 @@ export function kw7CompactGeometry(m) {
   if (overlaps(m.meta, m.form)) bad.push("메타 줄과 입력줄이 겹침");
   for (const [n, r] of named.slice(2)) if (r.top < m.card.top - OVERLAP_EPS || r.bottom > m.card.bottom + OVERLAP_EPS || r.left < m.card.left - OVERLAP_EPS || r.right > m.card.right + OVERLAP_EPS) bad.push(`${n}이 카드 밖에 있음`);
   for (const [n, r] of [...named, ["보내기", m.send]]) if (r.top < -OVERLAP_EPS || r.bottom > m.vh + OVERLAP_EPS || r.left < -OVERLAP_EPS || r.right > m.vw + OVERLAP_EPS) bad.push(`${n} 가 보이는 영역(${fmt(m.vw)}x${fmt(m.vh)}) 밖 ${fmt(r.left)},${fmt(r.top)}~${fmt(r.right)},${fmt(r.bottom)}`);
-  for (const [n, r] of [["시간 막대", m.gauge], ["n/20", m.count], ["남은 초", m.seconds]]) if (r.width <= 0 || r.height <= 0) bad.push(`${n} 가 안 보임`);
-  if (overlaps(m.seconds, m.count) || overlaps(m.seconds, m.form) || !overlaps(m.seconds, m.meta)) bad.push("남은 초가 글자 수·입력줄과 겹치거나 메타 줄을 벗어남");
+  for (const [n, r] of [["시간 막대", m.gauge], ["n/20", m.count]]) if (r.width <= 0 || r.height <= 0) bad.push(`${n} 가 안 보임`);
   // 공용 헤더의 좌우 패딩(14px, 10px) 차이 때문에 실제 가운데에서 2px 옆에 놓인다.
   if (Math.abs((m.gauge.left + m.gauge.right - m.header.left - m.header.right) / 2) > 2 + OVERLAP_EPS) bad.push("시간 막대가 머리 가운데에 있지 않음");
   if (m.send.width + OVERLAP_EPS < TAP_MIN || m.send.height + OVERLAP_EPS < TAP_MIN) bad.push(`[보내기] ${fmt(m.send.width)}x${fmt(m.send.height)} < ${TAP_MIN}`);
@@ -315,7 +315,7 @@ const readAnswerLine = (page) =>
       countText: root?.querySelector("[data-answer-count]")?.textContent ?? "",
       readOnly: !!input && input.readOnly,
       label: root?.querySelector("[data-answer-done]")?.textContent ?? null,
-      seconds: Number(/^(\d+)초$/.exec(root?.querySelector("[data-answer-seconds]")?.textContent?.trim() ?? "")?.[1]),
+      visibleSeconds: /\d+초/.test(root?.innerText ?? ""),
     };
   });
 
@@ -342,7 +342,6 @@ const readGeometry = (page) =>
       check: rectOf(q("[data-answer-check]")),
       gauge: rectOf(q("[data-phase-gauge]")),
       count: rectOf(q("[data-answer-count]")),
-      seconds: rectOf(q("[data-answer-seconds]")),
     };
   });
 
@@ -360,16 +359,21 @@ const readDiscussionTools = (page) =>
     };
   });
 
-/** 공개 제시어의 제목과 본문 */
+/** 공개 제시어의 제목과 본문, 상단 막대와 공개 카드 안내 상태 */
 const readAnnounce = (page) =>
   page.evaluate(() => {
     const label = document.querySelector("[data-announce-label]");
     const text = document.querySelector("[data-announce] .mf-announce__text");
+    const gauge = document.querySelector("[data-phase-gauge]");
+    const card = label?.closest('[data-phase-event="keyword-public-reveal"]');
     return {
       label: label?.textContent ?? null,
       text: text?.textContent ?? null,
       titlePx: label ? parseFloat(getComputedStyle(label).fontSize) : null,
       textPx: text ? parseFloat(getComputedStyle(text).fontSize) : null,
+      gaugeVisible: (gauge?.getBoundingClientRect().width ?? 0) > 0,
+      redundantCue: !!card?.querySelector("[data-public-answer-scroll-hint]") ||
+        !!card?.innerText.includes("아래에 답안 더 있음"),
     };
   });
 
@@ -519,17 +523,21 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
       rec1(rec, `${id}/citizen`, kw2CitizenCard(card));
       const opening = await readAnswerLine(gp);
       const duration = g.tracker.last().phaseDurationMs;
+      const gauge = gp.locator("[data-phase-gauge]");
+      const gaugeSeconds = async () => Number(/^남은 시간 (\d+)초$/.exec(await gauge.getAttribute("aria-label", { timeout: 3000 }) ?? "")?.[1]);
+      const firstSeconds = await gaugeSeconds();
       await gp.waitForFunction((seconds) => {
-        const current = Number.parseInt(document.querySelector("[data-answer-seconds]")?.textContent, 10);
+        const current = Number(/^남은 시간 (\d+)초$/.exec(document.querySelector("[data-phase-gauge]")?.getAttribute("aria-label") ?? "")?.[1]);
         return current < seconds;
-      }, opening.seconds, { timeout: 3000 });
+      }, firstSeconds, { timeout: 3000 });
       const w = await readWatch(gp);
       rec1(rec, `${id}/citizen`, kw4ImmediateInput({
         firstState: w?.firstState ?? opening.state,
         readOnly: opening.readOnly,
         duration,
-        firstSeconds: opening.seconds,
-        laterSeconds: (await readAnswerLine(gp)).seconds,
+        firstSeconds,
+        laterSeconds: await gaugeSeconds(),
+        visibleSeconds: opening.visibleSeconds,
       }));
 
       // KW13: 방장(마피아)·참가자(시민 편) 페이지를 다시 연결해 그 연결의 모든 프레임에 키워드가 있는지 본다(정답 공개 전까지, 시민 쪽은 키워드를 받는 대조군)
@@ -631,6 +639,8 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
         await p.page.locator("[data-announce-label]").filter({ hasText: "제시어" }).waitFor({ timeout: 2500 });
         return { who: p.who, ...(await readAnnounce(p.page)) };
       }));
+      rec(`${id}/reveal`, "KW10-CUES", "제시어 공개에서 상단에 시간 막대가 보이고 목록에 스크롤 안내가 없다",
+        reveal.every((frame) => frame.gaugeVisible && !frame.redundantCue));
       const mafiaHits = mafiaWs.hits[word] ?? 0;
       const citizenHits = citizenWs.hits[word] ?? 0;
       mafiaWs.stop();
@@ -683,6 +693,8 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
       await gp.reload({ waitUntil: "domcontentloaded" });
       await untilGame(gp, (x) => x.phase === "discussion", 10_000, "재접속 뒤 토론");
       const beforeOpen = await readDiscussionTools(gp);
+      rec(`${id}/reconnect`, "KW9-MENU", "상단 헤더에는 답과 의심 바로가기가 없다",
+        await gp.locator(".mf-game__header").getByRole("button", { name: "답과 의심" }).count() === 0);
       await at("KW9 내 역할과 기록", () => openRoleCard(gp));
       await selectRoleCardTab(gp, "답과 의심");
       const records = await gp.locator('dialog[aria-label="답과 의심"]').evaluate((sheet) => ({

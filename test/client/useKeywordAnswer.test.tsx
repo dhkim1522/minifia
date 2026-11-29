@@ -80,14 +80,13 @@ describe("단계 시작과 입력 가능 시간", () => {
     expect(t.result.current.callInput).toBe(true);
   });
 
-  it("남은 초는 마감 기준 올림이고 서버 시각 offset 을 반영한다", () => {
-    const t = setup(makeView());
-    expect(t.result.current.secondsLeft).toBe(35);
-    expect(t.result.current.state).toBe("open");
-    act(() => {
-      vi.advanceTimersByTime(4_000);
-    });
-    expect(t.result.current.secondsLeft).toBe(31);
+  it("서버 시각 기준으로 마감하면 제출을 막는다", () => {
+    const t = setup(makeView(), { offset: 1_000 });
+    act(() => t.result.current.setValue("안경"));
+    act(() => vi.advanceTimersByTime(KEYWORD_MS - 1_001));
+    expect(t.result.current.canSubmit).toBe(true);
+    act(() => vi.advanceTimersByTime(1));
+    expect(t.result.current.canSubmit).toBe(false);
   });
 
   it("처음 한 글자를 쓰면 callInput 이 꺼진다", () => {

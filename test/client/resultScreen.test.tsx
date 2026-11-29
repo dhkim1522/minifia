@@ -230,10 +230,10 @@ describe("서버 마감이 있는 승리 발표", () => {
     expect(rows).toHaveLength(8);
     expect(rows.map((row) => row.getAttribute("data-result-role-row"))).toEqual(NAMES.map((_, i) => String(i)));
     expect(rows.map((row) => row.querySelector("[data-player-name]")?.textContent)).toEqual(NAMES);
-    expect(summary.querySelector("[data-result-countdown]")?.textContent).toBe("대기실로 8초");
+    expect(within(summary).getByRole("timer", { name: "대기실로 8초" }).textContent).toBe("");
     expect(chips(container)).toHaveLength(8);
     act(() => void vi.advanceTimersByTime(RESULT_ROLES_MS));
-    expect(summary.querySelector("[data-result-countdown]")?.textContent).toBe("대기실로 이동 중");
+    expect(within(summary).getByRole("timer", { name: "대기실로 이동 중" }).textContent).toBe("");
     expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ t: "rematch" }));
   });
 
@@ -242,9 +242,11 @@ describe("서버 마감이 있는 승리 발표", () => {
     const summary = screen.getByRole("region", { name: "게임 결과" });
     expect(container.querySelector("[data-result-announce]")).toBeNull();
     expect(within(summary).getByRole("heading", { name: "마피아 승리" })).not.toBeNull();
-    expect(summary.querySelector("[data-result-countdown]")?.textContent).toBe("대기실로 4초");
+    const timer = within(summary).getByRole("timer", { name: "대기실로 4초" });
+    expect(timer.firstElementChild).toHaveProperty("style.width", "50%");
     act(() => void vi.advanceTimersByTime(1000));
-    expect(summary.querySelector("[data-result-countdown]")?.textContent).toBe("대기실로 3초");
+    expect(timer.getAttribute("aria-label")).toBe("대기실로 3초");
+    expect(timer.firstElementChild).toHaveProperty("style.width", "37.5%");
     expect(sigs.got.filter((signal) => signal.kind === "result")).toEqual([]);
   });
 });

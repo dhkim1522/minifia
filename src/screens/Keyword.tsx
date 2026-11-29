@@ -181,9 +181,6 @@ export function Keyword({ view, offset, epoch = 0, myRoleButton, send, canSend, 
               {!playtest ? <span className="mf-keyword__count" data-answer-count="" data-full={answer.count >= ANSWER_MAX_GRAPHEMES ? "true" : undefined}>
                 {KEYWORD_COPY.count(answer.count)}
               </span> : null}
-              {!timeless && endsAt !== null ? <span className="mf-keyword__seconds" data-answer-seconds="" aria-hidden="true">
-                {answer.secondsLeft}초
-              </span> : null}
             </div>
           </div> : null}
         </div>

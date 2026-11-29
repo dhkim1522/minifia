@@ -53,8 +53,6 @@ export interface KeywordAnswerApi {
   /** composing 이 참이면 조합 중이라 자르지 않고 담는다(조합이 깨지지 않게). 끝나면 다시 불러 자른다. locked·sent 에서는 무시한다 */
   setValue: (raw: string, composing?: boolean) => void;
   state: KeywordAnswerState;
-  /** 마감까지 남은 초(올림, 0 이상) */
-  secondsLeft: number;
   /** 글자 수(자소, 20 상한) */
   count: number;
   /** 거절 알림 문구. 없으면 null */
@@ -197,7 +195,6 @@ export function useKeywordAnswer({ view, send, canSend = true, offset = 0, onEve
     value,
     setValue,
     state,
-    secondsLeft,
     count,
     notice,
     keywordBlocked,

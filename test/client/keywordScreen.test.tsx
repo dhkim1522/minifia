@@ -142,16 +142,14 @@ describe("키워드 입력줄 — 시작부터 쓰기", () => {
     expect(el.getAttribute("aria-describedby")).toBe(q(container, ".mf-keyword__meta").id);
   });
 
-  it("입력칸 옆에 남은 초를 표시하고 글자 수가 20이면 한도를 강조한다", () => {
+  it("상단 막대만 남은 시간을 표시하고 글자 수가 20이면 한도를 강조한다", () => {
     const { container } = renderAnswer(makeView(CITIZEN, 5_000));
     const gauge = q(container, ".mf-reveal__header [data-phase-gauge]");
     expect(gauge.getAttribute("aria-label")).toBe("남은 시간 30초");
     expect(gauge.textContent).toBe("");
-    const seconds = q(container, "[data-answer-seconds]");
-    expect(seconds.textContent).toBe("30초");
-    expect(seconds.getAttribute("aria-hidden")).toBe("true");
     act(() => vi.advanceTimersByTime(1_000));
-    expect(seconds.textContent).toBe("29초");
+    expect(gauge.getAttribute("aria-label")).toBe("남은 시간 29초");
+    expect(q(container, ".mf-keyword__meta").textContent).not.toMatch(/\d+초/);
     expect(q(container, "[data-answer-count]").textContent).toBe("0/20");
     type(container, "안경");
     expect(q(container, "[data-answer-count]").textContent).toBe("2/20");
