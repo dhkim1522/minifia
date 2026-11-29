@@ -144,6 +144,7 @@ import {
 import { makeAvatarFlows } from "./avatar.mjs";
 import { makeDayFlows } from "./day.mjs";
 import { makeEntryKeyboardFlow } from "./entryKeyboard.mjs";
+import { makeWillKeyboardFlow } from "./willKeyboard.mjs";
 import { makeKeywordFlows } from "./keyword.mjs";
 import { readResultHidden, readTimedResult, resultHiddenChecks, timedResultChecks } from "./result.mjs";
 import { makePoliticsFlows } from "./politics.mjs";
@@ -862,12 +863,28 @@ async function chatKeyboardFlow(ctx) {
     rec(sc, `KB3-${ms}`, `포커스 ${ms}ms: 캔버스 크기 불변·ResizeObserver 호출 0`, k.roCalls === 0 && k.host.w === closed.host.w && k.host.h === closed.host.h && k.canvas?.attrW === closed.canvas?.attrW && k.canvas?.attrH === closed.canvas?.attrH && k.canvas?.cssW === closed.canvas?.cssW && k.canvas?.cssH === closed.canvas?.cssH, `호출 ${k.roCalls} · 호스트 ${k.host.w}x${k.host.h} · 캔버스 ${k.canvas?.attrW}x${k.canvas?.attrH}`);
     rec(sc, `KB4-${ms}`, `포커스 ${ms}ms: 카메라 구도가 고정되고 입력 중 표식은 표시됨`, near(k.feet?.sx, closed.feet?.sx, 1) && near(k.feet?.sy, closed.feet?.sy, 1) && k.typing === true, `발 ${r1(k.feet?.sx)},${r1(k.feet?.sy)} · 입력 중 ${k.typing}`);
   }
+  const noisyReading = await page.evaluate((lift) => new Promise((resolve) => {
+    window.__mfVv.set(window.innerHeight, 0);
+    requestAnimationFrame(() => {
+      const root = document.querySelector("main.mf-lobby");
+      const raised = root?.querySelector("[data-chat-panel][data-keyboard-raised]");
+      const sample = { open: root?.hasAttribute("data-kb-open"), raised: !!raised, clip: raised ? getComputedStyle(raised).clipPath : null };
+      window.__mfVv.set(window.innerHeight - lift, 0);
+      resolve(sample);
+    });
+  }), KB_LIFT);
+  rec(sc, "KB19", "한 프레임 높이 복원 신호가 와도 입력 면과 온전한 테두리를 유지한다",
+    noisyReading.open && noisyReading.raised && noisyReading.clip === "none", JSON.stringify(noisyReading));
 
   // iOS 가 화면을 위로 밀면(vv.offsetTop 120) 헤더가 그만큼 내려오고, 창 스크롤로 되돌리지 않는다(scrollY 0)
   await page.evaluate((k) => window.__mfVv.set(window.innerHeight - k - 120, 120), KB_LIFT);
   await page.waitForTimeout(300);
   const pushed = await readKeyboardState(page, mySeat);
   rec(sc, "KB5", "vv.offsetTop 120: 헤더가 120 내려와 있고 입력은 여전히 키보드 바로 위, 창 스크롤 0", !!pushed && near(pushed.headerTop, 120, 1) && aboveKeyboard(pushed) && stableLayout(pushed) && pushed.scrollY === 0, `헤더 위 ${r1(pushed?.headerTop)} · 입력 면 아래 ${r1(pushed?.chat.bottom)} · 보이는 영역 아래 ${r1(pushed ? pushed.vv.height + pushed.vv.offsetTop : NaN)} · scrollY ${pushed?.scrollY}`);
+  const cropped = pushed && pushed.chat.top < pushed.vv.offsetTop - 0.5;
+  rec(sc, "KB20", "기록 위쪽이 가려질 때만 자르고 보이는 테두리를 그린다",
+    !!pushed && (cropped ? pushed.chatClip !== "none" && pushed.chatOutline.includes("inset") : pushed.chatClip === "none"),
+    `기록 가림 ${cropped} · 자르기 ${pushed?.chatClip} · 테두리 ${pushed?.chatOutline}`);
   await page.evaluate((k) => window.__mfVv.set(window.innerHeight - k, 0), KB_LIFT);
   await page.waitForTimeout(300);
   const back = await readKeyboardState(page, mySeat);
@@ -3905,6 +3922,7 @@ export const FLOWS = [
   { id: "vote-count", run: voteCountFlow, size: GAME_SIZE },
   { id: "will-flow", run: willFlow, size: GAME_SIZE },
   { id: "will-flow-sizes", run: willSizesFlow, extraSizes: LOBBY_EXTRA_SIZES },
+  { id: "will-keyboard", run: makeWillKeyboardFlow({ openGame, closeGame, recorder }) },
   // 첫날 제시어: 즉시 입력·35초·단서 수정과 발표·제시어 공개 / 휴대폰 키보드 레이아웃 / 일찍 넘어가기
   { id: "keyword", run: keywordFlow, size: GAME_SIZE },
   { id: "keyword-sizes", run: keywordSizesFlow, extraSizes: LOBBY_EXTRA_SIZES },

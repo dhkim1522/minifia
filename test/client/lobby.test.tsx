@@ -1113,7 +1113,12 @@ describe("Lobby — 키보드 배치 스타일 계약 (lobby.css, room.css)", ()
     const chatCss = readFileSync("src/styles/room-chat.css", "utf8");
     const rule = chatCss.match(/\.mv-chat\[data-keyboard-raised\]\s*\{[^}]*\}/)?.[0] ?? "";
     expect(rule).toContain("translate: 0 calc(0px - var(--mf-chat-shift, 0px))");
-    expect(rule).toContain("clip-path: inset");
+    expect(rule).not.toContain("clip-path");
+    const cropped = chatCss.match(/\.mv-chat\[data-keyboard-clipped\]\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(cropped).toContain("clip-path: inset");
+    const outline = chatCss.match(/\.mv-chat\[data-keyboard-clipped\]::after\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(outline).toContain("inset: var(--mf-chat-clip) 0 0");
+    expect(outline).toContain("box-shadow: inset 0 0 0 1px var(--noir-control-line)");
   });
 
   it("헤더·위 알림·재접속 띠(떠 있는 변형)는 translateY(var(--mf-vv-top)) 로 보이는 영역 맨 위에 머문다", () => {

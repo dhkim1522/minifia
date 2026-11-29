@@ -909,6 +909,26 @@ export function installFakeViewport() {
   };
 }
 
+/** 보이는 영역을 한 단계씩 바꾸고 연속 세 프레임에서 카드 아랫변을 읽는다. */
+export function sampleKeyboardMotion(page, selector, keyboardLosses) {
+  return page.evaluate(async ({ selector, keyboardLosses }) => {
+    const positions = [];
+    for (const loss of keyboardLosses) {
+      window.__mfVv.set(window.innerHeight - loss, 0);
+      for (let frame = 0; frame < 3; frame += 1) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        positions.push(document.querySelector(selector)?.getBoundingClientRect().bottom ?? null);
+      }
+    }
+    return positions;
+  }, { selector, keyboardLosses });
+}
+
+export function keyboardMovesInOneDirection(positions, direction) {
+  return positions.every((position, index) => position !== null
+    && (index === 0 || (position - positions[index - 1]) * direction >= -1));
+}
+
 /**
  * 가상 키보드 검사용 한 장(07-19): 가짜 visualViewport 값, 로비 루트의 열림 표식, 패널·입력줄·기록 칸·행동 줄, 캔버스 크기(호스트와 안쪽 canvas), ResizeObserver 호출 수,
  * 내 캐릭터 발의 화면 좌표(sample → screenOf)와 내 이름표(입력 중 칸 포함) 사각형, 스테이지 사각형(헤더 아래 ~ 패널 위). 한 번의 evaluate.
@@ -925,6 +945,7 @@ export function readKeyboardState(page, mySeat) {
     const panel = document.querySelector(".mf-lobby__panel");
     const header = document.querySelector(".mf-lobby__header");
     const input = document.querySelector("[data-chat-input]");
+    const chat = input?.closest("[data-chat-panel]");
     const host = document.querySelector(".mf-world__canvas");
     const canvas = host?.querySelector("canvas") ?? null;
     if (!root || !panel || !input) return null;
@@ -944,8 +965,10 @@ export function readKeyboardState(page, mySeat) {
       })(),
       lift: root.parentElement ? getComputedStyle(root.closest(".mf-room") ?? root).getPropertyValue("--mf-kb-lift").trim() : "",
       focusOnInput: document.activeElement === input,
-      chat: rect(input.closest("[data-chat-panel]")),
-      chatRaised: input.closest("[data-chat-panel]")?.hasAttribute("data-keyboard-raised") === true,
+      chat: rect(chat),
+      chatRaised: chat?.hasAttribute("data-keyboard-raised") === true,
+      chatClip: chat ? getComputedStyle(chat).clipPath : "none",
+      chatOutline: chat ? getComputedStyle(chat, "::after").boxShadow : "none",
       panel: rect(panel),
       input: rect(input),
       send: rect(document.querySelector("[data-chat-send]")),

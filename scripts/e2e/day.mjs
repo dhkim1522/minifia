@@ -2,7 +2,7 @@
 // 판정 문턱은 이 파일의 순수 함수(voteCountChecks·willCarryChecks·willLockChecks·willRevealChecks·willSheetChecks)에만 있고 day.test.mjs 가 단위 시험한다. 흐름 본문은 얇게 읽고 부른다.
 // flows.mjs 가 이미 3천 8백 줄이라 흐름은 이 파일에 둔다(avatar.mjs·sound.mjs 와 같은 모양 — helpers 를 받고 서로 import 하지 않는다).
 // helpers: { recorder, attempt, openGame, closeGame, allAt, untilGame, gameGH, GAME_HOST_NICK }.
-import { chooseVerdict, installFakeViewport, openTableDockPane, readGame, settle, skipTo, sleep } from "./browser.mjs";
+import { chooseVerdict, installFakeViewport, keyboardMovesInOneDirection, openTableDockPane, readGame, sampleKeyboardMotion, settle, skipTo, sleep } from "./browser.mjs";
 import { OVERLAP_EPS, TAP_MIN, rectInside } from "./lib.mjs";
 
 const isNum = (x) => typeof x === "number" && Number.isFinite(x);
@@ -408,6 +408,7 @@ export function makeDayFlows({ recorder, attempt, openGame, closeGame, allAt, un
     const rec = recorder(ctx);
     // 짧은 가로 화면은 키보드 위에 150px가 남는 조건으로 검사한다.
     const K = Math.min(336, ctx.size.h - 150);
+    const opening = [0, 25, 55, 76, 92, 128, 170, 230].filter((loss) => loss < K).concat(K);
     const game = await openGame(ctx, id, { guests: 0, bots: 3, role: "citizen", vote: { exec: "yes", pick: "host" }, to: "discussion", hostNick: GAME_HOST_NICK, hostInitScripts: [installFakeViewport] });
     try {
       const { hp, ht } = game;
@@ -417,16 +418,18 @@ export function makeDayFlows({ recorder, attempt, openGame, closeGame, allAt, un
       const closed = await readWillSheet(hp);
       recLines(rec, sc, willSheetChecks(closed, { kb: false }), ` (${ctx.size.label})`);
       // 글칸에 초점을 주고 가시 높이를 줄인다. 시트와 글칸의 크기는 유지한다.
-      await hp.locator('[data-will-sheet="will"] textarea').focus();
-      await hp.evaluate((k) => window.__mfVv.set(window.innerHeight - k, 0), K);
-      await sleep(700);
+      const paper = '[data-will-sheet="will"]';
+      await hp.locator(`${paper} textarea`).focus();
+      const up = await sampleKeyboardMotion(hp, paper, opening);
       const open = await readWillSheet(hp);
       recLines(rec, sc, willSheetChecks(open, { kb: true }), ` (${ctx.size.label}, K ${K})`);
       rec(sc, "WF-G5", `키보드를 올려도 단계가 그대로 유언이다(시트가 접히지 않는다)`, ht.last().phase === "defense" && open !== null, `단계 ${ht.last().phase}`);
       const sameSize = (a, b) => !!a && !!b && Math.abs(a.width - b.width) <= 1 && Math.abs(a.height - b.height) <= 1;
       rec(sc, "WF-G6", "키보드가 열려도 글칸과 시트의 너비와 높이를 유지한다",
         sameSize(closed?.area, open?.area) && sameSize(closed?.sheet, open?.sheet), `글칸 ${closed?.area?.height} → ${open?.area?.height} · 시트 ${closed?.sheet?.height} → ${open?.sheet?.height}`);
-      await hp.evaluate(() => window.__mfVv.set(window.innerHeight, 0));
+      const down = await sampleKeyboardMotion(hp, paper, opening.slice(0, -1).reverse());
+      rec(sc, "WF-G8", "열릴 때는 올라가기만 하고 닫힐 때는 내려가기만 한다",
+        keyboardMovesInOneDirection(up, -1) && keyboardMovesInOneDirection(down, 1), `열림 ${up.join(",")} · 닫힘 ${down.join(",")}`);
       await hp.locator("[data-sheet-layer]:not([data-writing-keyboard])").waitFor();
       const restored = await readWillSheet(hp);
       rec(sc, "WF-G7", "키보드를 닫으면 같은 크기의 시트가 제자리로 돌아온다", sameSize(closed?.sheet, restored?.sheet)

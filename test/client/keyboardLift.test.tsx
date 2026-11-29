@@ -77,9 +77,39 @@ describe("useKeyboardLift: 포커스 게이트 lift (CHAT-05)", () => {
     window.innerHeight = INNER_H;
     act(() => void window.dispatchEvent(new Event("resize")));
     frame();
+    frame();
     expect(document.activeElement).toBe(input);
     expect(result.current.lift()).toBe(0);
     expect(result.current.open).toBe(false);
+  });
+
+  it("입력 중 한 프레임만 전체 높이로 읽히면 키보드 배치를 그대로 유지한다", () => {
+    const nextFrame = () => act(() => void vi.advanceTimersToNextFrame());
+    const vv = installVV(508);
+    const { result } = mount();
+    act(() => input.focus());
+    nextFrame();
+    expect(result.current.lift()).toBe(336);
+
+    vv.height = INNER_H;
+    act(() => void vv.dispatchEvent(new Event("resize")));
+    nextFrame();
+    expect(result.current.open).toBe(true);
+    expect(css("--mf-kb-lift")).toBe("336px");
+
+    vv.height = 488;
+    act(() => void vv.dispatchEvent(new Event("resize")));
+    nextFrame();
+    expect(result.current.open).toBe(true);
+    expect(css("--mf-kb-lift")).toBe("356px");
+
+    vv.height = INNER_H;
+    act(() => void vv.dispatchEvent(new Event("resize")));
+    nextFrame();
+    expect(result.current.open).toBe(true);
+    nextFrame();
+    expect(result.current.open).toBe(false);
+    expect(css("--mf-kb-lift")).toBe("0px");
   });
 
   it("visualViewport가 없을 땐 고정 방과 창 높이의 차이를 읽는다", () => {

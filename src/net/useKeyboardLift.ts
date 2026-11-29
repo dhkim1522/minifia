@@ -37,12 +37,14 @@ export function useKeyboardLift(opts: {
     const isInput = (el: EventTarget | null) => isTextEntry(el) && (el === inputRef.current || inSheetLayer(el));
     let tracked = isInput(document.activeElement);
     let raf = 0;
+    let restoreFrame = 0;
     let timers: ReturnType<typeof setTimeout>[] = [];
     let raisedChat: HTMLElement | null = null;
     let chatShift = 0;
 
     const clearChat = () => {
       raisedChat?.removeAttribute("data-keyboard-raised");
+      raisedChat?.removeAttribute("data-keyboard-clipped");
       raisedChat?.style.removeProperty("--mf-chat-shift");
       raisedChat?.style.removeProperty("--mf-chat-clip");
       raisedChat = null;
@@ -58,6 +60,7 @@ export function useKeyboardLift(opts: {
       chat.style.setProperty("--mf-chat-shift", `${shift}px`);
       chat.style.setProperty("--mf-chat-clip", `${clip}px`);
       chat.setAttribute("data-keyboard-raised", "");
+      chat.toggleAttribute("data-keyboard-clipped", clip > 0.5);
       raisedChat = chat;
       chatShift = shift;
     };
@@ -75,7 +78,12 @@ export function useKeyboardLift(opts: {
       }
     };
 
-    const read = () => {
+    const cancelRestore = () => {
+      if (!restoreFrame) return;
+      cancelAnimationFrame(restoreFrame);
+      restoreFrame = 0;
+    };
+    const read = (confirmRestore = false) => {
       const focused = isInput(document.activeElement);
       if (focused) {
         tracked = true;
@@ -91,6 +99,15 @@ export function useKeyboardLift(opts: {
       const roomBottom = room && room.height > 0 ? room.bottom : window.innerHeight;
       const roomTop = room && room.height > 0 ? room.top : 0;
       const overlap = roomBottom - visibleBottom;
+      // 입력 중 뷰포트가 한 번에 전부 복원됐다는 값은 한 프레임 뒤에 확인한다. 정상적인 중간 높이는 즉시 쓴다.
+      if (focused && liftRef.current > KB_OPEN_MIN_LIFT && overlap <= 1 && !confirmRestore) {
+        if (!restoreFrame) restoreFrame = requestAnimationFrame(() => {
+          restoreFrame = 0;
+          read(true);
+        });
+        return;
+      }
+      cancelRestore();
       if (tracked && (focused || openRef.current) && overlap > (openRef.current ? 1 : KB_OPEN_MIN_LIFT)) {
         write(overlap, Math.max(0, visibleTop - roomTop), visibleHeight);
         if (inSheetRef.current) clearChat();
@@ -157,6 +174,7 @@ export function useKeyboardLift(opts: {
       document.removeEventListener("focus", onFocus, true);
       document.removeEventListener("blur", onBlur, true);
       if (raf) cancelAnimationFrame(raf);
+      cancelRestore();
       clearTimers();
       clearChat();
       markSheet(false);
@@ -165,23 +183,4 @@ export function useKeyboardLift(opts: {
   }, [enabled, inputRef, target]);
 
   return { open, lift, inSheet };
-}
-
-/** 시트가 열려 있는 동안 실제로 보이는 영역의 높이를 읽는다. */
-export function useVisualViewportHeight(enabled: boolean): number {
-  const read = () => window.visualViewport?.height ?? window.innerHeight;
-  const [height, setHeight] = useState(read);
-  useEffect(() => {
-    if (!enabled) return;
-    const on = () => setHeight(read());
-    on();
-    const vv = window.visualViewport;
-    vv?.addEventListener("resize", on);
-    window.addEventListener("resize", on);
-    return () => {
-      vv?.removeEventListener("resize", on);
-      window.removeEventListener("resize", on);
-    };
-  }, [enabled]);
-  return height;
 }

@@ -656,8 +656,10 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const layerKind: "will" | "claim" | "line" | "speak" | null =
     will.open !== null ? "will" : badge.open && badge.allowed ? "claim" : whisper.target !== null && whisper.allowed ? "line" : speakOpen && speakWriting ? "speak" : null;
   const centeredSheet = sheetReplacesPanel || layerKind === "speak";
-  const writingKeyboard = kbLifted && kbInSheet && layerKind !== null && layerKind !== "claim";
-  const { layerRef, veiled } = useSheetLayer({ open: layerKind !== null, panelRef, stageTop: stageInsets?.top ?? DEFAULT_INSET_TOP, keyboard: writingKeyboard });
+  const writingSheet = layerKind !== null && layerKind !== "claim";
+  const writingKeyboard = kbLifted && kbInSheet && writingSheet;
+  const sheetKind = layerKind === "will" ? will.open : layerKind;
+  const { layerRef, veiled } = useSheetLayer({ kind: introActive ? null : sheetKind, panelRef, stageTop: stageInsets?.top ?? DEFAULT_INSET_TOP, keyboard: writingKeyboard });
 
   // 이름표 모서리 배지: 서버 view.players 에서만 만든다(내 좌석만 낙관 값을 겹친다). 기존 키는 덮어쓰지 않는다. 주장이 하나도 없고 낙관 값도 없으면 기존 함수 그대로(이름표에 넘기는 속성이 없다)
   const badgeFx = useBadgeFx(view, epoch, reducedMotion);
@@ -1125,7 +1127,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
         </PhaseEvent>
       ) : null}
       {!introActive && layerKind !== null ? (
-        <div ref={layerRef} className={centeredSheet ? "mf-will-layer mf-will-layer--centered" : "mf-will-layer"} data-sheet-layer={layerKind} data-phase-event={sheetReplacesPanel ? "final-will" : layerKind === "speak" ? "showdown-word" : undefined} data-writing-keyboard={writingKeyboard ? "true" : undefined} {...(veiled ? { "data-panel-hidden": "true" } : {})}>
+        <div ref={layerRef} className={centeredSheet ? "mf-will-layer mf-will-layer--centered" : "mf-will-layer"} data-sheet-layer={layerKind} data-phase-event={sheetReplacesPanel ? "final-will" : layerKind === "speak" ? "showdown-word" : undefined} data-writing-sheet={writingSheet ? "" : undefined} data-writing-keyboard={writingKeyboard ? "true" : undefined} {...(veiled ? { "data-panel-hidden": "true" } : {})}>
           {layerKind === "will" && will.open !== null ? (
             <DefenseAwareWillSheet
               key={will.open}

@@ -68,16 +68,17 @@
    폭(부모 − 20)과 안쪽 모양은 부품(.mv-will)이 갖는다. --mf-panel-h 는 화면 틀이 패널을 재서 쓴다. */
 .mf-will-layer {
   position: absolute; left: 0; right: 0; z-index: var(--z-modal);
-  bottom: calc(var(--mf-kb-lift, 0px) + var(--mf-panel-h, 0px) + 8px);
+  --mf-sheet-panel-gap: calc(var(--mf-sheet-panel-h, 0px) + 8px);
+  bottom: var(--mf-sheet-panel-gap);
 }
 /* 패널을 가려도 높이는 그대로라 스테이지 판이 흔들리지 않는다. */
 .mf-game__panel[data-will-hide-panel="true"] { visibility: hidden; pointer-events: none; }
 .mf-game:has([data-sheet-layer]) .mf-table-controls { visibility: hidden; }
-.mf-will-layer[data-panel-hidden="true"] { bottom: calc(var(--mf-kb-lift, 0px) + 8px); }
-/* 가시 영역이 더 낮으면 시트의 윗부분을 스크롤한다. 입력칸과 저장·전송은 하단에 놓인다. */
-.mf-game .mf-will-layer[data-writing-keyboard="true"] {
+/* 평소 자리에서 키보드에 가려지는 만큼만 올라간다. 좁은 영역에서는 윗부분을 스크롤한다. */
+.mf-game .mf-will-layer[data-writing-sheet] {
+  --mf-sheet-rest-bottom: var(--mf-sheet-panel-gap);
   top: var(--mf-vv-top, 0px);
-  bottom: calc(var(--mf-kb-lift, 0px) + clamp(4px, var(--mf-vv-height, 180px) - 150px, 8px));
+  bottom: max(var(--mf-sheet-rest-bottom), calc(var(--mf-kb-lift, 0px) + 4px));
   display: flex;
   flex-direction: column-reverse;
   align-items: center;
@@ -88,10 +89,8 @@
   scrollbar-width: none;
   pointer-events: none;
 }
-.mf-game .mf-will-layer[data-writing-keyboard="true"] > :is(.mv-will, .mv-line-sheet) {
+.mf-game .mf-will-layer[data-writing-sheet] > :is(.mv-will, .mv-line-sheet) {
   flex: none;
-  max-height: none;
-  overflow: visible;
   pointer-events: auto;
 }
 .mf-will-layer .mv-will__text { flex: none; }

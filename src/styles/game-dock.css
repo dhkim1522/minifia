@@ -215,8 +215,8 @@
 
 .mf-game-dock__pane .mf-room-chat { padding: 0; }
 .mf-game-dock__pane .mf-room-chat::before { display: none; }
-.mf-game-dock__pane .mf-room-chat .mv-chat { margin-inline: 0; box-shadow: none; }
-.mf-game-dock__pane .mf-room-chat .mv-chat:not([data-keyboard-raised]) { background: transparent; }
+.mf-game-dock__pane .mf-room-chat .mv-chat { margin-inline: 0; }
+.mf-game-dock__pane .mf-room-chat .mv-chat:not([data-keyboard-raised]) { background: transparent; box-shadow: none; }
 .mf-game-dock__pane .mf-room-chat .mv-chat__form { padding: 5px 1px 0; }
 .mf-game-dock__pane .mf-room-chat .mv-chat__form::before { inset-inline: 1px; }
 .mf-game-dock__pane .mf-room-chat .mv-chat__log { padding-inline: 2px; }

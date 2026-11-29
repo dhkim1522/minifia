@@ -3,7 +3,7 @@
 // day.mjs·avatar.mjs 와 같은 모양: helpers 를 받고 서로 import 하지 않는다.
 // helpers: { recorder, attempt, openGame, closeGame, allAt, untilGame, gameGH, GAME_HOST_NICK }.
 // 표식(data-keyword-*·data-answer-*·data-announce-label·data-early)에는 역할·키워드 값이 없다 — 키워드는 텍스트 노드로만 읽는다(T-23-43).
-import { chooseVerdict, installFakeViewport, openRoleCard, openTableDockPane, settle, SetupError, showPeopleTarget, skipDayToExecution, skipTo, sleep, waitForPhaseStart, watchSockets } from "./browser.mjs";
+import { chooseVerdict, installFakeViewport, keyboardMovesInOneDirection, openRoleCard, openTableDockPane, sampleKeyboardMotion, settle, SetupError, showPeopleTarget, skipDayToExecution, skipTo, sleep, waitForPhaseStart, watchSockets } from "./browser.mjs";
 import { OVERLAP_EPS, TAP_MIN } from "./lib.mjs";
 
 const isNum = (x) => typeof x === "number" && Number.isFinite(x);
@@ -756,6 +756,8 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
     const id = "keyword-sizes";
     const rec = recorder(ctx);
     const K = 336;
+    const paper = "[data-keyword-card]";
+    const opening = [0, 25, 55, 76, 92, 128, 170, 230, K];
     const game = await openKeyword(ctx, id, { extraHost: [installFakeViewport], needsKnownGuest: true });
     try {
       const { hp, ht, guests } = game;
@@ -766,17 +768,18 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
       const correction = await readCorrection(g.page, g.tracker, word);
       recLines(rec, `${id}/reject`, [kw6Correction(correction)], ` (${ctx.size.label})`);
       // 키보드 열림: 입력칸 포커스 + 가짜 키보드(visualViewport 높이 − K)
-      for (const p of pages) {
+      await Promise.all(pages.map(async (p) => {
         await p.page.locator("[data-answer-input]").fill(KW_WORD);
         await p.page.locator("[data-answer-input]").focus();
         p.closed = await readGeometry(p.page);
-        await p.page.evaluate((k) => window.__mfVv.set(window.innerHeight - k, 0), K);
-      }
-      await sleep(700);
+        p.up = await sampleKeyboardMotion(p.page, paper, opening);
+      }));
       for (const p of pages) {
         const geo = await readGeometry(p.page);
         recLines(rec, `${id}/keyboard`, [kw7WritingGeometry(geo, p.closed)], ` (${p.who}, ${ctx.size.label}, K ${K})`);
-        await p.page.evaluate(() => window.__mfVv.set(window.innerHeight, 0));
+        const down = await sampleKeyboardMotion(p.page, paper, opening.slice(0, -1).reverse());
+        rec(`${id}/keyboard`, "KW7d", `카드는 키보드가 열리고 닫힐 때 방향을 바꾸지 않는다 (${p.who})`,
+          keyboardMovesInOneDirection(p.up, -1) && keyboardMovesInOneDirection(down, 1), `열림 ${p.up.join(",")} · 닫힘 ${down.join(",")}`);
         await p.page.locator("[data-keyword-screen]:not([data-kb-open])").waitFor();
         const restored = await readGeometry(p.page);
         const draft = await p.page.locator("[data-answer-input]").inputValue();

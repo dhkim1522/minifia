@@ -14,8 +14,19 @@
 .mf-room-chat .mv-chat[data-keyboard-raised] {
   z-index: 1;
   translate: 0 calc(0px - var(--mf-chat-shift, 0px));
-  clip-path: inset(var(--mf-chat-clip, 0px) 0 0 round var(--noir-surface-radius));
-  background: var(--noir-panel);
+}
+.mf-room-chat .mv-chat[data-keyboard-clipped] {
+  clip-path: inset(var(--mf-chat-clip) 0 0 round var(--noir-surface-radius));
+  box-shadow: none;
+}
+.mf-room-chat .mv-chat[data-keyboard-clipped]::after {
+  content: "";
+  position: absolute;
+  inset: var(--mf-chat-clip) 0 0;
+  z-index: 1;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--noir-control-line);
+  pointer-events: none;
 }
 .mf-room-chat::before {
   content: "";

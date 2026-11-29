@@ -42,17 +42,12 @@
 .mf-phase-event .mf-police-card__face--fallback i { width: 44px; height: 44px; }
 .mf-police-card__name { font: var(--type-body-strong); overflow-wrap: anywhere; }
 
-.mf-game .mf-will-layer--centered {
-  top: calc(max(62px, var(--mf-host-bottom, 0px)) + var(--mf-vv-top, 0px));
-  display: flex;
-  align-items: safe center;
-  justify-content: center;
-  padding-block: 6px;
-  box-sizing: border-box;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  pointer-events: none;
+.mf-game .mf-will-layer--centered[data-writing-sheet] {
+  --mf-sheet-heading-bottom: max(62px, var(--mf-host-bottom, 0px));
+  --mf-sheet-rest-bottom: min(
+    calc(100% - var(--mf-sheet-heading-bottom) - var(--mf-sheet-h, 0px) - 6px),
+    calc((100% + var(--mf-sheet-panel-gap) - var(--mf-sheet-heading-bottom) - var(--mf-sheet-h, 0px)) / 2)
+  );
 }
 .mf-will-layer--centered > :is(.mv-will, .mv-line-sheet) {
   max-width: 380px;

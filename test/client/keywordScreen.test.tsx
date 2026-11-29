@@ -329,7 +329,7 @@ describe("키워드 카드 — 키보드 위에서 같은 카드로 입력", () 
   it("CSS: 카드의 규격은 유지하고 무대 스크롤로 보이는 범위를 관리한다", () => {
     const css = readFileSync("src/styles/phase.css", "utf8");
     expect(css).toMatch(/\.mf-keyword \.mf-reveal__stage\s*\{[^}]*overflow-y:\s*auto/);
-    expect(css).toMatch(/\.mf-keyword\.is-kb \.mf-reveal__stage\s*\{[^}]*margin-bottom:\s*var\(--mf-kb-lift/);
+    expect(css).toMatch(/\.mf-keyword \.mf-reveal__stage\s*\{[^}]*bottom:\s*max\(var\(--mf-keyword-rest-bottom\), calc\(var\(--mf-kb-lift/);
     expect(css).not.toContain(".mf-keyword__card.is-compact");
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });

@@ -596,7 +596,8 @@ describe("키보드 배치 — 패널 숨김 · 입력 높이 유지 · 초점 �
   const resize = (vv: FakeVV, height: number): void => {
     vv.height = height;
     act(() => void vv.dispatchEvent(new Event("resize")));
-    frame();
+    // 닫힌 높이는 다음 프레임까지 유지되는지 확인한 뒤 반영한다.
+    act(() => void vi.advanceTimersByTime(40));
   };
   const roomOf = (c: HTMLElement): HTMLElement => (c.querySelector("main.mf-game")?.closest(".mf-room") ?? c.querySelector("main.mf-game")) as HTMLElement;
   const panelOf = (c: ParentNode): HTMLElement => c.querySelector(".mf-game__panel") as HTMLElement;

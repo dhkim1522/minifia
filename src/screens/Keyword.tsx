@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { ANSWER_MAX_GRAPHEMES } from "../../shared/game/answerRules";
 import type { ClientMessage, RoomView } from "../../shared/protocol";
@@ -74,10 +74,29 @@ export function Keyword({ view, offset, epoch = 0, myRoleButton, send, canSend, 
   const [still] = useState(() => endsAt === null || durationMs === null || sinceStartMs(endsAt, durationMs, offset, Date.now()) >= CARD_ENTER_MS);
 
   const rootRef = useRef<HTMLElement | null>(null);
+  const stageRef = useRef<HTMLElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const answer = useKeywordAnswer({ view, send, canSend, offset, onEvent });
   const composed = useComposedText(inputRef);
   const { open: kbOpen } = useKeyboardLift({ inputRef, target: rootRef });
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    const stage = stageRef.current;
+    if (!card || !stage) return;
+    const measure = () => {
+      if (card.offsetHeight > 0) stage.style.setProperty("--mf-keyword-card-h", `${card.offsetHeight}px`);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [introActive]);
+
+  useLayoutEffect(() => {
+    if (!kbOpen && stageRef.current) stageRef.current.scrollTop = 0;
+  }, [kbOpen]);
   const sent = answer.state === "sent";
   const confirmed = view.me.answer?.final === true;
   const showSend = answer.state === "open" && answer.value.trim() !== "";
@@ -106,18 +125,17 @@ export function Keyword({ view, offset, epoch = 0, myRoleButton, send, canSend, 
     if (el) answer.setValue(el.value);
   };
 
-  const rootCls = kbOpen ? "mf-root mf-reveal mf-keyword is-kb" : "mf-root mf-reveal mf-keyword";
   const cardCls = still ? "mf-keyword__card is-still" : "mf-keyword__card";
 
   return (
-    <Frame ref={rootRef} className={rootCls} data-keyword-screen="" data-kb-open={kbOpen ? "true" : undefined}>
+    <Frame ref={rootRef} className="mf-root mf-reveal mf-keyword" data-keyword-screen="" data-kb-open={kbOpen ? "true" : undefined}>
       <div className="mf-reveal__dim" aria-hidden="true" />
       <header className="mf-reveal__header">
         <GamePhaseHeader title={DAY_COPY.titles.keyword ?? ""} view={view} offset={offset} epoch={epoch} extra={myRoleButton} timeless={timeless || introActive}
           skipControls={timeless || introActive ? undefined : { send, canSend }} />
       </header>
-      <section className="mf-reveal__stage" hidden={introActive}>
-        <div className={cardCls} data-keyword-card="" role="group" aria-label={KEYWORD_COPY.cardName}>
+      <section ref={stageRef} className="mf-reveal__stage" hidden={introActive}>
+        <div ref={cardRef} className={cardCls} data-keyword-card="" role="group" aria-label={KEYWORD_COPY.cardName}>
           <p className="mf-keyword__genre" data-keyword-genre="">
             {KEYWORD_COPY.genre(genre)}
           </p>

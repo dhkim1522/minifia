@@ -112,14 +112,20 @@
 
 /* 제시어 카드에 답안과 제출 결과를 함께 표시한다. */
 .mf-keyword .mf-reveal__stage {
-  flex-direction: column;
-  justify-content: safe center;
-  margin-top: 62px;
-  padding: var(--space-sm) var(--space-md) var(--space-md);
+  --mf-keyword-heading: 62px;
+  --mf-keyword-rest-bottom: calc((100% + var(--space-md) - var(--mf-keyword-heading) - var(--space-sm) - var(--mf-keyword-card-h, 201px)) / 2);
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--mf-vv-top, 0px) + clamp(0px, var(--mf-vv-height, 200px) - 138px, var(--mf-keyword-heading)));
+  bottom: max(var(--mf-keyword-rest-bottom), calc(var(--mf-kb-lift, 0px) + var(--space-md)));
+  flex-direction: column-reverse;
+  justify-content: flex-start;
+  padding: var(--space-sm) var(--space-md) 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
 }
+.mf-keyword .mf-reveal__stage[hidden] { display: none; }
 .mf-keyword__answer { width: 100%; display: flex; flex-direction: column; }
 .mf-keyword__meta { display: flex; align-items: baseline; gap: var(--space-sm); margin-top: 4px; min-height: 20px; font: var(--type-label); font-variant-numeric: tabular-nums; color: var(--noir-ink); }
 .mf-keyword__meta[hidden] { display: none; }
@@ -144,14 +150,8 @@
 .mf-keyword__action[data-answer-check] { pointer-events: none; }
 .mf-keyword__answer .mf-keyword__action:focus-visible { outline-offset: -3px; }
 
-/* 입력부를 카드 안에 둔 채 보이는 영역 하단에 맞춘다. 좁은 공간에서는 위쪽 내용을 스크롤로 읽는다. */
-.mf-keyword.is-kb .mf-reveal__header { top: var(--mf-vv-top, 0px); }
-.mf-keyword.is-kb .mf-reveal__stage {
-  flex-direction: column-reverse;
-  justify-content: flex-start;
-  margin-top: calc(var(--mf-vv-top, 0px) + clamp(0px, var(--mf-vv-height, 200px) - 138px, 62px));
-  margin-bottom: var(--mf-kb-lift, 0px);
-}
+/* 입력부를 담은 카드의 크기는 그대로 유지하고, 가려지는 만큼만 올린다. */
+.mf-keyword > .mf-reveal__header { top: var(--mf-vv-top, 0px); }
 
 /* 단계 화면 전환(phase-enter, 300ms — 토큰에 없는 길이라 지역 상수). 단계 화면 루트는 남는 높이를 채운다. */
 .mf-phase-enter { --mf-phase-enter-ms: 300ms; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; animation: mf-phase-enter var(--mf-phase-enter-ms) var(--ease-out) both; }
