@@ -3,6 +3,7 @@ import { NOTE_MAX_VISIBLE } from "../../shared/game/postit";
 import { NOTE_COLORS } from "./palette";
 
 const RED = "#9e1532";
+export const HAT_INNER_RADIUS = 0.18;
 export const HAT_HEIGHT = 0.35;
 export const HAT_STEP = 0.076;
 export const HAT_SETTLE_MS = 230;
@@ -10,7 +11,7 @@ const HAT_DROP = 0.14;
 
 function createHatGeometry(): LatheGeometry {
   const profile = [
-    [0.18, 0], [0.245, 0], [0.26, 0.01], [0.265, 0.023], [0.256, 0.036],
+    [HAT_INNER_RADIUS, 0], [0.245, 0], [0.26, 0.01], [0.265, 0.023], [0.256, 0.036],
     [0.233, 0.047], [0.22, 0.062], [0.202, 0.088], [0.12, 0.21],
     [0.049, 0.312], [0.026, 0.338], [0.012, 0.347], [0, HAT_HEIGHT],
   ].map(([radius, height]) => new Vector2(radius, height));

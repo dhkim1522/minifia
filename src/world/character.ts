@@ -18,6 +18,7 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   type Object3D,
+  Raycaster,
   RingGeometry,
   Shape,
   SphereGeometry,
@@ -30,13 +31,13 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ANIMALS, type AnimalId } from "../../shared/game/animals";
-import { animalHatFit, animalLayout, animalSkin, buildAnimalBody, buildAnimalHead } from "./animalGeometry";
+import { animalHatFit, animalLayout, animalNoteBaseY, animalSkin, buildAnimalBody, buildAnimalHead } from "./animalGeometry";
 import { animalMaterial, FINISH, type Finish } from "./animalFinish";
 import { applyDetailedFace, detailedAnimalHead } from "./barAssets/animal-detail";
 import type { HeadDensity } from "./barAssets/head-sculpt";
 import { MOVE_SPEED } from "../../shared/game/world";
 import { animalGhostMaterial, buildGhost3d, type Ghost3d } from "./ghost3d";
-import { createNoteRig, type NoteRig } from "./postit";
+import { createNoteRig, HAT_INNER_RADIUS, type NoteRig } from "./postit";
 import { emoteCycles, REDUCED_Y_SCALE } from "./emoteCap";
 import { createExecutionDust } from "./executionDust";
 import { EXECUTION_COLLAPSE_MS, EXECUTION_DUST_MS } from "../game/dayView";
@@ -837,6 +838,40 @@ function animalParts(animal: AnimalId): { fig: Fig; parts: Record<JointName, Par
   return accessory;
 }
 
+const costumeNoteHeights = new Map<string, number>();
+
+/** 머리 중심에 놓은 고깔 밑단이 의상 모자와 닿는 높이를 잰다. */
+function animalCostumeNoteBaseY(animal: AnimalId, hat: string): number | undefined {
+  const key = `${animal}:${hat}`;
+  const cached = costumeNoteHeights.get(key);
+  if (cached !== undefined) return cached;
+  const hatParts = animalParts(animal).parts.head.filter(({ tag }) => tag === `hat:${hat}`);
+  if (hatParts.length === 0) return undefined;
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+  const probe = new Mesh(hatParts[0].geo, DUMMY);
+  function nearestSurface(): number {
+    let distance = Infinity;
+    for (const { geo } of hatParts) {
+      probe.geometry = geo;
+      const hit = ray.intersectObject(probe)[0];
+      if (hit) distance = Math.min(distance, hit.distance);
+    }
+    return distance;
+  }
+  const radius = HAT_INNER_RADIUS;
+  const heights = ([[0, radius], [0, -radius], [radius, 0], [-radius, 0]] as const).map(([x, z]) => {
+    ray.ray.origin.set(x, 2, z);
+    return 2 - nearestSurface();
+  });
+  const contacts = heights.filter(Number.isFinite);
+  if (contacts.length === 0) return undefined;
+  const restingHeight = contacts.reduce((sum, height) => sum + height, 0) / contacts.length - 0.012;
+  const front = heights[0];
+  const y = Number.isFinite(front) ? Math.min(front + 0.02, Math.max(front - 0.035, restingHeight)) : restingHeight;
+  costumeNoteHeights.set(key, y);
+  return y;
+}
+
 /** 의상·표정에 따라 이 부품을 병합에 넣을지(원문 applyOutfit 의 visible 전환 규칙) */
 function isShown(tag: string, o: Outfit, fig: Fig, face: string): boolean {
   const hat = o.hat === null ? fig.hat : o.hat;
@@ -1313,13 +1348,18 @@ export function createCharacter(
 
   function fitNoteCrown(): void {
     if (!noteRig) return;
+    const costumeHat = OUTFITS[outfitId].hat;
+    if (species !== undefined) {
+      const costumeY = costumeHat && costumeHat !== "hood" ? animalCostumeNoteBaseY(species, costumeHat) : undefined;
+      noteRig.setBaseY(costumeY ?? animalNoteBaseY(species, detailedHead));
+      return;
+    }
     const geometry = meshes.head.geometry;
     const positions = geometry.getAttribute("position");
-    // 머리 가운데만 재서 토끼 귀나 가장자리 장식에 고깔이 올라가지 않게 한다.
+    // 구형 인물은 머리 가운데만 재서 가장자리 장식 위로 고깔이 올라가지 않게 한다.
     let crown = -Infinity;
-    const radius = species === "rabbit" ? 0.06 : 0.16;
     for (let i = 0; i < positions.count; i++) {
-      if (Math.abs(positions.getX(i)) <= radius && Math.abs(positions.getZ(i)) <= 0.12) {
+      if (Math.abs(positions.getX(i)) <= 0.16 && Math.abs(positions.getZ(i)) <= 0.12) {
         crown = Math.max(crown, positions.getY(i));
       }
     }

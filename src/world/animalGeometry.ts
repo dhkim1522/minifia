@@ -71,6 +71,22 @@ export function animalHatFit(animal: AnimalId): HatFit {
   return HAT_FITS[animal];
 }
 
+// 머리 중심에 세운 고깔 안쪽 테두리가 두상에 닿는 목 관절 기준 높이.
+const NOTE_BASE_Y: Readonly<Record<AnimalId, number>> = {
+  rabbit: 0.851, elephant: 0.858, crocodile: 0.804, penguin: 0.866,
+  fox: 0.808, pig: 0.830, lion: 0.797, ram: 0.866,
+  frog: 0.754, parrot: 0.855, hedgehog: 0.780, bat: 0.812,
+};
+
+// 조립형 머리에서 표면 높이가 조형 머리와 다른 종.
+const SIMPLE_NOTE_BASE_Y: Readonly<Partial<Record<AnimalId, number>>> = {
+  lion: 0.803, frog: 0.763, hedgehog: 0.797, bat: 0.804,
+};
+
+export function animalNoteBaseY(animal: AnimalId, detailed: boolean): number {
+  return (detailed ? undefined : SIMPLE_NOTE_BASE_Y[animal]) ?? NOTE_BASE_Y[animal];
+}
+
 function sphere(add: AddPart, parent: Object3D, color: string, center: Point, radii: Point, tilt = 0, tag?: string, divisions = 10): Mesh {
   const mesh = add(parent, new SphereGeometry(1, divisions + 4, divisions), color, tag);
   mesh.position.set(...center);

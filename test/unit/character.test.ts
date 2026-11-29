@@ -1,6 +1,6 @@
 // 06-11 3D 캐릭터 — 원본 design/v2.0/blockout/character.js(결정 0048)를 관절 병합으로 옮긴 모듈 (MAP-01, MAP-02).
 // WebGL 없이 node 에서 장면 그래프로 검사한다.
-import { Box3, BufferGeometry, CircleGeometry, Color, EqualDepth, Euler, type Group, type Material, type Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, Quaternion } from "three";
+import { Box3, BufferGeometry, CircleGeometry, Color, EqualDepth, Euler, type Group, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, Quaternion, Raycaster, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOVE_SPEED } from "../../shared/game/world";
 import { ANIMAL_IDS } from "../../shared/game/animals";
@@ -8,6 +8,7 @@ import { emoteDurationMs } from "../../src/world/emoteCap";
 import { CHAR_SCALE, characterKit, createCharacter, figForSeat, POSE_BLEND_MS, setGhostArt, WALK_PHASE_RATE, type WorldCharacter } from "../../src/world/character";
 import { EMOTE_KEYS, EMOTES, type EmoteId, FACE_IDS, FIGS, OUTFITS, SKIN, type OutfitId } from "../../src/world/characterData";
 import { detailedAnimalHead } from "../../src/world/barAssets/animal-detail";
+import { HAT_INNER_RADIUS } from "../../src/world/postit";
 import { EXECUTION_COLLAPSE_MS, EXECUTION_DUST_MS } from "../../src/game/dayView";
 
 function meshes(root: Object3D, visibleOnly = true): Mesh[] {
@@ -1736,6 +1737,42 @@ describe("의심 고깔 setNotes", () => {
     const neck = c.root.getObjectByName("neck");
     return ((neck?.children ?? []) as Mesh[]).filter((o) => o.isMesh && o.name === "note");
   };
+  function frontBrimGap(c: WorldCharacter, hat: Mesh): number {
+    const [head] = meshes(joint(c.root, "neck"));
+    const headProbe = new Mesh(head.geometry, head.material);
+    const down = new Raycaster(new Vector3(0, 2, HAT_INNER_RADIUS), new Vector3(0, -1, 0));
+    const surface = down.intersectObject(headProbe)[0];
+    return Math.abs(hat.position.y - (surface?.point.y ?? Infinity));
+  }
+
+  it.each(ANIMAL_IDS)("%s 고깔의 중심과 공용 크기를 유지하며 머리 또는 의상 표면에 얹는다", (animal) => {
+    const c = createCharacter(0, "coat", undefined, animal);
+    c.setNotes([1, 2, 3, 4], { animate: false });
+    const hats = noteMeshes(c);
+    expect(hats).toHaveLength(3);
+    function expectCenteredHats(): void {
+      expect(noteMeshes(c)).toEqual(hats);
+      for (const hat of hats) {
+        expect([hat.position.x, hat.position.z]).toEqual([0, 0]);
+        expect([hat.rotation.x, hat.rotation.z]).toEqual([0, 0]);
+        expect(hat.scale.toArray()).toEqual([1, 1, 1]);
+      }
+      expect(frontBrimGap(c, hats[0])).toBeLessThan(0.045);
+    }
+    for (const density of ["close", "world"] as const) {
+      c.setHeadDensity(density);
+      expectCenteredHats();
+    }
+    c.setDetailedHead(false);
+    expectCenteredHats();
+
+    c.setDetailedHead(true);
+    for (const outfit of ["hood", "mafia", "police", "detective", "noir", "reporter", "coat"] as const) {
+      c.applyOutfit(outfit);
+      expectCenteredHats();
+    }
+    c.dispose();
+  });
   it("머리에 고깔을 붙여 이름표를 올리고 자기 자리 시점에서는 목과 함께 숨긴다", () => {
     const c = createCharacter(0, "coat");
     const headY = c.update(0, 0, false).headY;
@@ -1772,7 +1809,7 @@ describe("의심 고깔 setNotes", () => {
     const c = createCharacter(0, "coat", undefined, "rabbit");
     c.setNotes([1], { animate: false });
     const hat = noteMeshes(c)[0];
-    expect(hat.position.y).toBeCloseTo(0.86, 1);
+    expect(hat.position.z).toBe(0);
     const initialYaw = hat.rotation.y;
     c.setNoteView(Math.PI / 2);
     c.update(0, 0, false);
