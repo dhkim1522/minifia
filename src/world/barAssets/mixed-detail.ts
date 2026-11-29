@@ -1,5 +1,5 @@
 import { Color, type Group, MathUtils, Vector3 } from "three";
-import { bell, eyes, face, markExpressionPart, oval, sculptRoot, stroke, surface, type HeadDensity, type Point } from "./head-sculpt";
+import { bell, eyes, face, markExpressionPart, markFaceBody, oval, sculptRoot, stroke, surface, type HeadDensity, type Point } from "./head-sculpt";
 
 const { smoothstep } = MathUtils;
 
@@ -89,7 +89,7 @@ export function makeFrogDetail(density: HeadDensity = "close"): Group {
     shape(x, unitY, Math.sqrt(Math.max(0, belt * belt - unitY * unitY)), point);
     return point.z;
   }
-  surface(head, (unit, out) => shape(0.562 * unit.x, unit.y, unit.z, out), (unit, position, out) => {
+  markFaceBody(surface(head, (unit, out) => shape(0.562 * unit.x, unit.y, unit.z, out), (unit, position, out) => {
     const { x, y } = position;
     const side = Math.abs(x);
     const bellyEdge = -0.125 + 0.085 * smoothstep(side, 0.1, 0.52);
@@ -99,7 +99,7 @@ export function makeFrogDetail(density: HeadDensity = "close"): Group {
     for (const [dx, dy] of [[0.36, -0.026], [0.398, -0.014], [0.416, -0.045]] as const) {
       out.lerp(freckles, 0.64 * bell(side - dx, 0.012) * bell(y - dy, 0.011) * frontMask(unit));
     }
-  }, 64, 44, 0.8);
+  }, 64, 44, 0.8));
 
   eyes(head, [0.273, 0.303, front(0.273, 0.303) - 0.011], "#87994e", 0.055, [0.064, 0.074]);
   tracedMouth(head, front, "#62713c", 0.413, -0.137, 0.078, 0.012);

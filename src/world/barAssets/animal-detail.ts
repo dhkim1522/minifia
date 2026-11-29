@@ -37,8 +37,10 @@ export function detailedAnimalHead(animal: AnimalId, density: HeadDensity = "clo
   const color = new Color();
   const pivot = new Vector3();
   let offset = 0;
+  let faceBodyHeight: number | undefined;
   model.traverse(object => {
     if (!(object instanceof Mesh) || !(object.material instanceof MeshStandardMaterial)) return;
+    if (typeof object.userData.faceBodyHeight === "number") faceBodyHeight = object.userData.faceBodyHeight;
     const geometry = (object.geometry as BufferGeometry).clone();
     geometry.applyMatrix4(object.matrixWorld).translate(0, 0.431, 0);
     const position = geometry.getAttribute("position");
@@ -77,6 +79,7 @@ export function detailedAnimalHead(animal: AnimalId, density: HeadDensity = "clo
   const geometry = mergeGeometries(parts, false);
   for (const part of parts) part.dispose();
   if (!geometry) throw new Error(`동물 머리 조형 병합 실패: ${animal}`);
+  geometry.userData.faceBodyHeight = faceBodyHeight;
   geometry.computeBoundingBox();
   cache.set(key, { geometry, expressions });
   return geometry;

@@ -12,7 +12,7 @@ import {
   Vector3,
 } from "three";
 import { MarchingCubes } from "three/addons/objects/MarchingCubes.js";
-import { markExpressionPart, sculptRoot, sculptSegments, type HeadDensity } from "./head-sculpt";
+import { markExpressionPart, markFaceBody, sculptRoot, sculptSegments, type HeadDensity } from "./head-sculpt";
 
 type Point = readonly [number, number, number];
 const blue = new Color("#90b6df");
@@ -20,6 +20,8 @@ const crownBlue = new Color("#a0bfe0");
 const pink = new Color("#b18d9e");
 const foldBlue = new Color("#7195be");
 const nostrilBlue = new Color("#465b7b");
+
+const CRANIUM_RADIUS_Y = 0.45;
 
 const trunkPath = [
   [0, -0.035, 0.357, 0.177],
@@ -71,7 +73,7 @@ function foldField(x: number, y: number, z: number): number {
 
 /** 머리, 볼, 콧등, 코끝을 하나의 등치면으로 만들고 코끝을 안으로 파낸다. */
 function faceField(x: number, y: number, z: number): number {
-  const cranium = ellipsoid(x, y - 0.025, z + 0.018, 0.506, 0.45, 0.46);
+  const cranium = ellipsoid(x, y - 0.025, z + 0.018, 0.506, CRANIUM_RADIUS_Y, 0.46);
   const cheek = ellipsoid(Math.abs(x) - 0.264, y + 0.104, z - 0.248, 0.236, 0.211, 0.208);
   let d = blend(cranium, cheek, 0.107);
   const bridge = ellipsoid(x, y + 0.074, z - 0.356, 0.207, 0.204, 0.196);
@@ -208,6 +210,7 @@ export function makeElephantDetail(density: HeadDensity = "close"): Group {
   }
   const face = new Mesh(shape.face, skin);
   face.name = "elephant-face-and-trunk";
+  markFaceBody(face, CRANIUM_RADIUS_Y * 2);
   head.add(face);
   for (const ear of shape.ears) head.add(new Mesh(ear, skin));
 

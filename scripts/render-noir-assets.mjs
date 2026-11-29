@@ -67,6 +67,7 @@ try {
   const { figures, outfits, animals } = await page.evaluate(async () => {
     const THREE = await import("/node_modules/three/build/three.module.js");
     const model = await import("/src/world/character.ts");
+    const { detailedAnimalHead } = await import("/src/world/barAssets/animal-detail.ts");
     const { FIGURE_IDS } = await import("/src/net/assets.ts");
     const { OUTFIT_IDS } = await import("/shared/protocol.ts");
     const { ANIMAL_IDS } = await import("/shared/game/animals.ts");
@@ -90,41 +91,73 @@ try {
     portraitRim.position.set(3, 4, -3);
     participantStudio.add(new THREE.HemisphereLight("#fff1df", "#807582", 2.15), portraitKey, portraitRim);
 
-    function participantFrame(subject) {
-      const neck = subject.getObjectByName("neck");
-      const bounds = new THREE.Box3().setFromObject(neck, true);
-      const neckAt = neck.getWorldPosition(new THREE.Vector3());
-      const chest = Math.min(neckAt.y - 0.33 * model.CHAR_SCALE, bounds.min.y - 0.035 * model.CHAR_SCALE);
-      const vertex = new THREE.Vector3();
-      subject.traverseVisible(node => {
-        if (!node.isMesh) return;
-        const position = node.geometry.getAttribute("position");
-        for (let i = 0; i < position.count; i++) {
-          vertex.fromBufferAttribute(position, i).applyMatrix4(node.matrixWorld);
-          if (vertex.y >= chest) bounds.expandByPoint(vertex);
-        }
-      });
+    const participantFrames = new Map();
+    const participantYaw = (animal) => animal === "crocodile" || animal === "parrot" || animal === "elephant" ? -0.28 : 0;
 
-      const span = Math.max((bounds.max.x - bounds.min.x) / 0.86, (bounds.max.y - chest) / 0.88);
-      const half = span / 2;
-      const center = new THREE.Vector3((bounds.min.x + bounds.max.x) / 2, chest + span * 0.445, 0);
-      const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 20);
-      camera.position.copy(center).add(new THREE.Vector3(0, 0, 5.8));
-      camera.lookAt(center);
-      return { camera, clip: new THREE.Plane(new THREE.Vector3(0, 1, 0), -chest) };
+    function hidePortraitMarkers(subject) {
+      // 발밑 그림자와 선택 표시가 투명 초상화의 알파에 들어가지 않게 한다.
+      for (const part of subject.children) if (part.isMesh) part.visible = false;
+    }
+
+    function participantFrame(animal) {
+      if (participantFrames.size === 0) {
+        const measurements = ANIMAL_IDS.map((id) => {
+          const character = model.createCharacter(model.figForSeat(0), "coat", undefined, id);
+          try {
+            const subject = character.root;
+            const neck = subject.getObjectByName("neck");
+            subject.rotation.y = participantYaw(id);
+            hidePortraitMarkers(subject);
+            const chest = neck.getWorldPosition(new THREE.Vector3()).y - 0.24 * model.CHAR_SCALE;
+            const bounds = new THREE.Box3();
+            const vertex = new THREE.Vector3();
+            for (const outfit of OUTFIT_IDS) {
+              character.applyOutfit(outfit);
+              subject.updateMatrixWorld(true);
+              subject.traverseVisible((node) => {
+                if (!node.isMesh) return;
+                const position = node.geometry.getAttribute("position");
+                for (let i = 0; i < position.count; i++) {
+                  vertex.fromBufferAttribute(position, i).applyMatrix4(node.matrixWorld);
+                  if (vertex.y >= chest) bounds.expandByPoint(vertex);
+                }
+              });
+            }
+            const faceHeight = detailedAnimalHead(id).userData.faceBodyHeight * model.CHAR_SCALE;
+            if (!Number.isFinite(faceHeight) || faceHeight <= 0) throw new Error(`얼굴 크기 기준이 없습니다: ${id}`);
+            return { id, chest, bounds, faceHeight };
+          } finally {
+            character.dispose();
+          }
+        });
+        // 전종 얼굴 본체가 같은 높이로 보이도록 하되, 가장 큰 귀와 모자도 프레임에 담는다.
+        const margin = 0.045;
+        const fill = 1 - margin * 2;
+        const normalizedSpan = Math.max(...measurements.map(({ bounds, chest, faceHeight }) => (
+          Math.max(bounds.max.x - bounds.min.x, bounds.max.y - chest) / (faceHeight * fill)
+        )));
+        for (const { id, chest, bounds, faceHeight } of measurements) {
+          const span = faceHeight * normalizedSpan;
+          const half = span / 2;
+          const center = new THREE.Vector3((bounds.min.x + bounds.max.x) / 2, chest + span * (0.5 - margin), 0);
+          const camera = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 20);
+          camera.position.copy(center).add(new THREE.Vector3(0, 0, 5.8));
+          camera.lookAt(center);
+          participantFrames.set(id, { camera, clip: new THREE.Plane(new THREE.Vector3(0, 1, 0), -chest) });
+        }
+      }
+      return participantFrames.get(animal);
     }
 
     window.noirPortrait = ({ seat, outfit, colors, head, animal, ratio, participant }) => {
       const character = model.createCharacter(model.figForSeat(seat), outfit, colors, animal);
       const subject = character.root;
-      // 실제 램프의 발밑 그림자와 선택 표시가 투명 PNG의 알파에 들어가지 않게 한다.
-      for (const part of subject.children) if (part.isMesh) part.visible = false;
+      hidePortraitMarkers(subject);
       if (participant) {
-        const profile = animal === "crocodile" || animal === "parrot" || animal === "elephant";
-        subject.rotation.y = profile ? -0.28 : 0;
+        const { camera, clip } = participantFrame(animal);
+        subject.rotation.y = participantYaw(animal);
         participantStudio.add(subject);
         subject.updateMatrixWorld(true);
-        const { camera, clip } = participantFrame(subject);
         renderer.clippingPlanes = [clip];
         renderer.toneMappingExposure = 1.08;
         renderer.setSize(512, 512, false);

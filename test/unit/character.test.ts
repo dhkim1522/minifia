@@ -73,6 +73,21 @@ describe("공개 처형 먼지", () => {
 });
 
 describe("착석 동물 리그", () => {
+  it("참가자 초상의 얼굴 본체 높이는 긴 귀와 코를 제외한다", () => {
+    for (const animal of ANIMAL_IDS) {
+      const geometry = detailedAnimalHead(animal);
+      const height = geometry.userData.faceBodyHeight;
+      const bounds = geometry.boundingBox!;
+      expect(height, animal).toBeGreaterThan(0.7);
+      expect(height, animal).toBeLessThanOrEqual(bounds.max.y - bounds.min.y + 0.001);
+    }
+    for (const animal of ["rabbit", "elephant"] as const) {
+      const geometry = detailedAnimalHead(animal);
+      const bounds = geometry.boundingBox!;
+      expect(bounds.max.y - bounds.min.y - geometry.userData.faceBodyHeight, animal).toBeGreaterThan(0.1);
+    }
+  });
+
   it("12종이 자세와 표정을 바꿔도 같은 정교 머리를 쓴다", () => {
     for (const animal of ANIMAL_IDS) {
       const character = createCharacter(0, "coat", undefined, animal);

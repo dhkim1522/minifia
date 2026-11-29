@@ -33,7 +33,7 @@ export const ASSET_VERSION = "noir-14";
 /** 입장 배경은 캐릭터·맵 그림과 별도로 갱신한다. */
 export const ENTRY_ART_VERSION = "home-table-3";
 export const STATIONERY_VERSION = "stationery-1";
-export const PARTICIPANT_PORTRAIT_VERSION = "bust-2";
+export const PARTICIPANT_PORTRAIT_VERSION = "bust-3";
 
 type StationeryAsset = "paper" | "will-paper" | "seal" | "role-front" | "role-back" | "note" | "keyword-ivory-note" | `journal-${JournalRole}`;
 

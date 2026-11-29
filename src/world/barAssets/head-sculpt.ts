@@ -20,6 +20,16 @@ export function sculptSegments(parent: Object3D, count: number, minimum: number)
   return node?.userData.headDensity === "world" ? Math.max(minimum, Math.round(count * 0.56)) : count;
 }
 
+/** 초상 사진 배율의 기준이 되는 얼굴 본체 높이. 귀나 장식은 포함하지 않는다. */
+export function markFaceBody(mesh: Mesh, height?: number): void {
+  if (height === undefined) {
+    mesh.geometry.computeBoundingBox();
+    const bounds = mesh.geometry.boundingBox!;
+    height = bounds.max.y - bounds.min.y;
+  }
+  mesh.userData.faceBodyHeight = height;
+}
+
 export function markExpressionPart<T extends Object3D>(part: T, kind: ExpressionKind, pivot?: Point): T {
   part.userData.expressionKind = kind;
   if (pivot) part.userData.expressionPivot = pivot;
@@ -80,11 +90,11 @@ export function face(
   function depth(x: number, y: number, unitZ: number): number {
     return rz * unitZ + MathUtils.smoothstep(unitZ, 0, 0.75) * relief(x, y);
   }
-  surface(parent, (unit, out) => {
+  markFaceBody(surface(parent, (unit, out) => {
     const x = unit.x * rx;
     const y = unit.y * ry;
     out.set(x, y, depth(x, y, unit.z));
-  }, shade, 64, 44);
+  }, shade, 64, 44), ry * 2);
   return (x, y) => depth(x, y, Math.sqrt(Math.max(0, 1 - (x / rx) ** 2 - (y / ry) ** 2)));
 }
 

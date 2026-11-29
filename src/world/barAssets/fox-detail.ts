@@ -3,7 +3,7 @@ import {
   LinearMipmapLinearFilter, MathUtils, Mesh, MeshStandardMaterial, RepeatWrapping,
   RGBAFormat, SphereGeometry, TubeGeometry, Vector3,
 } from "three";
-import { markExpressionPart, sculptRoot, sculptSegments, type HeadDensity } from "./head-sculpt";
+import { markExpressionPart, markFaceBody, sculptRoot, sculptSegments, type HeadDensity } from "./head-sculpt";
 
 function feltTexture(): DataTexture {
   const size = 96;
@@ -185,7 +185,9 @@ function expression(group: Group, points: readonly (readonly [number, number])[]
 export function makeFoxDetail(density: HeadDensity = "close"): Group {
   const group = sculptRoot(density);
   group.name = "fox-detail";
-  group.add(new Mesh(sculpt(group, faceSurface, faceColor, 84, 56), felt));
+  const face = new Mesh(sculpt(group, faceSurface, faceColor, 84, 56), felt);
+  markFaceBody(face);
+  group.add(face);
   const lips = markExpressionPart(new Group(), "mouth", [0, -0.161, 0]);
   group.add(lips);
   for (const side of [-1, 1]) {
