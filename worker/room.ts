@@ -34,7 +34,6 @@ import { LOOK_MIN_GAP_MS, setLook } from "../shared/game/look";
 import { attachBenchConnection, detachBenchConnection, findAnyByToken, isResting, leaveBench, rematch, setReady } from "../shared/game/rematch";
 import { buildGameRow } from "../shared/game/gameLog";
 import type { GameRow } from "../shared/game/gameLog";
-import { buildResultLog } from "../shared/game/resultLog";
 import { insertGame } from "./gameLog";
 import { sendWhisper } from "../shared/game/whisper";
 import { SUSPECT_MIN_GAP_MS, stickNote } from "../shared/game/postit";
@@ -1404,24 +1403,13 @@ export class Room extends DurableObject<Env> {
     const nightBoundary = phase !== prev.phase && (phase === "night" || prev.phase === "night" || phase === "morning");
     this.syncPositions(now, seated || nightBoundary);
     await this.emitDeathCards(prev, now);
-    this.emitResultLog(prev);
     // 판 기록 행은 여기서(동기로, 전환 직후 상태로) 만들고, 삽입은 알람 재설정 뒤에 기다린다(WR-04) — 판 진행·알람에 지연이 없다.
     const gameRow = this.gameRowFor(prev);
     await this.reschedule();
     await this.recordGame(gameRow);
   }
 
-  // 결과 공개(결정 D-10, 11-03): ended 로 들어서는 전환에서만 한 번, 방의 모든 사람에게 같은 프레임 열을 보낸다(신분별 차이 없음).
-  // 알람 따라잡기로 여러 단계를 지나도 afterTransition 은 한 번이다.
-  // 동기 전송이다 — await 가 없어 프레임 열 사이에 다른 전환이 끼어들지 않는다.
-  private emitResultLog(prev: RoomState): void {
-    const room = this.room;
-    if (!room || prev.phase === "ended" || room.phase !== "ended") return;
-    const ids = new Set(room.players.map((p) => p.id));
-    for (const frame of buildResultLog(room, this.chatLog)) this.deliver(ids, frame);
-  }
-
-  // 판 기록(D-16, 결정 0089-16·21): ended 로 들어서는 전환에서만 한 번 D1 games 에 한 줄을 남긴다(emitResultLog 와 같은 조건).
+  // 판 기록(D-16, 결정 0089-16·21): ended 로 들어서는 전환에서만 한 번 D1 games 에 한 줄을 남긴다.
   // 행 만들기는 동기 함수라 전환 사이에 다른 일이 끼어들지 않는다. 바인딩이 없거나(옛 배포) 행을 못 만드는 판(keyword 없는 옛 판)은 null 이다.
   // ended 를 거치지 않고 만료된 판은 기록하지 않는다.
   private gameRowFor(prev: RoomState): GameRow | null {
@@ -1702,16 +1690,14 @@ export class Room extends DurableObject<Env> {
     const helloFrame = this.snapFrameFor(player, Date.now());
     if (helloFrame !== null) this.sendTo(ws, helloFrame);
     // 그다음 이 소켓에만 보관 줄을 한 프레임으로 돌려준다 — 줄이 없어도 빈 배열로 보낸다(D2, 결정 0058-3).
-    // 복원도 보낼 때의 마스크로만 거른다(결정 0058-2): 지금의 역할·생존으로 다시 계산하지 않아 라이브보다 넓어지지 않는다.
+    // 결과에서도 보낼 때 저장한 마스크로만 거른다(결정 0058-2).
     this.sendTo(ws, { t: "chatLog", lines: replayFor(this.chatLog, player.seat) });
-    // 결과 단계에서만 같은 결과 공개를 이 소켓에 다시 보낸다(D-10, L36). 판 중에는 어떤 순간의 hello 에도 보내지 않는다(L35).
-    if (this.room.phase === "ended") for (const frame of buildResultLog(this.room, this.chatLog)) this.sendTo(ws, frame);
     // 첫 접속이면 만료가 늘었으니 알람도 따라 옮긴다.
     if (this.room.expiresAt !== room.expiresAt || this.room.hostId !== room.hostId || (wasIdle && this.room.players.some(isBot))) await this.reschedule();
   }
 
   // 쉬는 사람의 hello(11-08, 결정 D-13, 누설 L38): bench 행에 붙이고 저장하되 방송하지 않는다(다른 사람의 view 는 바뀌지 않는다).
-  // 이 소켓이 받는 것은 쉬는 사람 전용 state 한 개뿐이다 — 월드 snap·chatLog·결과 공개는 보내지 않는다.
+  // 이 소켓에는 쉬는 사람 전용 state 한 개만 보낸다.
   private async helloResting(ws: WebSocket, room: RoomState, playerId: string): Promise<void> {
     const connId = crypto.randomUUID();
     for (const other of this.ctx.getWebSockets()) {

@@ -206,7 +206,7 @@ describe("종료 중 (D-28)", () => {
     };
     const quietOthers = (own: string): string => actors.map((a) => (a === sender ? own : "-")).join(" ");
 
-    // ended 진입 때 가는 결과 공개 프레임(11-03)이 모두 도착한 뒤에 시작한다.
+    // 종료 전환에서 보낸 프레임을 모두 받은 뒤 결과 단계의 행동을 검사한다.
     for (const a of actors) await settle(a.sock, mark(a.sock));
     expect(await send4(sender, chatMsg(sender.sock, "수고했어요"))).toBe(actors.map(() => "[chat]").join(" "));
     expect(await send4(sender, { t: "say", template: "innocent" })).toBe(quietOthers("[error:BAD_MESSAGE]"));

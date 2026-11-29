@@ -174,7 +174,3 @@
 /* 밤의 보조 도구는 맵에 띄운다. */
 .mf-game .mf-game__panel:has(> .mf-room-toolbar) { background: transparent; box-shadow: none; pointer-events: none; }
 .mf-game__panel > .mf-room-toolbar { margin-inline: calc(-1 * var(--space-md)); }
-.mf-room :is(.mf-lobby, .mf-result) .mf-hostrail__col > button {
-  width: var(--tap-min);
-  height: var(--tap-min);
-}

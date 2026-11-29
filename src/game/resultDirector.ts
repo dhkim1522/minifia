@@ -13,7 +13,7 @@ import { jobOutfit } from "../world/jobOutfit";
 
 /**
  * 결과 시간표(ms, 연출 시계는 각자 폰 안): 0~1200 모두 자기 자리로 모임 · 1200+400i 좌석 오름차순 i 번째가 뒤집힘 ·
- * 4600 이긴 팀 조명(진 팀 어둠)과 박수 + 중앙 승리 알림 · 5200 알림 끝 · 5600 최종 상태(연출 끝)이고 헤더가 승리 한 줄이 된다(18.1-16, 결정 0083-7: 시상식은 없다).
+ * 4600 이긴 팀 조명(진 팀 어둠)과 박수 + 중앙 승리 알림 · 5200 알림 끝 · 5600 최종 상태(연출 끝)(18.1-16, 결정 0083-7: 시상식은 없다).
  */
 export const RESULT_TIMELINE = {
   gatherMs: 1200,
@@ -23,14 +23,6 @@ export const RESULT_TIMELINE = {
   announceEndMs: 5200,
   finalAtMs: 5600,
 } as const;
-
-/** 확장 패널 높이의 상한(px) */
-export const RESULT_PANEL_MAX_H = 520;
-
-/** 확장된 결과 패널 높이(11-07, D-3): min(round(0.7 × 방 높이), 520). 방 높이를 모르면(0 이하) 상한을 돌려주지 않고 undefined — 부르는 쪽이 CSS 기본값을 쓴다 */
-export function resultPanelHeight(roomH: number): number | undefined {
-  return roomH > 0 ? Math.min(Math.round(0.7 * roomH), RESULT_PANEL_MAX_H) : undefined;
-}
 
 /** 박수는 이긴 팀 좌석 오름차순 최대 이만큼(동시 재생 상한, T-11-17) */
 export const CLAP_MAX = 4;
@@ -51,20 +43,15 @@ export interface CastMember {
   seat: number;
   job: RoleId;
   team: ResultTeam;
-  /** 판이 끝났을 때 살아 있었나(산 사람만 직업 의상을 입고, 탈락자는 유령 그림으로 선다 — 직업 표식은 생사와 무관하게 뒤집힌다) */
+  /** 판이 끝났을 때 살아 있었나. 산 사람만 직업 의상을 입고 탈락자는 유령 그림으로 선다. */
   alive: boolean;
 }
-
-/** 헤더 제목 키. 문구는 verdict.ts 의 RESULT_TEXT 에서 읽는다 */
-export type ResultTitleKey = "result" | "citizenWin" | "mafiaWin";
 
 /** 연출 단계: 4개 구간(gather·flip·light·announce) + final */
 export type ResultStage = "gather" | "flip" | "light" | "announce" | "final" | "winner" | "roles";
 
 export interface ResultState {
   stage: ResultStage;
-  /** 뒤집힌 좌석(좌석 오름차순 = 뒤집힌 순서). 이 사람들의 RoleChip 이 보이고 직업 의상을 입는다 */
-  flipped: number[];
   /** 좌석 → 입을 직업 의상(뒤집힌 산 사람만 — 탈락 좌석은 없다) */
   costumes: Record<number, OutfitId>;
   /** 어두워질 좌석(조명이 켜진 뒤의 진 팀) */
@@ -73,17 +60,14 @@ export interface ResultState {
   lit: boolean;
   /** 박수를 칠 좌석(이긴 팀 오름차순 최대 CLAP_MAX). 조명이 켜진 순간부터 최종 상태 전까지 */
   clap: number[];
-  /** 중앙 승리 알림이 떠 있나 */
+  /** 역할 공개에 앞서 승리 카드를 보여 주는가 */
   announce: boolean;
-  /** 탭 행에 전체 말고 나머지 넷이 나와 있나(11-07, D-2): 첫 뒤집기 시각(1200ms)부터. 최종 상태·재접속은 처음부터 참 */
-  tabsVisible: boolean;
-  title: ResultTitleKey;
 }
 
 /** ended view 의 result 와 players 로 출연자 표를 만든다(좌석 오름차순). 직업은 result.seats 에서만 읽는다 */
 export function castOf(view: RoomView & { result: NonNullable<RoomView["result"]> }): CastMember[] {
   const aliveBySeat = new Map(view.players.map((p) => [p.seat, isAlive(p)]));
-  // 쉬었다가 합류한 사람(sat, 11-12)은 참가자가 아니다 — 링 자리·직업 칩·승패 어디에도 들지 않는다(서버도 result.seats 에 싣지 않는다, 여기서 한 번 더 막는다)
+  // 쉬었다가 합류한 사람(sat, 11-12)은 참가자가 아니다 — 링 자리·역할 목록·승패 어디에도 들지 않는다(서버도 result.seats 에 싣지 않는다, 여기서 한 번 더 막는다)
   const sat = new Set(view.players.filter((p) => p.sat === true).map((p) => p.seat));
   return [...view.result.seats]
     .filter((s) => !sat.has(s.seat))
@@ -131,19 +115,16 @@ const costumeOf = (cast: readonly CastMember[], seats: readonly number[]): Recor
 
 const losersOf = (cast: readonly CastMember[], winner: GameWinner): number[] => cast.filter((c) => c.team !== winningTeam(winner)).map((c) => c.seat);
 
-/** 최종 상태(A-5): 모두 서 있고 칩이 뒤집혀 있고 직업 의상, 진 팀 어둠, 이긴 팀 조명. 박수·승리 알림은 없다. 재접속·처음 마운트·모션 줄이기가 곧바로 이 상태다 */
+/** 최종 상태(A-5): 모두 서 있고 직업 의상, 진 팀 어둠, 이긴 팀 조명. 박수·승리 알림은 없다. 재접속·처음 마운트·모션 줄이기가 곧바로 이 상태다 */
 export function finalState(cast: readonly CastMember[], winner: GameWinner): ResultState {
   const seats = cast.map((c) => c.seat);
   return {
     stage: "final",
-    flipped: seats,
     costumes: costumeOf(cast, seats),
     dimmed: losersOf(cast, winner),
     lit: true,
     clap: [],
     announce: false,
-    tabsVisible: true,
-    title: winner,
   };
 }
 
@@ -151,7 +132,7 @@ export function finalState(cast: readonly CastMember[], winner: GameWinner): Res
 export function timedResultState(rolesVisible: boolean, cast: readonly CastMember[], winner: GameWinner): ResultState {
   return rolesVisible
     ? { ...finalState(cast, winner), stage: "roles" }
-    : { stage: "winner", flipped: [], costumes: {}, dimmed: [], lit: true, clap: [], announce: true, tabsVisible: false, title: "result" };
+    : { stage: "winner", costumes: {}, dimmed: [], lit: true, clap: [], announce: true };
 }
 
 /** 한 점 구간 snap 의 구간들: 자리마다 p = [x, z] 한 점, 모두 같은 t0. 최종 상태·건너뛰기가 쓴다 */
@@ -166,7 +147,7 @@ export function holdSnap(slots: Record<number, readonly [number, number]>, t0: n
  * 시각 t(연출 시계 ms)의 상태 — 시간표 표(UI-SPEC A-1). 단계 이름은 구간 넷 + final:
  * gather [0,1200) · flip [1200,4600) · light [4600,5200) · announce [5200,5600) · final [5600,).
  * 좌석 오름차순 i 번째가 1200+400i 에 뒤집히고 직업 의상을 입는다. 4600 에 이긴 팀 조명·진 팀 어둠·박수 대상(최대 CLAP_MAX)·승리 알림이 켜지고
- * 5200 에 알림이 꺼지며 5600 부터 헤더 제목이 승리 한 줄이 된다. 걷기(모임)는 화면 몫이고(walkSnap) 여기에는 걷는 중이라는 값만 단계 gather 로 있다.
+ * 5200 에 승리 카드가 역할 목록으로 바뀐다. 걷기(모임)는 화면 몫이고(walkSnap) 여기에는 걷는 중이라는 값만 단계 gather 로 있다.
  */
 export function stateAt(t: number, cast: readonly CastMember[], winner: GameWinner): ResultState {
   const tl = RESULT_TIMELINE;
@@ -174,19 +155,16 @@ export function stateAt(t: number, cast: readonly CastMember[], winner: GameWinn
   if (at >= tl.finalAtMs) return finalState(cast, winner);
   const stage: ResultStage = at < tl.flipStartMs ? "gather" : at < tl.lightAtMs ? "flip" : at < tl.announceEndMs ? "light" : "announce";
   const count = at < tl.flipStartMs ? 0 : Math.min(cast.length, Math.floor((at - tl.flipStartMs) / tl.flipGapMs) + 1);
-  const flipped = cast.slice(0, count).map((c) => c.seat);
+  const revealedSeats = cast.slice(0, count).map((c) => c.seat);
   const lit = at >= tl.lightAtMs;
   const winners = cast.filter((c) => c.team === winningTeam(winner)).map((c) => c.seat);
   return {
     stage,
-    flipped,
-    costumes: costumeOf(cast, flipped),
+    costumes: costumeOf(cast, revealedSeats),
     dimmed: lit ? losersOf(cast, winner) : [],
     lit,
     clap: stage === "light" ? winners.slice(0, CLAP_MAX) : [],
     announce: stage === "light",
-    tabsVisible: at >= tl.flipStartMs,
-    title: "result",
   };
 }
 

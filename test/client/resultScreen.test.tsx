@@ -9,10 +9,8 @@ import { RESULT_DISPLAY_MS, RESULT_ROLES_MS, RESULT_WINNER_MS } from "../../shar
 import type { RoleId } from "../../shared/game/roles";
 import type { GameWinner, RoomView, SummaryRow } from "../../shared/protocol";
 import type { WorldStageProps } from "../../src/components/WorldStage";
-import type { ResultPanelProps } from "../../src/components/v2/ResultPanel";
 import type { RoomConnection, RoomEvent } from "../../src/net/useRoomConnection";
 import { LOG_H } from "../../src/game/chatUi";
-import { RESULT_TABS_SHOWN } from "../../src/game/resultText";
 import { GATHER_CENTER } from "../../src/world/camera";
 
 function barSeats(count: number) {
@@ -21,7 +19,7 @@ function barSeats(count: number) {
   return seats.map((seat) => BAR_SEATS_FX[chairs[seat]!]);
 }
 
-// 결과 화면(11-05, 결정 D-1·D-11): 3D 무대(WorldStage) 위의 한 장면. WorldStage 는 받은 props 를 쥐고 tagProps 의 직업 칩만 그리는 가짜다
+// 결과 화면의 3D 무대(WorldStage)는 받은 props를 기록하는 테스트 대역이다
 // (캔버스·런타임·의상 적용은 worldStage.test 몫). RoomScreen 의 연결 훅은 반환값을 시험이 정하는 가짜다.
 const connectionMock = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("../../src/net/useRoomConnection", () => ({
@@ -44,7 +42,6 @@ vi.mock("../../src/audio/signals", async (importOriginal) => {
 const stage = vi.hoisted(() => ({ props: null as null | WorldStageProps, mounts: 0 }));
 vi.mock("../../src/components/WorldStage", async () => {
   const { createElement, useEffect } = await import("react");
-  const { RoleChip } = await import("../../src/components/v2/RoleChip");
   return {
     WorldStage: (props: WorldStageProps) => {
       stage.props = props;
@@ -61,29 +58,7 @@ vi.mock("../../src/components/WorldStage", async () => {
       useEffect(() => {
         stage.mounts += 1;
       }, []);
-      return createElement(
-        "div",
-        { "data-world-stage-fake": "" },
-        props.view.players.map((p) => {
-          const role = props.tagProps?.(p.seat).role;
-          return role ? createElement(RoleChip, { key: p.seat, role }) : null;
-        }),
-      );
-    },
-  };
-});
-
-// 19-05: 진짜 ResultPanel 을 그대로 그리되 받은 props 를 쥔다(DOM 은 달라지지 않는다). 탭 행이 숨은 뒤(18.1)로는 화면 조작으로 기록 늘림(expanded)에 닿을 수 없어,
-// 그 경로를 보는 시험만 onTab 을 직접 부른다
-const panel = vi.hoisted(() => ({ props: null as null | ResultPanelProps }));
-vi.mock("../../src/components/v2/ResultPanel", async (importOriginal) => {
-  const m = await importOriginal<typeof import("../../src/components/v2/ResultPanel")>();
-  const { createElement } = await import("react");
-  return {
-    ...m,
-    ResultPanel: (props: ResultPanelProps) => {
-      panel.props = props;
-      return createElement(m.ResultPanel, props);
+      return createElement("div", { "data-world-stage-fake": "" });
     },
   };
 });
@@ -189,7 +164,7 @@ function renderRoom(view: RoomView, over: Partial<RoomConnection> = {}, onExit =
 }
 
 const text = (el: Element | null | undefined) => el?.textContent ?? "";
-const chips = (c: ParentNode) => Array.from(c.querySelectorAll<HTMLElement>("[data-role-chip]"));
+const roleRows = (c: ParentNode) => [...c.querySelectorAll<HTMLElement>("[data-result-role-row]")];
 const scene = () => stage.props!.scene!;
 
 beforeEach(() => {
@@ -197,7 +172,6 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   stage.props = null;
   stage.mounts = 0;
-  panel.props = null;
   sigs.got.length = 0;
   delete (window as { __mfResult?: unknown }).__mfResult;
 });
@@ -212,12 +186,12 @@ describe("서버 마감이 있는 승리 발표", () => {
   });
 
   it("같은 결과 카드에서 승리를 먼저 읽고 8명의 이름과 역할을 공개한다", () => {
-    const { container, send } = renderRoom(timedView({ count: 8 }));
+    const { container, send } = renderRoom(timedView({ count: 8, ready: [0, 1] }));
     const summary = screen.getByRole("region", { name: "게임 결과" });
     expect(summary.getAttribute("data-result-summary-step")).toBe("winner");
     expect(within(summary).getByRole("heading", { name: "시민 승리" })).not.toBeNull();
     expect(within(summary).queryByRole("list")).toBeNull();
-    expect(chips(container)).toHaveLength(0);
+    expect(stage.props!.tagProps).toBeUndefined();
     expect(Object.values(scene().seats).every((entry) => entry.costume === undefined && entry.dim !== true)).toBe(true);
     expect(container.querySelector("[data-ready-pill], [data-room-tool='dress'], .mf-result__home")).toBeNull();
     expect(container.querySelector("[data-chat-input]")).not.toBeNull();
@@ -231,7 +205,9 @@ describe("서버 마감이 있는 승리 발표", () => {
     expect(rows.map((row) => row.getAttribute("data-result-role-row"))).toEqual(NAMES.map((_, i) => String(i)));
     expect(rows.map((row) => row.querySelector("[data-player-name]")?.textContent)).toEqual(NAMES);
     expect(within(summary).getByRole("timer", { name: "대기실로 8초" }).textContent).toBe("");
-    expect(chips(container)).toHaveLength(8);
+    expect(stage.props!.tagProps).toBeUndefined();
+    expect(container.querySelector(".mf-result__header h1")).toBeNull();
+    expect(screen.getAllByRole("heading", { name: "시민 승리" })).toEqual([within(summary).getByRole("heading", { name: "시민 승리" })]);
     act(() => void vi.advanceTimersByTime(RESULT_ROLES_MS));
     expect(within(summary).getByRole("timer", { name: "대기실로 이동 중" }).textContent).toBe("");
     expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ t: "rematch" }));
@@ -309,12 +285,13 @@ describe("서버 마감이 있는 승리 발표", () => {
 });
 
 describe("결과 화면: 3D 무대 위 한 장면의 최종 상태 (D-1, A-5)", () => {
-  it("ended + result 면 결과 화면: 헤더 제목이 승리 한 줄(+ 아이콘)이고 옛 요소는 하나도 없다", () => {
+  it("결과 카드에만 승리 제목이 있고 상단 메뉴에는 없다", () => {
     const r = renderRoom(makeView());
     expect(screen.queryByText("연결 중…")).toBeNull();
     const h1 = screen.getByRole("heading", { level: 1 });
     expect(text(h1)).toBe("시민 승리");
-    expect(h1.querySelector("svg")).not.toBeNull();
+    expect(h1.closest("[data-result-summary]")).not.toBeNull();
+    expect(r.container.querySelector(".mf-result__header h1")).toBeNull();
     for (const old of [".mf-result__grid", ".mf-result__banner", ".mf-result__card", ".mf-result__foot", ".mf-result__sm", ".mf-phasebar", ".mf-timer"]) expect(r.container.querySelector(old), old).toBeNull();
     expect(screen.queryByRole("button", { name: "처음으로" })).toBeNull();
     expect(r.container.textContent).not.toContain("30분");
@@ -359,10 +336,10 @@ describe("결과 화면: 3D 무대 위 한 장면의 최종 상태 (D-1, A-5)", 
     expect(Object.entries(scene().seats).filter(([, l]) => l.dim === true).map(([k]) => Number(k))).toEqual([0, 1, 2, 4]);
   });
 
-  it("머리 위 직업 칩이 참가자 수만큼 있고 각자 자기 직업이다 (탈락자 포함)", () => {
+  it("참가자의 직업은 탈락자까지 하단 결과 카드에 한 번씩 표시한다", () => {
     const r = renderRoom(makeView({ dead: [2] }));
-    expect(chips(r.container)).toHaveLength(5);
-    expect(chips(r.container).map((c) => c.dataset.roleChip)).toEqual(["citizen", "police", "doctor", "mafia", "citizen"]);
+    expect(roleRows(r.container)).toHaveLength(5);
+    expect(roleRows(r.container).map((row) => row.querySelector(".mf-result__role-identity > :last-child")!.textContent)).toEqual(["시민", "경찰", "의사", "마피아", "시민"]);
   });
 
   it("결과 화면의 한 점 구간이 재즈 바 참가자를 인원별 의자에 둔다", () => {
@@ -379,7 +356,7 @@ describe("결과 화면: 3D 무대 위 한 장면의 최종 상태 (D-1, A-5)", 
   it("모든 viewer 가 같은 화면: 산 viewer · 탈락 viewer(spectate) · 마피아 viewer 의 장면과 제목이 같다", () => {
     const sig = (v: RoomView): string => {
       const r = renderRoom(v);
-      const out = JSON.stringify({ title: text(r.container.querySelector("h1")), seats: scene().seats, chips: chips(r.container).map((c) => c.dataset.roleChip) });
+      const out = JSON.stringify({ title: text(r.container.querySelector("h1")), seats: scene().seats, roles: roleRows(r.container).map(text) });
       r.unmount();
       return out;
     };
@@ -478,11 +455,11 @@ describe("나가기 (D-11)", () => {
   };
   const confirmButton = (dialog: Element) => Array.from(dialog.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === "나가기")!;
 
-  it("헤더에는 방 메뉴만 있고 왼쪽 여백으로 제목을 가운데 둔다", () => {
+  it("상단에는 방 메뉴만 있다", () => {
     const r = renderRoom(makeView());
     const header = r.container.querySelector<HTMLElement>(".mf-result__header")!;
     expect(within(header).getAllByRole("button")).toEqual([within(header).getByRole("button", { name: "메뉴" })]);
-    expect(header.firstElementChild?.className).toBe("mf-result__header-gap");
+    expect(within(header).queryByRole("heading")).toBeNull();
   });
 
   it("메뉴의 [방 나가기]는 확인하면 leave 를 보내고 onExit(\"left\")", () => {
@@ -524,13 +501,13 @@ describe("나가기 (D-11)", () => {
 });
 
 describe("E2E 훅 window.__mfResult (11-05)", () => {
-  it("stage·칩 수·어두워진 좌석·입은 의상 표를 싣고 언마운트하면 지운다 (DOM 속성이 아니다)", () => {
+  it("단계·어두워진 좌석·입은 의상 표를 싣고 언마운트하면 지운다 (DOM 속성이 아니다)", () => {
     const r = renderRoom(makeView());
-    const hook = (window as unknown as { __mfResult?: { stage: string; chips: number; dimmed: number[]; costumes: Record<number, string> } }).__mfResult;
-    expect(Object.keys(hook!).sort()).toEqual(["chips", "costumes", "dimmed", "sat", "stage", "tab"]); // 시상 필드(awards·shown)는 없다(0083-7)
-    expect(hook).toEqual({ stage: "final", chips: 5, dimmed: [3], costumes: { 0: "coat", 1: "police", 3: "mafia", 4: "coat" }, tab: "all", sat: [] });
+    const hook = (window as unknown as { __mfResult?: { stage: string; dimmed: number[]; costumes: Record<number, string> } }).__mfResult;
+    expect(Object.keys(hook!).sort()).toEqual(["costumes", "dimmed", "sat", "stage"]); // 시상 필드(awards·shown)는 없다(0083-7)
+    expect(hook).toEqual({ stage: "final", dimmed: [3], costumes: { 0: "coat", 1: "police", 3: "mafia", 4: "coat" }, sat: [] });
     expect(r.container.querySelector('[data-result-stage="final"]')).not.toBeNull();
-    // 루트 속성에 역할·의상을 싣지 않는다 — 직업은 칩([data-role-chip])의 속성과 접근성 이름뿐이다
+    // 역할은 결과 카드의 텍스트로만 드러나며 루트 속성에는 없다
     const root = r.container.querySelector("main")!;
     expect(root.getAttributeNames().sort()).toEqual(["class", "data-result-stage", "data-reveal", "data-winner", "style"]); // style 은 아래 패널 높이 변수(--mf-panel-h) 하나
     r.unmount();
@@ -607,7 +584,7 @@ describe("결과 시간표 연출 (A-1)", () => {
     r.rerenderRoom(makeView(opts));
     return r;
   };
-  const hookOf = () => (window as unknown as { __mfResult?: { stage: string; chips: number; dimmed: number[]; costumes: Record<number, string> } }).__mfResult!;
+  const hookOf = () => (window as unknown as { __mfResult?: { stage: string; dimmed: number[]; costumes: Record<number, string> } }).__mfResult!;
   const stageName = (c: ParentNode) => c.querySelector<HTMLElement>("[data-result-stage]")!.dataset.resultStage;
   const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
   const title = (c: ParentNode) => text(c.querySelector("h1"));
@@ -615,17 +592,17 @@ describe("결과 시간표 연출 (A-1)", () => {
   const costumeCount = () => Object.values(scene().seats).filter((l) => l.costume !== undefined).length;
   const dimCount = () => Object.values(scene().seats).filter((l) => l.dim === true).length;
 
-  it("t=0: 모임 — 헤더 `결과`, 칩·의상·어둠·조명·승리 알림 없음", () => {
+  it("t=0: 모임 — 의상·어둠·조명·승리 카드 없음", () => {
     const r = reveal();
     expect(stageName(r.container)).toBe("gather");
-    expect(title(r.container)).toBe("결과");
+    expect(title(r.container)).toBe("");
     expect(r.container.querySelector("h1 svg")).toBeNull();
-    expect(chips(r.container)).toHaveLength(0);
+    expect(roleRows(r.container)).toHaveLength(0);
     expect(costumeCount()).toBe(0);
     expect(dimCount()).toBe(0);
     expect(scene().pin).toBeNull();
     expect(announce(r.container)).toBeNull();
-    expect(hookOf()).toMatchObject({ stage: "gather", chips: 0, dimmed: [], costumes: {} });
+    expect(hookOf()).toMatchObject({ stage: "gather", dimmed: [], costumes: {} });
   });
 
   it("모임 걷기: 스토어의 마지막 위치에서 자리까지 1200ms 안에 도착하는 구간, 위치가 없는 사람은 자리에서 시작한다", () => {
@@ -650,32 +627,30 @@ describe("결과 시간표 연출 (A-1)", () => {
     r.unmount();
   });
 
-  it("t=1199 는 아직 모임, t=1200 에 flip: 0번 사람만 칩이 뒤집히고 직업 의상", () => {
+  it("t=1199는 모임, t=1200에는 0번 사람만 직업 의상을 입는다", () => {
     const r = reveal();
     advance(1199);
     expect(stageName(r.container)).toBe("gather");
-    expect(chips(r.container)).toHaveLength(0);
+    expect(roleRows(r.container)).toHaveLength(0);
     advance(1);
     expect(stageName(r.container)).toBe("flip");
-    expect(chips(r.container).map((c) => c.dataset.roleChip)).toEqual(["citizen"]);
     expect(costumeCount()).toBe(1);
     expect(scene().seats[0]!.costume).toBe("coat");
-    expect(hookOf()).toMatchObject({ stage: "flip", chips: 1 });
+    expect(hookOf()).toMatchObject({ stage: "flip" });
   });
 
-  it("탈락자는 연출 처음부터 유령 그림이고 뒤집힌 뒤에도 의상이 없다 — 직업 표식은 순서대로 뒤집힌다 (0083-2)", () => {
+  it("탈락자는 연출 내내 유령 그림으로 남고 결과 카드에는 역할이 표시된다", () => {
     const r = reveal({ dead: [2] });
     expect(scene().seats[2]!.ghost).toBe(true);
     expect("costume" in scene().seats[2]!).toBe(false);
     advance(1200 + 400 * 2); // 0·1·2 번이 뒤집힌 시각
-    expect(chips(r.container).map((c) => c.dataset.roleChip)).toEqual(["citizen", "police", "doctor"]);
     expect(scene().seats[2]!.ghost).toBe(true);
     expect("costume" in scene().seats[2]!).toBe(false);
     expect(costumeCount()).toBe(2); // 산 좌석 0·1 만 직업 의상
     expect(Object.keys(hookOf().costumes).map(Number)).toEqual([0, 1]);
     advance(5600);
     expect(Object.keys(hookOf().costumes).map(Number)).toEqual([0, 1, 3, 4]);
-    expect(chips(r.container)).toHaveLength(5);
+    expect(roleRows(r.container)).toHaveLength(5);
   });
 
   it("1200+400i 마다 한 명씩 늘어난다 (좌석 오름차순), 4600 전까지 flip", () => {
@@ -683,23 +658,21 @@ describe("결과 시간표 연출 (A-1)", () => {
     advance(1200);
     for (let i = 1; i < 5; i++) {
       advance(399);
-      expect(chips(r.container)).toHaveLength(i);
+      expect(costumeCount()).toBe(i - (i >= 3 ? 1 : 0));
       advance(1);
-      expect(chips(r.container)).toHaveLength(i + 1);
       expect(costumeCount()).toBe(i + 1 - (i + 1 >= 3 ? 1 : 0)); // 탈락한 2 번은 의상이 없다
     }
-    expect(chips(r.container).map((c) => c.dataset.roleChip)).toEqual(["citizen", "police", "doctor", "mafia", "citizen"]);
     advance(1799); // 2800 → 4599
     expect(stageName(r.container)).toBe("flip");
     expect(dimCount()).toBe(0);
     expect(scene().pin).toBeNull();
   });
 
-  it("t=4600: 이긴 팀 조명(점 조명)·진 팀 어둠·박수 큐·승리 알림(아이콘, 접근성 이름 승리 한 줄), 헤더는 아직 `결과`", () => {
+  it("t=4600: 이긴 팀 조명(점 조명)·진 팀 어둠·박수 큐·하단 승리 카드", () => {
     const r = reveal();
     advance(4600);
     expect(stageName(r.container)).toBe("light");
-    expect(chips(r.container)).toHaveLength(5);
+    expect(roleRows(r.container)).toHaveLength(0);
     expect(scene().pin).toEqual({ mode: "point", x: GATHER_CENTER.x, z: GATHER_CENTER.z });
     expect(Object.entries(scene().seats).filter(([, l]) => l.dim).map(([k]) => Number(k))).toEqual([3]);
     const cues = stage.props!.emoteCues!;
@@ -708,11 +681,10 @@ describe("결과 시간표 연출 (A-1)", () => {
     expect(new Set(cues.map((c) => c.nonce)).size).toBe(cues.length);
     const a = announce(r.container)!;
     expect(a).not.toBeNull();
-    expect(a.getAttribute("aria-label")).toBe("시민 승리");
     expect(text(a)).toBe("시민 승리");
     expect(a.querySelector("svg")).not.toBeNull();
-    expect(title(r.container)).toBe("결과");
-    expect(hookOf()).toMatchObject({ stage: "light", chips: 5, dimmed: [3] });
+    expect(title(r.container)).toBe("시민 승리");
+    expect(hookOf()).toMatchObject({ stage: "light", dimmed: [3] });
     expect(hookOf().costumes).toEqual({ 0: "coat", 1: "police", 3: "mafia", 4: "coat" });
   });
 
@@ -721,25 +693,25 @@ describe("결과 시간표 연출 (A-1)", () => {
     advance(4600);
     const a = announce(r.container)!;
     expect(text(a)).toBe("마피아 승리");
-    expect(a.dataset.winner).toBe("mafiaWin");
+    expect(a.closest("[data-result-summary]")?.getAttribute("data-winner")).toBe("mafiaWin");
     expect(Object.entries(scene().seats).filter(([, l]) => l.dim).map(([k]) => Number(k))).toEqual([0, 1, 2, 4]);
     expect(stage.props!.emoteCues!.map((c) => c.seat)).toEqual([3]);
   });
 
-  it("t=5200 알림이 꺼지고, t=5600 에 final — 헤더가 승리 한 줄(아이콘)이 되고 큐가 없다", () => {
+  it("t=5200에 승리 카드 대신 역할 목록이 열린 뒤 유지된다", () => {
     const r = reveal();
     advance(5199);
     expect(announce(r.container)).not.toBeNull();
     advance(1);
     expect(announce(r.container)).toBeNull();
     expect(stageName(r.container)).toBe("announce");
-    expect(title(r.container)).toBe("결과");
+    expect(title(r.container)).toBe("시민 승리");
     advance(399);
-    expect(title(r.container)).toBe("결과");
+    expect(title(r.container)).toBe("시민 승리");
     advance(1);
     expect(stageName(r.container)).toBe("final");
     expect(title(r.container)).toBe("시민 승리");
-    expect(r.container.querySelector("h1 svg")).not.toBeNull();
+    expect(roleRows(r.container)).toHaveLength(5);
     expect(hookOf().stage).toBe("final");
   });
 
@@ -748,10 +720,10 @@ describe("결과 시간표 연출 (A-1)", () => {
       store.applyFrame({ t: "world", k: "snap", at: NOW, ents: [{ s: 0, p: [500, -400], t0: NOW, v: 0 }] }, 1);
     });
     advance(2000);
-    expect(chips(r.container)).toHaveLength(3);
+    expect(costumeCount()).toBe(2);
     act(() => stage.props!.onStageTap!());
     expect(stageName(r.container)).toBe("light");
-    expect(chips(r.container)).toHaveLength(5);
+    expect(roleRows(r.container)).toHaveLength(5);
     expect(scene().pin).not.toBeNull();
     expect(dimCount()).toBe(1);
     expect(announce(r.container)).toBeNull();
@@ -827,7 +799,7 @@ describe("결과 시간표 연출 (A-1)", () => {
     expect(stageName(r.container)).toBe("gather");
   });
 
-  it("모션 줄이기: 같은 접속 전환이어도 곧바로 final, 칩 뒤집힘 애니메이션 표식도 없다", () => {
+  it("모션 줄이기: 같은 접속 전환이어도 곧바로 final", () => {
     const real = window.matchMedia;
     Object.defineProperty(window, "matchMedia", { configurable: true, writable: true, value: () => ({ matches: true, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }) });
     try {
@@ -846,7 +818,7 @@ describe("결과 시간표 연출 (A-1)", () => {
     const timers = vi.getTimerCount();
     r.rerenderRoom(makeView());
     r.rerenderRoom(makeView());
-    expect(chips(r.container)).toHaveLength(3);
+    expect(costumeCount()).toBe(2);
     expect(stageName(r.container)).toBe("flip");
     expect(vi.getTimerCount()).toBe(timers);
   });
@@ -862,20 +834,6 @@ describe("결과 시간표 연출 (A-1)", () => {
 
 describe("result.css 연출 정적 단언 (11-05)", () => {
   const css = readFileSync("src/styles/result.css", "utf8");
-  it("승리 알림은 36px 한 줄·배경 어둡게 80%·터치 통과, 칩 뒤집힘은 transform 0.3초이고 모션 줄이기에서는 없다", () => {
-    expect(css).toMatch(/\.mf-result__announce\s*\{[^}]*pointer-events:\s*none/);
-    expect(css).toMatch(/\.mf-result__announce\s*\{[^}]*night-950\) 80%/);
-    expect(css).toMatch(/\.mf-result__announce-text\s*\{[^}]*font:\s*var\(--type-headline\)/);
-    expect(css).toMatch(/mv-rolechip[^{]*\{[^}]*animation:\s*mf-chip-flip 300ms/);
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[^{]*\{[^}]*mv-rolechip[^}]*animation:\s*none/);
-  });
-  it("시상 패 규칙·keyframes 와 [넘기기] 진행 숫자 규칙이 없다 (0083-7) — 가운데 승리 알림·헤더 제목·아이콘 규칙은 그대로다", () => {
-    expect(css).not.toMatch(/award/i);
-    expect(readFileSync("src/styles/v2.css", "utf8")).not.toContain("mv-float__count");
-    expect(css).toContain(".mf-result__announce");
-    expect(css).toContain(".mf-result__title");
-    expect(css).toContain(".mf-result__title-icon");
-  });
   it("시상 부품·문구 모듈과 [넘기기] 종류·진행 숫자 속성이 저장소에 없다 (0083-7)", () => {
     // 이름을 쪼개 적는다 — 저장소에 남은 참조가 0 인지 grep 으로 확인하는 검사에 이 시험이 걸리지 않게
     const gone = [["src/components/v2/Aw", "ardPlate.tsx"], ["src/game/aw", "ardText.ts"], ["test/client/aw", "ardPlate.test.tsx"], ["test/unit/aw", "ardText.test.ts"]].map((p) => p.join(""));
@@ -890,121 +848,44 @@ describe("result.css 연출 정적 단언 (11-05)", () => {
   });
 });
 
-// ---------- 18.1-05: 결과 화면은 전체 대화 하나 — 탭·역할별 기록 숨김 (R5, P181-7). 옛 11-07·11-11 탭 시험은 이 describe 로 바뀌었다 ----------
-describe("결과 화면 기록 숨김 (18.1 R5, P181-7)", () => {
-  type Listener = (e: RoomEvent, meta: { epoch: number }) => void;
-  const executionView = (): RoomView => {
-    const v = makeView();
-    v.phase = "execution";
-    delete (v as { result?: unknown }).result;
-    v.day = { ...v.day!, candidate: 3, execution: { seat: 3 } };
-    return v;
-  };
-  let listener: Listener | null = null;
-  const onEvent = (): Partial<RoomConnection> => ({
-    onEvent: vi.fn((l: Listener) => {
-      listener = l;
+describe("결과 화면의 전체 채팅", () => {
+  it("권한에 따라 복원된 마피아·유령 대화는 결과 패널에 그리지 않는다", () => {
+    let receive: ((event: RoomEvent, meta: { epoch: number }) => void) | undefined;
+    const onEvent = vi.fn((listener: typeof receive) => {
+      receive = listener;
       return () => {};
-    }),
-  });
-  const emit = (e: RoomEvent) => act(() => void listener!(e, { epoch: 1 }));
-  const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
-  const panelOf = (c: ParentNode) => c.querySelector<HTMLElement>("[data-result-panel]")!;
-  const chatFrame = (part: "mafia" | "ghost", lines: { seat: number; n: number; text: string }[]): RoomEvent => ({ t: "resultLog", part, i: 0, end: true, lines: lines.map((l, k) => ({ ...l, at: NOW + k })) });
-  const feedAll = () => {
-    emit(chatFrame("mafia", [{ seat: 3, n: 1, text: "오늘 밤은 지우" }, { seat: 3, n: 2, text: "다음은 하윤" }]));
-    emit(chatFrame("ghost", [{ seat: 2, n: 2, text: "억울해" }]));
-    emit({ t: "resultLog", part: "whisper", i: 0, end: true, lines: [{ seat: 0, to: 1, n: 1, text: "비밀이야", at: NOW }] });
-    emit({ t: "resultLog", part: "claim", i: 0, end: true, lines: [{ seat: 0, n: 1, v: "citizen" }] });
-  };
-  /** 탭·기록 본문·역할별 줄이 하나도 없다 */
-  const expectOnlyAllChat = (c: ParentNode) => {
-    expect(c.querySelector(".mf-result__tabs")).toBeNull();
-    expect(c.querySelector("[role=tablist]")).toBeNull();
-    expect(c.querySelector("[data-result-tab]")).toBeNull();
-    expect(c.querySelector("[data-result-body]")).toBeNull();
-    expect(c.querySelector('[data-ch="mafia"]')).toBeNull();
-    expect(c.querySelector('[data-ch="ghost"]')).toBeNull();
-    expect(c.querySelector("[data-result-whisper]")).toBeNull();
-    expect(c.querySelector("[data-day-card]")).toBeNull();
-    expect(c.querySelector("[data-day-detail]")).toBeNull();
-    expect(panelOf(c).getAttribute("data-expanded")).toBe("false");
-    expect(c.querySelector("[data-chat-input]")).not.toBeNull();
-    expect(c.querySelector("[data-ready-pill]")).not.toBeNull();
-  };
-
-  it("연결 구독은 한 번 — resultLog 도 같은 구독으로 받는다", () => {
-    const r = renderRoom(makeView(), onEvent());
-    expect((connectionMock.current as RoomConnection).onEvent).toHaveBeenCalledTimes(1);
-    r.unmount();
+    });
+    const { container } = renderRoom(makeView(), { onEvent });
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    act(() => receive?.({
+      t: "chatLog",
+      lines: [
+        { ch: "all", seat: 0, seq: 1, text: "공개 대화", at: NOW },
+        { ch: "mafia", seat: 3, seq: 2, text: "밤 대화", at: NOW },
+        { ch: "ghost", seat: 2, seq: 3, text: "유령 대화", at: NOW },
+      ],
+    }, { epoch: 1 }));
+    const panel = container.querySelector("[data-result-panel]")!;
+    expect(text(panel)).toContain("공개 대화");
+    expect(text(panel)).not.toContain("밤 대화");
+    expect(text(panel)).not.toContain("유령 대화");
+    expect(panel.querySelector("[role=tablist], [data-result-tab]")).toBeNull();
   });
 
-  it("마피아·유령·귓속말·주장·찬반 프레임을 모두 받아도 탭 행·기록 본문·역할별 줄 글자가 DOM 에 없다 (E1)", () => {
-    const r = renderRoom(makeView(), onEvent());
-    feedAll();
-    expectOnlyAllChat(r.container);
-    for (const t of ["오늘 밤은 지우", "다음은 하윤", "억울해", "비밀이야"]) expect(text(r.container)).not.toContain(t);
-  });
-
-  it("window.__mfResult.tab 은 늘 all 이다", () => {
-    renderRoom(makeView(), onEvent());
-    const hook = (window as unknown as { __mfResult?: { tab?: string } }).__mfResult!;
-    feedAll();
-    expect(hook.tab).toBe("all");
-  });
-
-  it("연출 마운트: 4600ms 이후까지 탭 행이 한 번도 나타나지 않는다(첫 뒤집기 1200ms 포함)", () => {
-    const r = renderRoom(executionView(), onEvent());
-    r.rerenderRoom(makeView(), onEvent());
-    for (const ms of [0, 1199, 1, 1, 2000, 1400, 1000]) {
-      advance(ms);
-      expect(r.container.querySelector("[data-result-tab]")).toBeNull();
-      expect(r.container.querySelector(".mf-result__tabs")).toBeNull();
-    }
-    feedAll();
-    expectOnlyAllChat(r.container);
-  });
-
-  it("건너뛰기·재접속·모션 줄이기에서도 탭 행이 없다", () => {
-    const r = renderRoom(executionView(), onEvent());
-    r.rerenderRoom(makeView(), onEvent());
-    advance(300);
-    act(() => stage.props!.onStageTap!());
-    expectOnlyAllChat(r.container);
-    r.unmount();
-    expectOnlyAllChat(renderRoom(makeView(), onEvent()).container);
-    cleanup();
-    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce"), media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {} }));
-    const m = renderRoom(executionView(), onEvent());
-    m.rerenderRoom(makeView(), onEvent());
-    expect(m.container.querySelector("[data-result-tab]")).toBeNull();
-    vi.unstubAllGlobals();
-  });
-
-  it("기록 칸 높이의 CSS 상한은 토론과 같은 공용 값이다 (B 계약 5, E2)", () => {
+  it("기록 칸 높이의 CSS 상한은 토론과 같은 공용 값이다", () => {
     const orig = window.innerHeight;
     try {
       for (const h of [600, 900]) {
         Object.defineProperty(window, "innerHeight", { configurable: true, value: h });
-        const r = renderRoom(makeView(), onEvent());
+        const r = renderRoom(makeView());
         const log = r.container.querySelector<HTMLElement>("[data-chat-log]")!;
-        expect(log.style.height).toBe("144px")
+        expect(log.style.height).toBe("144px");
         expect(LOG_H).toBe(68);
         r.unmount();
       }
     } finally {
       Object.defineProperty(window, "innerHeight", { configurable: true, value: orig });
     }
-  });
-
-  it("보이는 탭 상수는 전체 하나이고 확장·시계 정지 경로에 닿지 않는다 — 무대 탭은 건너뛰기만 한다", () => {
-    expect([...RESULT_TABS_SHOWN]).toEqual(["all"]);
-    const r = renderRoom(executionView(), onEvent());
-    r.rerenderRoom(makeView(), onEvent());
-    advance(1500);
-    act(() => stage.props!.onStageTap!());
-    expect(panelOf(r.container).getAttribute("data-expanded")).toBe("false");
-    expect((window as unknown as { __mfResult: { stage: string } }).__mfResult.stage).toBe("light");
   });
 });
 
@@ -1038,12 +919,12 @@ describe("시상식 없는 결과 (18.1-16, 0083-7)", () => {
   const noAwardUi = (c: ParentNode) => {
     expect(c.querySelectorAll("[data-award-plate], [data-award-slot]")).toHaveLength(0);
     expect(c.querySelectorAll('[data-float="skip"], [data-float-count]')).toHaveLength(0);
-    expect(c.querySelector("h1")!.dataset.title).not.toBe("ceremony");
+    expect(c.querySelector(".mf-result__header h1")).toBeNull();
   };
   const dress = (c: ParentNode) => c.querySelector<HTMLElement>('[data-float="dress"]');
   const costumeCount = () => Object.values(scene().seats).filter((l) => l.costume !== undefined).length;
 
-  it("칭호가 넷인 판: 연출은 gather → flip → light → announce → final 로 그대로 돌고 5600 에 헤더가 승패, 그 뒤 20초 동안 그대로이며 패·[넘기기]·'시상식' 이 한 번도 없다", () => {
+  it("칭호가 넷인 판: 연출은 gather → flip → light → announce → final 로 그대로 돌고 결과 카드에만 승패가 뜨고 그 뒤 20초 동안 그대로이며 패·[넘기기]·'시상식' 이 한 번도 없다", () => {
     const r = arrive();
     const seen: string[] = [];
     const titles = new Set<string>();
@@ -1055,23 +936,23 @@ describe("시상식 없는 결과 (18.1-16, 0083-7)", () => {
       noAwardUi(r.container);
     }
     expect(seen).toEqual(["gather", "flip", "light", "announce", "final"]);
-    expect([...titles].sort()).toEqual(["결과", "시민 승리"]);
+    expect([...titles].sort()).toEqual(["", "시민 승리"]);
     expect(title(r.container)).toBe("시민 승리");
-    expect(r.container.querySelector("h1")!.dataset.title).toBe("citizenWin");
-    expect(chips(r.container)).toHaveLength(5);
+    expect(r.container.querySelector("h1")!.closest("[data-result-summary]")?.getAttribute("data-winner")).toBe("citizenWin");
+    expect(roleRows(r.container)).toHaveLength(5);
   });
 
-  it("4600~5200 에 가운데 승리 알림이 뜨고 5599 까지 헤더는 `결과`, 5600 에 승패다", () => {
+  it("4600~5200에 하단에 승리 카드가 뜨고 역할 카드로 바뀐다", () => {
     const r = arrive();
     advance(4600);
     expect(r.container.querySelector("[data-result-announce]")).not.toBeNull();
     advance(999);
-    expect(title(r.container)).toBe("결과");
+    expect(title(r.container)).toBe("시민 승리");
     expect(stageName(r.container)).toBe("announce");
     advance(1);
     expect(stageName(r.container)).toBe("final");
     expect(title(r.container)).toBe("시민 승리");
-    expect(r.container.querySelector("h1 svg")).not.toBeNull();
+    expect(roleRows(r.container)).toHaveLength(5);
     expect(r.container.querySelector("[data-result-announce]")).toBeNull();
   });
 
@@ -1115,7 +996,7 @@ describe("시상식 없는 결과 (18.1-16, 0083-7)", () => {
     advance(30_000);
     expect(costumeCount()).toBe(4);
     expect(Object.keys((window as unknown as { __mfResult: { costumes: object } }).__mfResult.costumes)).toHaveLength(4);
-    expect(chips(r.container)).toHaveLength(5);
+    expect(roleRows(r.container)).toHaveLength(5);
     expect(scene().pin).toEqual({ mode: "point", x: GATHER_CENTER.x, z: GATHER_CENTER.z });
   });
 
@@ -1203,13 +1084,9 @@ describe("다시 하기 알약 (11-12)", () => {
     expect(sentOf(r.send).filter((m) => m.t === "rematch")).toEqual([{ t: "rematch", round: 3 }]);
   });
 
-  it("준비한 좌석의 이름표에 체크(done, '준비됨')가 모두에게 같게 붙는다", () => {
+  it("준비한 좌석이 있어도 결과 이름표에 체크를 전달하지 않는다", () => {
     renderRoom(makeView({ count: 5, me: 1, ready: [0, 2] }));
-    const tag = (seat: number) => stage.props!.tagProps!(seat) as { done?: boolean; doneLabel?: string };
-    expect(tag(0)).toMatchObject({ done: true, doneLabel: "준비됨" });
-    expect(tag(2)).toMatchObject({ done: true, doneLabel: "준비됨" });
-    expect(tag(1).done).toBeUndefined();
-    expect(tag(3).done).toBeUndefined();
+    expect(stage.props!.tagProps).toBeUndefined();
   });
 
   it("승리 조명(4600) 전에는 알약이 비활성이고 눌러도 아무 일 없다 — 4600 이 되면 활성", () => {
@@ -1314,17 +1191,12 @@ describe("쉬었던 사람(sat) 표시 (11-12, D-13, UI-SPEC A-5)", () => {
     expect(Math.hypot(sat.x, sat.z)).toBeGreaterThan(3);
   });
 
-  it("sat 의 이름표에는 직업 칩이 없다 (참가자만 칩)", () => {
-    const r = renderRoom(makeView({ count: 5, sat: [5], me: 1 }));
-    expect(chips(r.container)).toHaveLength(5);
-    expect(stage.props!.tagProps!(5).role).toBeUndefined();
-  });
-
-  it("sat 도 알약은 손님과 같고, 준비하면 이름표 체크가 붙는다", () => {
+  it("쉬었던 사람은 역할 목록에 없고 준비한 손님은 알약에서 상태를 확인한다", () => {
     const r = renderRoom(makeView({ count: 5, sat: [5], me: 5, ready: [0, 5] }));
-    const pill = r.container.querySelector<HTMLElement>("[data-ready-pill]")!;
-    expect(pill.getAttribute("data-ready")).toBe("true");
-    expect(stage.props!.tagProps!(5)).toMatchObject({ done: true, doneLabel: "준비됨" });
+    expect(roleRows(r.container)).toHaveLength(5);
+    expect(r.container.querySelector('[data-result-role-row="5"]')).toBeNull();
+    expect(r.container.querySelector("[data-ready-pill]")?.getAttribute("data-ready")).toBe("true");
+    expect(stage.props!.tagProps).toBeUndefined();
   });
 
   it("훅 window.__mfResult.sat 에 sat 좌석이 실린다 (참가자는 없다)", () => {

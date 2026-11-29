@@ -9,7 +9,6 @@ import type { LocalSignal } from "../../src/audio/signals";
 import { useSendGuard } from "../../src/net/useSendGuard";
 import { useSuspect } from "../../src/net/useSuspect";
 import { HeadStack } from "../../src/components/v2/HeadStack";
-import { SuspectButton } from "../../src/components/v2/SuspectButton";
 import type { WorldStageProps } from "../../src/components/WorldStage";
 import type { RoomConnection } from "../../src/net/useRoomConnection";
 
@@ -307,75 +306,6 @@ describe("useSuspect — 서버 확인", () => {
   it("처음 마운트 때 이미 붙어 있던 것은 안내하지 않는다", () => {
     const r = mountHook({ view: makeView({ suspectTo: 1 }), segs: { 0: at(0), 1: at(50) } });
     expect(r.result.current.api.said).toBe("");
-  });
-});
-
-// ── 단추 부품 (P24-2·P24-3·P24-4·P24-9) ──
-describe("SuspectButton", () => {
-  const base = { mode: false, used: false, disabled: false, noTargets: false, onToggle: () => {}, onDeny: () => {} };
-
-  it("쉼: 이름 '의심!', aria-pressed false, postit 아이콘, 글자 노드 없음", () => {
-    const { container } = render(<SuspectButton {...base} />);
-    const btn = container.querySelector("button[data-suspect-btn]");
-    expect(btn).not.toBeNull();
-    expect(btn?.getAttribute("aria-label")).toBe("의심!");
-    expect(btn?.getAttribute("aria-pressed")).toBe("false");
-    expect(btn?.getAttribute("type")).toBe("button");
-    expect(btn?.querySelector("svg path")).not.toBeNull();
-    expect(btn?.textContent).toBe("");
-    expect(btn?.hasAttribute("data-suspect-stuck")).toBe(false);
-    expect(btn?.querySelector(".mv-chat__will-dot")).toBeNull();
-  });
-  it("모드: aria-pressed true", () => {
-    const { container } = render(<SuspectButton {...base} mode />);
-    expect(container.querySelector("[data-suspect-btn]")?.getAttribute("aria-pressed")).toBe("true");
-  });
-  it("오늘 붙였음: 이름 '내 의심 표시 옮기기 또는 해제', data-suspect-stuck, 점", () => {
-    const { container } = render(<SuspectButton {...base} used />);
-    const btn = container.querySelector("[data-suspect-btn]");
-    expect(btn?.getAttribute("aria-label")).toBe("내 의심 표시 옮기기 또는 해제");
-    expect(btn?.hasAttribute("data-suspect-stuck")).toBe(true);
-    expect(btn?.querySelector(".mv-chat__will-dot")).not.toBeNull();
-  });
-  it("누르면 onToggle", () => {
-    const onToggle = vi.fn();
-    const { container } = render(<SuspectButton {...base} onToggle={onToggle} />);
-    fireEvent.click(container.querySelector("[data-suspect-btn]")!);
-    expect(onToggle).toHaveBeenCalledTimes(1);
-  });
-  it("근처 0명 비활성: aria-disabled, 눌러도 onToggle 이 아니라 onDeny", () => {
-    const onToggle = vi.fn();
-    const onDeny = vi.fn();
-    const { container } = render(<SuspectButton {...base} disabled noTargets onToggle={onToggle} onDeny={onDeny} />);
-    const btn = container.querySelector("[data-suspect-btn]")!;
-    expect(btn.getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(btn);
-    expect(onToggle).not.toHaveBeenCalled();
-    expect(onDeny).toHaveBeenCalledTimes(1);
-  });
-  it("연결 끊김 비활성: 둘 다 안 불린다", () => {
-    const onToggle = vi.fn();
-    const onDeny = vi.fn();
-    const { container } = render(<SuspectButton {...base} disabled onToggle={onToggle} onDeny={onDeny} />);
-    fireEvent.click(container.querySelector("[data-suspect-btn]")!);
-    expect(onToggle).not.toHaveBeenCalled();
-    expect(onDeny).not.toHaveBeenCalled();
-  });
-  it("누르면 포커스된 입력칸을 놓아 키보드를 닫는다(P24-4), mousedown 기본 동작은 막지 않는다", () => {
-    const { container } = render(
-      <div>
-        <input data-chat-input="" />
-        <SuspectButton {...base} />
-      </div>,
-    );
-    const input = container.querySelector("input")!;
-    input.focus();
-    expect(document.activeElement).toBe(input);
-    const btn = container.querySelector("[data-suspect-btn]")!;
-    // fireEvent 는 기본 동작이 막혔으면 false 를 돌려준다
-    expect(fireEvent.mouseDown(btn)).toBe(true);
-    fireEvent.click(btn);
-    expect(document.activeElement).not.toBe(input);
   });
 });
 

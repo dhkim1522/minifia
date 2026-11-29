@@ -27,7 +27,6 @@ export function SoundButton({ sound }: SoundButtonProps) {
       className="mv-sound"
       data-sound-button=""
       data-sound-state={state}
-      data-side-button="sound"
       aria-label={playing ? "소리 끄기" : "소리 켜기"}
       aria-pressed={playing}
       onClick={press}

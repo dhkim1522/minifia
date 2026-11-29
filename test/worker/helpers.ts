@@ -1006,7 +1006,7 @@ export const RICH_TEXT = {
   whisper: "귓속말 본문 CANARY",
 } as const;
 
-/** richEndedGame6({ extras: true }) 가 더하는 비공개 기록의 본문(11-08 canary). RICH_TEXT 와 따로 둔다 — 결과 공개(resultLog)에는 나오지 않는 값이다. */
+/** richEndedGame6({ extras: true }) 에서 탈락하지 않은 시민이 남긴 유언의 본문. */
 export const RICH_EXTRA = { will: "유언 본문 EXTRA-CANARY" } as const;
 
 export interface RichGame6 {
@@ -1025,8 +1025,8 @@ export interface RichGame6 {
 }
 
 /**
- * 6명 판을 마피아 밤 채팅·유령 채팅·귓속말·직업 주장·찬반 기록이 모두 생기도록 ended 까지 돌린다(11-03).
- * 1일차 토론에서 경찰이 police 를, 시민 X 가 doctor 를 걸고 X 가 경찰에게 귓속말 → 찬반 전원 찬성 → 지목으로 마피아 A 처형 →
+ * 마피아 밤 채팅과 유령 채팅이 오간 6명 판을 ended 까지 돌린다.
+ * 1일차 토론에서 경찰·시민 X 가 직업 주장을, 시민 X 가 경찰에게 귓속말을 시도 → 찬반 전원 찬성 → 지목으로 마피아 A 처형 →
  * 밤에 의사·경찰을 탈락시켜 마피아 B 와 시민 둘만 남기고 B 가 마피아 채널에 두 줄, 탈락한 A·경찰이 유령 채널에 한 줄씩 → B 가 X 를 죽여 1 대 1 로 아침 마감에 ended.
  */
 export async function richEndedGame6(opts: { extras?: boolean } = {}): Promise<RichGame6> {

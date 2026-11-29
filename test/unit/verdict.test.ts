@@ -11,7 +11,7 @@ import {
 // DOM 없는 순수 모듈이라 직접 부른다.
 describe("결과 화면 문구 (11-05, 결정 0051)", () => {
   it("제목 세 개뿐이다: 결과 · 시민 승리 · 마피아 승리 (읽는 글은 승리 한 줄)", () => {
-    expect(RESULT_TEXT).toEqual({ title: { result: "결과", citizenWin: "시민 승리", mafiaWin: "마피아 승리" } });
+    expect(RESULT_TEXT).toEqual({ title: { citizenWin: "시민 승리", mafiaWin: "마피아 승리" } });
   });
 
   it("옛 결과 화면 전용 연출 시각·요약 함수는 없다", async () => {

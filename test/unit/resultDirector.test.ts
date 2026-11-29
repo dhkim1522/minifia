@@ -7,7 +7,7 @@ import { mapOf } from "../../shared/game/maps";
 import { BAR_MAP, BAR_SEATS_FX, lineWalkable, snapToWalkable } from "../../shared/game/map";
 import { positionAt, segmentEndsAt } from "../../shared/game/world";
 import * as director from "../../src/game/resultDirector";
-import { castOf, CLAP_MAX, finalState, holdSnap, markTimes, RESULT_TIMELINE, resultPanelHeight, SAT_RADIUS_FX, satSlots, slotsFor, stateAt, teamOf, walkSnap } from "../../src/game/resultDirector";
+import { castOf, CLAP_MAX, finalState, holdSnap, markTimes, RESULT_TIMELINE, SAT_RADIUS_FX, satSlots, slotsFor, stateAt, teamOf, walkSnap } from "../../src/game/resultDirector";
 import { jobOutfit } from "../../src/world/jobOutfit";
 
 const JOBS: RoleId[] = ["citizen", "police", "doctor", "mafia", "citizen", "mafia"];
@@ -81,24 +81,21 @@ describe("castOf · slotsFor", () => {
 });
 
 describe("finalState (A-5)", () => {
-  it("시민 승: 전원 뒤집힘·직업 의상, 마피아 편 어둠, 조명 켜짐, 승리 알림 없음, 제목 시민 승리", () => {
+  it("시민 승: 전원 뒤집힘·직업 의상, 마피아 편 어둠, 조명 켜짐, 승리 알림 없음", () => {
     const cast = castOf(viewOf(JOBS, [2]));
     const s = finalState(cast, "citizenWin");
     expect(s.stage).toBe("final");
-    expect(s.flipped).toEqual([0, 1, 2, 3, 4, 5]);
     expect(s.costumes).toEqual({ 0: "coat", 1: "police", 3: "mafia", 4: "coat", 5: "mafia" }); // 탈락한 2 번은 유령 그림이라 직업 의상이 없다
     expect(s.dimmed).toEqual([3, 5]);
     expect(s.lit).toBe(true);
     expect(s.announce).toBe(false);
     expect(s.clap).toEqual([]);
-    expect(s.title).toBe("citizenWin");
   });
 
   it("마피아 승: 진 팀은 시민 편 전원이다", () => {
     const cast = castOf(viewOf(JOBS, [], "mafiaWin"));
     const s = finalState(cast, "mafiaWin");
     expect(s.dimmed).toEqual([0, 1, 2, 4]);
-    expect(s.title).toBe("mafiaWin");
   });
 
   it("의상은 jobOutfit 한 곳과 같다 (새 표 없음)", () => {
@@ -111,12 +108,11 @@ describe("finalState (A-5)", () => {
     const cast = castOf(viewOf(JOBS, [2, 3]));
     const s = finalState(cast, "citizenWin");
     expect(Object.keys(s.costumes).map(Number)).toEqual([0, 1, 4, 5]);
-    expect(s.flipped).toEqual([0, 1, 2, 3, 4, 5]);
     expect(s.dimmed).toEqual([3, 5]);
     for (const t of [1200, 1200 + 400 * 2, 1200 + 400 * 3, 4600, 5199]) {
       const m = stateAt(t, cast, "citizenWin");
-      expect(Object.keys(m.costumes).map(Number)).toEqual(m.flipped.filter((x) => x !== 2 && x !== 3));
-      expect(m.flipped).toEqual([0, 1, 2, 3, 4, 5].slice(0, Math.min(6, Math.floor((t - 1200) / 400) + 1)));
+      const entered = [0, 1, 2, 3, 4, 5].slice(0, Math.min(6, Math.floor((t - 1200) / 400) + 1));
+      expect(Object.keys(m.costumes).map(Number)).toEqual(entered.filter((seat) => seat !== 2 && seat !== 3));
     }
   });
 });
@@ -140,42 +136,39 @@ describe("stateAt — 시간표 표", () => {
   const cast = castOf(viewOf(JOBS, [2]));
   const at = (t: number, winner: GameWinner = "citizenWin") => stateAt(t, cast, winner);
 
-  it("t=0: 모임 — 아무도 안 뒤집힘, 조명·알림 없음, 제목 결과", () => {
+  it("t=0: 모임 — 아무도 안 뒤집힘, 조명·알림 없음", () => {
     const s = at(0);
-    expect(s).toEqual({ stage: "gather", flipped: [], costumes: {}, dimmed: [], lit: false, clap: [], announce: false, tabsVisible: false, title: "result" });
+    expect(s).toEqual({ stage: "gather", costumes: {}, dimmed: [], lit: false, clap: [], announce: false });
     expect(at(-50)).toEqual(s); // 음수는 0 으로 본다
   });
 
   it("t=1199 는 아직 모임, t=1200 에 flip — 0번째 사람만 뒤집히고 그 사람만 직업 의상", () => {
     expect(at(1199).stage).toBe("gather");
-    expect(at(1199).flipped).toEqual([]);
+    expect(at(1199).costumes).toEqual({});
     const s = at(1200);
     expect(s.stage).toBe("flip");
-    expect(s.flipped).toEqual([0]);
     expect(s.costumes).toEqual({ 0: "coat" });
   });
 
   it("t=1200+400i 에 i+1 명이 뒤집힌다 (좌석 오름차순, 의상도 같은 사람들)", () => {
     for (let i = 0; i < 6; i++) {
       const s = at(RESULT_TIMELINE.flipStartMs + RESULT_TIMELINE.flipGapMs * i);
-      expect(s.flipped).toEqual([0, 1, 2, 3, 4, 5].slice(0, i + 1));
-      expect(Object.keys(s.costumes).map(Number)).toEqual(s.flipped.filter((seat) => seat !== 2)); // 탈락한 2 번은 의상이 없다
-      expect(at(RESULT_TIMELINE.flipStartMs + RESULT_TIMELINE.flipGapMs * i - 1).flipped.length).toBe(i);
+      const entered = [0, 1, 2, 3, 4, 5].slice(0, i + 1).filter((seat) => seat !== 2);
+      expect(Object.keys(s.costumes).map(Number)).toEqual(entered);
+      expect(Object.keys(at(RESULT_TIMELINE.flipStartMs + RESULT_TIMELINE.flipGapMs * i - 1).costumes)).toHaveLength(i - (i > 2 ? 1 : 0));
     }
     expect(at(3999).stage).toBe("flip"); // 마지막 사람이 뒤집힌 뒤 4600 전까지
     expect(at(3999).dimmed).toEqual([]);
     expect(at(3999).lit).toBe(false);
   });
 
-  it("t=4600 light — 전원 뒤집힘, 진 팀 어둠, 조명, 박수 대상(이긴 팀 오름차순), 승리 알림 켜짐, 제목은 아직 결과", () => {
+  it("t=4600 light — 전원 뒤집힘, 진 팀 어둠, 조명, 박수 대상(이긴 팀 오름차순), 승리 알림 켜짐", () => {
     const s = at(4600);
     expect(s.stage).toBe("light");
-    expect(s.flipped).toEqual([0, 1, 2, 3, 4, 5]);
     expect(s.dimmed).toEqual([3, 5]);
     expect(s.lit).toBe(true);
     expect(s.clap).toEqual([0, 1, 2, 4]);
     expect(s.announce).toBe(true);
-    expect(s.title).toBe("result");
     expect(at(5199).announce).toBe(true);
     expect(at(5199).stage).toBe("light");
   });
@@ -188,14 +181,12 @@ describe("stateAt — 시간표 표", () => {
     expect(stateAt(4600, eight, "mafiaWin").dimmed).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
-  it("t=5200 승리 알림이 꺼지고(announce 단계), t=5600 부터 final — 제목이 승리 한 줄, 박수 큐 없음", () => {
+  it("t=5200 승리 알림이 꺼지고(announce 단계), t=5600 부터 final — 박수 큐 없음", () => {
     const a = at(5200);
-    expect(a).toMatchObject({ stage: "announce", announce: false, lit: true, clap: [], title: "result" });
-    expect(at(5599).title).toBe("result");
+    expect(a).toMatchObject({ stage: "announce", announce: false, lit: true, clap: [] });
     const f = at(RESULT_TIMELINE.finalAtMs);
     expect(f).toEqual(finalState(cast, "citizenWin"));
     expect(at(60_000)).toEqual(f);
-    expect(at(5600, "mafiaWin").title).toBe("mafiaWin");
   });
 
   it("markTimes — 상태가 바뀌는 시각 목록(오름차순·중복 없음)", () => {
@@ -254,32 +245,6 @@ describe("walkSnap — 모임 걷기 구간", () => {
 });
 
 // 11-07: 탭 행은 첫 뒤집기 시각(1200ms)까지 전체 하나뿐이고 그 시각에 나머지 넷이 나타난다 (D-2)
-describe("tabsVisible (11-07, A-3)", () => {
-  const cast = castOf(viewOf(JOBS));
-  it("t < 1200 은 거짓, t = 1200 부터 참이다", () => {
-    expect(stateAt(0, cast, "citizenWin").tabsVisible).toBe(false);
-    expect(stateAt(1199, cast, "citizenWin").tabsVisible).toBe(false);
-    expect(stateAt(1200, cast, "citizenWin").tabsVisible).toBe(true);
-    expect(stateAt(4600, cast, "mafiaWin").tabsVisible).toBe(true);
-  });
-  it("최종 상태(재접속)는 처음부터 참이다", () => {
-    expect(finalState(cast, "citizenWin").tabsVisible).toBe(true);
-    expect(stateAt(RESULT_TIMELINE.finalAtMs, cast, "citizenWin").tabsVisible).toBe(true);
-  });
-});
-
-describe("resultPanelHeight (11-07, D-3)", () => {
-  it("min(round(0.7 × 방 높이), 520), 방 높이를 모르면 undefined", () => {
-    expect(resultPanelHeight(560)).toBe(392);
-    expect(resultPanelHeight(640)).toBe(448);
-    expect(resultPanelHeight(664)).toBe(465);
-    expect(resultPanelHeight(844)).toBe(520);
-    expect(resultPanelHeight(932)).toBe(520);
-    expect(resultPanelHeight(0)).toBeUndefined();
-  });
-});
-
-// ---------- 11-12: 쉬었던 사람(sat) — 참가자에서 빠지고 무대 바깥에 따로 선다 (D-13, UI-SPEC A-5) ----------
 describe("castOf: sat 는 참가자가 아니다 (11-12)", () => {
   it("players[].sat 인 좌석은 result.seats 에 있어도 출연자 표에서 뺀다 (링 자리·칩·시상 대상이 아니다)", () => {
     const v = viewOf(JOBS);

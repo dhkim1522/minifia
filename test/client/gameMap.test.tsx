@@ -5,9 +5,7 @@ import "../helpers/singleLineErrors";
 import { EXECUTION_MS } from "../../shared/game/phases";
 import { RULES } from "../../shared/game/ruleset";
 import type { ClientMessage, MorningView, PhaseId, PublicPlayer, RoleRecord, RoomView } from "../../shared/protocol";
-import { LineSheet } from "../../src/components/v2/LineSheet";
 import { floatVisible } from "../../src/game/badgeView";
-import { RESULT_PANEL_TEXT } from "../../src/game/resultText";
 import { whisperVisible } from "../../src/game/whisperView";
 import type { WorldStageProps } from "../../src/components/WorldStage";
 import { DISCUSSION_LOG_H, DISCUSSION_PANEL_EXTRA, LOG_H } from "../../src/game/chatUi";
@@ -1561,27 +1559,6 @@ describe("GameMap — 꺼진 장치의 화면 (19-02, D-09, 22-07)", () => {
     const v = modeView({ phase: "discussion" });
     const { container } = mount(v);
     expect(`${whisperVisible(v)}/${floatVisible(v)}/${container.querySelectorAll("[data-badge-live]").length}`).toBe("false/false/0");
-  });
-});
-
-// 19-02(D-03): 귓속말 시트의 공개 예고 문구는 전역 값이 아니라 받은 규칙 값으로 정한다 — LineSheet 는 whisper 속성을, 문구 표는 인자를 받는다.
-describe("공개 예고 문구 — 규칙은 인자다 (19-02, D-03)", () => {
-  const noticeOf = (whisper?: boolean): string => {
-    const { container, unmount } = render(
-      <LineSheet peer={{ seat: 1, name: "영희" }} value="" onChange={() => {}} onSend={() => {}} onClose={() => {}} {...(whisper === undefined ? {} : { whisper })} />,
-    );
-    const text = container.querySelector("[data-pre-notice]")?.textContent ?? "";
-    unmount();
-    return text;
-  };
-
-  it("문구 표: 귓속말이 꺼진 판은 '끝나면 마피아 대화가 공개돼요', 켜진 규칙은 귓속말을 함께 말한다", () => {
-    expect(RESULT_PANEL_TEXT.preNotice(false)).toBe("끝나면 마피아 대화가 공개돼요");
-    expect(RESULT_PANEL_TEXT.preNotice(true)).toBe("끝나면 마피아 대화와 귓속말이 공개돼요");
-  });
-
-  it("LineSheet: whisper 속성이 없거나 false 면 밤 대화만, true 면 귓속말을 함께 말한다", () => {
-    expect([noticeOf(), noticeOf(false), noticeOf(true)].join(" | ")).toBe("끝나면 마피아 대화가 공개돼요 | 끝나면 마피아 대화가 공개돼요 | 끝나면 마피아 대화와 귓속말이 공개돼요");
   });
 });
 

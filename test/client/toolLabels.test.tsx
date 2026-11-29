@@ -8,7 +8,6 @@ import { Sheet } from "../../src/components/Sheet";
 import { ChatPanel, type ChatPanelProps } from "../../src/components/v2/ChatPanel";
 import { DressSheet } from "../../src/components/v2/DressSheet";
 import { FloatAction } from "../../src/components/v2/FloatAction";
-import { ResultPanel, type ResultPanelProps, type ResultTab } from "../../src/components/v2/ResultPanel";
 import { WillSheet } from "../../src/components/v2/WillSheet";
 import { EMOTE_TRAY_ORDER } from "../../src/game/chatText";
 import { DRESS_TEXT } from "../../src/game/dressText";
@@ -196,7 +195,7 @@ describe("채팅 입력줄 단추 (TOOL-04, D-01)", () => {
   });
 });
 
-describe("시트 닫기·결과 탭 (TOOL-04, D-01·V-7)", () => {
+describe("시트 닫기 (TOOL-04, D-01·V-7)", () => {
   it("Sheet 닫기: × 아이콘 하나와 접근성 이름 '닫기' 뿐이다", () => {
     const { baseElement } = render(
       <Sheet label="a" onClose={() => {}} showClose>
@@ -225,45 +224,6 @@ describe("시트 닫기·결과 탭 (TOOL-04, D-01·V-7)", () => {
     expect(rule(".mf-btn.mv-closepill")).toMatch(/padding:\s*0;/);
   });
 
-  const tabProps = (over: Partial<ResultPanelProps> = {}): ResultPanelProps => ({
-    tab: "all",
-    onTab: () => {},
-    expanded: false,
-    tabsVisible: true,
-    lines: { mafia: { lines: [], complete: true }, ghost: { lines: [], complete: true }, whisper: { lines: [], complete: true }, claim: { lines: [], complete: true } },
-    contacts: new Map(),
-    opened: new Set<ResultTab>(["all"]),
-    allSlot: <div />,
-    ...over,
-  });
-
-  it("결과 패널은 어떤 탭·확장으로 그려도 탭 단추를 그리지 않는다 — 탭 라벨·접근성 이름이 화면에 없다 (18.1 R5, P181-7)", () => {
-    for (const sel of ["all", "ghost", "log"] as const) {
-      for (const expanded of [false, true]) {
-        const { container, unmount } = render(<ResultPanel {...tabProps({ tab: sel, expanded })} />);
-        expect(container.querySelectorAll("[data-result-tab]")).toHaveLength(0);
-        expect(container.querySelector("[role=tablist]")).toBeNull();
-        unmount();
-      }
-    }
-  });
-
-  it("결과 탭: 고정 폭 규칙 없이 폭 360 에서 넷이 한 줄에 들어간다(탭 폭 합 ≤ 328 + 16)", () => {
-    const tab = rule(".mf-result__tab");
-    expect(tab).not.toMatch(/(^|[;\s])width:/);
-    const pad = /padding:\s*0\s+(\d+)px/.exec(tab);
-    const px = pad ? Number(pad[1]) : 10;
-    // 아이콘 24 + 간격 4 + 글자(3자 ≤ 44, 2자 ≤ 30) — 가장 넓은 합
-    const widths = [30, 44, 30, 30].map((g) => px * 2 + 24 + 4 + g);
-    expect(widths.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(344);
-  });
-
-  it("결과 탭 라벨은 막히지 않은 모든 탭에서 14px 이고 선택된 탭만 gray-100 700 이다", () => {
-    const css = readFileSync("src/styles/result.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    const pick = (sel: string) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => (m[1] ?? "").split(",").some((x) => x.trim() === sel)).map((m) => m[2] ?? "").join(";");
-    expect(pick(".mf-result__tab")).toContain("font: var(--type-label)");
-    expect(pick('.mf-result__tab[aria-selected="true"] .mf-result__tab-label')).toContain("font-weight: 700");
-  });
 });
 
 describe("머리·떠 있는 단추·옷장 (TOOL-04, D-01)", () => {
@@ -289,7 +249,6 @@ describe("머리·떠 있는 단추·옷장 (TOOL-04, D-01)", () => {
 
   it("CSS: 떠 있는 단추는 48 원(옆 열 단추는 52)이다 (16-06, 상자가 곧 면)", () => {
     expect(rule(".mv-float")).toContain("width: var(--control-input)");
-    expect(rule(".mv-float[data-side-button]")).toContain("width: var(--control-button)");
   });
 });
 

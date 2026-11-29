@@ -161,25 +161,12 @@ describe("HeadStack 8페이즈 칸(DAY-04, GHOST-02)", () => {
     expect(head?.getAttribute("data-lead")).toBe("true");
   });
 
-  it("typing · role mafia · count 3 이면 자식 순서가 알약 → 직업 칩 → 배지 → 이름표 (유력 도장은 22-13 에서 지웠다)", () => {
-    const { container } = render(<HeadStack name="도윤" seat={1} typing role="mafia" count={3} />);
+  it("typing · count 3 이면 자식 순서가 알약 → 배지 → 이름표 (유력 도장은 22-13 에서 지웠다)", () => {
+    const { container } = render(<HeadStack name="도윤" seat={1} typing count={3} />);
     const head = container.querySelector("div.mv-head");
-    expect(order(head)).toBe("mv-typing,mv-rolechip,mv-badge,mv-tag");
+    expect(order(head)).toBe("mv-typing,mv-badge,mv-tag");
     expect(head?.hasAttribute("data-sure")).toBe(false);
     expect(head?.getAttribute("data-count")).toBe("3");
-    expect(head?.querySelector("[data-role-chip]")?.getAttribute("data-role-chip")).toBe("mafia");
-  });
-
-  it("role 이 없으면 직업 칩 요소도 data-role-chip 도 DOM 에 없다 (GHOST-02 산 사람 쪽, T-08-20)", () => {
-    const { container } = render(<HeadStack name="도윤" seat={1} count={1} />);
-    expect(container.querySelectorAll("[data-role-chip]").length).toBe(0);
-    expect(container.querySelectorAll(".mv-rolechip").length).toBe(0);
-  });
-
-  it("role 이 있으면 그 역할 칩 하나를 그린다 (police)", () => {
-    const { container } = render(<HeadStack name="도윤" seat={1} role="police" />);
-    expect(container.querySelectorAll("[data-role-chip]").length).toBe(1);
-    expect(container.querySelector("[data-role-chip]")?.getAttribute("data-role-chip")).toBe("police");
   });
 
   it("mine 이면 이름표에 is-mine 과 data-mine=true", () => {
@@ -207,17 +194,6 @@ describe("HeadStack 8페이즈 칸(DAY-04, GHOST-02)", () => {
     expect(done?.querySelector("svg")?.getAttribute("aria-label")).toBe("투표함");
     expect(container.querySelector("div.mv-head")?.getAttribute("data-done")).toBe("true");
     expect(container.querySelector(".mv-tag")?.lastElementChild?.classList.contains("mv-tag__done")).toBe(true);
-  });
-
-  it("done + doneLabel 이면 체크의 접근성 이름이 그 문구다 (결과 화면은 '준비됨', 11-12)", () => {
-    const { container } = render(<HeadStack name="도윤" seat={1} done doneLabel="준비됨" />);
-    expect(container.querySelector(".mv-tag__done svg")?.getAttribute("aria-label")).toBe("준비됨");
-    expect(container.querySelector("div.mv-head")?.getAttribute("data-done")).toBe("true");
-  });
-
-  it("doneLabel 이 없으면 기본 '투표함' 그대로", () => {
-    const { container } = render(<HeadStack name="도윤" seat={1} done />);
-    expect(container.querySelector(".mv-tag__done svg")?.getAttribute("aria-label")).toBe("투표함");
   });
 
   it("아무 속성도 없으면 기존과 같은 DOM: 이름표 하나, data-* 없음, 이름표 안은 점과 이름뿐", () => {
@@ -264,7 +240,7 @@ describe("HeadStack 8페이즈 칸(DAY-04, GHOST-02)", () => {
     const mine = rulesFor(V2_CSS, ".mv-tag.is-mine").join(";");
     expect(mine).toContain("background: var(--noir-control-on)");
     expect(mine).toContain("box-shadow: inset 0 0 0 2px var(--noir-paper)");
-    // 09.1-09(UI-SPEC 시안과 다르게 7): 몸이 0.26 안개라 이름표는 불투명, 직업은 RoleChip 이 알린다
+    // 09.1-09(UI-SPEC 시안과 다르게 7): 몸이 0.26 안개라 이름표는 불투명
     const ghost = rulesFor(V2_CSS, ".mv-tag.is-ghost").join(";");
     expect(ghost).not.toContain("opacity");
   });
@@ -384,9 +360,8 @@ describe("v2.css 이름표 스타일 계약 (MAP-07, 결정 0052-2)", () => {
   // 22-11: 유언 시트 남은 초의 마지막 5초 진홍(.mv-will__secs[data-tone=urgent])도 같은 시간 신호(timerTone)라 같이 뺀다(UI-SPEC P22-8).
   // 결정 0125: 의심 모드의 테두리와 내 의심 표시 점은 홀드와 같은 진홍으로 통일한다.
   // 나머지 규칙(이름표·채팅·시간 링 기본 등)은 7페이즈 규칙 그대로다.
-  const SUSPECT_ACCENT = /^\s*(?:\.mv-tool\.mv-chat__suspect\[aria-pressed="true"\] \.mv-tool__face|\.mv-chat__suspect \.mv-chat__will-dot)\s*\{/;
   const WITHOUT_PHASE8_PARTS = V2_CSS.replace(/\/\*[\s\S]*?\*\//g, "").replace(/[^{}]*\{[^{}]*\}/g, (rule) =>
-    SUSPECT_ACCENT.test(rule) || /^\s*\.mv-(badge|stamp|rolechip)|^\s*\.mv-chat__sys\.is-hot|^\s*\.mv-will--mafia|^\s*\.mv-chat__card--mafia|^\s*\.mv-ring\.is-(warn|urgent)|^\s*\.mf-turn\[data-turn-tone=|^\s*\.mv-host|^\s*\.is-call\.mv-verdict__btn|^\s*\.mv-errand-(pin|act|arrow|start|dot)|^\s*\.mv-will__secs\[data-tone/.test(rule) ? "" : rule,
+    /^\s*\.mv-(badge|stamp)|^\s*\.mv-chat__sys\.is-hot|^\s*\.mv-will--mafia|^\s*\.mv-chat__card--mafia|^\s*\.mv-ring\.is-(warn|urgent)|^\s*\.mf-turn\[data-turn-tone=|^\s*\.mv-host|^\s*\.is-call\.mv-verdict__btn|^\s*\.mv-errand-(pin|act|arrow|start|dot)|^\s*\.mv-will__secs\[data-tone/.test(rule) ? "" : rule,
   );
 
   it("hex 색이 없고 놋쇠 토큰을 쓰지 않으며, 진홍은 crimson-300 글자색 하나뿐이다 (07-UI-SPEC Color: 진홍 글자 예약, 면·큰 글자 금지) — 8페이즈 부품 규칙 제외", () => {
@@ -398,14 +373,14 @@ describe("v2.css 이름표 스타일 계약 (MAP-07, 결정 0052-2)", () => {
   });
 
   it("의심의 활성 테두리와 내 표시 점은 crimson-300을 쓴다", () => {
-    expect(rulesFor(V2_CSS, '.mv-tool.mv-chat__suspect[aria-pressed="true"] .mv-tool__face').join(";")).toContain("border-color: var(--crimson-300)");
-    expect(rulesFor(V2_CSS, ".mv-chat__suspect .mv-chat__will-dot").join(";")).toContain("background: var(--crimson-300)");
+    const css = readFileSync("src/styles/room-chat.css", "utf8");
+    expect(rulesFor(css, '.mf-room-toolbar button[data-suspect-btn][aria-pressed="true"]').join(";")).toContain("border-color: var(--crimson-300)");
+    expect(rulesFor(css, ".mf-room-toolbar button[data-suspect-btn] .mv-chat__will-dot").join(";")).toContain("background: var(--crimson-300)");
   });
 
   it("8페이즈 부품 규칙을 뺀 검사 본문이 실제로 비어 있지 않고, 뺀 규칙은 놋쇠·진홍을 가진다(검사가 빈 문자열을 지나가지 않는다)", () => {
     expect(WITHOUT_PHASE8_PARTS).toContain(".mv-tag");
     expect(WITHOUT_PHASE8_PARTS).not.toContain(".mv-badge");
-    expect(WITHOUT_PHASE8_PARTS).not.toContain(".mv-rolechip");
     expect(V2_CSS).toMatch(/--brass-400/);
   });
 });

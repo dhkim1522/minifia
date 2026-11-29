@@ -146,7 +146,6 @@ export function roleStringAllowed(path, value, ctx) {
   if (ALLOWED_ROLE_STRING_PATHS.has(path)) return true;
   if (ctx.spectate && path === "view.spectate.seats[].job") return true;
   if (ctx.ended && ENDED_ROLE_STRING_PATHS.has(path)) return true;
-  if (ctx.frameType === "resultLog" && path === "part") return true; // 결과 로그 조각 이름(결정 0069) — 역할이 아니라 채널 이름
   if (path === LOOK_PATH && OUTFIT_IDS.includes(value)) return true; // 18-01 공개 옷 id. citizen 같은 옷 id 가 아닌 값은 여전히 실패
   return false;
 }
@@ -1591,7 +1590,7 @@ async function stageFull(url, args) {
       collectRoleStringPaths(f.msg, "", leaves);
       const allowSpectate = c.ghostFrom !== undefined && f.at >= c.ghostFrom;
       const allowResult = f.msg.view?.phase === "ended";
-      const bad = leaves.filter((l) => !roleStringAllowed(l.path, l.value, { spectate: allowSpectate, ended: allowResult, frameType: f.msg.t }));
+      const bad = leaves.filter((l) => !roleStringAllowed(l.path, l.value, { spectate: allowSpectate, ended: allowResult }));
       if (bad.length > 0) fail(`${c.nickname} 의 프레임에 허용 경로 밖 역할 문자열이 있음: ${[...new Set(bad.map((l) => l.path))].join(",")}`);
     }
   }

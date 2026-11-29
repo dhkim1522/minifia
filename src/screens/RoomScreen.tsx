@@ -31,7 +31,6 @@ import { noExecutionPrefix, winnerText } from "../game/verdict";
 import { preloadDuskAssets, preloadRoleAssets } from "../net/assets";
 import { ownAnimalOf } from "../game/playerIdentity";
 import { ChatStore } from "../net/chatStore";
-import { ResultLogStore } from "../net/resultLogStore";
 import { usePhaseArrival } from "../net/phaseArrival";
 import { usePendingServerTime } from "../net/usePendingServerTime";
 import { useFixedRoomHeight } from "../net/useFixedRoomHeight";
@@ -183,8 +182,6 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
   // 채팅 저장소도 연결과 같은 수명이다 — 로비 줄이 게임이 시작돼도 같은 흐름으로 이어진다(방 한 번 들어오면 한 흐름, 리서치 Pattern 5).
   // 같은 구독 하나로 world 와 채팅 프레임을 나눠 먹인다. 시각은 저장소가 읽지 않고 받은 때를 넘긴다.
   const [chat] = useState(() => new ChatStore());
-  // 결과 공개 기록(resultLog)도 연결과 같은 수명이다 — ended 에서만 오고, 대기실로 돌아가면 비운다(11-07)
-  const [resultLog] = useState(() => new ResultLogStore());
   const { onEvent } = connection;
   // world snap 이 도착한 횟수. 판 번호가 바뀐 view 를 그리기 전에 새 판 snap 이 먼저 와 있으면 월드 저장소를 비우지 않는다(방금 받은 위치를 지우지 않는다, 11-12)
   const worldSnaps = useRef(0);
@@ -207,7 +204,6 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
           // 12-10: 몸 동작을 재생하는 바로 그 자리에서 소리 신호 하나. 받지 못한 프레임·옛 연결 번호의 프레임(저장소가 버리는 것)은 신호도 없다(LS-4)
           if (meta.epoch >= store.currentEpoch()) emitSignal({ kind: "emote", id: e.id, mine: e.seat === mySeatRef.current });
         }
-        else if (e.t === "resultLog") resultLog.apply(e, meta.epoch);
         else if (e.t === "chat" || e.t === "typing" || e.t === "chatLog" || e.t === "chatReject") {
           chat.apply(e, meta.epoch, Date.now());
           // 12-09: 방금 받은 라이브 유언·쪽지 카드가 화면에 보일 시각에 ui.card 한 번. 숫자(남은 ms)만 보낸다 — 카드 종류·글은 소리 쪽으로 가지 않는다(LS-5).
@@ -218,7 +214,7 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
           }
         }
       }),
-    [onEvent, store, chat, resultLog],
+    [onEvent, store, chat],
   );
 
   // 게임이 시작되어 로비를 떠날 때: 마지막 로비 view 로 Lobby 를 EXIT_CURTAIN_MS(dur-med) 동안 더 그려 맵을 night-900 으로 덮은 뒤 v1.0 단계 화면으로 넘어간다.
@@ -289,9 +285,8 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
     prevPhase.current = phase;
     if (phase === "lobby" && prev !== undefined && prev !== "lobby") {
       chat.reset();
-      resultLog.reset();
     }
-  }, [phase, chat, resultLog]);
+  }, [phase, chat]);
   // 판 번호(round)가 바뀐 view(다시 하기, 결정 D-26)는 처음 접속한 것처럼 그린다: 보관한 채팅·결과 기록·월드 저장소를 비운다(이전 판 흔적 0, T-11-39).
   // 처음 받은 view 에는 하지 않는다. 월드는 서버 snap 이 통째로 바꾸므로 그 snap 이 이미 와 있으면 건드리지 않는다. setContext 보다 먼저 선언해 같은 커밋에서 비운 뒤 문맥을 넣는다.
   const prevRound = useRef<number | undefined>(undefined);
@@ -305,9 +300,8 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
     snapsSeen.current = worldSnaps.current;
     if (before === undefined || before === round) return;
     chat.reset();
-    resultLog.reset();
     if (!freshSnap) store.reset();
-  }, [view, chat, resultLog, store]);
+  }, [view, chat, store]);
   // view 가 바뀔 때마다 단계 키·내 채널·연결 epoch 를 알린다(셋 중 하나가 바뀌면 저장소가 입력 중을 끈다).
   const chatEpoch = connection.epoch;
   useEffect(() => {
@@ -651,7 +645,7 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
             store={store}
             chat={chat}
             headerAction={menuAction}
-            ending={{ view: resultView, resultLog, arrivedFrom, onExit: leaveResult }}
+            ending={{ view: resultView, arrivedFrom, onExit: leaveResult }}
             epoch={connection.epoch}
             onLeave={leaveResult}
           />
@@ -661,7 +655,6 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
             view={resultView}
             store={store}
             chat={chat}
-            resultLog={resultLog}
             send={connection.send}
             canSend={connection.canSend}
             offset={connection.offset}

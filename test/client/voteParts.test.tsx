@@ -3,11 +3,9 @@ import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "../helpers/singleLineErrors";
 import { bindSignals } from "../../src/audio/signals";
-import { RoleChip } from "../../src/components/v2/RoleChip";
 import { VerdictPicker } from "../../src/components/v2/VerdictPicker";
 import { V2Icon, type V2IconName } from "../../src/components/v2/V2Icon";
 import { VoteBadge } from "../../src/components/v2/VoteBadge";
-import type { RoleId } from "../../shared/game/roles";
 
 afterEach(cleanup);
 
@@ -137,34 +135,7 @@ describe("V2Icon — 직업 아이콘 rolePolice·roleDoctor (GHOST-02)", () => 
   });
 });
 
-describe("RoleChip (GHOST-02, 결정 0021)", () => {
-  const CASES: ReadonlyArray<readonly [RoleId, string, string]> = [
-    ["mafia", "마피아", "M6.5 12.5h11"],
-    ["police", "경찰", "M12 3l7 3v5.5c0 4.5-3 8-7 9.5-4-1.5-7-5-7-9.5V6z"],
-    ["doctor", "의사", "M12 7.5v9"],
-    ["citizen", "시민", "M5 20c.8-3.8 3.6-6 7-6s6.2 2.2 7 6"],
-  ];
-
-  it.each(CASES)("%s 칩은 role=img, 이름 %s, data-role-chip, 해당 아이콘을 그린다", (role, name, iconPath) => {
-    const { container } = render(<RoleChip role={role} />);
-    const chip = container.querySelector("span.mv-rolechip");
-    expect(chip).not.toBeNull();
-    expect(chip?.getAttribute("role")).toBe("img");
-    expect(chip?.getAttribute("aria-label")).toBe(name);
-    expect(chip?.getAttribute("data-role-chip")).toBe(role);
-    expect([...(chip?.querySelectorAll("svg path") ?? [])].some((p) => p.getAttribute("d") === iconPath)).toBe(true);
-  });
-
-  it("마피아만 .is-mafia 를 가진다", () => {
-    for (const [role] of CASES) {
-      const { container } = render(<RoleChip role={role} />);
-      expect(container.querySelector("span.mv-rolechip")?.classList.contains("is-mafia"), role).toBe(role === "mafia");
-      cleanup();
-    }
-  });
-});
-
-describe("v2.css 도장·직업 칩 스타일 계약 (DAY-04, GHOST-02)", () => {
+describe("v2.css 도장 스타일 계약 (DAY-04)", () => {
   it(".mv-stamp 는 brass-200 글자·brass-400 테두리·-10° 기울임·dur-med 떨어짐이고 색은 토큰 변수만 쓴다", () => {
     const body = bodyOf(rulesFor(V2_CSS, ".mv-stamp"), ".mv-stamp");
     expect(body).toContain("var(--brass-200)");
@@ -179,15 +150,7 @@ describe("v2.css 도장·직업 칩 스타일 계약 (DAY-04, GHOST-02)", () => 
     expect(bodyOf(reducedMotionRules(V2_CSS, ".mv-stamp"), "모션 줄이기 " + ".mv-stamp")).toContain("animation: none");
   });
 
-  it(".mv-rolechip 은 28 원형 칩이고 .is-mafia 만 진홍 테두리다", () => {
-    const base = bodyOf(rulesFor(V2_CSS, ".mv-rolechip"), ".mv-rolechip");
-    expect(base).toMatch(/width:\s*28px/);
-    expect(base).toMatch(/height:\s*28px/);
-    expect(base).toContain("1.5px solid var(--gray-300)");
-    const mafia = bodyOf(rulesFor(V2_CSS, ".mv-rolechip.is-mafia"), ".mv-rolechip.is-mafia");
-    expect(mafia).toContain("var(--crimson-400)");
-    expect(mafia).toContain("var(--crimson-300)");
-  });
+
 });
 
 // 찬반 버튼이 쓰는 아이콘 — 경로 d 는 bundle.js ICONS 에서 그대로 옮긴다(승인 2026-10-31).

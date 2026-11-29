@@ -307,10 +307,9 @@ describe("띠 아래 자리 (U-1·U-6·U-8)", () => {
     expect(lastWorldStage.props?.stageInsets?.top).toBe(62);
   });
 
-  it("자리 규칙이 CSS 에 있다: 테스트 단추·오른쪽 열은 띠 면 아래, 위 알림은 독 아래", () => {
+  it("자리 규칙이 CSS 에 있다: 테스트 단추는 띠 면 아래, 위 알림은 독 아래", () => {
     const css = (file: string) => readFileSync(`src/styles/${file}.css`, "utf8");
     expect(css("lobby")).toMatch(/\.mf-lobby__test\s*\{[^}]*--mf-host-bottom/);
-    expect(css("v2")).toMatch(/\.mv-side\s*\{[^}]*--mf-host-bottom/); // 오른쪽 열(맵 칩 포함): 띠 아랫변 + 12 (16-06)
     expect(css("phase-gauge")).toMatch(/\.mf-game-phase-header__actions \.mf-tt\s*\{[^}]*width:\s*var\(--tap-min\)/);
     expect(css("v2")).toMatch(/\.mv-toast--top\s*\{[^}]*--mf-host-dock/);
     expect(css("v2")).toMatch(/\.mv-host\s*\{[^}]*--mf-host-top/);

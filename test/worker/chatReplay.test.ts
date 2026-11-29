@@ -6,7 +6,7 @@ import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from "c
 import { describe, expect, it } from "vitest";
 import { LOBBY_PRUNE_MS } from "../../shared/game/continuity";
 import type { ServerMessage } from "../../shared/protocol";
-import { actorsOf, advanceTo, chatKeysOf, chatLogOf, chatRecordsOf, chatSend, chatsOf, connect, createRoom, editRoom, framesOf, hello, helloForLog, joinOk, lineText, mapPlayers, mark, nextFrame, pickAs, seat, send, settle, skipThrough, startedGame, storedRoom, until } from "./helpers";
+import { RICH_TEXT, actorsOf, advanceTo, chatKeysOf, chatLogOf, chatRecordsOf, chatSend, chatsOf, connect, createRoom, editRoom, framesOf, hello, helloForLog, joinOk, lastViewOf, lineText, mapPlayers, mark, nextFrame, pickAs, resetChatRates, richEndedGame6, seat, send, settle, skipThrough, startedGame, storedRoom, until } from "./helpers";
 import type { Actor, Seated } from "./helpers";
 
 /** 프레임 목록을 'state,world.snap,chatLog' 같은 한 줄 종류 열로(실패 보고가 한 줄이어야 한다). */
@@ -132,6 +132,52 @@ async function startedSix(): Promise<{ room: Seated; actors: Actor[] }> {
 }
 
 const withRole = (actors: Actor[], role: string): Actor[] => actors.filter((a) => a.role === role).sort((a, b) => a.seat - b.seat);
+
+describe("결과 단계의 채팅 권한", () => {
+  it("종료 후에도 마피아·유령 줄은 원래 수신자만 복원하며 공개 결과 채팅은 전원에게 전송한다", { timeout: 90_000 }, async () => {
+    const g = await richEndedGame6();
+    const mafia = [RICH_TEXT.mafia1, RICH_TEXT.mafia2];
+    const ghost = [RICH_TEXT.ghostA, RICH_TEXT.ghostP];
+    const visible = new Map<Actor, readonly string[]>([
+      [g.mafiaA, [...mafia, ...ghost]],
+      [g.mafiaB, mafia],
+      [g.police, [...mafia, ...ghost]],
+      [g.doctor, [...mafia, ...ghost]],
+      [g.citizenX, []], // 마지막 밤 채팅 뒤에 탈락한 시민
+      [g.citizenY, []], // 생존한 시민
+    ]);
+    const privateTexts = [...mafia, ...ghost];
+    for (const [i, actor] of g.actors.entries()) {
+      expect(g.endedAt[i]).toBeGreaterThan(0);
+      const playFrames = actor.sock.frames.slice(0, g.endedAt[i]).join("\n");
+      expect(privateTexts.filter((text) => playFrames.includes(text))).toEqual(visible.get(actor));
+      const endFrames = actor.sock.frames.slice(g.endedAt[i]).join("\n");
+      expect(privateTexts.filter((text) => endFrames.includes(text))).toEqual([]);
+    }
+
+    const publicText = "이번 판 수고했어요";
+    await resetChatRates(g.code);
+    chatSend(g.citizenX.sock, publicText);
+    for (const sock of g.socks) {
+      const publicFrame = await nextFrame(sock, (m) => m.t === "chat" && m.text === publicText);
+      expect(publicFrame).toMatchObject({ ch: "all" });
+    }
+
+    // 메모리 사본 없이 저장된 수신 마스크로 재접속을 검증한다.
+    await evictDurableObject(env.ROOM.getByName(g.code));
+    for (const actor of g.actors) {
+      const again = await connect(g.code);
+      const lines = await helloForLog(again, actor.token);
+      await settle(again, mark(again));
+      expect(lastViewOf(again).phase).toBe("ended");
+      expect(lines.filter((l) => l.ch === "mafia" || l.ch === "ghost").map((l) => l.text)).toEqual(visible.get(actor));
+      for (const text of privateTexts) {
+        expect(again.frames.filter((frame) => frame.includes(text)).length).toBe(visible.get(actor)!.includes(text) ? 1 : 0);
+      }
+      expect(lines).toContainEqual(expect.objectContaining({ ch: "all", text: publicText }));
+    }
+  });
+});
 
 describe("채팅 복원 — 채널별 30줄 (결정 0058-3)", () => {
   it("로비에서 all 35줄을 보냈으면 재접속 chatLog 의 all 줄은 최근 30개(seq 6~35)이고 보낸 순서다", async () => {

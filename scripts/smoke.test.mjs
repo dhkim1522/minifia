@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { collectRoleStringPaths, linkReport, morningProblems, roleStringAllowed, serverSpread } from "./smoke.mjs";
 
-const STATE = { spectate: false, ended: false, frameType: "state" };
+const STATE = { spectate: false, ended: false };
 
 test("가져오기 부작용 없음: 이 시험이 끝까지 돌고 SMOKE 줄을 찍지 않는다", () => {
   assert.equal(typeof morningProblems, "function");
@@ -23,14 +23,13 @@ test("roleStringAllowed: 다른 경로의 직업 이름은 여전히 거절한�
   assert.equal(roleStringAllowed("view.day.morning.who", "doctor", STATE), false);
 });
 
-test("roleStringAllowed: 기존 허용 경로(me.role·spectate·result·resultLog part)", () => {
+test("roleStringAllowed: 기존 허용 경로(me.role·spectate·result)", () => {
   assert.equal(roleStringAllowed("view.me.role", "mafia", STATE), true);
   assert.equal(roleStringAllowed("view.spectate.seats[].job", "police", { ...STATE, spectate: true }), true);
   assert.equal(roleStringAllowed("view.spectate.seats[].job", "police", STATE), false);
   assert.equal(roleStringAllowed("view.result.seats[].job", "doctor", { ...STATE, ended: true }), true);
   assert.equal(roleStringAllowed("view.result.seats[].job", "doctor", STATE), false);
-  assert.equal(roleStringAllowed("part", "mafia", { ...STATE, frameType: "resultLog" }), true);
-  assert.equal(roleStringAllowed("part", "mafia", STATE), false);
+  assert.equal(roleStringAllowed("part", "mafia", { ...STATE, ended: true }), false);
 });
 
 test("collectRoleStringPaths: 배열 인덱스를 [] 로 줄여 직업 이름 잎만 모은다", () => {

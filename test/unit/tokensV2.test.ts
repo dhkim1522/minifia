@@ -179,7 +179,6 @@ describe("직업 배지 CSS 규칙 (09.1.1-08)", () => {
     const btn = mine(V2, /^\.mv-float$/)[0]?.body ?? "";
     expect(btn).toMatch(/width:\s*var\(--control-input\)/);
     expect(btn).toMatch(/height:\s*var\(--control-input\)/);
-    expect(mine(V2, /^\.mv-float\[data-side-button\]$/)[0]?.body ?? "").toMatch(/width:\s*var\(--control-button\)/);
     expect(mine(V2, /^\.mv-claim-chip$/)[0]?.body ?? "").toMatch(/min-height:\s*var\(--tap-min\)/);
   });
 });

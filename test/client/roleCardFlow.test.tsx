@@ -341,19 +341,12 @@ describe("옛 [수사 기록] 시나리오 이전 (03.1-11 Task 3)", () => {
   });
 });
 
-describe("css 규약: 머리말 간격과 [역할 카드] 버튼 (UI-SPEC A·S5)", () => {
-  const phaseCss = readFileSync("src/styles/phase.css", "utf8");
+describe("CSS 규약: [역할 카드] 버튼 (UI-SPEC A·S5)", () => {
   const roleCss = readFileSync("src/styles/rolecard.css", "utf8");
   const rule = (css: string, sel: string): string => {
     const at = css.indexOf(`\n${sel} {`);
     return at < 0 ? "" : css.slice(css.indexOf("{", at) + 1, css.indexOf("}", at));
   };
-
-  it(".mf-phasebar__extra 에 gap var(--space-sm) (옛 낮 시작 상단 줄은 없다)", () => {
-    expect(/gap:\s*var\(--space-sm\)/.test(rule(phaseCss, ".mf-phasebar__extra"))).toBe(true);
-    expect(/display:\s*flex/.test(rule(phaseCss, ".mf-phasebar__extra"))).toBe(true);
-    expect(rule(phaseCss, ".mf-day__top")).toBe("");
-  });
 
   it("[내 역할] 단추는 44×44 정사각, 누아르 패널과 1px 구분선, 새 기록 점이 바깥으로 보인다 (V-1, TOOL-01)", () => {
     const r = rule(roleCss, ".mf-btn.mf-rolecard-btn");

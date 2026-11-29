@@ -143,7 +143,7 @@ interface GameMapProps {
   firstGameGuide?: FirstGameGuideSession | undefined;
   pauseGuide?: boolean;
   introAt?: number | undefined;
-  ending?: Pick<ResultScreenProps, "view" | "resultLog" | "arrivedFrom" | "onExit">;
+  ending?: Pick<ResultScreenProps, "view" | "arrivedFrom" | "onExit">;
   /** 아래 패널을 그리지 않는 지도 장면(18-03) */
   panelless?: boolean;
   /** 튜토리얼이 카메라를 정해 덮어쓴다(18-03, P18-8). 없으면 sceneLook 의 카메라 그대로 — 실제 판은 넘기지 않는다 */
@@ -1129,7 +1129,6 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
               onChange={whisper.setDraft}
               onSend={whisper.send}
               onClose={whisper.close}
-              whisper={RULES.whisper}
               {...(canSend ? {} : { disabled: true })}
             />
           ) : (

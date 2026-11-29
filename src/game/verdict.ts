@@ -5,9 +5,9 @@ import type { GameWinner, NoExecutionReason } from "../../shared/protocol";
 // ---- 문구 정본 ----
 // 화면 부품은 문자열을 직접 쓰지 않고 여기서 읽는다.
 // 이름(닉네임)은 문자열로만 이어 붙이고 HTML 로 해석하지 않는다(T-04-40). 이름 뒤 '님' 은 받침을 보지 않는다(D-11).
-/** 결과 화면 헤더 제목(11-05, 결정 0051): 모임~승리 알림 동안은 "결과", 최종 상태는 승리 한 줄. 읽는 글은 이것뿐이다 */
+/** 하단 결과 카드에 쓰는 승리 문구 */
 export const RESULT_TEXT = {
-  title: { result: "결과", citizenWin: "시민 승리", mafiaWin: "마피아 승리" },
+  title: { citizenWin: "시민 승리", mafiaWin: "마피아 승리" },
 } as const;
 
 /** 처형 없음 문구(P22-4, D-14): 부결·동점·0표를 이유와 무관하게 같은 글 한 가지로 알린다 — 이유를 구별해 보이지 않는다 */

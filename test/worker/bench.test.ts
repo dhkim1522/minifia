@@ -122,7 +122,6 @@ describe("쉬는 사람 — 판 중 전 구간 (D-13, L38)", () => {
         expect(v.resting).toBe(true);
         expect(v.round).toBe(2);
         expect(v.players.length).toBe(1);
-        expect(fresh.filter((m) => m.t === "world" || m.t === "chat" || m.t === "chatLog" || m.t === "resultLog").length).toBe(0);
       }
       // 참가자의 state 에는 쉬는 사람의 존재가 어디에도 없다
       const restNames = t.g.actors.slice(4).map((a) => lastViewOf(a.sock).players[0]!.nickname);
@@ -237,7 +236,7 @@ describe("쉬는 사람 — 접속·나가기·정리 (D-13, D-18)", () => {
 
 describe("쉬는 사람 — 결과 합류 (D-13, sat)", () => {
   it(
-    "판이 ended 로 들어서면 쉬는 사람은 sat 로 합류해 결과 state 와 그 판의 숨은 기록을 받는다. 그 전에는 마피아 밤 채팅을 받지 않았다",
+    "판이 ended 로 들어서면 쉬는 사람은 sat 로 합류해 결과 상태를 받고, 마피아 밤 채팅은 받지 않는다",
     { timeout: 180_000 },
     async () => {
       const t = await restedGame();
@@ -247,6 +246,7 @@ describe("쉬는 사람 — 결과 합류 (D-13, sat)", () => {
       const roles = t.players.map((s) => ({ sock: s, seat: lastViewOf(s).me.seat, role: lastViewOf(s).me.role }));
       await resetChatRates(code);
       chatSend(mafiaSock, "밤 마피아 줄 BENCHCANARY");
+      await nextFrame(mafiaSock, (m) => m.t === "chat" && m.ch === "mafia" && m.text.includes("BENCHCANARY"));
       for (const s of t.players) await settle(s, mark(s));
       const victims = roles.filter((r) => r.role !== "mafia").sort((a, b) => (a.role === "police" ? -1 : b.role === "police" ? 1 : a.seat - b.seat)).slice(0, 2);
       await killSeats({ code, socks: t.players, actors: [] }, victims.map((v) => v.seat));
@@ -266,8 +266,7 @@ describe("쉬는 사람 — 결과 합류 (D-13, sat)", () => {
         expect(state.view.me.role).toBeUndefined();
         expect(state.view.result?.seats.length).toBe(4);
         expect(state.view.players.filter((p) => p.sat === true).map((p) => p.seat).sort()).toEqual([...t.restingSeats].sort());
-        const log = got.filter((m) => m.t === "resultLog");
-        expect(JSON.stringify(log)).toContain("BENCHCANARY");
+        expect(JSON.stringify(got)).not.toContain("BENCHCANARY");
       }
       for (const s of t.players) {
         const v = lastViewOf(s);

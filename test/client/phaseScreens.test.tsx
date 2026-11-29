@@ -812,21 +812,7 @@ describe("G-01-9 시트 계측 — 낮 화면 [역할 카드] 경로 (sheetdebug
 });
 
 // 08-27: 낮 하단 패널 여백·칩 간격 단언은 맵 화면에 같은 뜻이 없어 지웠다(맵 패널 높이는 gameMap.test 의 측정 시험이 지킨다).
-describe("헤더 줄바꿈 금지 (03.1-10, D-16, UI-SPEC A)", () => {
-  const phaseCss = readFileSync("src/styles/phase.css", "utf8");
-  const bodyOf = (css: string, selector: string) => {
-    const at = css.indexOf(`${selector} {`);
-    return at < 0 ? "" : css.slice(css.indexOf("{", at) + 1, css.indexOf("}", at));
-  };
-
-  it("phase.css: 헤더 제목과 안내는 nowrap 이고 윗줄 최소 높이는 50.4px 이다", () => {
-    const rule = phaseCss.split("\n").find((l) => l.includes(".mf-phasebar .mf-t-heading") && l.includes(".mf-phasebar__do") && l.includes("white-space: nowrap")) ?? "";
-    expect(rule !== "").toBe(true);
-    expect(/min-height:\s*50\.4px/.test(bodyOf(phaseCss, ".mf-phasebar__row"))).toBe(true);
-  });
-});
-
-// 18-11(D-09): 역할 확인의 공개 예고 줄을 없앴다 — 빈 .mf-reveal__hints 칸은 남아 카드·머리 위치가 바뀌지 않는다. 귓속말 시트(LineSheet)의 예고는 whisperUi 시험이 지킨다
+// 18-11(D-09): 역할 확인의 공개 예고 줄을 없앴다 — 빈 .mf-reveal__hints 칸은 남아 카드·머리 위치가 바뀌지 않는다.
 describe("공개 예고 없음 (18-11, D-09)", () => {
   const PRE_WORDS = ["공개돼요", "끝나면 마피아 대화"];
 

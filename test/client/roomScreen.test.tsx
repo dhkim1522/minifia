@@ -769,22 +769,18 @@ describe("RoomScreen: round 변화 초기화 (11-12)", () => {
     expect(texts(container)).toBe("");
   });
 
-  it("chat·resultLog·world 저장소의 reset 이 각각 불린다 (그 사이 새 snap 이 없었을 때)", async () => {
+  it("chat·world 저장소의 reset 이 각각 불린다 (그 사이 새 snap 이 없었을 때)", async () => {
     const { ChatStore } = await import("../../src/net/chatStore");
-    const { ResultLogStore } = await import("../../src/net/resultLogStore");
     const { WorldStore } = await import("../../src/world/store");
     const chatReset = vi.spyOn(ChatStore.prototype, "reset");
-    const logReset = vi.spyOn(ResultLogStore.prototype, "reset");
     const worldReset = vi.spyOn(WorldStore.prototype, "reset");
     withListener(lobbyAt(1));
     const { rerender } = mount();
     expect(chatReset).not.toHaveBeenCalled(); // 처음 받은 view 에는 부르지 않는다
-    expect(logReset).not.toHaveBeenCalled();
     expect(worldReset).not.toHaveBeenCalled();
     setView(lobbyAt(2));
     again(rerender);
     expect(chatReset).toHaveBeenCalledTimes(1);
-    expect(logReset).toHaveBeenCalledTimes(1);
     expect(worldReset).toHaveBeenCalledTimes(1);
   });
 

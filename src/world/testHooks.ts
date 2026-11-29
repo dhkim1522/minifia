@@ -52,8 +52,8 @@ declare global {
     /** 동작 훅(10-03, L33): 이 화면이 받은 마지막 emote 프레임의 사본과 지금 사람 동작을 재생 중인 좌석. DOM 속성으로 싣지 않는다 */
     __mfEmotes?: { last: { seat: number; id: string; n: number } | null; playing: readonly number[] };
     /**
-     * 결과 화면 훅(11-05): 연출 단계·뒤집힌 칩 수·어두워진 좌석·입은 직업 의상 표. costumes·dimmed 는 런타임이 실제로 적용한 값(onCostumes)이고
-     * stage·chips 는 결과 화면의 연출 시계다. 훅이 켜진 문맥에서만 생기고 DOM 속성으로 싣지 않는다
+     * 결과 화면 훅(11-05): 연출 단계·어두워진 좌석·입은 직업 의상 표. costumes·dimmed 는 런타임이 실제로 적용한 값(onCostumes)이고
+     * stage 는 결과 화면의 연출 시계다. 훅이 켜진 문맥에서만 생기고 DOM 속성으로 싣지 않는다
      */
     __mfResult?: ResultHookState;
   }
@@ -62,11 +62,8 @@ declare global {
 /** window.__mfResult 의 모양(11-05) */
 export interface ResultHookState {
   stage: string;
-  chips: number;
   dimmed: number[];
   costumes: Record<number, string>;
-  /** 결과 패널의 현재 탭(11-07): all·mafia·ghost·whisper·log. 판 중에는 훅 자체가 없다 */
-  tab: string;
   /** 쉬었다가 결과에 합류한 사람(sat)의 좌석 오름차순 (11-12). 없으면 빈 배열 */
   sat: number[];
 }
@@ -254,7 +251,7 @@ export function installMapHook(mapId: MapId): { off(): void } {
  * 해제는 다른 설치가 덮어썼으면 지우지 않는다. 값은 DOM 속성이 아니다 — 직업·의상을 마크업에 싣지 않는다.
  */
 export function installResultHook(): { patch(next: Partial<ResultHookState>): void; off(): void } {
-  let mine: ResultHookState = { stage: "gather", chips: 0, dimmed: [], costumes: {}, tab: "all", sat: [] };
+  let mine: ResultHookState = { stage: "gather", dimmed: [], costumes: {}, sat: [] };
   window.__mfResult = mine;
   return {
     patch(next) {

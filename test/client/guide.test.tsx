@@ -329,7 +329,7 @@ describe("UX-01 대기실·배정·역할 확인·결과의 안내 요소 (14-02
     for (const el of container.querySelectorAll(".mf-reveal__hint")) expect(el.hasAttribute("data-guide")).toBe(false);
   });
 
-  it("ended: [data-guide] 는 띠 문장 하나이고 헤더 제목 `시민 승리`·`마피아 승리` 는 안내 표식을 달지 않는다 (생존·관전 모두)", () => {
+  it("ended: [data-guide] 는 띠 문장 하나이고 하단 승리 제목은 안내 표식을 달지 않는다 (생존·관전 모두)", () => {
     for (const [winner, title] of [
       ["citizenWin", "시민 승리"],
       ["mafiaWin", "마피아 승리"],
@@ -338,7 +338,8 @@ describe("UX-01 대기실·배정·역할 확인·결과의 안내 요소 (14-02
         const { container, unmount } = renderRoom(endedView(vp, winner));
         const g = onlyGuide(container, `ended/${winner}/${vp}`);
         expect(g.closest("[data-host-band]")).not.toBeNull();
-        const titleEl = container.querySelector(".mf-result__title");
+        expect(container.querySelector(".mf-result__header h1")).toBeNull();
+        const titleEl = container.querySelector("[data-result-summary] h1");
         expect(titleEl).not.toBeNull();
         expect(titleEl!.hasAttribute("data-guide")).toBe(false);
         expect(squish(titleEl!.textContent)).toBe(title);

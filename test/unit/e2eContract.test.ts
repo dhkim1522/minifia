@@ -13,7 +13,6 @@ import { SOUND_PREF_KEY, SOUND_PREF_VERSION, loadSoundPref } from "../../src/aud
 import { SOUND_IDS } from "../../src/audio/recipes";
 import { SOUND_LIMITS } from "../../src/debug/soundLabTable";
 import { LETTER_CHAT_AT_MS, LETTER_FOLD_MS, LETTER_READ_MS, SEAL_GLYPH } from "../../src/game/willLetter";
-import { RESULT_PANEL_TEXT, RESULT_TABS } from "../../src/game/resultText";
 import {
   CHAT_PANEL_EXTRA,
   DISCUSSION_LOG_H,
@@ -56,9 +55,6 @@ import { seededRandInt } from "../helpers/seededRandom";
 import { HOST_HIDDEN_PHASES, HOST_LINES, type HostKey } from "../../src/game/hostLine";
 import { ROLE_TEXT } from "../../src/game/roleText";
 import { RESULT_TEXT } from "../../src/game/verdict";
-import { JOB_OUTFIT } from "../../src/world/jobOutfit";
-import { SIDE_CELL, SIDE_GAP, splitSideColumn } from "../../src/components/v2/SideColumn";
-import { HOST_RAIL_LABEL } from "../../src/components/v2/HostRail";
 import { nextPhaseOf, afterDayOf, WILL_REVEAL_MS, PIN_OFF_EXEC_AT, KEYWORD_MS, ANSWER_REVEAL_MS } from "../../shared/game/phases";
 import { ANSWER_MAX_GRAPHEMES, ANSWER_MIN_GAP_MS } from "../../shared/game/answerRules";
 import { EARLY_GRACE_MS } from "../../shared/game/early";
@@ -422,10 +418,8 @@ describe("10페이즈 E2E 표식(10-05)", () => {
 describe("11페이즈 결과 화면 E2E 표식·표(11-05)", () => {
   const r = resultE2e as unknown as {
     RESULT_MARKERS: readonly string[];
-    RESULT_JOB_OUTFIT: Record<string, string>;
     RESULT_WIN_TITLE: Record<string, string>;
     RESULT_PANEL_H: number;
-    TIMELINE_CARD: { w: number; h: number; gap: number };
     READY_PILL: { w: number; h: number; inputExtra: number };
   };
   const root = new URL("../../", import.meta.url);
@@ -435,7 +429,7 @@ describe("11페이즈 결과 화면 E2E 표식·표(11-05)", () => {
   const sources = tracked.map((f) => ({ f, text: readFileSync(new URL(f, root), "utf8") }));
 
   it("RESULT_MARKERS 가 git 이 추적하는 src/ 파일 어딘가에 있다(표식 이름 오타 방지)", () => {
-    expect(r.RESULT_MARKERS).toEqual(["data-result-stage", "data-result-panel", "data-result-announce", "__mfResult", "data-result-tab", "data-result-dot", "data-result-divider", "data-ready-pill", "data-ready", "data-ready-count", "data-bench-view"]);
+    expect(r.RESULT_MARKERS).toEqual(["data-result-stage", "data-result-panel", "data-result-summary-step", "__mfResult", "data-ready-pill", "data-ready", "data-ready-count", "data-bench-view"]);
     const missing = r.RESULT_MARKERS.filter((m) => !sources.some((s) => s.text.includes(m)));
     expect(missing).toEqual([]);
   });
@@ -450,24 +444,12 @@ describe("11페이즈 결과 화면 E2E 표식·표(11-05)", () => {
   it("표식은 결과 화면·테스트 훅에 각각 있다", () => {
     const has = (file: string, marker: string) => sources.some((s) => s.f.endsWith(file) && s.text.includes(marker));
     expect(has("screens/ResultScreen.tsx", "data-result-stage")).toBe(true);
-    expect(has("components/v2/ResultPanel.tsx", "data-result-panel")).toBe(true); // 11-07: 패널 요소는 ResultPanel 이 그린다
-    expect(has("screens/ResultScreen.tsx", "data-result-announce")).toBe(true);
+    expect(has("screens/ResultScreen.tsx", "data-result-panel")).toBe(true);
+    expect(has("screens/ResultScreen.tsx", "data-result-summary-step")).toBe(true);
     expect(has("world/testHooks.ts", "__mfResult")).toBe(true);
-    // 11-07: 탭 패널 표식과 훅의 현재 탭
-    expect(has("components/v2/ResultPanel.tsx", "data-result-tab")).toBe(true);
-    expect(has("components/v2/ResultPanel.tsx", "data-result-dot")).toBe(true);
-    expect(has("components/v2/ResultPanel.tsx", "data-result-divider")).toBe(true);
-    expect(has("screens/ResultScreen.tsx", "patch({ tab })")).toBe(true);
-    expect(has("world/testHooks.ts", "tab: string")).toBe(true);
   });
 
-  it("탭 id 와 접근성 이름·구분선 꼴이 앱 상수와 같다 (11-07, E2E 사본이 어긋나지 않게)", () => {
-    expect([...(r as unknown as { RESULT_TAB_IDS: readonly string[] }).RESULT_TAB_IDS]).toEqual([...RESULT_TABS]);
-    expect(RESULT_PANEL_TEXT.tabName.mafia).toBe("마피아 대화");
-  });
-
-  it("직업 의상 표·승리 한 줄·패널 높이가 앱 상수와 같다 (E2E 사본이 어긋나지 않게)", () => {
-    expect({ ...r.RESULT_JOB_OUTFIT }).toEqual({ ...JOB_OUTFIT });
+  it("승리 한 줄·패널 높이가 앱 상수와 같다 (E2E 사본이 어긋나지 않게)", () => {
     expect({ ...r.RESULT_WIN_TITLE }).toEqual({ citizenWin: RESULT_TEXT.title.citizenWin, mafiaWin: RESULT_TEXT.title.mafiaWin });
     expect(r.RESULT_PANEL_H).toBe(DISCUSSION_LOG_H + DISCUSSION_PANEL_EXTRA);
     expect(r.RESULT_PANEL_H).toBe(274);
@@ -523,24 +505,8 @@ describe("12페이즈 소리 시험 페이지 E2E 표식·문턱(12-06)", () => 
   it("소리 단추 표식에는 값이 on·off·locked 뿐이다 — 역할·좌석 값이 실리지 않는다(T-12-23)", () => {
     const text = sources.find((s) => s.f.endsWith("components/v2/SoundButton.tsx"))!.text.replace(/\/\/.*$/gm, "");
     const dataAttrs = [...new Set([...text.matchAll(/\b(data-[a-z-]+)=/g)].map((m) => m[1]))].sort();
-    // 16-04(TOOL-04): 이름표 표식 data-tool-label 은 없어졌다. 16-06: 열의 첫 칸임을 알리는 data-side-button="sound" 가 더해졌다(값은 고정 낱말, T-16-14)
-    expect(dataAttrs).toEqual(["data-side-button", "data-sound-button", "data-sound-state"]);
-    expect(text).toContain('data-side-button="sound"');
+    expect(dataAttrs).toEqual(["data-sound-button", "data-sound-state"]);
     expect(text).not.toMatch(/role=|seat|nonce|mafia/i);
-  });
-
-  it("옆 열에는 소리 표식과 공용 옷장 도구가 있다", () => {
-    const side = e2eLib as unknown as { SIDE_MARKERS: readonly string[]; SIDE_ORDER: readonly string[] };
-    expect(side.SIDE_MARKERS).toEqual(["data-side-column", "data-side-button"]);
-    expect(side.SIDE_MARKERS.filter((m) => !sources.some((s) => s.text.includes(m)))).toEqual([]);
-    expect(side.SIDE_ORDER.join(",")).toBe("sound,dress");
-    const found: { value: string; f: string }[] = [];
-    for (const s of sources) {
-      for (const m of s.text.replace(/\/\/.*$/gm, "").matchAll(/data-side-button(?:"?\s*[:=]\s*|=)\{?"([a-z]+)"/g)) found.push({ value: m[1]!, f: s.f });
-      for (const m of s.text.replace(/\/\/.*$/gm, "").matchAll(/<FloatAction\b[^>]*\sside="([a-z]+)"/g)) found.push({ value: m[1]!, f: s.f });
-    }
-    expect([...new Set(found.map((x) => x.value))].sort().join(",")).toBe("sound");
-    expect(sources.some((s) => s.text.includes('data-room-tool="dress"'))).toBe(true);
   });
 
   it("E2E 문턱 개수는 SOUND_IDS.length 와 같고, 앱 쪽 SOUND_LIMITS 와 한 글자도 다르지 않다(문턱 완화 방지, T-12-22)", () => {
@@ -854,7 +820,7 @@ describe("smoke 허용 키·경로와 서버 view (18-13, G-18-3)", () => {
     ALLOWED_PLAYER_KEYS: string[];
     OPTIONAL_PLAYER_KEYS: string[];
     collectRoleStringPaths: (value: unknown, path: string, out: Array<{ path: string; value: string }>) => void;
-    roleStringAllowed: (path: string, value: string, ctx: { spectate: boolean; ended: boolean; frameType: string }) => boolean;
+    roleStringAllowed: (path: string, value: string, ctx: { spectate: boolean; ended: boolean }) => boolean;
     morningProblems: (morning: unknown, seats: number[]) => string[];
   };
   const START_AT = 10_000;
@@ -915,7 +881,7 @@ describe("smoke 허용 키·경로와 서버 view (18-13, G-18-3)", () => {
       const leaves: Array<{ path: string; value: string }> = [];
       s.collectRoleStringPaths({ t: "state", view }, "", leaves);
       for (const l of leaves) {
-        expect(s.roleStringAllowed(l.path, l.value, { spectate: spectator, ended: false, frameType: "state" }), `${p.nickname}: ${l.path}=${l.value}`).toBe(true);
+        expect(s.roleStringAllowed(l.path, l.value, { spectate: spectator, ended: false }), `${p.nickname}: ${l.path}=${l.value}`).toBe(true);
         if (l.path === s.LOOK_PATH) lookLeaves += 1;
       }
       const allowed = new Set([...s.ALLOWED_PLAYER_KEYS, ...s.OPTIONAL_PLAYER_KEYS]);
@@ -934,72 +900,8 @@ describe("E2E 의 게임 맵 헤더 제목 사본", () => {
   });
 });
 
-describe("방장 줄 E2E 사본 계약 (19-06, T-19-18·T-19-19; 22-07 판 종류 칩·시트 없어짐)", () => {
-  const lib = e2eLib as unknown as {
-    HOST_RAIL_E2E: { cell: number; gap: number; left: number; testShift: number };
-    HOST_RAIL_MARKERS: readonly string[];
-    HOST_RAIL_ORDER: readonly string[];
-    TOOL_ICON_RGB: string;
-    TOOL_BORDER_RGBA: string;
-    LOG_H: number;
-    lobbyPanelHeight(logH: number): number;
-    hostRailLayoutE2E(n: number, maxH: number): number[];
-  };
+describe("고정 맵 E2E 흐름", () => {
   const root = new URL("../../", import.meta.url);
-  const tracked = execFileSync("git", ["ls-files", "src"], { cwd: root, encoding: "utf8" })
-    .split("\n")
-    .filter((f) => /\.(tsx?|css)$/.test(f));
-  const sources = tracked.map((f) => ({ f, text: readFileSync(new URL(f, root), "utf8") }));
-  const tokens = readFileSync(new URL("src/styles/tokens.css", root), "utf8");
-  const css = readFileSync(new URL("src/styles/v2.css", root), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  const body = (sel: string): string => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => (m[1] ?? "").trim() === sel)?.[2] ?? "";
-  /** tokens.css 의 #rrggbb 토큰을 getComputedStyle 이 주는 "rgb(r, g, b)" 글로 바꾼다 */
-  const rgbOf = (name: string): string => {
-    const m = new RegExp(`${name}:\\s*#([0-9a-fA-F]{6})\\b`).exec(tokens);
-    if (!m) throw new Error(`${name} 토큰을 못 찾음`);
-    const hex = m[1]!;
-    return `rgb(${parseInt(hex.slice(0, 2), 16)}, ${parseInt(hex.slice(2, 4), 16)}, ${parseInt(hex.slice(4, 6), 16)})`;
-  };
-
-  it("HOST_RAIL_E2E 의 지름·간격이 SideColumn 의 SIDE_CELL·SIDE_GAP 과 같고, 나머지 치수가 v2.css 의 줄 규칙과 같다", () => {
-    expect(lib.HOST_RAIL_E2E.cell).toBe(SIDE_CELL);
-    expect(lib.HOST_RAIL_E2E.gap).toBe(SIDE_GAP);
-    expect(body(".mf-hostrail")).toContain("left: var(--space-md)");
-    expect(/--space-md:\s*(\d+)px/.exec(tokens)?.[1]).toBe(String(lib.HOST_RAIL_E2E.left));
-    expect(body(".mf-hostrail")).toContain(`top: calc(var(--mf-host-bottom, 62px) + ${lib.HOST_RAIL_E2E.gap}px)`);
-    expect(body(".mf-hostrail[data-test-shift]")).toContain(`+ ${lib.HOST_RAIL_E2E.gap}px + ${lib.HOST_RAIL_E2E.testShift}px)`);
-    expect(body(".mf-hostrail__cols")).toContain(`gap: ${lib.HOST_RAIL_E2E.gap}px`);
-    expect(body(".mf-hostrail__col")).toContain(`gap: ${lib.HOST_RAIL_E2E.gap}px`);
-    expect(body(".mv-hostrail-btn")).toContain("width: var(--control-button)");
-    expect(/--control-button:\s*(\d+)px/.exec(tokens)?.[1]).toBe(String(lib.HOST_RAIL_E2E.cell));
-  });
-
-  it("hostRailLayoutE2E 가 n 0..5 × 최대 높이 100..600(4 간격)과 측정 전(무한)에서 앱 splitSideColumn 과 같다", () => {
-    const diff: string[] = [];
-    for (let n = 0; n <= 5; n++) {
-      for (const maxH of [...Array.from({ length: 126 }, (_, i) => 100 + i * 4), Number.POSITIVE_INFINITY]) {
-        const want = splitSideColumn(n, maxH);
-        const got = lib.hostRailLayoutE2E(n, maxH);
-        if (got.join(",") !== want.join(",")) diff.push(`${n}@${maxH}`);
-      }
-    }
-    expect(diff.slice(0, 5).join(" ")).toBe("");
-  });
-
-  it("줄의 접근성 이름은 '방장 전용' 이고 lib 의 사본과 같다", () => {
-    expect(HOST_RAIL_LABEL).toBe("방장 전용");
-    expect(readFileSync(new URL("scripts/e2e/lib.mjs", root), "utf8")).toContain(`const HOST_RAIL_NAME = "${HOST_RAIL_LABEL}";`);
-  });
-
-  it("방장 줄과 참가자 도구의 테두리가 토론 타일 색과 같다", () => {
-    expect(lib.TOOL_ICON_RGB).toBe(rgbOf("--noir-paper"));
-    expect(lib.TOOL_BORDER_RGBA).toBe("rgba(100, 115, 142, 0.65)");
-    expect(tokens).toContain("--noir-control-line: #64738ea6");
-    for (const selector of [".mv-hostrail-btn", ".mv-float", ".mv-sound"]) {
-      expect(body(selector)).toContain("border: 1px solid var(--noir-control-line)");
-      expect(body(selector)).toContain("color: var(--noir-paper)");
-    }
-  });
 
   it("게임 종류·맵 선택 흐름은 없고 고정 좌석 흐름을 실행한다", () => {
     const flows = readFileSync(new URL("scripts/e2e/flows.mjs", root), "utf8");
@@ -1009,29 +911,6 @@ describe("방장 줄 E2E 사본 계약 (19-06, T-19-18·T-19-19; 22-07 판 종�
     expect(flows).toContain('id: "seated-opening"');
     expect(execFileSync("git", ["ls-files", "scripts/e2e/modes.mjs"], { cwd: root, encoding: "utf8" }).trim()).toBe("");
     const libText = readFileSync(new URL("scripts/e2e/lib.mjs", root), "utf8");
-    expect(libText).toMatch(/export function hostRailChecks\b/);
     for (const gone of ["modeChipChecks", "modeSheetChecks", "MODE_NAMES_E2E", "basicModeChecks"]) expect(libText, gone).not.toContain(gone);
   });
-
-  it("대기실 패널 기대 높이(HR8)는 160 = lobbyPanelHeight(LOG_H) 이다", () => {
-    expect(lib.lobbyPanelHeight(lib.LOG_H)).toBe(160);
-  });
-
-  it("DOM 표식 둘이 git 이 추적하는 src/ 에 있고 값은 enum 낱말뿐이다 — 좌석·역할 값이 실리지 않는다. 판 종류 표식은 src 에 없다", () => {
-    expect(lib.HOST_RAIL_MARKERS.join(",")).toBe("data-host-rail,data-host-rail-btn");
-    expect(lib.HOST_RAIL_MARKERS.filter((m) => !sources.some((s) => s.text.includes(m)))).toEqual([]);
-    const text = (file: string): string => sources.find((s) => s.f.endsWith(file))!.text.replace(/\/\/.*$/gm, "");
-    // 방장 줄에는 봇 도구 하나가 있다.
-    const union = /id: ((?:"[a-z]+"(?: \| )?)+);/.exec(text("components/v2/HostRailButton.tsx"))?.[1] ?? "";
-    const ids = [...union.matchAll(/"([a-z]+)"/g)].map((m) => m[1]!);
-    expect(text("components/v2/HostRailButton.tsx")).toContain("data-host-rail-btn={id}");
-    expect(ids).toEqual(["bots"]);
-    // 줄을 표시하던 왕관 장식은 제거했다.
-    expect(text("components/v2/HostRail.tsx")).toContain('data-host-rail=""');
-    expect(text("components/v2/HostRail.tsx")).not.toContain('data-host-rail-crown');
-    for (const f of ["components/v2/HostRail.tsx", "components/v2/HostRailButton.tsx"]) expect(text(f), f).not.toMatch(/seat|nonce|mafia|police|doctor/i);
-    // 판 종류 표식·부품은 src 어디에도 없다(22-07)
-    expect(sources.filter((s) => /data-mode-(?:chip|sheet|card)/.test(s.text)).map((s) => s.f)).toEqual([]);
-  });
 });
-

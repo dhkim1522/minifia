@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode, RefObject } from "react";
 import { isAlive } from "../../shared/game/alive";
 import { lockedOutfits } from "../../shared/game/look";
@@ -13,15 +13,13 @@ import { PlayerPortrait } from "../components/PlayerPortrait";
 import { RoomChatDock } from "../components/v2/RoomChatDock";
 import { DressSheet } from "../components/v2/DressSheet";
 import { ReadyPill } from "../components/v2/ReadyPill";
-import { ResultPanel } from "../components/v2/ResultPanel";
-import type { ResultTab } from "../components/v2/ResultPanel";
 import { TopToast, useTopToast } from "../components/v2/TopToast";
 import { V2Icon } from "../components/v2/V2Icon";
 import { WorldStage } from "../components/WorldStage";
 import type { WorldStageProps } from "../components/WorldStage";
 import { DRESS_TEXT } from "../game/dressText";
 import { ownAnimalOf } from "../game/playerIdentity";
-import { castOf, CLAP_MAX, holdSnap, markTimes, RESULT_TIMELINE, resultPanelHeight, satSlots, slotsFor, stateAt, timedResultState, walkSnap, winningTeam } from "../game/resultDirector";
+import { castOf, CLAP_MAX, holdSnap, markTimes, RESULT_TIMELINE, satSlots, slotsFor, stateAt, timedResultState, walkSnap, winningTeam } from "../game/resultDirector";
 import type { CastMember, ResultState } from "../game/resultDirector";
 import { READY_TEXT } from "../game/resultText";
 import { ROLE_TEXT } from "../game/roleText";
@@ -29,7 +27,6 @@ import { RESULT_TEXT } from "../game/verdict";
 import { faceSrc } from "../net/assets";
 import type { ChatStore } from "../net/chatStore";
 import { remainingMs } from "../net/clock";
-import type { ResultLogStore } from "../net/resultLogStore";
 import { useChat } from "../net/useChat";
 import { useDress } from "../net/useDress";
 import { diffRoomViews, toastForDiff } from "../net/roomDiff";
@@ -52,8 +49,6 @@ export interface ResultScreenProps {
   /** 위치 스토어. 연출 걷기·최종 자리는 이 스토어에 클라이언트가 만든 snap 한 프레임으로 먹인다(서버 상태는 바꾸지 않는다, T-11-16) */
   store: WorldStore;
   chat: ChatStore;
-  /** 결과 공개(resultLog) 프레임 저장소. RoomScreen 이 연결과 같은 수명으로 만들어 먹인다(11-07) */
-  resultLog: ResultLogStore;
   send: (msg: ClientMessage) => boolean | void;
   canSend: boolean;
   /** 서버시각 − 로컬시각(ms) */
@@ -69,12 +64,6 @@ export interface ResultScreenProps {
   arrivedFrom?: PhaseId | null | undefined;
   menuButton?: ReactNode;
 }
-
-// 결과 화면(11-05, 결정 D-1·D-11, UI-SPEC A-1·A-5): 3D 무대 위의 한 장면이다. 모든 사람이 무대 둘레 자리에 서 있고, 머리 위 직업 칩이 뒤집혀 있고,
-// 산 사람은 직업 의상을 입고 탈락자는 유령 그림으로 서며(0083-2), 진 팀은 어둡고 이긴 팀은 무대 가운데 조명을 받는다. 읽는 글은 헤더의 승리 한 줄뿐이다(결정 0051).
-// 직업은 view.result.seats 에서만 읽고(resultDirector.castOf) 판 중 장면 경로(visibleSeats)에는 두지 않는다(T-11-15).
-// 연출 값(누가 어디에 서고 언제 뒤집히는지)은 resultDirector 만 계산하고 이 파일은 그 값을 그린다.
-// 아래 패널은 접힌 게임 패널과 같은 높이의 전체 채팅 한 줄이다(동작 버튼 없음). 방 나가기는 공용 메뉴에서 연다.
 
 /** 결과 화면 장면: 재즈 바는 자기 의자 시점과 승리 조명을 쓴다. */
 function sceneOf(cast: ReturnType<typeof castOf>, state: ResultState, sat: readonly number[], mapId?: MapId): SceneLook {
@@ -163,25 +152,26 @@ function useResultRemaining(deadline: number | null, offset: number) {
   return remaining;
 }
 
-function TimedResultSummary({ cast, players, winner, rolesVisible, remaining }: {
+function ResultSummary({ cast, players, winner, rolesVisible, remaining }: {
   cast: readonly CastMember[];
   players: RoomView["players"];
   winner: NonNullable<RoomView["result"]>["winner"];
   rolesVisible: boolean;
-  remaining: number;
+  remaining: number | null;
 }) {
   const icon = winner === "mafiaWin" ? "roleMafia" : "roleCitizen";
   const title = RESULT_TEXT.title[winner];
-  const seconds = Math.ceil(remaining / 1000);
   const style = { "--mf-result-rows": Math.ceil(cast.length / 2) } as CSSProperties;
   return (
     <section className="mf-result__summary" data-result-summary="" data-winner={winner}
       data-result-summary-step={rolesVisible ? "roles" : "winner"} style={style} aria-label="게임 결과">
       {rolesVisible ? <>
-        <h2 className="mf-result__summary-title">{title}</h2>
-        <div className="mf-result__summary-time" role="timer" aria-label={seconds > 0 ? `대기실로 ${seconds}초` : "대기실로 이동 중"}>
-          <span aria-hidden="true" style={{ width: `${Math.min(100, remaining / RESULT_ROLES_MS * 100)}%` }} />
-        </div>
+        <h1 className="mf-result__summary-title">{title}</h1>
+        {remaining === null ? null : (
+          <div className="mf-result__summary-time" role="timer" aria-label={remaining > 0 ? `대기실로 ${Math.ceil(remaining / 1000)}초` : "대기실로 이동 중"}>
+            <span aria-hidden="true" style={{ width: `${Math.min(100, remaining / RESULT_ROLES_MS * 100)}%` }} />
+          </div>
+        )}
         <ol className="mf-result__roles" aria-label="전원 역할">
           {cast.map(({ seat, job }) => {
             const player = players.find((entry) => entry.seat === seat);
@@ -199,60 +189,19 @@ function TimedResultSummary({ cast, players, winner, rolesVisible, remaining }: 
       </> : (
         <div className="mf-result__winner-card" data-result-announce="">
           <V2Icon name={icon} size={48} />
-          <h2>{title}</h2>
+          <h1>{title}</h1>
         </div>
       )}
     </section>
   );
 }
 
-export function ResultScreen({ view, store, chat, resultLog, send, canSend, offset, epoch, onExit, arrivedFrom, menuButton, stageHost }: ResultScreenProps) {
+export function ResultScreen({ view, store, chat, send, canSend, offset, epoch, onExit, arrivedFrom, menuButton, stageHost }: ResultScreenProps) {
   const { result } = view;
   const toast = useTopToast();
   const { show } = toast;
   const [leaveOpen, setLeaveOpen] = useState(false);
   const { rootRef, headerRef, panelRef, inputRef, kbOpen, stageInsets } = useMapInsets();
-
-  // 탭 패널(11-07): 현재 탭과 열어 본 탭 집합은 이 화면이 쥔다. 전체가 아닌 탭이면 패널이 확장되고 연출 시계가 멈춘다(D-3, D-25)
-  // 18.1: 결과 화면은 RESULT_TABS_SHOWN 이 전체 하나라 tab 은 늘 all 이고 확장·정지 경로에 닿지 않는다(P181-7). 경로는 되돌리기 쉽게 남긴다
-  const [tab, setTab] = useState<ResultTab>("all");
-  const [opened, setOpened] = useState<ReadonlySet<ResultTab>>(() => new Set<ResultTab>(["all"]));
-  const expanded = tab !== "all";
-  const pickTab = useCallback((next: ResultTab) => {
-    setTab(next);
-    setOpened((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
-  }, []);
-  // 기록 탭의 귓속말 쌍(11-11): 귓속말 탭으로 옮기고 그날 구분선을 보이게 한다. 탭 행으로 직접 고르면 이 일차는 지운다
-  const [jumpDay, setJumpDay] = useState<number | null>(null);
-  const jumpWhisper = useCallback(
-    (n: number) => {
-      setJumpDay(n);
-      pickTab("whisper");
-    },
-    [pickTab],
-  );
-  const onTabRow = useCallback(
-    (next: ResultTab) => {
-      setJumpDay(null);
-      pickTab(next);
-    },
-    [pickTab],
-  );
-  const logRevision = useSyncExternalStore(
-    useCallback((cb: () => void) => resultLog.subscribe(cb), [resultLog]),
-    useCallback(() => resultLog.revision(), [resultLog]),
-  );
-  const logLines = useMemo(() => resultLog.snapshot(), [resultLog, logRevision]); // eslint-disable-line react-hooks/exhaustive-deps
-  const contacts = useMemo(() => new Map(view.players.map((p) => [p.seat, p.nickname] as const)), [view.players]);
-  const animals = useMemo(() => new Map(view.players.map((p) => [p.seat, p.animal] as const)), [view.players]);
-  // 확장 높이: 방 높이(루트 높이)로 한 번 정하고 화면 방향·크기가 바뀔 때만 다시 잰다(키보드·주소창으로는 다시 정하지 않는다)
-  const [roomH, setRoomH] = useState(0);
-  useLayoutEffect(() => {
-    const measure = (): void => setRoomH(rootRef.current?.clientHeight || window.innerHeight);
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [rootRef]);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -286,9 +235,6 @@ export function ResultScreen({ view, store, chat, resultLog, send, canSend, offs
   const [cues, setCues] = useState<ClapCues>([]);
   const markRef = useRef(mark);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  // 연출 경과 시계: schedule(from) 이 from 에서 다시 시작한 시각을 적는다. 패널이 확장되어 멈추면 경과를 보존하고 접히면 거기서 이어간다
-  const clock = useRef({ base: 0, since: 0 });
-  const pausedAt = useRef<number | null>(null);
   const nonce = useRef(0);
 
   // 쉬었던 사람(sat, 11-12): 참가자 링 밖 별도 자리. 방의 맵(view.map, 없으면 재즈 바)에서 걸을 수 있는 칸으로 보정한다
@@ -365,7 +311,6 @@ export function ResultScreen({ view, store, chat, resultLog, send, canSend, offs
   }, [timed, arrival, rolesVisible, reduced, cast, winner]);
   const schedule = useCallback(
     (from: number) => {
-      clock.current = { base: from, since: Date.now() };
       for (const t of timers.current) clearTimeout(t);
       timers.current = markTimes(cast.length)
         .filter((m) => m > from)
@@ -384,21 +329,6 @@ export function ResultScreen({ view, store, chat, resultLog, send, canSend, offs
     // 마운트 한 번: 연출은 처음 받은 결과에서만 돈다(이후 같은 result 가 다시 와도 시계를 다시 시작하지 않는다)
   }, [reveal]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 확장 중 정지(D-25): 전체가 아닌 탭이 열려 있는 동안 대기 타이머를 취소하고 경과를 보존한다. 접히면 그 경과부터 남은 표시각을 다시 건다. 연출이 아닌 마운트는 타이머가 없어 아무 일도 없다
-  useEffect(() => {
-    if (!reveal) return;
-    if (expanded) {
-      if (pausedAt.current !== null) return;
-      pausedAt.current = clock.current.base + (Date.now() - clock.current.since);
-      for (const t of timers.current) clearTimeout(t);
-      timers.current = [];
-    } else if (pausedAt.current !== null) {
-      const from = pausedAt.current;
-      pausedAt.current = null;
-      schedule(from);
-    }
-  }, [expanded, reveal, schedule]);
-
   // 건너뛰기(D-25): 4600 전의 무대 탭 한 번이면 4600 상태로 점프한다(전원 뒤집힘 + 조명, 승리 알림은 건너뜀). 남은 시간표는 이어진다. 4600 이후 탭은 아무 일 없다
   const skip = useCallback(() => {
     if (!reveal || markRef.current >= tl.lightAtMs) return;
@@ -408,28 +338,8 @@ export function ResultScreen({ view, store, chat, resultLog, send, canSend, offs
     goto(tl.lightAtMs);
   }, [reveal, schedule, feed, goto]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 무대 탭: 패널이 확장되어 있으면 접기만 한다(건너뛰기는 하지 않는다, D-3). 아니면 건너뛰기
-  const onStageTap = useCallback(() => {
-    if (tab !== "all") setTab("all");
-    else skip();
-  }, [tab, skip]);
-
-  // 머리 위 직업 칩: 뒤집힌 사람만. 결과 화면의 ended 경로에서만 만든다(산 사람 장면 표는 건드리지 않는다)
-  const jobBySeat = useMemo(() => new Map(cast.map((c) => [c.seat, c.job])), [cast]);
-  const flipped = useMemo(() => new Set(state.flipped), [state]);
   // 18-05(D-02): 다른 참가자가 직접 고른 옷(나간 사람 포함) — 서버 view.players 에서 나를 빼고 다시 계산한다(로비와 같은 규칙)
   const takenOutfits = useMemo(() => lockedOutfits(view.players.filter((p) => p.seat !== view.me.seat)), [view.players, view.me.seat]);
-  // 다시 하기 준비(11-12, D-12): 준비한 사람의 이름표에 체크('준비됨')가 모두에게 같게 붙는다. 서버가 실은 공개 값(players[].ready)뿐이다
-  const readySeats = useMemo(() => new Set(view.players.filter((p) => p.ready === true && p.connected).map((p) => p.seat)), [view.players]);
-  const tagProps = useCallback(
-    (seat: number) => ({
-      ...(flipped.has(seat) ? { role: jobBySeat.get(seat)! } : {}),
-      ...(readySeats.has(seat) ? { done: true, doneLabel: READY_TEXT.tagDone } : {}),
-    }),
-    [flipped, jobBySeat, readySeats],
-  );
-
-  // E2E 훅(window.__mfResult): 켜진 문맥에서만. stage·chips 는 연출 시계, costumes·dimmed 는 런타임이 실제로 적용한 값
   const hook = useRef<ReturnType<typeof installResultHook> | null>(null);
   useLayoutEffect(() => {
     if (!worldTestHooksEnabled(window.location.search, sessionStore(), import.meta.env.DEV)) return;
@@ -441,11 +351,8 @@ export function ResultScreen({ view, store, chat, resultLog, send, canSend, offs
     };
   }, []);
   useLayoutEffect(() => {
-    hook.current?.patch({ stage: state.stage, chips: state.flipped.length });
-  }, [state]);
-  useLayoutEffect(() => {
-    hook.current?.patch({ tab });
-  }, [tab]);
+    hook.current?.patch({ stage: state.stage });
+  }, [state.stage]);
   // 쉬었던 사람 훅(11-12): sat 좌석 오름차순. 값은 좌석 번호뿐이다(DOM 속성이 아니다)
   useLayoutEffect(() => {
     hook.current?.patch({ sat: satSeats });
@@ -503,7 +410,6 @@ export function ResultScreen({ view, store, chat, resultLog, send, canSend, offs
 
   const readyPill = <ReadyPill host={rematch.isHost} on={rematch.mine} n={rematch.ready} m={rematch.total} dim={rematch.isHost && !rematch.canStart} inactive={!pillActive || !canSend || rematch.pending} onPress={rematch.press} />;
 
-  const title = RESULT_TEXT.title[state.title];
   const stageNotice = useCallback((message: string) => show(message), [show]);
   const stageLeave = useCallback(() => setLeaveOpen(true), []);
   const resultActions = (
@@ -514,9 +420,9 @@ export function ResultScreen({ view, store, chat, resultLog, send, canSend, offs
   );
   const stageProps = useMemo<WorldStageProps>(() => ({
     view: dress.stageView, store, send, canSend, offset,
-    ...(stageInsets ? { stageInsets } : {}), scene, canWalk: false, tagProps, onCostumes,
-    onStageTap, emoteCues: cues, onNotice: stageNotice, onLeave: stageLeave,
-  }), [dress.stageView, store, send, canSend, offset, stageInsets, scene, tagProps, onCostumes, onStageTap, cues, stageNotice, stageLeave]);
+    ...(stageInsets ? { stageInsets } : {}), scene, canWalk: false, onCostumes,
+    onStageTap: skip, emoteCues: cues, onNotice: stageNotice, onLeave: stageLeave,
+  }), [dress.stageView, store, send, canSend, offset, stageInsets, scene, onCostumes, skip, cues, stageNotice, stageLeave]);
   useLayoutEffect(() => { stageHost?.(stageProps); }, [stageHost, stageProps]);
   const Root = stageHost ? "section" : "main";
   return (
@@ -524,54 +430,25 @@ export function ResultScreen({ view, store, chat, resultLog, send, canSend, offs
       {stageHost ? null : <WorldStage {...stageProps} />}
       <div className="mf-result__scrim" aria-hidden="true" />
       <header ref={headerRef} className="mf-result__header">
-        <div className="mf-result__header-gap" aria-hidden="true" />
-        <h1 className="mf-result__title" data-title={state.title}>
-          {state.title === "result" ? null : (
-            <V2Icon name={state.title === "mafiaWin" ? "roleMafia" : "roleCitizen"} size={28} className={state.title === "mafiaWin" ? "mf-result__title-icon is-mafia" : "mf-result__title-icon"} />
-          )}
-          <span>{title}</span>
-        </h1>
         <div className="mf-room-header__actions">{menuButton}</div>
       </header>
       <TopToast {...toast.props} />
-      {/* 새 결과는 같은 하단 면에서 승리와 역할을 각각 보여 준다. */}
-      {timed ? (
-        <TimedResultSummary cast={cast} players={view.players} winner={winner} rolesVisible={rolesVisible} remaining={remaining ?? 0} />
-      ) : state.announce && !skipped ? (
-        <div className="mf-result__announce" data-result-announce="" data-winner={winner} role="img" aria-label={RESULT_TEXT.title[winner]}>
-          <V2Icon name={winner === "mafiaWin" ? "roleMafia" : "roleCitizen"} size={56} className={winner === "mafiaWin" ? "mf-result__announce-icon is-mafia" : "mf-result__announce-icon"} />
-          <span className="mf-result__announce-text">{RESULT_TEXT.title[winner]}</span>
-        </div>
+      {timed || mark >= tl.lightAtMs ? (
+        <ResultSummary cast={cast} players={view.players} winner={winner} rolesVisible={timed ? rolesVisible : skipped || !state.announce} remaining={remaining} />
       ) : null}
-      <ResultPanel
-        panelRef={panelRef}
-        kb={kbOpen}
-        tab={tab}
-        onTab={onTabRow}
-        expanded={expanded}
-        {...(resultPanelHeight(roomH) !== undefined ? { expandedHeight: resultPanelHeight(roomH)! } : {})}
-        tabsVisible={state.tabsVisible}
-        lines={logLines}
-        onJumpWhisper={jumpWhisper}
-        {...(jumpDay !== null ? { focusDay: jumpDay } : {})}
-        contacts={contacts}
-        animals={animals}
-        opened={opened}
-        allSlot={
-          <RoomChatDock
-            binding={{ ...binding, channel: "all", sendDisabled: binding.sendDisabled === true || !chatOpen, emotes: [] }}
-            kbOpen={kbOpen}
-            inputRef={inputRef}
-            advance={timed ? undefined : resultActions}
-            actions={!timed && finished ? (
-              <button ref={dressBtnRef} type="button" className="mf-room-tool" data-float="dress" data-room-tool="dress" aria-label={DRESS_TEXT.open} inert={dressOpen || kbOpen} disabled={!canSend} onClick={() => openDress()}>
-                <V2Icon name="hanger" size={22} />
-              </button>
-            ) : null}
-          />
-        }
-        pill={timed ? undefined : readyPill}
-      />
+      <section ref={panelRef} className="mf-result__panel" data-world-panel="" data-result-panel="">
+        <RoomChatDock
+          binding={{ ...binding, channel: "all", sendDisabled: binding.sendDisabled === true || !chatOpen, emotes: [] }}
+          kbOpen={kbOpen}
+          inputRef={inputRef}
+          advance={timed ? undefined : resultActions}
+          actions={!timed && finished ? (
+            <button ref={dressBtnRef} type="button" className="mf-room-tool" data-float="dress" data-room-tool="dress" aria-label={DRESS_TEXT.open} inert={dressOpen || kbOpen} disabled={!canSend} onClick={openDress}>
+              <V2Icon name="hanger" size={22} />
+            </button>
+          ) : null}
+        />
+      </section>
       {!timed && dressOpen ? (
         <DressSheet
           value={dress.look}
