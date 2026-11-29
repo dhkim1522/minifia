@@ -65,7 +65,6 @@ const EMPTY: ReadonlySet<number> = new Set<number>();
 export function useSuspect({ view, store, offset, send, canSend = true, guard }: UseSuspectOptions): SuspectApi {
   const visible = suspectVisible(view);
   const seated = view.map === "bar";
-  const walkToTarget = view.playtest === true;
   const used = suspectUsed(view);
   const dayN = view.day?.n;
   const sentAt = useRef(-Infinity);
@@ -149,7 +148,7 @@ export function useSuspect({ view, store, offset, send, canSend = true, guard }:
     setSaid(name === undefined ? "" : confirmedRemoval ? `${name} 님에 대한 내 의심 표시를 해제했어요` : suspectSaid(name));
   }, [suspectTo, visible, guard]);
 
-  const disabled = !canSend || coolingDown || (!walkToTarget && targets.size === 0);
+  const disabled = !canSend || coolingDown || targets.size === 0;
 
   const toggleMode = useCallback((): SuspectToggle => {
     if (!visible || !canSend || coolingDown) return null;
@@ -158,10 +157,10 @@ export function useSuspect({ view, store, offset, send, canSend = true, guard }:
       return "off";
     }
     // 눌린 순간의 근처를 바로 다시 잰다(간격 사이에 가까워졌어도 알림 없이 켜진다)
-    if ((seated ? targets : refresh()).size === 0 && !walkToTarget) return "deny";
+    if ((seated ? targets : refresh()).size === 0) return "deny";
     setMode(true);
     return "on";
-  }, [visible, canSend, coolingDown, mode, seated, targets, refresh, walkToTarget]);
+  }, [visible, canSend, coolingDown, mode, seated, targets, refresh]);
 
   const off = useCallback(() => setMode(false), []);
 

@@ -4,7 +4,6 @@ import { validateNickname } from "../nickname";
 import { MAX_PLAYERS, MIN_PLAYERS } from "../protocol";
 import type { MapChoice, MapId } from "../protocol";
 import type {
-  FirstBallotResult,
   AssassinationRecord,
   BadgeId,
   ExecutionView,
@@ -17,16 +16,20 @@ import type {
   TreatmentRecord,
   VoteLogEntry,
 } from "../protocol";
+import { testFeaturesEnabled } from "../testMode";
 import type { BotPlan } from "./bots";
+import { isAlive } from "./alive";
 import type { AnimalId } from "./animals";
 import { pickFreeAnimal } from "./animalRoster";
 import { hostSuccessor } from "./continuity";
+import { phaseDurationOf } from "./discussion";
 import { resolveLookConflicts } from "./look";
 import { barChairAssignment } from "./map";
 import { ROOM_MAP_ID } from "./maps";
+import { enterNight } from "./night";
 import { enterNomination } from "./nomination";
 import type { NoteRow } from "./postit";
-import { ASSIGNING_MS, DAY_ANNOUNCE_MS, DISCUSSION_MS, NOMINATION_GATHER_MS } from "./phases";
+import { afterDayOf, ASSIGNING_MS, DAY_ANNOUNCE_MS, DISCUSSION_MS, NOMINATION_GATHER_MS, PHASE_INTRO_MS, PHASE_INTRO_SWITCH, phaseHasIntro } from "./phases";
 import { assignRoles, giveRoleTo, rolesInPlay } from "./roles";
 import { REMATCH_PLAYER_KEYS, REMATCH_ROOM_KEYS, benchAsPlayers } from "./rematch";
 import { RULES } from "./ruleset";
@@ -45,7 +48,6 @@ export interface NightLogEntry {
 
 export interface Player {
   roleReady?: true;
-  firstBallot?: number | null;
   id: string;
   token: string;
   seat: number;
@@ -250,8 +252,6 @@ export interface RoomState {
   barChairs?: Partial<Record<number, number>>;
   /** 서버 전용(결정 0022). 방을 만들 때만 정해지는 테스트 방 표시 — true 일 때만 키가 있다. 테스트 방 방장 도구의 문이다. */
   testMode?: true;
-  playtest?: true;
-  firstBallotOutcome?: { count: number; result: FirstBallotResult };
   /** 서버 전용(결정 0022). 테스트 방 방장이 고른 다음 판 직업. 대기실 복귀 뒤에도 남아 새 판마다 다시 쓰인다. 없으면 무작위. */
   testRole?: RoleId;
   /** 서버 전용(결정 0022·0024 확장, P-13). 테스트 방 방장이 고른 봇 투표 규칙 — 무작위가 아닌 값만 저장한다. 대기실 복귀 뒤에도 남는다. 둘 다 무작위면 키가 없다. */
@@ -280,7 +280,6 @@ export function createRoomState(input: {
   hostNickname: string;
   now: number;
   testMode?: boolean;
-  playtest?: true;
 }, randInt: (n: number) => number = () => 0): CreateRoomStateResult {
   const checked = validateNickname(input.hostNickname);
   if (!checked.ok) return { ok: false, error: "NICKNAME_INVALID" };
@@ -307,8 +306,7 @@ export function createRoomState(input: {
       hostId: input.hostId,
       nextJoinSeq: 1,
       players: [host],
-      ...(input.testMode === true ? { testMode: true as const } : {}),
-      ...(input.playtest === true ? { playtest: true as const, mapChoice: "bar" as const } : {}),
+      ...(testFeaturesEnabled(input) ? { testMode: true as const } : {}),
     },
   };
 }
@@ -478,7 +476,7 @@ export function beginGame(
   const shuffled = assignRoles(orderedIds, randInt);
   // 테스트 방(결정 0022): 방장이 고른 직업이 지금 인원 구성에 있을 때만 방장과 그 직업 보유자를 맞바꾼다. 없으면 무작위 그대로.
   const roles =
-    state.testMode === true && state.testRole !== undefined && rolesInPlay(seated.length).includes(state.testRole)
+    testFeaturesEnabled(state) && state.testRole !== undefined && rolesInPlay(seated.length).includes(state.testRole)
       ? giveRoleTo(shuffled, orderedIds, state.hostId, state.testRole)
       : shuffled;
   // 고르는 함수가 없으면(스위치 끔) 이전 판의 keyword 도 지운다.
@@ -498,8 +496,8 @@ export function beginGame(
       hiddenCitizenSeats.push(candidates.splice(randInt(candidates.length), 1)[0]!);
     }
   }
-  // 실험방과 전원이 동물인 방은 이미 배정된 공개 의상을 유지한다.
-  const dressed = state.playtest === true || state.players.every((p) => p.animal !== undefined)
+  // 전원이 동물인 방은 이미 배정된 공개 의상을 유지한다.
+  const dressed = state.players.every((p) => p.animal !== undefined)
     ? state.players
     : resolveLookConflicts(state.players);
   return {
@@ -541,6 +539,55 @@ const LEGACY_CLAIM_KEYS = ["claimChoice", "claimShown", "claimLast", "claimChang
 /** 결정 0058 로 대체된 채팅 옛 번호 필드(방 키). 줄 번호는 이제 채널별로 DO 가 chat: 키 복원 때 다시 센다. */
 const LEGACY_CHAT_ROOM_KEYS = ["nextMessageSeq", "nextNightSeq"] as const;
 
+function normalizeExperimentalRoom(stored: RoomState, now: number): RoomState {
+  const legacy = stored as RoomState & { playtest?: boolean; firstBallotOutcome?: { result?: { target?: unknown } } };
+  const hasBallots = stored.players.some((player) => Object.hasOwn(player, "firstBallot"));
+  const oldBotPlan = stored.botPlan?.steps.some(({ act }) => (act.t as string) === "firstBallot") === true;
+  if (!Object.hasOwn(legacy, "playtest") && !Object.hasOwn(legacy, "firstBallotOutcome") && !hasBallots && !oldBotPlan) return stored;
+
+  const { playtest, firstBallotOutcome, ...room } = legacy;
+  if (oldBotPlan) delete room.botPlan;
+  if (hasBallots) {
+    room.players = room.players.map((player) => {
+      const { firstBallot: _ballot, ...kept } = player as Player & { firstBallot?: unknown };
+      return kept;
+    });
+  }
+  if ((room.day ?? 1) !== 1 || playtest !== true) return room;
+
+  if (room.phase === "verdict") {
+    const target = firstBallotOutcome?.result?.target;
+    const candidate = room.players.find((player) => player.seat === target && isAlive(player));
+    // 공개된 실험 표결은 다음 정상 단계에서 이어 간다. 공개 전 표는 일반 찬반 표로 해석할 수 없다.
+    const phase: PhaseId = candidate ? "defense" : target === null ? afterDayOf(room) : "verdict";
+    delete room.botPlan;
+    delete room.earlyFrom;
+    delete room.phaseSkipVotes;
+    delete room.phaseStartsAt;
+    if (candidate) room.verdict = { passed: true, candidate: candidate.seat };
+    else delete room.verdict;
+    if (phase === "verdict") {
+      room.players = room.players.map(({ verdictVote: _vote, ...player }) => player);
+    }
+    const resumed = phase === "night" ? enterNight({ ...room, phase }) : { ...room, phase };
+    const startsAt = PHASE_INTRO_SWITCH.on && phaseHasIntro(phase, false) ? now + PHASE_INTRO_MS : now;
+    if (startsAt !== now) resumed.phaseStartsAt = startsAt;
+    resumed.phaseEndsAt = startsAt + phaseDurationOf(resumed)!;
+    return resumed;
+  }
+
+  if (room.phaseEndsAt !== null && room.phaseEndsAt > now &&
+    (room.phase === "roleReveal" || room.phase === "discussion" || room.phase === "morning")) {
+    const normalEnd = Math.max(now, (room.phaseStartsAt ?? now) + phaseDurationOf(room)!);
+    if (room.phaseEndsAt > normalEnd) {
+      room.phaseEndsAt = normalEnd;
+      delete room.earlyFrom;
+      delete room.botPlan;
+    }
+  }
+  return room;
+}
+
 /**
  * 저장소에서 읽은 방 상태를 새 코드에 맞춘다. 순수 함수다 — 호출(DO 생성자)과 알람 재설정은 호출하는 쪽의 몫이다.
  * - 옛 표시(isLegacyV3Room: 22페이즈 시점 tutorial 단계·tutorialPassed·tutorialDone)가 있는 방은 다른 규칙보다 먼저 대기실로 되돌린다(toLobbyFromLegacy, 결정 0089·D-03·D-29).
@@ -559,6 +606,7 @@ const LEGACY_CHAT_ROOM_KEYS = ["nextMessageSeq", "nextNightSeq"] as const;
  * 채팅은 서버에 저장하지 않는다(결정 0017-7) — 배포 전 저장된 messages 는 깨어날 때 지운다.
  * 채팅 옛 번호·쿨다운 필드(결정 0058 로 대체): 방 키 nextMessageSeq·nextNightSeq 와 Player 키 lastSendAt 도 키째 뺀다.
  * - 판 종류(22-07, D-01·D-03·D-29): mode 키가 저장된 방은 옛 표시다 — 판 중이면 대기실로 되돌리고 대기실이면 mode 키만 지운다(값이 허용 밖이어도 같다). 옛 개인 키 stats 도 같다.
+ * - 실험 방은 참가자·역할·기록을 보존하고 일반 규칙으로 이어 간다. 미공개 실험 표결만 일반 찬반에서 다시 연다.
  * 아무것도 해당하지 않으면 같은 객체를 돌려준다(DO 생성자의 "바뀌었을 때만 저장·알람" 규칙이 이 동일성에 기댄다).
  * 새 optional 필드가 없는 옛 상태는 읽는 쪽 기본값이 받는다(RESEARCH Pattern 6).
  */
@@ -566,6 +614,7 @@ export function normalizeStoredRoom(stored: RoomState, now: number): RoomState {
   // 옛 표시가 있는 방은 다른 정규화·맵·모드 조회보다 먼저 대기실로 되돌린다(결정 0089, D-03·D-29) — PHASE_DEFS 에 없는 단계로 tick 이 죽지 않게.
   // 표시가 없는 방은 이 분기를 지나쳐 아래 기존 규칙만 탄다(하이버네이션 재기동에 진행 중 판을 잃지 않는다, T-22-04).
   if (isLegacyV3Room(stored)) return toLobbyFromLegacy(stored);
+  stored = normalizeExperimentalRoom(stored, now);
   const phase = stored.phase as string;
   const isLegacyDay = phase === LEGACY_PHASES.day;
   const isLegacyReveal = phase === LEGACY_PHASES.claimReveal;

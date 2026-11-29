@@ -39,7 +39,6 @@ export function pickTarget(
   if (state.phase !== "night") return { ok: false, error: "WRONG_PHASE" };
   const actor = state.players.find((p) => p.id === actorId);
   if (!actor?.role || !isAlive(actor) || actor.left === true) return { ok: false, error: "BAD_MESSAGE" };
-  if (state.playtest === true && actor.role === "citizen") return { ok: false, error: "BAD_MESSAGE" };
   const chosen = Number.isInteger(target) ? state.players.find((p) => p.seat === target) : undefined;
   if (!chosen || !allowsNightTarget(actor, chosen)) return { ok: false, error: "BAD_MESSAGE" };
   if (actor.role === "citizen") return completeNight(state, actorId);

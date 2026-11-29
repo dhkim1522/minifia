@@ -161,7 +161,7 @@ describe("Lobby — 하단 공용 도구 줄의 옷장", () => {
 
   it("참가자: 공용 채팅 위에 [dress]가 있다 — 맵 칩·봇 단추가 없다 (T-16-13)", () => {
     const { container } = render(lobby(makeView(players, 2)));
-    expect(tools(container)).toBe("dress");
+    expect(tools(container)).toBe("reaction,dress");
     expect(container.querySelector("[data-map-chip], [data-room-tool='bots']")).toBeNull();
     expect(container.querySelectorAll("[data-side-column]")).toHaveLength(0);
   });
@@ -170,7 +170,7 @@ describe("Lobby — 하단 공용 도구 줄의 옷장", () => {
     const view = makeView(players, 0);
     view.me = { ...view.me, testBots: 0 };
     const { container } = render(lobby(view));
-    expect(tools(container)).toBe("dress,bots");
+    expect(tools(container)).toBe("reaction,dress,bots");
     const dress = container.querySelector("[data-room-tool='dress']")!;
     const bots = container.querySelector("[data-room-tool='bots']")!;
     expect(dress.nextElementSibling).toBe(bots);
@@ -189,7 +189,7 @@ describe("Lobby — 하단 공용 도구 줄의 옷장", () => {
   it("방장도 봇 도구가 없으면(testBots 없음) 봇 단추가 어디에도 없다", () => {
     const { container } = render(lobby(makeView(players, 0)));
     expect(container.querySelector("[data-room-tool='bots']")).toBeNull();
-    expect(tools(container)).toBe("dress");
+    expect(tools(container)).toBe("reaction,dress");
   });
 
   it("꾸미기 시트가 열려 있는 동안 열을 그리지 않는다", () => {
@@ -205,9 +205,9 @@ describe("Lobby — 하단 [봇] 조작", () => {
   const guestView = (extra: Partial<RoomView> = {}): RoomView => makeView(four(), 2, extra);
   const botButton = (c: ParentNode) => c.querySelector<HTMLButtonElement>("[data-room-tool='bots']");
 
-  it("첫날 실험방 방장이 [봇] 시트에서 원하는 총인원을 한 번에 요청한다", () => {
+  it("테스트 방 방장이 [봇] 시트에서 원하는 총인원을 한 번에 요청한다", () => {
     const send = vi.fn();
-    const view = makeView([player(0, "민수")], 0, { playtest: true, me: { seat: 0, isHost: true, testBots: 0 } });
+    const view = makeView([player(0, "민수")], 0, { me: { seat: 0, isHost: true, testMode: true, testBots: 0 } });
     render(lobby(view, { send }));
     fireEvent.click(screen.getByRole("button", { name: "봇" }));
     const sheet = within(screen.getByRole("dialog", { name: "봇" }));

@@ -4,7 +4,7 @@ import type { EmoteId } from "../../../shared/protocol";
 import { ChatPanel } from "./ChatPanel";
 import { EmoteTray } from "./EmoteTray";
 import { V2Icon } from "./V2Icon";
-import { CHAT_TEXT, EMOTE_SHORT, EMOTE_TEXT } from "../../game/chatText";
+import { CHAT_TEXT, EMOTE_TEXT } from "../../game/chatText";
 import { DISCUSSION_LOG_H, DISCUSSION_SHORT_LOG_H, DISCUSSION_VIEWPORT_ALLOWANCE } from "../../game/chatUi";
 import { SUSPECT_TEXT } from "../../game/suspectView";
 import type { SuspectApi } from "../../net/useSuspect";
@@ -13,7 +13,6 @@ import "../../styles/room-chat.css";
 
 export type RoomChatBinding = Omit<ChatBinding, "typingSeats" | "liveWhisperIn">;
 
-const QUICK_REACTIONS = ["praise", "deny", "surprise"] as const;
 const CHAT_SIZE = {
   "--mf-room-chat-short-log": `${DISCUSSION_SHORT_LOG_H}px`,
   "--mf-room-chat-viewport-allowance": `${DISCUSSION_VIEWPORT_ALLOWANCE}px`,
@@ -22,7 +21,6 @@ const CHAT_SIZE = {
 export interface RoomChatDockProps {
   binding: RoomChatBinding;
   kbOpen: boolean;
-  quickReactions?: boolean;
   discussion?: boolean;
   locked?: boolean;
   part?: "chat" | "tools";
@@ -37,15 +35,13 @@ export interface RoomChatDockProps {
   will?: { open: boolean; saved: boolean; call?: boolean; request: (opener: HTMLElement) => void };
 }
 
-export function RoomChatDock({ binding, kbOpen, quickReactions = false, discussion, locked, part, actions, advance, callInput, onInputFocus, inputRef, suspect, will }: RoomChatDockProps) {
+export function RoomChatDock({ binding, kbOpen, discussion, locked, part, actions, advance, callInput, onInputFocus, inputRef, suspect, will }: RoomChatDockProps) {
   const [reactionsOpen, setReactionsOpen] = useState(false);
-  const [reacted, setReacted] = useState("");
   const surfaceId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const focus = useRef<"reaction" | "surface" | null>(null);
-  const reactions = locked ? [] : quickReactions ? QUICK_REACTIONS : binding.emotes ?? [];
-  const reactionLabel = quickReactions ? "반응" : EMOTE_TEXT.button;
+  const reactions = locked ? [] : binding.emotes ?? [];
   const suspectLabel = suspect?.used ? SUSPECT_TEXT.moved : SUSPECT_TEXT.ready;
 
   useLayoutEffect(() => {
@@ -55,7 +51,7 @@ export function RoomChatDock({ binding, kbOpen, quickReactions = false, discussi
       const first = surfaceRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled):not([aria-disabled="true"])');
       (first ?? surfaceRef.current)?.focus({ preventScroll: true });
     } else if (target !== null) {
-      panelRef.current?.querySelector<HTMLButtonElement>(`[data-playtest-action="${target}"]`)?.focus({ preventScroll: true });
+      panelRef.current?.querySelector<HTMLButtonElement>(`[data-room-tool="${target}"]`)?.focus({ preventScroll: true });
     }
   }, [reactionsOpen]);
 
@@ -86,27 +82,25 @@ export function RoomChatDock({ binding, kbOpen, quickReactions = false, discussi
   };
   const pickReaction = (id: EmoteId) => {
     binding.onEmote?.(id);
-    if (quickReactions) setReacted(`${EMOTE_SHORT[id]} 반응`);
     if (surfaceRef.current?.contains(document.activeElement)) focus.current = "reaction";
     setReactionsOpen(false);
   };
 
   return (
-    <div ref={panelRef} className="mf-room-chat" style={CHAT_SIZE} data-room-chat={part === "tools" ? undefined : ""} data-playtest-discussion={discussion ? "" : undefined} onKeyDownCapture={(event) => {
+    <div ref={panelRef} className="mf-room-chat" style={CHAT_SIZE} data-room-chat={part === "tools" ? undefined : ""} onKeyDownCapture={(event) => {
       if (event.key !== "Escape" || event.nativeEvent.isComposing || !reactionsOpen) return;
       event.stopPropagation();
       if (surfaceRef.current?.contains(document.activeElement)) focus.current = "reaction";
       setReactionsOpen(false);
     }}>
-      {quickReactions && part !== "chat" ? <span className="mf-sr-only" role="status">{reacted}</span> : null}
       {part !== "chat" && ((reactions.length > 0 && binding.onEmote) || suspect || will || actions || advance) ? (
         <div className="mf-room-chat__tools">
           <div className="mf-room-toolbar" role="group" aria-label="게임 도구">
-            {reactions.length > 0 && binding.onEmote ? <button type="button" className="mf-room-tool" data-playtest-action="reaction" data-emote-button="" aria-label={reactionLabel} aria-expanded={reactionsOpen} aria-pressed={reactionsOpen} aria-controls={reactionsOpen ? surfaceId : undefined} aria-disabled={binding.sendDisabled || undefined} onMouseDown={(event) => event.preventDefault()} onClick={(event) => { if (!binding.sendDisabled) toggleReactions(event.detail === 0); }}>
+            {reactions.length > 0 && binding.onEmote ? <button type="button" className="mf-room-tool" data-room-tool="reaction" data-emote-button="" aria-label={EMOTE_TEXT.button} aria-expanded={reactionsOpen} aria-pressed={reactionsOpen} aria-controls={reactionsOpen ? surfaceId : undefined} aria-disabled={binding.sendDisabled || undefined} onMouseDown={(event) => event.preventDefault()} onClick={(event) => { if (!binding.sendDisabled) toggleReactions(event.detail === 0); }}>
               <V2Icon name="face" size={22} />
               {part === "tools" ? <span>감정 표현</span> : null}
             </button> : null}
-            {suspect ? <button type="button" className="mf-room-tool" data-playtest-action="suspect" data-suspect-btn="" data-suspect-stuck={suspect.used ? "" : undefined} aria-label={suspectLabel} title={suspectLabel} aria-pressed={suspect.mode} aria-disabled={suspect.disabled || undefined} onMouseDown={(event) => { if (suspect.disabled) event.preventDefault(); }} onClick={() => {
+            {suspect ? <button type="button" className="mf-room-tool" data-room-tool="suspect" data-suspect-btn="" data-suspect-stuck={suspect.used ? "" : undefined} aria-label={suspectLabel} title={suspectLabel} aria-pressed={suspect.mode} aria-disabled={suspect.disabled || undefined} onMouseDown={(event) => { if (suspect.disabled) event.preventDefault(); }} onClick={() => {
               if (suspect.disabled) {
                 suspect.deny?.();
                 return;
@@ -132,13 +126,13 @@ export function RoomChatDock({ binding, kbOpen, quickReactions = false, discussi
             {advance ? <div className="mf-room-chat__advance">{advance}</div> : null}
           </div>
           {suspect?.mode && (suspect.targets.size === 0 || !suspect.used) ? (
-            <p className="mf-room-chat__surface mf-playtest__feedback" data-suspect-guidance="" role="status">
+            <p className="mf-room-chat__surface mf-room-chat__suspect-guidance" data-suspect-guidance="" role="status">
               {suspect.targets.size === 0 ? SUSPECT_TEXT.tooFar : SUSPECT_TEXT.modeHint}
             </p>
           ) : null}
           {reactionsOpen ? (
-            <div id={surfaceId} ref={surfaceRef} className="mf-room-chat__surface mf-room-chat__reactions" data-playtest-surface="reaction" data-quick-reactions={quickReactions ? "" : undefined} tabIndex={-1}>
-              <EmoteTray ids={reactions} columns={quickReactions ? 3 : 5} onPick={pickReaction} disabled={binding.sendDisabled === true || binding.emoteBlocked === true} playing={binding.emotePlaying ?? null} />
+            <div id={surfaceId} ref={surfaceRef} className="mf-room-chat__surface mf-room-chat__reactions" data-room-surface="reaction" tabIndex={-1}>
+              <EmoteTray ids={reactions} onPick={pickReaction} disabled={binding.sendDisabled === true || binding.emoteBlocked === true} playing={binding.emotePlaying ?? null} />
             </div>
           ) : null}
         </div>

@@ -384,7 +384,6 @@ describe("알림음 판정 hostChimeOf (HOST-02)", () => {
 
 /** 허용 목록(UI-SPEC HOST-05). 배열 첨자는 [] 로 적는다. 중간 경로(me·players·day)도 읽기이므로 포함한다. */
 const ALLOWED_EXACT: ReadonlySet<string> = new Set([
-  "playtest",
   "phase",
   "phaseEndsAt",
   "phaseDurationMs",
@@ -412,9 +411,8 @@ const ALLOWED_EXACT: ReadonlySet<string> = new Set([
   "day.turn.order",
   "day.turn.order[]",
   "day.turn.doneAt",
-  // 23-11(P23-22): 결과 화면 정답 줄 — 모두에게 같은 공개 값 하나만(day.keyword.answer, keywordAnswerOf 선택기). 답 목록·장르는 읽지 않는다
+  // 답안 발표 여부만 읽고 답안·제시어 값은 읽지 않는다.
   "day.keyword",
-  "day.keyword.answer",
   "day.keyword.presentation",
   "day.n",
 ]);

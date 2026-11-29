@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import type { PublicPlayer } from "../../shared/protocol";
 import { SUSPECT_TEXT } from "../game/suspectView";
 import { PlayerName } from "./PlayerName";
@@ -20,14 +19,13 @@ export interface TableControlsProps {
   myNoteTarget?: number | undefined;
   suspectHold?: { seats: ReadonlySet<number>; onRelease(seat: number): void };
   holdingSuspect?: number | undefined;
-  extra?: ReactNode;
   cards?: boolean;
   pagedPlayers?: readonly PublicPlayer[] | undefined;
   night?: { tally: ReadonlyMap<number, number>; sure?: number; callSeats?: ReadonlySet<number>; allies: ReadonlySet<number> };
   onChoose(seat: number): void;
 }
 
-export function TableControls({ players, self, focus, selected, readOnly = false, pick, notes, myNoteTarget, suspectHold, holdingSuspect, extra, cards = false, pagedPlayers, night, onChoose }: TableControlsProps) {
+export function TableControls({ players, self, focus, selected, readOnly = false, pick, notes, myNoteTarget, suspectHold, holdingSuspect, cards = false, pagedPlayers, night, onChoose }: TableControlsProps) {
   return (
     <div className={`mf-table-controls${cards ? " mf-table-controls--cards" : ""}`} role="group"
       aria-label={pick?.group ?? "테이블 참가자"} data-table-controls="" data-face-list={night ? "" : undefined}>
@@ -115,7 +113,6 @@ export function TableControls({ players, self, focus, selected, readOnly = false
           </button>
         );
       })}
-      {extra}
     </div>
   );
 }

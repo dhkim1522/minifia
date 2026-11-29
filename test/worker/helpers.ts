@@ -187,7 +187,6 @@ export interface StoredRoom {
   phaseEndsAt: number | null;
   phaseSkipVotes?: string[];
   keywordPresentationIndex?: number;
-  firstBallotOutcome?: unknown;
   day?: number;
   /** 4페이즈 서버 전용 투표 상태: 개인 표는 마감·공개 구간 진입 훅이 키째 지운다(결정 0034). */
   voteLog?: Array<{ n: number; reason?: string; exec: { yes: number; no: number; passed: boolean }; cand?: { candidate?: number } }>;
@@ -563,10 +562,9 @@ export async function awaitTransition(
  */
 export const TRANSITION_WAIT_MS = 10_000;
 
-/** 첫날 답과 투표 결과는 같은 단계 안에 별도 차례가 있다. */
-function phaseStep(phase: string, answerOrder: number | undefined, ballotResult: boolean): string {
+/** 첫날 답 발표는 같은 단계 안에 별도 차례가 있다. */
+function phaseStep(phase: string, answerOrder: number | undefined): string {
   if (phase === "dayAnnounce" && answerOrder !== undefined) return `${phase}:${answerOrder}`;
-  if (phase === "verdict" && ballotResult) return `${phase}:result`;
   return phase;
 }
 
@@ -579,10 +577,10 @@ export async function skipOnce(seated: Seated): Promise<void> {
     async () => {
       const room = await storedRoom(seated.code);
       const answerOrder = room.keywordPresentationIndex === undefined ? undefined : room.keywordPresentationIndex + 1;
-      return phaseStep(room.phase, answerOrder, room.firstBallotOutcome !== undefined);
+      return phaseStep(room.phase, answerOrder);
     },
     TRANSITION_WAIT_MS,
-    (view) => phaseStep(view.phase, view.day?.keyword?.presentation?.order, view.day?.firstBallot?.result !== undefined),
+    (view) => phaseStep(view.phase, view.day?.keyword?.presentation?.order),
   );
 }
 

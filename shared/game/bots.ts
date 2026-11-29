@@ -6,7 +6,6 @@
 import { isAlive } from "./alive";
 import { KEYWORD_MS, SHOWDOWN_TURN_MS } from "./phases";
 import type { Player, RoomState } from "./room";
-import { firstPlaytestDay } from "./playtest";
 import { NOTE_FIRST_DAY } from "./postit";
 import { LAST_WORD_CHIPS } from "./showdown";
 import type { RandInt } from "./tick";
@@ -96,7 +95,6 @@ export type BotAct =
   | { t: "endDiscussion" }
   | { t: "point"; target: number }
   | { t: "verdict"; agree: boolean }
-  | { t: "firstBallot"; target: number | null }
   | { t: "answer"; text: string }
   | { t: "suspect"; target: number }
   // 9페이즈(결정 0061-18): 유언 한 줄(방 DO 의 applyWill 본체). 난수 없음. final: 유언 단계의 처형자 봇 — 사람의 [남기기]와 같은 길로 단계를 끝낸다(22-11 D-18).
@@ -314,13 +312,6 @@ function planFor(state: RoomState, bot: Player, now: number, randInt: RandInt): 
   } else if (state.phase === "showdown") {
     steps.push(...showdownSteps(state, bot, now, randInt));
   } else if (state.phase === "verdict") {
-    if (firstPlaytestDay(state)) {
-      if (state.firstBallotOutcome === undefined && bot.firstBallot === undefined) {
-        const target = botFirstBallotTarget(state, bot, randInt);
-        add(now + VERDICT_BASE_MS + randInt(VERDICT_SPAN_MS), { t: "firstBallot", target });
-      }
-      return steps;
-    }
     // 찬반(08-07, 22-09 D-11): 후보가 없어 산 봇 모두가 던진다. 고정 exec(yes·no)도 따른다(결정 0060-13).
     const agree = botExecAgree(randInt, state.testBotVote?.exec);
     add(now + VERDICT_BASE_MS + randInt(VERDICT_SPAN_MS), { t: "verdict", agree });
@@ -340,11 +331,6 @@ function planFor(state: RoomState, bot: Player, now: number, randInt: RandInt): 
     }
   }
   return steps;
-}
-
-export function botFirstBallotTarget(state: RoomState, bot: Player, randInt: RandInt): number | null {
-  if (!botExecAgree(randInt, state.testBotVote?.exec)) return null;
-  return botPointTarget(state, bot, randInt, state.testBotVote?.pick) ?? null;
 }
 
 /**

@@ -188,11 +188,11 @@ describe("GameMap — 내 마피아 의상", () => {
 });
 
 describe("GameMap — 토론 기록", () => {
-  it.each([false, true])("아침에 받은 공개 유언은 채팅 기록에 남고 인용 도구가 없다 (실험방 %s)", (playtest) => {
+  it("아침에 받은 공개 유언은 채팅 기록에 남고 인용 도구가 없다", () => {
     const store = new WorldStore();
     const chat = new ChatStore();
     const send = vi.fn();
-    const frame = (view: RoomView) => <GameMap view={playtest ? { ...view, playtest: true } : view} store={store} chat={chat} send={send} />;
+    const frame = (view: RoomView) => <GameMap view={view} store={store} chat={chat} send={send} />;
     const morning = makeView({ phase: "morning", n: 1, dead: [2] });
     morning.day!.morning = { eliminated: 2 };
     const { container, rerender } = render(frame(morning));
@@ -201,22 +201,22 @@ describe("GameMap — 토론 기록", () => {
     ] }, 1, NOW));
     rerender(frame(makeView({ n: 2, dead: [2] })));
     expect(container.querySelector("[data-chat-log]")?.textContent).toContain("남겨 둔 말");
-    expect(container.querySelector('[data-playtest-action="clues"], [data-discussion-evidence]')).toBeNull();
+    expect(container.querySelector('[data-room-tool="clues"], [data-discussion-evidence]')).toBeNull();
     expect(endButton(container)).not.toBeNull();
   });
 });
 
-describe("GameMap — 실험방 토론 도구", () => {
+describe("GameMap — 토론·밤 도구", () => {
   it("첫날 반응을 보내도 채팅 초안과 토론 스킵이 유지된다", () => {
     const send = vi.fn();
-    const view: RoomView = { ...makeView({ count: 4 }), playtest: true };
+    const view = makeView({ count: 4 });
     view.day!.keyword = { genre: "영화", answers: [{ seat: 1, order: 1, text: "공개된 단서" }] };
     const { container, getByRole } = mount(view, { send });
-    const action = (name: string) => container.querySelector<HTMLButtonElement>(`[data-playtest-action="${name}"]`)!;
-    const activeSurface = () => container.querySelector("[data-playtest-surface]")?.getAttribute("data-playtest-surface");
+    const action = (name: string) => container.querySelector<HTMLButtonElement>(`[data-room-tool="${name}"]`)!;
+    const activeSurface = () => container.querySelector("[data-room-surface]")?.getAttribute("data-room-surface");
     const input = container.querySelector<HTMLInputElement>("[data-chat-input]")!;
 
-    expect(container.querySelector("[data-guide]")).toBeNull();
+    expect(container.querySelector("[data-guide]")?.textContent).toBe("의심 가는 사람을 이야기해 주세요");
     expect(container.querySelectorAll('[role="timer"]')).toHaveLength(1);
     expect(input).not.toBeNull();
     expect(container.querySelector("[data-chat-open]")).toBeNull();
@@ -236,20 +236,21 @@ describe("GameMap — 실험방 토론 도구", () => {
     expect(send.mock.calls.some(([message]) => message.t === "chat")).toBe(false);
   });
 
-  it("스킵이 열리기 전에도 의심 모드를 쓰고 3초 뒤 서버가 지정한 스킵에 동의할 수 있다", () => {
+  it("가까운 의심 대상이 없어도 3초 뒤 스킵에 동의할 수 있다", () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     try {
       const send = vi.fn();
-      const view: RoomView = { ...makeView({ count: 5, skipOpensAt: NOW + 3000 }), playtest: true };
+      const view = makeView({ count: 5, skipOpensAt: NOW + 3000 });
       const { container } = mount(view, { send });
       expect(endButton(container)).toBeNull();
 
-      const suspect = container.querySelector<HTMLButtonElement>('[data-playtest-action="suspect"]')!;
+      const suspect = container.querySelector<HTMLButtonElement>('[data-room-tool="suspect"]')!;
       fireEvent.click(suspect);
-      expect(suspect.getAttribute("aria-pressed")).toBe("true");
+      expect(suspect.getAttribute("aria-pressed")).toBe("false");
+      expect(suspect.getAttribute("aria-disabled")).toBe("true");
       expect(stage.props?.canWalk).toBe(true);
-      expect(stage.props?.pick?.seats.size).toBe(0);
+      expect(stage.props?.pick).toBeUndefined();
       expect(container.textContent).toContain("조금 더 가까이 가 보세요");
       act(() => vi.advanceTimersByTime(2999));
       expect(endButton(container)).toBeNull();
@@ -266,7 +267,7 @@ describe("GameMap — 실험방 토론 도구", () => {
 
   it("밤 시민은 완료 버튼과 서버 확인을 보고 얼굴 고르기는 하지 않는다", () => {
     const send = vi.fn();
-    const view: RoomView = { ...makeView({ phase: "night" }), playtest: true };
+    const view = makeView({ phase: "night" });
     view.me.role = "citizen";
     const { container, show } = mount(view, { send });
     const button = container.querySelector<HTMLButtonElement>("[data-night-done]")!;
@@ -577,11 +578,11 @@ describe("GameMap — 스테이지 사각형 측정과 키보드 (CHAT-05, 08-13
     focusWithKeyboard(container, vv, 336);
     const input = inputOf(container);
     fireEvent.change(input, { target: { value: "쓰던 말" } });
-    fireEvent.click(container.querySelector('[data-playtest-action="reaction"]')!);
+    fireEvent.click(container.querySelector('[data-room-tool="reaction"]')!);
     advance(20);
     expect(document.activeElement).not.toBe(input);
     expect(input.value).toBe("쓰던 말");
-    expect(container.querySelector('[data-playtest-surface="reaction"]')).not.toBeNull();
+    expect(container.querySelector('[data-room-surface="reaction"]')).not.toBeNull();
   });
 
   it("키보드가 열리고 닫히는 동안 기록 칸 높이는 계속 144px이다", () => {

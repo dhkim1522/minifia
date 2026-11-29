@@ -12,7 +12,6 @@ import {
   selectRoleCardTab,
   setBots,
   showPeopleTarget,
-  skipOnce,
   skipTo,
   sleep,
   startGame,
@@ -46,11 +45,11 @@ function peoplePagesFit(pages, size) {
       Math.abs(rect.top - first.top) <= 1 && Math.abs(rect.height - first.height) <= 1));
 }
 
-export function makeFirstBallotDockFlow({ recorder, startHost, openGuest, checkRoomWidth }) {
-  return async function firstBallotDockFlow(ctx) {
-    const id = ctx.size.mobile === false ? "first-ballot-dock-pc" : "first-ballot-dock";
+export function makeWideRosterFlow({ recorder, startHost, openGuest }) {
+  return async function wideRosterFlow(ctx) {
+    const id = ctx.size.mobile === false ? "wide-roster-pc" : "wide-roster";
     const rec = recorder(ctx);
-    const { page, tracker } = await startHost(ctx, id, { playtest: true });
+    const { page, tracker } = await startHost(ctx, id);
     const { guest, seat } = await openGuest(ctx, "첫날친구");
     try {
       await openTestSheet(page);
@@ -83,53 +82,6 @@ export function makeFirstBallotDockFlow({ recorder, startHost, openGuest, checkR
       rec(id, "FB0b", "길게 누른 뒤 밀면 딱지나 바라보기 없이 페이지를 넘긴다",
         guest.tracker.last().me.suspectTo === undefined && JSON.stringify(beforeSwipe) === JSON.stringify(afterSwipe));
 
-      await skipTo(page, tracker, "verdict");
-      const hostBallot = page.locator('[data-dock-pane="people"] [data-first-ballot]');
-      await hostBallot.waitFor({ timeout: 4000 });
-      await checkRoomWidth(ctx, id, page, GAME_RAILS, ["[data-first-ballot]"]);
-      const hostPages = await readPeoplePages(page, peoplePage);
-      rec(id, "FB1", "첫날 지목은 비활성 내 카드, 후보 7명, 안 뽑기 하나를 같은 하단 판에 표시한다",
-        peoplePagesFit(hostPages, ctx.size) && hostPages.flat().length === 8 && hostPages.flat().filter(card => card.vote).length === 7
-        && hostPages[0]?.[0]?.self && hostPages[0][0].disabled
-        && await hostBallot.locator("[data-first-ballot-hold]").count() === 1
-        && await page.locator('[data-phase-event="first-ballot"]').count() === 0);
-
-      await guest.page.locator("[data-dock-pending]").waitFor({ timeout: 4000 });
-      rec(id, "FB2", "참가자 판을 보고 있던 사람에겐 명시적으로 지목을 열기 전까지 투표 버튼이 없다",
-        await guest.page.locator("[data-pick], [data-first-ballot-hold]").count() === 0);
-      await openTableDockPane(guest.page, "people");
-      const votePages = await readPeoplePages(guest.page, peoplePage);
-      rec(id, "FB3", "바라보기와 첫날 지목에서 후보 좌석 순서가 같다",
-        votePages.flat().filter(card => card.vote).length === 7 &&
-        votePages[0]?.[0]?.self && votePages[0][0].disabled
-        && JSON.stringify(lookPages.flat().map(card => card.seat)) === JSON.stringify(votePages.flat().map(card => card.seat)));
-
-      const secondPageSeat = hostPages[1]?.[0]?.seat;
-      const target = secondPageSeat ?? seat;
-      const pick = await showPeopleTarget(page, `[data-first-ballot] [data-pick="${target}"]`);
-      const hold = hostBallot.locator("[data-first-ballot-hold]");
-      await holdCard(page, pick, touch, () => sleep(800));
-      await tracker.waitFor((view) => view.me.suspectTo === target, 4000, "첫날 지목 중 의심 표시");
-      rec(id, "FB-SUSPECT", "지목 중 길게 누르면 같은 카드에 의심만 표시하고 투표는 제출하지 않는다",
-        tracker.last().phase === "verdict" && tracker.last().me.firstBallot === undefined);
-      await pick.click();
-      await tracker.waitFor((view) => view.me.firstBallot === target, 4000, "첫날 지목 서버 반영");
-      await page.locator("[data-people-prev]").click();
-      await page.locator("[data-people-next]").click();
-      await hostBallot.locator(`[data-pick="${target}"][aria-pressed="true"]`).waitFor({ timeout: 2500 });
-      rec(id, "FB4", "둘째 페이지에서 제출한 첫날 지목은 페이지를 왕복해도 같은 얼굴에 선택 표시를 남긴다",
-        secondPageSeat !== undefined && await pick.getAttribute("aria-pressed") === "true");
-      await hold.click();
-      await tracker.waitFor((view) => view.me.firstBallot === null, 4000, "첫날 안 뽑기 서버 반영");
-      await hostBallot.locator('[data-first-ballot-hold][aria-pressed="true"]').waitFor({ timeout: 2500 });
-      rec(id, "FB5", "마감 전 같은 화면에서 후보 선택을 안 뽑기로 바꾸고 서버 집계를 본다",
-        await hold.getAttribute("aria-pressed") === "true" && /\d+\/8명 선택/.test(await hostBallot.getByRole("status").textContent()));
-      await skipOnce(page, tracker);
-      await tracker.waitFor((view) => view.day?.firstBallot?.result !== undefined, 4000, "첫날 지목 결과");
-      const result = page.locator('[data-phase-event="first-ballot"] [data-first-ballot-result]');
-      await result.waitFor({ timeout: 3000 });
-      rec(id, "FB6", "첫날 집계가 끝나면 선택판이 닫히고 중앙에 공개 결과만 남는다",
-        await hostBallot.count() === 0 && await result.count() === 1);
     } finally {
       await guest.context.close().catch(() => {});
     }
@@ -387,7 +339,7 @@ export function makeTableDockFlow({ recorder, openGame, closeGame, writeSheet, g
       await input.fill(draft);
       await openTableDockPane(hp, "tools");
       const tools = hp.locator('[data-dock-pane="tools"]');
-      const emote = tools.locator('[data-playtest-action="reaction"]');
+      const emote = tools.locator('[data-room-tool="reaction"]');
       const willButton = tools.locator("[data-will-button]");
       const [emoteBox, willBox] = await Promise.all([emote.boundingBox(), willButton.boundingBox()]);
       rec(sc, "TD7", "더 보기에는 왼쪽 감정 표현과 오른쪽 유언만 있다",

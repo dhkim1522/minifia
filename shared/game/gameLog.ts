@@ -2,6 +2,7 @@
 // 사람이 쓴 글과 신원 값은 읽지 않는다: 이 함수가 읽는 것은 승패·역할·투표 집계·키워드 장르 id·단어·좌석 번호·접속 여부·봇 표시·시각뿐이다.
 // 행의 문자열 값은 판 id·승리 진영·장르 id·단어 넷으로 고정이고 나머지는 숫자다(열 16개는 migrations/0001_games.sql 과 같다).
 import type { GameWinner } from "../protocol";
+import { testFeaturesEnabled } from "../testMode";
 import type { RoomState } from "./room";
 
 /** games 표 한 줄 — 열 이름은 마이그레이션과 같은 snake_case 다. 불리언 열은 0|1 이다. */
@@ -61,7 +62,7 @@ export function buildGameRow(state: RoomState, now: number): GameRow | null {
     probe_success: state.keywordProbed === true ? 1 : 0,
     players: seated.length,
     bots: bots.length,
-    has_bots: bots.length > 0 || state.testMode === true ? 1 : 0,
+    has_bots: bots.length > 0 || testFeaturesEnabled(state) ? 1 : 0,
     duration_s: Math.round((now - startedAt) / 1000),
     left_count: seated.filter((p) => p.isBot !== true && !p.connected).length,
     // 옮긴 것은 stickNote 가 줄을 바꿔 끼워 한 장으로 센다(줄 수 그대로, D-09). 누가 누구에게는 저장하지 않고 숫자 하나뿐이다(T-24-08).

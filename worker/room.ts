@@ -49,7 +49,8 @@ import type { RoleId } from "../shared/game/roles";
 import { RULES } from "../shared/game/ruleset";
 import { nextWakeAt, tick } from "../shared/game/tick";
 import { phaseIntroActive } from "../shared/game/phases";
-import { allRolesReady, castFirstBallot, confirmRole } from "../shared/game/playtest";
+import { allRolesReady, confirmRole } from "../shared/game/roleReadiness";
+import { testFeaturesEnabled } from "../shared/testMode";
 import { castTurnPoint, turnStartOf } from "../shared/game/nomination";
 import { castRunoffVote } from "../shared/game/runoff";
 import { acceptLastWord, castShowdownPoint } from "../shared/game/showdown";
@@ -97,7 +98,7 @@ const RATE_WINDOW_MS = 1000;
 const RATE_MAX_MESSAGES = 20;
 
 const PHASE_INPUT = new Set<ClientMessage["t"]>([
-  "roleReady", "firstBallot", "nightDone", "pick", "endDiscussion", "phaseSkip", "point",
+  "roleReady", "nightDone", "pick", "endDiscussion", "phaseSkip", "point",
   "verdict", "move", "typing", "emote", "badge", "whisper", "will", "note", "answer",
 ]);
 // DO storage.delete(keys[]) 의 한 번 최대 키 수.
@@ -156,7 +157,7 @@ export class Room extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    // 알람은 평소에 여기서 설정하지 않는다 — 대기 중인 알람을 덮어쓴다. 예외는 옛 저장 방 정규화로 마감이 바뀐 경우뿐이다(아래).
+    // 대기 중인 알람은 옛 저장 방 정규화로 단계·마감·봇 계획이 바뀐 경우에만 새로 건다.
     ctx.blockConcurrencyWhile(async () => {
       // room·world 를 한 번에 읽는다(06-08). 위치는 room 키와 분리된 별도 키다.
       const got = await ctx.storage.get(["room", "world"]);
@@ -221,14 +222,16 @@ export class Room extends DurableObject<Env> {
         if (normalized !== stored) {
           if (migratedChairs === undefined) await ctx.storage.put("room", this.room);
           else await ctx.storage.put({ room: this.room, world: compactWorld(this.world, restoredAt) });
-          // 정규화로 생긴 이른 마감(now + 2초)이 기존 만료 알람(90초 뒤 등)보다 먼저 깨어나야 하므로 마감이 바뀐 경우에만 여기서 알람을 건다.
-          // 옛 messages 키만 지운 경우(결정 0017-7)는 마감이 그대로라 대기 중인 알람을 건드리지 않는다.
-          if (normalized.phaseEndsAt !== stored.phaseEndsAt) await ctx.storage.setAlarm(nextWakeAt(this.room));
+          if (normalized.phase !== stored.phase || normalized.phaseEndsAt !== stored.phaseEndsAt || normalized.botPlan !== stored.botPlan) {
+            await this.reschedule();
+          }
         }
         // 보관 줄을 되살린다(MAP-05 와 같은 복원 규칙, 결정 0058-1). 손상 레코드는 restoreChatLog 가 버린다. 방이 없으면 줄도 없다.
         const lines = await ctx.storage.list({ prefix: CHAT_KEY_PREFIX });
         this.chatLog = restoreChatLog(lines.values());
-        if (migratedChairs !== undefined) {
+        if (migratedChairs !== undefined || normalized.phase !== stored.phase ||
+            (Object.hasOwn(stored, "playtest") && !Object.hasOwn(normalized, "playtest"))) {
+          if (normalized.phase !== stored.phase && this.syncLayout(restoredAt, false)) await this.flushWorld();
           this.broadcast(true);
           this.snapEachViewer(restoredAt);
         }
@@ -237,7 +240,7 @@ export class Room extends DurableObject<Env> {
   }
 
   /** Worker 가 부르는 RPC. 살아 있는 방이 있으면 덮어쓰지 않고 CODE_TAKEN 을 돌려준다. 만료된 방은 정리하고 새로 만든다. */
-  async createRoom(input: { code: string; nickname: string; now: number; testMode?: boolean; playtest?: true }): Promise<CreateRoomRpcResult> {
+  async createRoom(input: { code: string; nickname: string; now: number; testMode?: boolean }): Promise<CreateRoomRpcResult> {
     // 만료됐지만 알람이 아직 못 지운 방이면 먼저 정리한다(옛 소켓을 닫고 저장소를 비운다). 안 그러면 옛 소켓이 새 방에서 죽은 연결로 남는다.
     await this.advance(input.now);
     if (this.room) return { ok: false, error: "CODE_TAKEN" };
@@ -250,8 +253,7 @@ export class Room extends DurableObject<Env> {
       hostToken: token,
       hostNickname: input.nickname,
       now: input.now,
-      testMode: input.testMode === true,
-      ...(input.playtest === true ? { playtest: input.playtest } : {}),
+      testMode: testFeaturesEnabled(input),
     }, cryptoRandInt);
     if (!created.ok) return { ok: false, error: created.error };
 
@@ -362,9 +364,6 @@ export class Room extends DurableObject<Env> {
         return;
       case "roleReady":
         await this.handleRoleReady(ws);
-        return;
-      case "firstBallot":
-        await this.handleFirstBallot(ws, msg.target);
         return;
       case "nightDone":
         await this.handleNightDone(ws);
@@ -950,10 +949,6 @@ export class Room extends DurableObject<Env> {
     if (result.state === this.room) return null;
     this.room = result.state;
     await this.persistAndBroadcast();
-    const note = result.state.notes?.at(-1);
-    if (!remove && result.state.playtest === true && (result.state.map ?? "bar") === "plaza" && note !== undefined) {
-      this.broadcastEmote(result.state, "all", note.from, "point", note.to);
-    }
     return null;
   }
 
@@ -1090,33 +1085,6 @@ export class Room extends DurableObject<Env> {
     this.sendViewTo([att.playerId]);
   }
 
-  private async handleFirstBallot(ws: WebSocket, target: number | null): Promise<void> {
-    const att = this.attachmentOf(ws);
-    if (!att || !this.room) {
-      this.sendTo(ws, { t: "error", code: "BAD_MESSAGE" });
-      return;
-    }
-    const error = await this.applyFirstBallot(att.playerId, target);
-    if (error !== null) this.sendRejection(ws, att.playerId, error);
-  }
-
-  private async applyFirstBallot(playerId: string, target: number | null): Promise<WsErrorCode | null> {
-    if (!this.room) return "BAD_MESSAGE";
-    const castBefore = this.room.players.find((p) => p.id === playerId)?.firstBallot !== undefined;
-    const result = castFirstBallot(this.room, playerId, target);
-    if (!result.ok) return result.error;
-    if (result.state === this.room) return null;
-    this.room = result.state;
-    if (await this.maybeAdvanceEarly(Date.now(), { extend: false })) return null;
-    if (!castBefore) {
-      await this.persistAndBroadcast();
-    } else {
-      await this.ctx.storage.put("room", this.room);
-      this.sendViewTo([playerId]);
-    }
-    return null;
-  }
-
   private async handlePhaseSkip(ws: WebSocket, opensAt: number | undefined, on: boolean): Promise<void> {
     const att = this.attachmentOf(ws);
     const before = this.room;
@@ -1192,9 +1160,6 @@ export class Room extends DurableObject<Env> {
       case "verdict":
         await this.applyVerdict(step.botId, act.agree);
         return;
-      case "firstBallot":
-        await this.applyFirstBallot(step.botId, act.target);
-        return;
       case "answer":
         await this.applyAnswer(step.botId, act.text, true, Date.now(), "bot");
         return;
@@ -1220,7 +1185,7 @@ export class Room extends DurableObject<Env> {
   }
 
   private rejectTestTool(ws: WebSocket, playerId: string, code: WsErrorCode): void {
-    if (code === "BAD_MESSAGE" && this.room?.testMode !== true) this.sendTo(ws, { t: "error", code });
+    if (code === "BAD_MESSAGE" && !testFeaturesEnabled(this.room)) this.sendTo(ws, { t: "error", code });
     else this.sendRejection(ws, playerId, code);
   }
 

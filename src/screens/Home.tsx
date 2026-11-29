@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { validateNickname } from "../../shared/nickname";
-import { isPlaytestHost } from "../../shared/playtestHost";
 import { isRoomCode } from "../../shared/roomCode";
 import { WORKER_NAME } from "../../shared/version";
 
@@ -53,8 +52,7 @@ export function Home({ onEnterRoom }: HomeProps) {
   const localError = touched && !validation.ok ? nicknameErrorText(validation.reason) : null;
   const nicknameError = serverNicknameError ?? localError;
   const codeReady = isRoomCode(code) && !busy;
-  const { hostname, search } = window.location;
-  const playtest = isPlaytestHost(hostname) && new URLSearchParams(search).get("playtest") === "1";
+  const { search } = window.location;
 
   function handleNicknameChange(value: string) {
     setNickname(value);
@@ -94,10 +92,7 @@ export function Home({ onEnterRoom }: HomeProps) {
     setBusy(true);
     setServerNicknameError(null);
     setServerCodeError(null);
-    const result = await createRoom(validation.nickname, {
-      testMode: testModeFromSearch(search),
-      ...(playtest ? { playtest: true } : {}),
-    });
+    const result = await createRoom(validation.nickname, { testMode: testModeFromSearch(search) });
     setBusy(false);
     if (result.ok) {
       saveLastNickname(validation.nickname);

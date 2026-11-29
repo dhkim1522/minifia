@@ -40,7 +40,7 @@ import { runoffVotersOf, runoffViewOf } from "./runoff";
 import { showdownViewOf } from "./showdown";
 import { PHASE_DEFS } from "./phases";
 import { phaseSkipOpensAt, phaseSkipStatus } from "./phaseSkip";
-import { firstBallotCount, firstPlaytestDay } from "./playtest";
+import { testFeaturesEnabled } from "../testMode";
 import { activeNotes, noteAllowedNow, type NoteRow } from "./postit";
 import { RULES } from "./ruleset";
 import { isReady } from "./rematch";
@@ -93,20 +93,10 @@ function buildDay(state: RoomState, presentation: KeywordPresentation | undefine
   // 이전 클라이언트의 토론 버튼에도 같은 건너뛰기 집계를 보낸다.
   if (state.phase === "discussion") {
     day.endCount = phaseSkip?.count ?? 0;
-    if (firstPlaytestDay(state) && phaseSkip !== undefined) {
-      day.voteOpensAt = phaseSkip.opensAt;
-      day.voteReadyRequired = phaseSkip.total;
-      day.voteReadyTotal = phaseSkip.total;
-    }
   }
   // 찬반은 집계 수(찬성·반대)만 모두에게 공개한다(D-11) — 던진 좌석(옛 day.voted)은 싣지 않는다: 좌석과 수가 함께 보이면 첫 투표자의 표가 추론된다(D-26).
   // 개인 값은 me.verdictVote 로 본인에게만 간다. 필드별 복사라 voters 같은 다른 키가 새지 않는다.
-  if (firstPlaytestDay(state) && state.firstBallotOutcome !== undefined) {
-    const { count, result: { target, votes, holds, reason } } = state.firstBallotOutcome;
-    day.firstBallot = { count, result: { target, votes, holds, ...(reason === undefined ? {} : { reason }) } };
-  } else if (state.phase === "verdict" && firstPlaytestDay(state)) {
-    day.firstBallot = { count: firstBallotCount(state) };
-  } else if (state.phase === "verdict") {
+  if (state.phase === "verdict") {
     const tally = verdictTallyOf(state);
     day.verdictCount = { yes: tally.yes, no: tally.no };
   }
@@ -197,7 +187,6 @@ function buildRestingView(state: RoomState, resting: Player, now: number): RoomV
   const view: RoomView = {
     code: state.code,
     phase: state.phase,
-    ...(state.playtest === true ? { playtest: true as const } : {}),
     round: roundOf(state),
     phaseEndsAt: null,
     phaseDurationMs: null,
@@ -255,9 +244,6 @@ export function buildView(state: RoomState, playerId: string, now: number): Room
   // 내 정보도 허용 목록으로만 만든다. role·allies 는 조건을 채울 때만 키 자체를 만든다(undefined 로 남기지 않는다).
   const myInfo: MyInfo = { seat: me.seat, isHost: me.id === state.hostId };
   if (state.phase === "roleReveal" && me.roleReady === true) myInfo.roleReady = true;
-  if (firstPlaytestDay(state) && state.phase === "verdict" && state.firstBallotOutcome === undefined && isAlive(me) && me.firstBallot !== undefined) {
-    myInfo.firstBallot = me.firstBallot;
-  }
   const def = PHASE_DEFS[state.phase];
   if (def.revealsOwnRole && me.role !== undefined) {
     myInfo.role = me.role;
@@ -296,7 +282,7 @@ export function buildView(state: RoomState, playerId: string, now: number): Room
 
   // 테스트 방 방장 본인에게만(결정 0022): testMode 는 버튼을 그리는 방장만 알면 되고, testRole 은 시트의 '내 직업' 칸이 있는 대기실에서만 실린다.
   // 손님 view·미리보기에는 키 자체가 없다 — 불리언과 방장 본인의 선택뿐이라 역할·토큰과 무관하다.
-  if (state.testMode === true && me.id === state.hostId) {
+  if (testFeaturesEnabled(state) && me.id === state.hostId) {
     myInfo.testMode = true;
     if (state.phase === "lobby" && state.testRole !== undefined) myInfo.testRole = state.testRole;
     // 봇 투표 규칙(P-13)은 시트의 '봇 투표' 줄이 있는 대기실에서만, 무작위가 아닌 값이 있을 때만. 상태 객체를 펼치지 않고 두 값을 필드별로 읽는다.
@@ -414,7 +400,6 @@ export function buildView(state: RoomState, playerId: string, now: number): Room
   const view: RoomView = {
     code: state.code,
     phase: state.phase,
-    ...(state.playtest === true ? { playtest: true as const } : {}),
     round: roundOf(state),
     phaseEndsAt: state.phaseEndsAt,
     ...(state.phaseStartsAt !== undefined ? { phaseStartsAt: state.phaseStartsAt } : {}),

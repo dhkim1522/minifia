@@ -1,8 +1,9 @@
 // 방 연속성(11-04): 방장 자동 이양(D-17, CONNX-01). 서버 전용 연결 기록(disconnectedAt·left)은 프레임에 새지 않는다 (L43).
-// 시간을 기다리지 않는다 — 저장된 disconnectedAt 을 과거로 옮기고 알람을 당겨 돌린다(테스트 방의 유예는 3초).
+// 시간을 기다리지 않는다 — 저장된 disconnectedAt 을 과거로 옮기고 알람을 당겨 돌린다.
 import { env } from "cloudflare:workers";
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import { HOST_GRACE_MS, LOBBY_PRUNE_MS } from "../../shared/game/continuity";
 import type { ServerMessage } from "../../shared/protocol";
 import { alarmOf, closed, connect, editRoom, endedGame4, flushWorld, hello, mapPlayers, nextFrame, seat, send, startedGame, storedRoom, until, worldOf } from "./helpers";
 
@@ -17,12 +18,8 @@ const seatState = (seatNo: number, connected: boolean) => (m: ServerMessage): bo
 const hostSeatOf = (m: ServerMessage): number | undefined =>
   m.t === "state" ? m.view.players.find((p) => p.isHost)?.seat : undefined;
 
-/**
- * 유예(3초)는 넘고 정리 시간(6초)은 안 넘은 끊긴 지 시간 — 이양만 일어나고 옛 방장은 아직 지워지지 않는다.
- * 저장소를 고쳐 쓰는 editRoom(DO 퇴거 포함)이 이 환경에서 약 2초 걸려서 알람이 돌 때의 실제 경과는 이 값 + 약 2초다 —
- * 4000 이면 6초를 넘겨 이양과 함께 옛 방장이 정리돼 "같은 토큰으로 돌아오면" 시험이 5초 시간 초과로 실패했다(15-06 에서 원인 확인). 3초 이상·6초 미만이 두 경우 모두 들도록 3200.
- */
-const PAST_GRACE_MS = 3200;
+// 방장 이양만 일어나고 옛 방장은 정리되지 않는 시각이다.
+const PAST_GRACE_MS = HOST_GRACE_MS + 1000;
 
 /** 저장된 방장 자리의 disconnectedAt 을 과거로 옮겨 유예가 지난 것으로 만든다(DO 를 evict 하므로 소켓은 하이버네이션). */
 async function agePast(code: string, hostId: string, ms: number): Promise<void> {
@@ -40,7 +37,7 @@ describe("방장 이양 (D-17, CONNX-01)", () => {
     await until("알람이 유예 시각", async () => {
       const room = await stored(r.code);
       const host = room.players.find((p) => p.id === room.hostId)!;
-      return host.disconnectedAt !== undefined && (await alarmOf(r.code)) === host.disconnectedAt + 3000;
+      return host.disconnectedAt !== undefined && (await alarmOf(r.code)) === host.disconnectedAt + HOST_GRACE_MS;
     });
     const room = await stored(r.code);
     expect(room.players.find((p) => p.id === room.hostId)!.connected).toBe(false);
@@ -130,7 +127,7 @@ const idOfSeat = async (code: string, seatNo: number): Promise<string> =>
   (await stored(code)).players.find((p) => p.seat === seatNo)!.id;
 
 describe("대기실 정리 (D-18, CONNX-02)", () => {
-  it("대기실에서 손님 소켓이 끊기면 알람이 정리 시각(테스트 방 6초)에 맞춰지고, 그 시각이 지나 알람이 돌면 모든 소켓의 players 와 월드에서 사라지며 그 토큰은 invalid_token 으로 닫힌다", async () => {
+  it("대기실에서 손님 소켓이 끊기면 알람이 정리 시각에 맞춰지고, 그 시각이 지나 알람이 돌면 모든 소켓의 players 와 월드에서 사라지며 그 토큰은 invalid_token 으로 닫힌다", async () => {
     const r = await seat(2, 0, { testMode: true });
     const [g1, g2] = r.guests as [(typeof r.guests)[number], (typeof r.guests)[number]];
     const g2Id = await idOfSeat(r.code, g2.seat);
@@ -141,13 +138,13 @@ describe("대기실 정리 (D-18, CONNX-02)", () => {
     await nextFrame(g1.sock, seatState(g2.seat, false));
     await until("정리 알람", async () => {
       const at = (await stored(r.code)).players.find((p) => p.id === g2Id)?.disconnectedAt;
-      return at !== undefined && (await alarmOf(r.code)) === at + 6000;
+      return at !== undefined && (await alarmOf(r.code)) === at + LOBBY_PRUNE_MS;
     });
     // 정리 시간 안에 알람이 돌면 그대로다.
     await runDurableObjectAlarm(env.ROOM.getByName(r.code));
     expect((await stored(r.code)).players.map((p) => p.id)).toContain(g2Id);
 
-    await ageOf(r.code, g2Id, 10_000);
+    await ageOf(r.code, g2Id, LOBBY_PRUNE_MS + 1000);
     g1.sock.cursor = g1.sock.frames.length;
     expect(await runDurableObjectAlarm(env.ROOM.getByName(r.code))).toBe(true);
     const gone = await nextFrame(g1.sock, (m) => m.t === "state" && !m.view.players.some((p) => p.seat === g2.seat));
@@ -168,7 +165,7 @@ describe("대기실 정리 (D-18, CONNX-02)", () => {
     r.host.ws.close();
     await nextFrame(g1.sock, seatState(0, false));
     await until("disconnectedAt 기록", async () => (await stored(r.code)).players.find((p) => p.id === before.hostId)?.disconnectedAt !== undefined);
-    await ageOf(r.code, before.hostId, 10_000);
+    await ageOf(r.code, before.hostId, LOBBY_PRUNE_MS + 1000);
     await runDurableObjectAlarm(env.ROOM.getByName(r.code));
     const room = await stored(r.code);
     expect(room.players.map((p) => p.id)).not.toContain(before.hostId);

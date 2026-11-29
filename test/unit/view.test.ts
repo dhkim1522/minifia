@@ -2465,7 +2465,7 @@ describe("키워드 답 view (23-06)", () => {
     expect(JSON.stringify(viewOf(withOthers, 1)).includes("비밀확정CANARY")).toBe(false);
   });
 
-  it.each([false, true])("첫날 낮 시작에는 현재 답 한 줄만 열고 지난 답과 다음 답을 보내지 않는다 (실험방 %s)", (playtest) => {
+  it("첫날 낮 시작에는 현재 답 한 줄만 열고 지난 답과 다음 답을 보내지 않는다", () => {
     const s = stateAt("dayAnnounce", 5, 1);
     const rows = [
       { order: 1, seat: 2, text: "지나간답CANARY" },
@@ -2475,7 +2475,7 @@ describe("키워드 답 view (23-06)", () => {
     const start = START_AT;
     const until = start + FIRST_ANSWER_TURN_MS;
     const announcement: RoomState = {
-      ...s, ...(playtest ? { playtest: true as const } : {}),
+      ...s,
       phaseEndsAt: until, keywordAnswers: rows, keywordPresentationIndex: 1,
       notes: [{ n: 1, from: 2, to: 0 }],
     };

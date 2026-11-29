@@ -4,6 +4,7 @@ import { isAlive } from "../../shared/game/alive";
 import { MAP_PHASES } from "../../shared/game/movement";
 import { phaseKey } from "../../shared/game/audience";
 import type { PhaseId, RemovedReason, RoomView } from "../../shared/protocol";
+import { testFeaturesEnabled } from "../../shared/testMode";
 import { emitSignal } from "../audio/signals";
 import { useSound } from "../audio/useSound";
 import { hostChimeOf } from "../game/hostLine";
@@ -53,7 +54,6 @@ import { RoleReveal } from "./RoleReveal";
 import "../styles/phase.css";
 import "../styles/room.css";
 import "../styles/room-menu.css";
-import "../styles/playtest.css";
 
 // gaveUp: 30초 연결 실패 뒤 [처음으로]. App 은 default 분기로 입장 정보를 지우지 않고 첫 화면으로 간다.
 export type ExitReason = RemovedReason | "replaced" | "gaveUp";
@@ -80,7 +80,7 @@ const PHASE_ANNOUNCE: Record<PhaseId, (view: RoomView) => string> = {
   nomination: () => "지목",
   runoff: () => "결선", // 09.1.1-14: 동점 결선 화면(GameMap)
   showdown: () => "마지막 셋", // 09.1.1-15: 마지막 3인 결전 화면(GameMap)
-  verdict: (view) => view.day?.firstBallot === undefined ? "찬반" : "투표",
+  verdict: () => "찬반",
   // 결과가 있으면 승리 팀까지 읽는다(result 없는 옛 서버 프레임은 연결 중… 화면이라 짧은 문구)
   ended: (view) => (view.result ? winnerText(view.result.winner).announce : "게임이 끝났습니다"),
 };
@@ -248,7 +248,7 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
   // 12-08: 같은 훅이 view 차이(공개 필드만)를 소리 감독에 넣는다. 연결 번호가 바뀐 렌더는 침대만 낸다.
   // 12-09: 밤 큐의 갈림 불리언 하나. 시각 맥박(TensionVignette)이 실제로 큐를 내는 조건과 같은 식(GameMap 의 nightDark && !reducedMotion).
   // 소리 쪽에는 이 불리언만 간다 — 역할 값은 가지 않고, 두 갈래의 소리 id·큐 개수는 같다(LS-3).
-  const visualCues = view !== null && view.playtest !== true && nightDarkOf(view) && !reducedMotion;
+  const visualCues = view !== null && nightDarkOf(view) && !reducedMotion;
   // 편지의 시작 시각만 보내 인장 소리를 시각 연출에 맞춘다.
   const sound = useSound({
     active: view !== null,
@@ -362,7 +362,7 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
   // 투표가 실제로 열리는 순간에만 가림막이 되는 메뉴와 역할 카드를 접는다.
   const me = shown?.players.find((player) => player.seat === shown.me.seat);
   const voteIsOpen = shown !== null && !shown.resting && introAt === undefined && me !== undefined && isAlive(me)
-    && ((shown.phase === "verdict" && shown.day?.firstBallot?.result === undefined) || isMyTurn(shown));
+    && (shown.phase === "verdict" || isMyTurn(shown));
   const voteWindow = voteIsOpen ? phaseKey({ phase: shown.phase, day: shown.day?.n, round: shown.round }) : null;
   useLayoutEffect(() => {
     if (voteWindow === null) return;
@@ -396,7 +396,7 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
       setTestOpen(false);
     }
   }, [phase]);
-  const testTools = view !== null && view.me.isHost && view.me.testMode === true;
+  const testTools = view?.me.isHost === true && testFeaturesEnabled(view.me);
 
   // 쫓겨난 이유별 화면은 App 이 고른다(오류 화면·링크 참가 화면).
   useEffect(() => {
@@ -404,7 +404,6 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
   }, [status, removedReason, onExit]);
 
   const inGame = shown !== null && (MAP_PHASES.has(shown.phase) || shown.phase === "roleReveal" || shown.phase === "keyword");
-  const reducedControls = shown?.playtest === true && shown.phase !== "lobby" && shown.phase !== "ended";
   const menuAvailable = shown !== null && (inGame || shown.phase === "lobby" || shown.phase === "ended" || shown.phase === "assigning") && !shown.resting && status !== "replaced" && status !== "failed";
   useEffect(() => {
     if (!menuAvailable && gameMenu !== null) setGameMenu(null);
@@ -412,14 +411,12 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
     returnToMenu.current = false;
     menuButton.current?.focus({ preventScroll: true });
   }, [gameMenu, menuAvailable, roleCard.open]);
-  const playtestHeader = shown?.playtest === true && (MAP_PHASES.has(shown.phase) || shown.phase === "roleReveal" || shown.phase === "keyword");
   const menuAction = (
     <button
       ref={menuButton}
       type="button"
       className="mf-btn mf-game-menu"
       data-game-menu=""
-      data-playtest-menu={shown?.playtest === true ? "" : undefined}
       aria-label={unread > 0 ? "메뉴, 새 기록" : "메뉴"}
       aria-haspopup="dialog"
       aria-expanded={gameMenu !== null}
@@ -446,9 +443,9 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
     );
 
   return (
-    <div ref={roomRef} className="mf-root mf-room" data-first-round-playtest={reducedControls ? "" : undefined}>
+    <div ref={roomRef} className="mf-root mf-room">
       {view && banner !== "hidden" && <ReconnectBanner mode={banner} floating={shown?.phase === "lobby"} />}
-      {playtestHeader ? null : shown && !shown.resting && status !== "replaced" && status !== "failed" ? (
+      {shown && !shown.resting && status !== "replaced" && status !== "failed" ? (
         <HostBand view={shown} offset={connection.offset} cardSeen={seenFront} epoch={connection.epoch} headerGauge />
       ) : view && sound.supported ? (
         // 쉬는 사람·안내 화면에는 띠가 없다(T-14-04). 소리 단추만 옛 자리의 독으로 둔다

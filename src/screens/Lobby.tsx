@@ -65,7 +65,6 @@ interface LobbyProps {
 // 채팅 위 기능 줄에는 꾸미기와 방장 전용 봇 조작을 둔다.
 // 화면은 서버가 보낸 view 만으로 다시 그린다. 닉네임(이름표)은 WorldStage 가 React 텍스트 노드로만 그린다.
 export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offset = 0, bannerVisible = false, exiting = false, onLeave, testButton, menuButton }: LobbyProps) {
-  const playtest = view.playtest === true;
   // 입장·퇴장·방장 변경 알림: 서버가 보낸 스냅샷 두 개의 차이로만 만든다. 처음 열 때·epoch 가 바뀐 직후(재연결)에는
   // 직전 스냅샷을 비워 지난 일을 다시 알리지 않는다. 재접속 띠가 떠 있는 동안은 알림을 띄우지 않되 기준선은 갱신한다.
   const toast = useTopToast();
@@ -187,7 +186,6 @@ export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offs
   const isHost = view.me.isHost;
   const botsOn = isHost && view.me.testBots !== undefined;
   const showBots = botsOn && !dressOpen;
-  const hasDress = !playtest || myAnimal !== undefined;
   useEffect(() => {
     if (sheet?.kind === "bots" && !botsOn) setSheet(null);
     if (sheet !== null || !restoreBotFocus.current) return;
@@ -266,16 +264,14 @@ export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offs
       ) : null}
       <section ref={panelRef} className="mf-lobby__panel" data-world-panel="">
         <RoomChatDock
-          binding={playtest ? { ...binding, emotes: [] } : binding}
+          binding={binding}
           kbOpen={kbOpen}
           inputRef={inputRef}
-          actions={hasDress || showBots ? (
+          actions={(
             <>
-              {hasDress ? (
-                <button ref={dressBtnRef} type="button" className="mf-room-tool" data-float="dress" data-room-tool="dress" aria-label={myAnimal ? "캐릭터 꾸미기" : DRESS_TEXT.open} inert={dressOpen || kbOpen} disabled={!canSend || exiting} onClick={openDress}>
-                  <V2Icon name="hanger" size={22} />
-                </button>
-              ) : null}
+              <button ref={dressBtnRef} type="button" className="mf-room-tool" data-float="dress" data-room-tool="dress" aria-label={myAnimal ? "캐릭터 꾸미기" : DRESS_TEXT.open} inert={dressOpen || kbOpen} disabled={!canSend || exiting} onClick={openDress}>
+                <V2Icon name="hanger" size={22} />
+              </button>
               {showBots ? (
                 <button ref={botBtnRef} type="button" className="mf-room-tool" data-room-tool="bots" aria-label="봇" aria-haspopup="dialog" aria-expanded={sheet?.kind === "bots"} inert={kbOpen} disabled={!canSend || exiting}
                   onClick={() => {
@@ -286,7 +282,7 @@ export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offs
                 </button>
               ) : null}
             </>
-          ) : null}
+          )}
         />
       </section>
       {dressOpen ? (
@@ -297,7 +293,7 @@ export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offs
           disabled={!canSend || exiting}
           taken={taken}
           tab={myAnimal ? "animal" : "dress"}
-          {...(myAnimal === undefined ? {} : { animals: { value: myAnimal, taken: takenAnimals, pending: pendingAnimal, onPick: pickAnimal, only: playtest } })}
+          {...(myAnimal === undefined ? {} : { animals: { value: myAnimal, taken: takenAnimals, pending: pendingAnimal, onPick: pickAnimal } })}
         />
       ) : null}
       {sheet?.kind === "leave" ? (

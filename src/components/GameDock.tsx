@@ -41,8 +41,6 @@ export interface PeopleAction {
   kind: "vote" | "suspect" | "night";
   title: string;
   roster: TableControlsProps;
-  footer?: ReactNode;
-  firstBallot?: boolean;
   onLeave?: () => void;
 }
 
@@ -279,7 +277,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
                 ) : null}
               </div>
               <div key={activeAction?.kind ?? "people"} className="mf-game-dock__people"
-                data-first-ballot={activeAction?.firstBallot ? "" : undefined} data-night-targets={activeAction?.kind === "night" ? "" : undefined}>
+                data-night-targets={activeAction?.kind === "night" ? "" : undefined}>
                 <div className="mf-game-dock__cards"
                   onPointerDownCapture={startRosterGesture}
                   onPointerMoveCapture={moveRosterGesture}
@@ -296,7 +294,6 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
                     cards players={players.slice(page * PEOPLE_PER_PAGE, (page + 1) * PEOPLE_PER_PAGE)}
                     pagedPlayers={pageCount > 1 ? players : undefined} />
                 </div>
-                {activeAction?.footer}
               </div>
             </>
           ) : pane === "chat" ? chat : tools}

@@ -9,14 +9,14 @@
 import { NICKNAME_MAX_GRAPHEMES, countGraphemes, graphemePrefix, validateNickname } from "../nickname";
 import { MAX_PLAYERS, MAX_TEST_BOTS, OUTFIT_IDS } from "../protocol";
 import type { BotVoteExec, BotVotePick } from "../protocol";
+import { testFeaturesEnabled } from "../testMode";
 import { isAlive } from "./alive";
 import { pickFreeAnimal } from "./animalRoster";
-import { BOT_NAMES, botCount, botExecAgree, botFirstBallotTarget, botNightTarget, botPointTarget, botRunoffTarget, isBot } from "./bots";
+import { BOT_NAMES, botCount, botExecAgree, botNightTarget, botPointTarget, botRunoffTarget, isBot } from "./bots";
 import { DEFAULT_LOOK } from "./look";
 import { testRoleOptions } from "./roles";
 import type { RoleId } from "./roles";
 import { nightPickOf, pickTarget } from "./night";
-import { castFirstBallot, firstPlaytestDay } from "./playtest";
 import { resetRoomForLobby } from "./rematch";
 import { lowestFreeSeat } from "./room";
 import type { Player, RoomState } from "./room";
@@ -31,7 +31,7 @@ export type TestToolResult = { ok: true; state: RoomState } | { ok: false; error
 
 /** 공통 검사: testMode 방이어야 하고 요청자가 방장이어야 한다. */
 function checkTestHost(state: RoomState, actorId: string): TestToolError | null {
-  if (state.testMode !== true) return "BAD_MESSAGE";
+  if (!testFeaturesEnabled(state)) return "BAD_MESSAGE";
   if (actorId !== state.hostId) return "NOT_HOST";
   return null;
 }
@@ -150,12 +150,6 @@ function botsVoteNow(state: RoomState, randInt: RandInt): RoomState {
   let next = state;
   const bots = state.players.filter((p) => isBot(p) && isAlive(p)).sort((a, b) => a.seat - b.seat);
   for (const bot of bots) {
-    if (firstPlaytestDay(state)) {
-      if (state.firstBallotOutcome !== undefined || bot.firstBallot !== undefined) continue;
-      const cast = castFirstBallot(next, bot.id, botFirstBallotTarget(next, bot, randInt));
-      if (cast.ok) next = cast.state;
-      continue;
-    }
     if (bot.verdictVote !== undefined) continue;
     const cast = castVerdict(next, bot.id, botExecAgree(randInt, state.testBotVote?.exec));
     if (cast.ok) next = cast.state;

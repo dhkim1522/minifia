@@ -852,7 +852,7 @@ describe("일반 봇의 키워드 답과 의심딱지", () => {
       expect(step.act.target).not.toBe(2);
     }
     expect(notes({ ...state, map: "plaza" })).toEqual([]);
-    expect(notes({ ...state, day: 1, playtest: true })).toEqual([]);
+    expect(notes({ ...state, day: 1 })).toEqual([]);
   });
 
   it("마지막 사람이 끊기면 저장된 계획, 실행, 봇 전용 깨우기를 모두 멈춘다", () => {

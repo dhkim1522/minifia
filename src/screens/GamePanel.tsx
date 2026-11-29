@@ -56,9 +56,7 @@ export interface GamePanelProps {
   inputRef?: RefObject<HTMLInputElement | null>;
   panelRef?: RefObject<HTMLElement | null>;
   suspect?: RoomChatDockProps["suspect"];
-  notice?: ReactNode;
   tableControls?: ReactNode;
-  tableFirstBallot?: boolean;
   dock?: { chatStore: ChatStore; peopleAction?: PeopleAction; roster: TableControlsProps };
   answerPresentation?: ReactNode;
   /** 전날 결과가 잠깐 보이는 동안에는 밤 선택을 같은 자리에 겹쳐 놓지 않는다. */
@@ -69,8 +67,7 @@ export interface GamePanelProps {
  * 원탁에서 사람을 고르는 조작과 채팅·상시 도구는 모두 화면 아래에 둔다.
  * 눌림은 서버 view 가 기준이고, 내가 누른 즉시 바뀌는 것은 내 눌림 표시 하나뿐이다. 숫자는 서버 집계를 표시한다.
  */
-export function GamePanel({ view, introActive = false, send, canSend, binding, kbOpen = false, veiled = false, rejected = 0, onNightPickSent, onOpenWill, willOpen = false, onOpenNote, noteOpen = false, noteReady = false, willSaved = false, call, onCallUsed, inputRef, panelRef, suspect, notice, tableControls, tableFirstBallot = false, dock, answerPresentation, pauseNightEvent = false }: GamePanelProps) {
-  const playtest = view.playtest === true;
+export function GamePanel({ view, introActive = false, send, canSend, binding, kbOpen = false, veiled = false, rejected = 0, onNightPickSent, onOpenWill, willOpen = false, onOpenNote, noteOpen = false, noteReady = false, willSaved = false, call, onCallUsed, inputRef, panelRef, suspect, tableControls, dock, answerPresentation, pauseNightEvent = false }: GamePanelProps) {
   const presenting = answerPresentation !== undefined;
   // 거절이 오면 서버 값으로 되돌린다. 처음 그릴 때(거절 0)는 아무것도 하지 않는다.
   const serverVerdict: Verdict | null = view.me.verdictVote === undefined ? null : view.me.verdictVote ? "yes" : "no";
@@ -92,15 +89,13 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
 
   // 찬반 줄(22-10, D-11·D-26): 처형 후보가 없어 산 사람 전원이 던진다. 유령은 같은 숫자 줄만 본다(보기 패널).
   // 숫자는 서버가 모두에게 같게 보낸 집계(day.verdictCount)뿐이다 — 누가 던졌는지는 어디에도 없다.
-  const firstBallot = playtest && view.phase === "verdict" ? view.day?.firstBallot : undefined;
-  const firstBallotAtTable = tableFirstBallot && firstBallot !== undefined && firstBallot.result === undefined;
-  const verdictPhase = view.phase === "verdict" && !(dock && firstBallotAtTable);
+  const verdictPhase = view.phase === "verdict";
   useLayoutEffect(() => {
     // 토론 중 쓰던 글은 그대로 저장하고, 투표가 열릴 때 키보드만 내려 선택지를 드러낸다.
     const field = inputRef?.current;
     if (verdictPhase && meAlive && field === document.activeElement) field?.blur();
   }, [verdictPhase, meAlive, inputRef]);
-  const inVerdict = verdictPhase && firstBallot === undefined && !kbOpen && !introActive;
+  const inVerdict = verdictPhase && !kbOpen && !introActive;
   const showVerdict = inVerdict && meAlive; // 찬반 버튼 + 숫자
   const showVerdictCount = inVerdict; // 산 사람·유령 모두 같은 숫자 줄
   const verdictYes = view.day?.verdictCount?.yes ?? 0;
@@ -172,15 +167,13 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
   const answerReveal = view.phase === "answerReveal";
   const chatLocked = defense || answerReveal;
   const discussion = view.phase === "discussion";
-  const penOn = !playtest && meAlive && MAP_PHASES.has(view.phase) && onOpenWill !== undefined && !chatLocked;
-  const showNoteRow = dock === undefined && !playtest && nightFaces && myRole === "mafia" && onOpenNote !== undefined;
+  const penOn = meAlive && MAP_PHASES.has(view.phase) && onOpenWill !== undefined && !chatLocked;
+  const showNoteRow = dock === undefined && nightFaces && myRole === "mafia" && onOpenNote !== undefined;
   const noteHintId = useId();
-  const selectionChat = dock !== undefined && (view.phase === "nomination" || firstBallotAtTable) && view.me.chat !== undefined;
-  const playtestChat = discussion || selectionChat || (!chatLocked && view.me.chat === "ghost");
-  const showChat = !answerReveal && !presenting && chatChannelOk && (!playtest || playtestChat);
-  const canReact = !chatLocked && (!playtest || discussion);
+  const showChat = !answerReveal && !presenting && chatChannelOk;
+  const canReact = !chatLocked;
   const showRoleTool = !presenting && (showNoteRow || penOn);
-  const panelEmpty = !presenting && !showChat && !showRoleTool && !notice && !tableControls;
+  const panelEmpty = !presenting && !showChat && !showRoleTool && !tableControls;
 
   const sendChat = (text: string): void => {
     binding.onSend?.(text);
@@ -194,7 +187,6 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
     <RoomChatDock
       binding={{ ...binding, ...(binding.onSend && !chatLocked ? { onSend: sendChat } : {}), ...(!canReact ? { emotes: [] } : {}) }}
       kbOpen={kbOpen}
-      quickReactions={playtest && discussion}
       discussion={discussion}
       locked={chatLocked}
       part={part}
@@ -224,7 +216,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
       {willSaved ? <i className="mv-chat__will-dot" aria-hidden="true" /> : null}
     </button>
   );
-  const chatTools = showChat && (penOn || (canReact && binding.onEmote !== undefined && ((playtest && discussion) || (binding.emotes?.length ?? 0) > 0)));
+  const chatTools = showChat && (penOn || (canReact && binding.onEmote !== undefined && (binding.emotes?.length ?? 0) > 0));
   const channel = view.me.chat ?? null;
   const peopleAction = dock?.peopleAction?.kind === "suspect" ? dock.peopleAction : nightAction ?? dock?.peopleAction;
   const dockPhaseScope = `${view.round ?? 1}:${view.day?.n ?? 0}:${view.phase}`;
@@ -232,7 +224,6 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
   const peek = waitingToNominate && showChat && channel !== null
     ? [...binding.messages].reverse().find((message) => message.kind === "player" && message.ch === channel)
     : undefined;
-  const firstBallotCount = firstBallotAtTable ? <PlaytestBallotCount view={view} count={firstBallot.count} /> : null;
   const dockTools = !presenting && (chatTools || roleTool)
     ? roomChat("tools", showChat ? undefined : roleTool)
     : null;
@@ -258,11 +249,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
           </div>
         </PhaseEvent>
       ) : null}
-      {!introActive && (firstBallot !== undefined ? !firstBallotAtTable && (
-        <PhaseEvent kind="first-ballot" title="첫날 지목" interactive={meAlive && firstBallot.result === undefined} className="mf-event-choice">
-          <PlaytestBallot view={view} ballot={firstBallot} canVote={meAlive && canSend} send={send} />
-        </PhaseEvent>
-      ) : !dock && !pauseNightEvent && nightPlayers.length > 0 ? (
+      {!introActive && (!dock && !pauseNightEvent && nightPlayers.length > 0 ? (
         <PhaseEvent kind="night-action" title={hostLineOf(view)} className="mf-event-choice">
           <FaceList
             faces={nightPlayers.map((p) => ({
@@ -288,33 +275,28 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
       ) : null)}
       <section
         ref={panelRef}
-        inert={introActive && !firstBallotAtTable && !dock}
+        inert={introActive && !dock}
         data-phase-panel-paused={introActive ? "" : undefined}
         className={`mf-game__panel${dock ? " mf-game__panel--dock" : showChat ? " mf-game__panel--chat" : ""}${!dock && panelEmpty ? " mf-game__panel--empty" : ""}`}
         data-world-panel=""
         data-answer-panel={presenting ? "" : undefined}
         {...(veiled ? { "data-will-hide-panel": "true" } : {})}
       >
-        {!dock && firstBallotAtTable ? <div data-first-ballot="">{tableControls}{firstBallotCount}</div> : !dock ? tableControls : null}
-        {notice}
+        {!dock ? tableControls : null}
         {answerPresentation}
-        {dock && firstBallotAtTable && !peopleAction ? firstBallotCount : null}
         {dock && (!presenting || suspect !== undefined) ? (
           <GameDock
             scope={`${dockPhaseScope}:${peopleAction?.title ?? ""}`}
             phaseScope={dockPhaseScope}
             initialPane={peopleAction ? "people" : discussion ? "chat" : "closed"}
-            preserveWriting={view.phase === "nomination" || firstBallotAtTable}
-            keepLooking={view.phase === "nomination" || firstBallotAtTable || (night && nightPlayers.length > 0)}
+            preserveWriting={view.phase === "nomination"}
+            keepLooking={view.phase === "nomination" || (night && nightPlayers.length > 0)}
             keepPeopleAfterVote={view.phase === "nomination"}
             keepToolsOpen={willOpen || noteOpen}
             paused={introActive}
             inputRef={inputRef}
             chatStore={dock.chatStore}
-            {...(peopleAction ? { peopleAction: firstBallotAtTable && peopleAction.kind === "vote" ? {
-              ...peopleAction,
-              footer: <div className="mf-game-dock__ballot-footer">{peopleAction.footer}{firstBallotCount}</div>,
-            } : peopleAction } : {})}
+            {...(peopleAction ? { peopleAction } : {})}
             channel={channel}
             mySeat={view.me.seat}
             latest={peek}
@@ -328,60 +310,5 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
         ) : null}
       </section>
     </>
-  );
-}
-
-function PlaytestBallot({ view, ballot, canVote, send }: {
-  view: RoomView;
-  ballot: NonNullable<NonNullable<RoomView["day"]>["firstBallot"]>;
-  canVote: boolean;
-  send: GamePanelProps["send"];
-}) {
-  const { result } = ballot;
-  if (result !== undefined) {
-    const name = view.players.find((player) => player.seat === result.target)?.nickname;
-    const summary = result.target === null
-      ? "오늘은 아무도 지목되지 않았어요"
-      : name === undefined ? "한 사람이 지목됐어요" : `${name} 님이 지목됐어요`;
-    return (
-      <div className="mf-playtest__ballot-result" data-first-ballot-result="" role="status">
-        <strong>{summary}</strong>
-        {result.votes > 0 || result.holds > 0 ? <span>최다 득표 {result.votes}표 · 안 뽑기 {result.holds}표</span> : null}
-      </div>
-    );
-  }
-  const chosen = view.me.firstBallot;
-  const alive = [...view.players].filter(isAlive).sort((a, b) => a.seat - b.seat);
-  const faces = alive.map((player) => ({
-    seat: player.seat,
-    name: player.nickname,
-    img: faceSrc(player.seat, player.animal),
-    color: playerColor(player.seat, player.animal),
-    self: player.seat === view.me.seat,
-    disabled: player.seat === view.me.seat,
-  }));
-  return (
-    <div className="mf-playtest__ballot" data-first-ballot="">
-      {canVote || alive.some((player) => player.seat === view.me.seat) ? (
-        <>
-          <FaceList faces={faces} label="지목할 사람" disabled={!canVote} {...(typeof chosen === "number" && chosen !== view.me.seat ? { value: chosen } : {})} onPick={(target) => {
-            if (canVote && target !== view.me.seat) send({ t: "firstBallot", target });
-          }} />
-          <button type="button" className="mf-btn mf-btn--secondary" data-first-ballot-hold="" disabled={!canVote} aria-pressed={chosen === null} onClick={() => {
-            if (chosen !== null) send({ t: "firstBallot", target: null });
-          }}>오늘은 안 뽑기</button>
-        </>
-      ) : null}
-      <PlaytestBallotCount view={view} count={ballot.count} />
-    </div>
-  );
-}
-
-function PlaytestBallotCount({ view, count }: { view: RoomView; count: number }) {
-  return (
-    <p className="mf-playtest__ballot-count" role="status">
-      {view.me.firstBallot !== undefined ? <><V2Icon name="check" size={18} /><span className="mf-sr-only">선택했어요 · </span></> : null}
-      {count}/{view.players.filter(isAlive).length}명 선택
-    </p>
   );
 }

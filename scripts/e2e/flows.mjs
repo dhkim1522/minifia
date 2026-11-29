@@ -149,7 +149,7 @@ import { makeKeywordFlows } from "./keyword.mjs";
 import { readResultHidden, readTimedResult, resultHiddenChecks, timedResultChecks } from "./result.mjs";
 import { makePoliticsFlows } from "./politics.mjs";
 import { makeSoundFlows } from "./sound.mjs";
-import { makeFirstBallotDockFlow, makeNightDockFlow, makeTableDockFlow } from "./tableDock.mjs";
+import { makeWideRosterFlow, makeNightDockFlow, makeTableDockFlow } from "./tableDock.mjs";
 import { makeHostFlows } from "./host.mjs";
 import { ghostViewChecks, liveGhostChecks, makePolishFlows, readLiveGhost } from "./polish.mjs";
 
@@ -187,9 +187,9 @@ export async function attempt(fn) {
 }
 
 /** 방 만들기 → 방장 페이지 → S1·S2. */
-export async function startHost(ctx, flowId, { nickname = HOST_NICK, initScripts = [], playtest = false } = {}) {
+export async function startHost(ctx, flowId, { nickname = HOST_NICK, initScripts = [] } = {}) {
   const rec = recorder(ctx);
-  const room = await createTestRoom(ctx.origin, nickname, { playtest });
+  const room = await createTestRoom(ctx.origin, nickname);
   ctx.secrets.push(room.token);
   ctx.roomCode = room.code; // 링크 참가 probe(UX2-J)용. 방 코드는 비밀이 아니다 — 토큰은 남기지 않는다
   ctx.hostToken = room.token; // 방장이 끊겼다 돌아오는 흐름(host-handoff, 11-12)이 같은 자리로 다시 붙는 데만 쓴다. 출력에는 ctx.secrets 로 가려진다
@@ -259,7 +259,7 @@ async function lobbyFlow(ctx) {
     const { left, top, width, height, right, bottom } = button.getBoundingClientRect();
     const center = document.elementFromPoint(left + width / 2, top + height / 2);
     return {
-      id: button.getAttribute("data-room-tool") ?? button.getAttribute("data-playtest-action"),
+      id: button.getAttribute("data-room-tool"),
       left, top, width, height, right, bottom, hit: !!center && button.contains(center),
     };
   }));
@@ -1473,6 +1473,42 @@ async function closeGame(game) {
 }
 
 const LOBBY_BOT_TOOL = '.mf-room-toolbar button[data-room-tool="bots"]';
+
+async function sandboxParityFlow(ctx) {
+  const id = "sandbox-parity";
+  const record = recorder(ctx);
+  const rooms = [];
+  try {
+    for (const testMode of [false, true]) {
+      const { code, token } = await createTestRoom(ctx.origin, "화면검수", { testMode });
+      ctx.secrets.push(token);
+      const host = await openHostPage(ctx.browser, {
+        origin: ctx.origin, code, token, size: ctx.size, mobile: ctx.size.mobile !== false,
+      });
+      rooms.push(host);
+      const { page, tracker } = host;
+      record(id, testMode ? "SP-ON" : "SP-OFF", `방장 테스트 도구는 ${testMode ? "테스트방에서 보인다" : "일반방에서 보이지 않는다"}`,
+        (tracker.last()?.me.testMode === true) === testMode && await page.locator(".mf-tt").count() === Number(testMode));
+      await page.locator(LOBBY_BOT_TOOL).click();
+      await page.getByRole("button", { name: "4명 채우기", exact: true }).click();
+      await tracker.waitFor((view) => view.players.length === 4, 4000, "공용 봇 조작으로 참가자 네 명");
+      await closeSheet(page, "봇");
+    }
+    const states = await Promise.all(rooms.map(async ({ page, tracker }) => {
+      await startGame(page, tracker);
+      const role = tracker.last()?.phaseDurationMs;
+      await page.locator(".mf-reveal__stage").waitFor();
+      const keyword = await tracker.waitFor((view) => view.phase === "keyword", 25_000, "자연 진행으로 단서 입력");
+      await page.locator("[data-answer-input]").waitFor();
+      return { role, keyword: keyword.phaseDurationMs, map: keyword.map };
+    }));
+    record(id, "SP-PARITY", "테스트 도구를 쓸 필요 없이 동일한 재즈 바·역할 확인·단서 입력 규칙을 쓴다",
+      states[0].map === "bar" && states[0].keyword === 35_000 && states[0].role > 0
+      && JSON.stringify(states[0]) === JSON.stringify(states[1]), JSON.stringify(states));
+  } finally {
+    await Promise.all(rooms.map(({ context }) => context.close().catch(() => {})));
+  }
+}
 
 /** 총인원 버튼은 한 번에 봇 수를 바꾸며 함께 들어온 사람의 좌석을 유지한다. */
 async function botFillFlow(ctx) {
@@ -3483,7 +3519,7 @@ async function hostHandoffFlow(ctx) {
   const hostToasts = (list) => list.filter((t) => /^방장 · /.test(t));
   const stage = `${id}/lobby`;
 
-  // 1) 대기실: 짧게 끊겼다 돌아오면(유예 3초 안) 아무 일도 없다 → 길게 끊기면 손님이 방장 → 옛 방장이 돌아오면 일반 참가자
+  // 1) 대기실: 짧게 끊겼다 돌아오면(유예 45초 안) 아무 일도 없다 → 길게 끊기면 손님이 방장 → 옛 방장이 돌아오면 일반 참가자
   {
     const host = await startHost(ctx, id, { initScripts: [reconnectInit] });
     const hostToken = ctx.hostToken;
@@ -3508,7 +3544,7 @@ async function hostHandoffFlow(ctx) {
       }).then((r) => {
         if (!r.ok) throw new SetupError(r.detail);
       });
-      await sleep(3600); // 유예(3초)보다 길게 기다려도 돌아온 뒤에는 이양이 없다
+      await sleep(3600); // 재연결 뒤 방장 및 알림을 확인한다
       const keptHost = host.tracker.last()?.me?.isHost === true && guest.tracker.last()?.me?.isHost === false;
       const earlyToasts = hostToasts(await toastsOf(guest.page));
       rec(stage, "HH1", "방장: 유예 안에 돌아오면 변화 없음(방장 그대로, 알림 없음)", keptHost && earlyToasts.length === 0, `방장 유지 ${keptHost}, 알림 ${earlyToasts.length}개`);
@@ -3518,7 +3554,7 @@ async function hostHandoffFlow(ctx) {
       await host.context.close().catch(() => {});
       let handed = true;
       try {
-        await guest.tracker.waitFor((v) => v.me.isHost === true, 12_000, "손님이 새 방장");
+        await guest.tracker.waitFor((v) => v.me.isHost === true, 55_000, "손님이 새 방장");
       } catch {
         handed = false;
       }
@@ -3911,7 +3947,7 @@ const { emceeBandFlow, emceeToolsFlow, emceeLeakFlow, emceeSoundFlow } = makeHos
 // 18.1 화면 다듬기(18.1-08): polish-reveal(역할 확인 카드 문구·무대 겹침, 네 직업 × 폰 6종). 흐름 본문은 polish.mjs, 도우미만 넘긴다
 const { polishRevealFlow } = makePolishFlows({ recorder, attempt, openGame, closeGame });
 const tableDockFlow = makeTableDockFlow({ recorder, openGame, closeGame, writeSheet, gameGH, checkRoomWidth });
-const firstBallotDockFlow = makeFirstBallotDockFlow({ recorder, startHost, openGuest, checkRoomWidth });
+const wideRosterFlow = makeWideRosterFlow({ recorder, startHost, openGuest });
 const nightDockFlow = makeNightDockFlow({ recorder, openGame, closeGame, checkRoomWidth });
 
 export const FLOWS = [
@@ -3919,6 +3955,7 @@ export const FLOWS = [
   // lobby·world 는 LOBBY_SIZES 6개 크기로 돈다: 기본 크기 4개에 더해 390x844·402x874 (run.mjs 의 extraSizes)
   { id: "lobby", run: lobbyFlow, extraSizes: LOBBY_EXTRA_SIZES },
   { id: "bot-fill", run: botFillFlow },
+  { id: "sandbox-parity", run: sandboxParityFlow },
   { id: "seated-opening", run: seatedOpeningFlow },
   { id: "world", run: worldFlow, extraSizes: LOBBY_EXTRA_SIZES },
   // 로비 자유 채팅(07-13): 방장·손님 두 페이지로 한 줄이 오가는 트레이서
@@ -3954,8 +3991,8 @@ export const FLOWS = [
   { id: "chat-game", run: chatGameFlow, size: GAME_SIZE },
   { id: "table-dock", run: tableDockFlow },
   { id: "table-dock-pc", run: tableDockFlow, size: { w: 1280, h: 800, label: "1280x800", mobile: false } },
-  { id: "first-ballot-dock", run: firstBallotDockFlow, size: GAME_SIZE },
-  { id: "first-ballot-dock-pc", run: firstBallotDockFlow, size: { w: 1280, h: 800, label: "1280x800", mobile: false } },
+  { id: "wide-roster", run: wideRosterFlow, size: GAME_SIZE },
+  { id: "wide-roster-pc", run: wideRosterFlow, size: { w: 1280, h: 800, label: "1280x800", mobile: false } },
   { id: "night-dock", run: nightDockFlow },
   { id: "night-dock-pc", run: nightDockFlow, size: { w: 1280, h: 800, label: "1280x800", mobile: false } },
   // 13페이즈 기본판(결정 0072): basic-off = 봇 판 한 판 전체(로비 → 낮 → 밤 → 결과)에서 꺼진 장치 DOM·프레임·단계 순서·결과 탭 0건, basic-vote = 8명 투표 화면(이름표 버튼 7개 44×44·무가림, 묶음 G·H). 폰 6종은 basic-vote 만

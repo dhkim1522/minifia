@@ -2,7 +2,7 @@ import type { ZodError } from "zod";
 import { APP_VERSION } from "../shared/version";
 import { MAX_BODY_BYTES } from "../shared/protocol";
 import type { ApiErrorCode, CreateRoomResponse, JoinRoomResponse } from "../shared/protocol";
-import { isPlaytestHost } from "../shared/playtestHost";
+import { testFeaturesEnabled } from "../shared/testMode";
 import { isRoomCode } from "../shared/roomCode";
 import { CreateRoomBodySchema, JoinRoomBodySchema } from "../shared/schemas";
 import { allocateRoom } from "./allocate";
@@ -53,15 +53,13 @@ async function handleCreateRoom(request: Request, env: Env): Promise<Response> {
   if (raw === null) return apiError("BAD_REQUEST", 400);
   const parsed = CreateRoomBodySchema.safeParse(raw);
   if (!parsed.success) return apiError(isNicknameTooBig(parsed.error) ? "NICKNAME_INVALID" : "BAD_REQUEST", 400);
-  if (parsed.data.playtest === true && !isPlaytestHost(new URL(request.url).hostname)) return apiError("BAD_REQUEST", 400);
 
   const result = await allocateRoom(
     (code) => env.ROOM.getByName(code),
     parsed.data.nickname,
     cryptoRandInt,
     Date.now(),
-    parsed.data.testMode === true,
-    parsed.data.playtest,
+    testFeaturesEnabled(parsed.data),
   );
   switch (result.kind) {
     case "created": {

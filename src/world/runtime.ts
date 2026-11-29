@@ -15,7 +15,7 @@ import { positionAt, segmentEndsAt } from "../../shared/game/world";
 import type { Segment } from "../../shared/game/world";
 import { NETWORK_TEXT } from "../net/copy";
 import { EXECUTION_DUST_MS } from "../game/dayView";
-import { BAR_FOLLOW_SHARE, BAR_TABLE_CAMERA, BAR_WALK_CAMERA, barNameTagFoot, barSeatAt, barSeatYaw, barTableZoom, cameraScale, clampTarget, DEFAULT_CAMERA, DEFAULT_TARGET, eyeTableCamera, followStep, gatherGroupZoom, gatherView, NAMETAG_GAP, NAMETAG_MAX_W, PAN_BOX, RESIZE_SETTLE_MS, stageOffsetY, TABLE_EYE_FOV, tableAim, tableEyeAt, tableHeadPitch, tableYaw, WIDE_TABLE_CAMERA } from "./camera";
+import { BAR_FOLLOW_SHARE, BAR_TABLE_CAMERA, BAR_WALK_CAMERA, barNameTagFoot, barSeatAt, barSeatYaw, barTableZoom, cameraScale, clampTarget, DEFAULT_CAMERA, DEFAULT_TARGET, eyeTableCamera, followStep, gatherView, NAMETAG_GAP, NAMETAG_MAX_W, PAN_BOX, RESIZE_SETTLE_MS, stageOffsetY, TABLE_EYE_FOV, tableAim, tableEyeAt, tableHeadPitch, tableYaw, WIDE_TABLE_CAMERA } from "./camera";
 import type { V3 } from "./camera";
 import { figForSeat } from "./characterData";
 import type { OutfitId } from "./characterData";
@@ -1483,10 +1483,10 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       // zoomMs 가 있는 구도(판결 순간 느린 확대, 09.1.1-13): 위치·세로 오프셋·줌이 모두 그 시간에 ease-in-out 으로 같이 간다. 모션 줄이기는 줌 없이 1 을 지킨다
       const slow = camLook.zoomMs !== undefined;
       const wantedZoom = slow && reduced ? 1 : camLook.zoom;
-      const goalZoom = compactFixed ? barTableZoom(rect, s, wantedZoom) : camLook.frameGroup ? gatherGroupZoom(rect, s, wantedZoom) : wantedZoom;
+      const goalZoom = compactFixed ? barTableZoom(rect, s, wantedZoom) : wantedZoom;
       const g = compactFixed
         ? { target: camLook.target, offsetY: stageOff }
-        : gatherView(rect, s, { ghost: look?.seats[deps.mySeat()]?.ghost === true, zoom: goalZoom, frameGroup: camLook.frameGroup === true });
+        : gatherView(rect, s, { ghost: look?.seats[deps.mySeat()]?.ghost === true, zoom: goalZoom });
       offsetGoal = g.offsetY;
       if (fixed === null || fixed.zoom !== goalZoom) {
         const here = cam ?? DEFAULT_TARGET;

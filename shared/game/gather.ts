@@ -6,7 +6,6 @@
 // 배치는 '지금 단계가 요구하는 모습' 기준의 멱등 동기화다 — 단계 전환 이벤트에 걸지 않으므로 알람이 늦어 단계를 건너뛰어도,
 // 퇴거·재시작 뒤에도 같은 판단을 한다. 이미 목적지에 선(또는 그리로 걷는 중인) 사람은 이동 목록에 없다.
 import { isAlive } from "./alive";
-import { firstPlaytestDay } from "./playtest";
 import { BAR_SEATS_FX, STAGE_SPOT, barChairAssignment } from "./map";
 import type { RoomState } from "./room";
 import { positionAtFx, segmentEndsAt } from "./world";
@@ -150,10 +149,6 @@ export function layoutKey(state: RoomState): string | null {
     return state.phase === "assigning" ? `${barDay}:bar-opening` : `${barDay}:bar-table`;
   }
   switch (state.phase) {
-    case "roleReveal":
-      return state.playtest === true ? `${day}:role` : null;
-    case "verdict":
-      return firstPlaytestDay(state) ? `${day}:firstBallot` : null;
     case "nomination":
       return `${day}:ring`;
     case "runoff":

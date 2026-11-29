@@ -214,10 +214,6 @@ describe("cameraModeOf (UI-SPEC 카메라 표)", () => {
     same(cameraModeOf(verdict, 600), { mode: "follow" });
   });
 
-  it("실험방 첫 투표는 모이는 자리 전체를 프레임에 담는다", () => {
-    const ballot: RoomView = { ...viewOf("verdict", { count: 8, day: { firstBallot: { count: 0 } } }), playtest: true };
-    same(cameraModeOf(ballot, 250), { mode: "fixed", target: GATHER_CENTER, zoom: 0.82, frameGroup: true });
-  });
 });
 
 describe("lightingOf (UI-SPEC 단계 조명)", () => {
@@ -502,12 +498,12 @@ describe("sceneLook — 시민·경찰·의사의 밤 장면 값이 같다 (NIGH
 });
 
 describe("재즈 바 밤의 공개 좌석", () => {
-  it("진영과 실험방 여부, 본인 선택이 서로 달라도 산 사람의 밤 장면은 같다", () => {
+  it("진영과 본인 선택이 서로 달라도 산 사람의 밤 장면은 같다", () => {
     const night = { ...viewOf("night", { dead: [2], mySeat: 1 }), map: "bar" as const };
     const options = { stageH: 400, mine: 4, fading: new Map([[2, 4000]]) };
     const citizen = sceneLook(asRole(night, "citizen"), options);
     for (const role of ["mafia", "police", "doctor"] as const) {
-      const view = asRole({ ...night, playtest: true, me: { ...night.me, pick: 3 } }, role);
+      const view = asRole({ ...night, me: { ...night.me, pick: 3 } }, role);
       expect(sceneLook(view, options)).toEqual(citizen);
     }
     expect(citizen.lighting).toBe("night");

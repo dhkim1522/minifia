@@ -39,7 +39,6 @@ const VOTE: FirstGameGuideStep = {
   target: "[data-dock-pane='people'] [data-table-controls]:has(button[data-pick]:enabled)", cardBoundary: "[data-dock-pane='people']", group: true,
 };
 const VOTE_TAB: FirstGameGuideStep = { ...VOTE, target: "[data-dock-tab='people'][data-dock-vote]", text: "지목을 열어 표를 줄 사람을 골라요." };
-const FIRST_DAY_VOTE: FirstGameGuideStep = { ...VOTE, text: "표를 줄 사람의 카드를 누르세요." };
 const NIGHT_TARGET: FirstGameGuideStep = {
   id: "night", title: "밤 행동", text: "밤에 행동할 대상을 골라요.",
   target: "[data-night-targets] [data-table-controls]:has(button[data-pick]:enabled), [data-face-list]:has(button[data-face]:enabled)",
@@ -65,7 +64,6 @@ const GHOST_INPUT: FirstGameGuideStep = {
 export function firstGameGuideSteps(view: RoomView, options: {
   blocked: boolean;
   canVote: boolean;
-  firstDayVote: boolean;
   nightAvailable: boolean;
   ghostChat: boolean;
   answerSuspect: boolean;
@@ -80,8 +78,8 @@ export function firstGameGuideSteps(view: RoomView, options: {
     steps.push(CLUE_SEND, view.me.keyword === undefined ? LIAR_CLUE : CLUE_INPUT);
   }
   if (options.answerSuspect) steps.push(ANSWER_SUSPECT);
-  if (view.phase === "verdict" && view.day?.firstBallot === undefined && view.me.verdictVote === undefined) steps.push(VERDICT);
-  if (options.canVote) steps.push(options.firstDayVote ? FIRST_DAY_VOTE : VOTE, VOTE_TAB);
+  if (view.phase === "verdict" && view.me.verdictVote === undefined) steps.push(VERDICT);
+  if (options.canVote) steps.push(VOTE, VOTE_TAB);
   if (options.nightAvailable && view.me.pick === undefined && view.me.nightDone !== true) {
     switch (view.me.role) {
       case "mafia": steps.push(NIGHT_MAFIA, NIGHT_TAB); break;

@@ -11,9 +11,7 @@
 import type { PhaseId, RoomView } from "../../shared/protocol";
 import { isAlive } from "../../shared/game/alive";
 import { connectedCount } from "../../shared/game/room";
-import { DAY_COPY } from "./dayView";
-import { keywordAnswerOf, keywordPresentationOf } from "./keywordView";
-import { morningText } from "./eliminationText";
+import { keywordPresentationOf } from "./keywordView";
 import { TIMELESS_PHASES } from "./scenes";
 
 /** 문구 표의 키 하나 = 한 줄. */
@@ -145,41 +143,7 @@ export function hostLineOf(view: RoomView, local: HostLocal = {}): string {
   // 답안 발표 중에는 카드에서 참가자와 답을 읽는다.
   if (keywordPresentationOf(view) !== undefined) return "";
   if (view.phase === "night" && view.me.role === "citizen" && view.me.nightDone && !isGhost(view)) return "다른 사람을 기다려요";
-  if (view.playtest === true) {
-    const line = playtestHostLine(view);
-    if (line !== undefined) return line;
-  }
   return HOST_LINES[hostKeyOf(view, local)];
-}
-
-function playtestHostLine(view: RoomView): string | undefined {
-  switch (view.phase) {
-    case "roleReveal":
-      return view.me.roleReady ? "다른 사람을 기다려요" : "내 역할을 읽고 준비해 주세요";
-    case "keyword":
-      if (view.me.answer?.final) return "모두의 단서를 기다려요";
-      return view.me.keyword === undefined ? "주제를 보고 단서를 써요" : "제시어 없이 단서를 써요";
-    case "verdict":
-      if (view.day?.firstBallot?.result) return "";
-      if (view.day?.firstBallot && !isGhost(view)) return "한 명을 고르거나 건너뛰어요";
-      break;
-  }
-  return playtestResultLine(view);
-}
-
-/** 맵 위 결과 도크에 들어가는 공개 사실. */
-export function playtestResultLine(view: RoomView): string | undefined {
-  if (view.phase === "execution") {
-    const seat = view.day?.execution?.seat;
-    const name = view.players.find((player) => player.seat === seat)?.nickname;
-    return name === undefined ? undefined : `${name} 님이 떠났어요`;
-  }
-  if (view.phase === "answerReveal") {
-    const word = keywordAnswerOf(view);
-    return word === undefined ? undefined : `${DAY_COPY.answerLabel} · ${word}`;
-  }
-  if (view.phase === "morning") return morningText(view.day?.morning, (seat) => view.players.find((player) => player.seat === seat)?.nickname).text;
-  return undefined;
 }
 
 /**
@@ -253,7 +217,6 @@ export function callTargetsOf(view: RoomView, local: HostLocal = {}): CallTarget
 /** 막대·숫자 행을 그리는가: 시간이 있는 단계이고 마감·길이가 있고 3초 이상 */
 export function hostTimeOf(view: RoomView): boolean {
   if (keywordPresentationOf(view) !== undefined) return false;
-  if (view.playtest === true && (view.phase === "roleReveal" || view.day?.firstBallot?.result && view.phase === "verdict")) return false;
   if (TIMELESS_PHASES.includes(view.phase)) return false;
   if (view.phaseEndsAt === null || view.phaseDurationMs === null) return false;
   return view.phaseDurationMs >= 3000;

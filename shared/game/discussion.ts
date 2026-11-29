@@ -5,7 +5,6 @@
 import { noExecutionOf } from "./execution";
 import { keywordPresentationOf } from "./keywordPresentation";
 import { nominationStepMs } from "./nomination";
-import { firstPlaytestDay, PLAYTEST_BALLOT_MS, PLAYTEST_DISCUSSION_MS, PLAYTEST_MORNING_EXTRA_MS, PLAYTEST_RESULT_MS, PLAYTEST_ROLE_MS } from "./playtest";
 import { runoffStepMs } from "./runoff";
 import { showdownStepMs } from "./showdown";
 import { ANSWER_REVEAL_MS, FIRST_ANSWER_TURN_MS, MORNING_MAX_MS, MORNING_MS, MORNING_NOTE_MS, MORNING_VICTIM_MS, MORNING_WILL_MS, NO_EXECUTION_MS, PHASE_DEFS } from "./phases";
@@ -37,12 +36,6 @@ export function morningMsOf(state: RoomState): number {
 export function phaseDurationOf(state: RoomState): number | null {
   // 배포 전에 이미 결과에서 기다리던 방은 기존 다시 하기 경로를 쓴다.
   if (state.phase === "ended" && state.phaseEndsAt === null) return null;
-  if (firstPlaytestDay(state)) {
-    if (state.phase === "roleReveal") return PLAYTEST_ROLE_MS;
-    if (state.phase === "discussion") return PLAYTEST_DISCUSSION_MS;
-    if (state.phase === "verdict") return state.firstBallotOutcome === undefined ? PLAYTEST_BALLOT_MS : PLAYTEST_RESULT_MS;
-    if (state.phase === "morning") return morningMsOf(state) + PLAYTEST_MORNING_EXTRA_MS;
-  }
   if (keywordPresentationOf(state) !== undefined) return FIRST_ANSWER_TURN_MS;
   if (state.phase === "morning") return morningMsOf(state);
   // 배포 전에 첫날 토론을 시작한 판에는 기존 저녁 연출을 끝까지 보여 준다.
@@ -62,12 +55,12 @@ export function phaseDurationOf(state: RoomState): number | null {
 export function enterDiscussion(state: RoomState): RoomState {
   const {
     verdict: _verdict, execution: _execution, pickTurn: _pickTurn, runoff: _runoff,
-    showdown: _showdown, firstBallotOutcome: _firstBallotOutcome, keywordPresentationIndex: _presentation, ...rest
+    showdown: _showdown, keywordPresentationIndex: _presentation, ...rest
   } = state;
   return {
     ...rest,
     players: state.players.map((p) => {
-      const { nominate: _nominate, verdictVote: _verdictVote, endVote: _endVote, runoffVote: _runoffVote, showdownPick: _showdownPick, roleReady: _roleReady, firstBallot: _firstBallot, ...kept } = p;
+      const { nominate: _nominate, verdictVote: _verdictVote, endVote: _endVote, runoffVote: _runoffVote, showdownPick: _showdownPick, roleReady: _roleReady, ...kept } = p;
       return kept;
     }),
   };

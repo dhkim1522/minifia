@@ -27,13 +27,13 @@ export class SetupError extends Error {
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** HTTP 로 테스트 방을 만든다. 실패는 상태 코드만 담는다(본문·토큰을 싣지 않는다). */
-export async function createTestRoom(origin, nickname, { playtest = false } = {}) {
+export async function createTestRoom(origin, nickname, { testMode = true } = {}) {
   let res;
   try {
     res = await fetch(`${origin}/api/rooms`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ nickname, testMode: true, ...(playtest ? { playtest: true } : {}) }),
+      body: JSON.stringify({ nickname, testMode }),
     });
   } catch (e) {
     throw new SetupError(`방 만들기 요청 실패: ${e instanceof Error ? e.name : "오류"}`);
@@ -214,7 +214,7 @@ export async function openHostPage(browser, { origin, code, token, size, dpr, mo
 
   await page.goto(`${origin}/r/${code}`, { waitUntil: "domcontentloaded" });
   if (guest) await tracker.waitFor((v) => v.phase === "lobby" && v.me?.isHost === false, 15_000, "손님으로 연결");
-  else await tracker.waitFor((v) => v.phase === "lobby" && v.me?.isHost === true && v.me?.testMode === true, 15_000, "방장으로 연결");
+  else await tracker.waitFor((v) => v.phase === "lobby" && v.me?.isHost === true, 15_000, "방장으로 연결");
 
   const fonts = await page.locator(".mf-lobby").evaluate(async (lobby) => {
     await document.fonts.ready;

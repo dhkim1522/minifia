@@ -196,18 +196,6 @@
 }
 .mf-game-dock .mf-table-controls__portrait .is-participant-bust { width: 100%; }
 .mf-game-dock .mf-table-controls__portrait .is-fallback { width: 48%; aspect-ratio: 1; border-radius: 50%; }
-.mf-game-dock .mf-playtest__ballot-count { justify-content: flex-end; margin-top: 5px; }
-.mf-game-dock__ballot-footer { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding-top: 4px; }
-.mf-game-dock .mf-game-dock__hold {
-  min-height: var(--tap-min);
-  padding: 0 12px;
-  border: 1px solid var(--noir-control-line);
-  border-radius: var(--noir-control-radius);
-  background: var(--noir-control);
-  cursor: pointer;
-}
-.mf-game-dock .mf-game-dock__hold[aria-pressed="true"] { color: var(--noir-accent); border-color: var(--noir-accent); }
-.mf-game-dock .mf-game-dock__hold:disabled { opacity: .45; cursor: default; }
 
 @media (hover: hover) {
   .mf-game-dock .mf-table-controls--cards button.mf-table-controls__seat:not(:disabled, [aria-pressed="true"]):hover,

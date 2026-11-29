@@ -46,7 +46,7 @@ function readEmoteUi(page, seat) {
     };
     const tray = q("[data-emote-tray]");
     const button = q("[data-emote-button]");
-    const surface = tray?.closest('[data-playtest-surface="reaction"]');
+    const surface = tray?.closest('[data-room-surface="reaction"]');
     const input = q("[data-chat-input]");
     const chatLog = q("[data-chat-log]");
     const names = qa(".mv-emote-tray__name").map((el) => parseFloat(getComputedStyle(el).fontSize));

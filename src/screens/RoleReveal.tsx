@@ -33,37 +33,6 @@ export interface RoleRevealProps {
 // 마감이 지나도 화면이 스스로 단계를 넘기지 않는다(서버 view 만 따름, T-01-46).
 // 제목과 역할 버튼 사이에 공용 시간 막대를 표시한다.
 // 카드 빛남(HOST-03): callTargetsOf 가 "카드"를 부르면 카드가 빛나고, 처음 앞면을 보면 꺼진다(되살아나지 않는다).
-export function RoleReveal(props: RoleRevealProps) {
-  return props.view.playtest === true ? <PlaytestRoleReveal {...props} /> : <FlippingRoleReveal {...props} />;
-}
-
-function PlaytestRoleReveal({ view, offset, epoch = 0, myRoleButton, onSeenFront, send, canSend, embedded = false, introActive = false }: RoleRevealProps) {
-  const Frame = embedded ? "section" : "main";
-  const role = view.me.role ?? null;
-  const ready = view.me.roleReady === true;
-  useEffect(() => {
-    if (role !== null && !introActive) onSeenFront();
-  }, [role, onSeenFront, introActive]);
-  return (
-    <Frame className="mf-root mf-reveal" data-playtest-role="">
-      <div className="mf-reveal__dim" aria-hidden="true" />
-      <header className="mf-reveal__header">
-        <GamePhaseHeader title="내 역할" view={view} offset={offset} epoch={epoch} extra={myRoleButton} timeless={introActive}
-          skipControls={send && !introActive ? { send, canSend: canSend === true } : undefined} />
-      </header>
-      <section className="mf-reveal__stage" hidden={introActive}>
-        <RoleCard
-          role={role}
-          animal={ownAnimalOf(view)}
-          face={role === null ? "back" : "front"}
-          allies={allyNicknames(view)}
-          action={role === null ? null : <RoleReadyAction ready={ready} canSend={canSend} send={send} />}
-        />
-      </section>
-    </Frame>
-  );
-}
-
 function RoleReadyAction({ ready, canSend, send }: { ready: boolean; canSend?: boolean; send?: RoleRevealProps["send"] }) {
   return ready ? (
     <span className="mf-role-ready-status" role="status">
@@ -76,7 +45,7 @@ function RoleReadyAction({ ready, canSend, send }: { ready: boolean; canSend?: b
   );
 }
 
-function FlippingRoleReveal({ view, offset, epoch = 0, myRoleButton, onSeenFront, send, canSend, embedded = false, introActive = false, practice = false }: RoleRevealProps) {
+export function RoleReveal({ view, offset, epoch = 0, myRoleButton, onSeenFront, send, canSend, embedded = false, introActive = false, practice = false }: RoleRevealProps) {
   const Frame = embedded ? "section" : "main";
   const role = view.me.role ?? null;
   const hasRole = role !== null;

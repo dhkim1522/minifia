@@ -71,12 +71,11 @@ describe("RoomScreen: 게임 메뉴", () => {
     day: { n: 1, roles: ["citizen", "police", "mafia"] },
   };
 
-  it.each([false, true])("찬반이나 첫 지목이 시작되면 활동 기록을 한 번 접는다 (실험방 %s)", (playtest) => {
+  it("찬반이 시작되면 활동 기록을 한 번 접는다", () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(1_000);
-      const current = { ...playing, ...(playtest ? { playtest: true as const } : {}) };
-      connectionMock.current = conn({ view: current });
+      connectionMock.current = conn({ view: playing });
       const ui = <RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />;
       const r = render(ui);
       const openRole = () => {
@@ -86,10 +85,9 @@ describe("RoomScreen: 게임 메뉴", () => {
       };
       openRole();
       const verdict: RoomView = {
-        ...current,
+        ...playing,
         phase: "verdict",
         phaseStartsAt: 2_000,
-        day: { ...playing.day!, ...(playtest ? { firstBallot: { count: 0 } } : {}) },
       };
       connectionMock.current = conn({ view: verdict });
       r.rerender(<RoomScreen {...ui.props} />);
@@ -915,9 +913,8 @@ describe("RoomScreen: 첫날 답안 발표", () => {
     expect(screen.getByRole("region", { name: "참가자" })).not.toBeNull();
   });
 
-  it.each([false, true])("현재 참가자의 한 답만 공개하고 같은 눈높이 장면으로 다음 참가자를 본다(playtest=%s)", playtest => {
-    const extra = playtest ? { playtest: true as const } : {};
-    connectionMock.current = conn({ view: play("dayAnnounce", first, extra) });
+  it("현재 참가자의 한 답만 공개하고 같은 눈높이 장면으로 다음 참가자를 본다", () => {
+    connectionMock.current = conn({ view: play("dayAnnounce", first) });
     const { container, rerender } = render(ui());
     const world = container.querySelector("[data-world-stage-fake]");
     const card = () => container.querySelector("[data-answer-presentation]");
@@ -927,7 +924,7 @@ describe("RoomScreen: 첫날 답안 발표", () => {
     expect(card()?.querySelector("b")).toBeNull();
     expect(container.querySelector("[data-chat-input], [data-answer-list]")).toBeNull();
     expect(stage.props?.scene?.table).toMatchObject({ mode: "eye", focus: 1, focusAt: 1000 });
-    setView(play("dayAnnounce", missing, { ...extra, phaseEndsAt: 41_000 }));
+    setView(play("dayAnnounce", missing, { phaseEndsAt: 41_000 }));
     rerender(ui());
     expect(container.querySelector("[data-world-stage-fake]")).toBe(world);
     expect(card()?.querySelector("[data-answer-content]")?.textContent).toBe("미제출");

@@ -2,7 +2,7 @@ import { phaseDurationOf } from "./discussion";
 import { keywordPresentationOf } from "./keywordPresentation";
 import { turnStartOf } from "./nomination";
 import { WILL_REVEAL_MS } from "./phases";
-import { humanSeats } from "./playtest";
+import { humanSeats } from "./roleReadiness";
 import type { RoomState } from "./room";
 
 const SKIP_DELAY_MS = 3_000;
@@ -48,9 +48,7 @@ export function phaseSkipOpensAt(state: RoomState): number | undefined {
   const delay = phaseSkipDelay(state);
   const duration = phaseDurationOf(state);
   if (delay === undefined || duration === null || duration - delay < MIN_SKIP_WINDOW_MS) return undefined;
-  // 이전 버전에서 투표의 원래 마감이 첫날 집계 상태에 남았을 수 있다.
-  const resultShowing = phase === "verdict" && state.firstBallotOutcome !== undefined;
-  const matchingEarly = !resultShowing && earlyFrom?.phase === phase && earlyFrom.day === (state.day ?? 0);
+  const matchingEarly = earlyFrom?.phase === phase && earlyFrom.day === (state.day ?? 0);
   const originalEnd = matchingEarly ? earlyFrom.endsAt : phaseEndsAt;
   const opensAt = (state.phaseStartsAt ?? originalEnd - duration) + delay;
   return opensAt < phaseEndsAt ? opensAt : undefined;

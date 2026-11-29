@@ -94,7 +94,6 @@
 /* 빛나는 카드: ::after/::before 의 둥근 모서리를 카드 면과 맞춘다(루트에는 반경이 없다) */
 .mf-card.is-call::after, .mf-card.is-call::before { border-radius: var(--radius-lg); }
 .mf-reveal__hints { flex: none; display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); padding: var(--space-md) var(--space-lg) var(--space-xl); text-align: center; }
-[data-playtest-role] .mf-reveal__stage { padding: 70px var(--space-md) var(--space-md); }
 
 /* 첫날 증거지는 판화선과 따뜻한 종이로 무대에서 분리한다. */
 .mf-keyword__card { position: relative; width: 100%; max-width: 344px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); padding: var(--space-md) 20px; clip-path: none; background: repeating-linear-gradient(112deg, transparent 0 3px, color-mix(in srgb, var(--noir-paper-line) 5%, transparent) 3px 4px), var(--stationery-paper, none) center / cover no-repeat, var(--noir-paper); border: 1px solid var(--noir-paper-line); text-align: center; animation: mf-keyword-in var(--dur-med) var(--ease-out) both; border-radius: var(--noir-surface-radius); box-shadow: var(--shadow-card); }
@@ -128,7 +127,6 @@
 .mf-keyword .mf-reveal__stage[hidden] { display: none; }
 .mf-keyword__answer { width: 100%; display: flex; flex-direction: column; }
 .mf-keyword__meta { display: flex; align-items: baseline; gap: var(--space-sm); margin-top: 4px; min-height: 20px; font: var(--type-label); font-variant-numeric: tabular-nums; color: var(--noir-ink); }
-.mf-keyword__meta[hidden] { display: none; }
 .mf-keyword__count { flex: none; min-width: 3ch; text-align: right; }
 .mf-keyword__count[data-full="true"] { font-weight: 700; }
 .mf-keyword__status { flex: 1; min-width: 0; text-align: start; color: var(--crimson-700); word-break: keep-all; overflow-wrap: anywhere; }

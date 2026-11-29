@@ -26,9 +26,8 @@ export function GamePhaseHeader({ title, view, offset, extra, timeless, turnGaug
   const { phaseEndsAt, phaseDurationMs } = view;
   const early = useEarlyCalm(view, epoch);
   const presentation = keywordPresentationOf(view);
-  const roleReadyTimed = view.playtest === true && view.phase === "roleReveal" && phaseDurationMs !== null && phaseDurationMs >= 3000;
   const hasTime = !timeless && phaseEndsAt !== null && phaseDurationMs !== null
-    && (presentation !== undefined || (view.phase !== "dayAnnounce" && (roleReadyTimed || hostTimeOf(view))));
+    && (presentation !== undefined || (view.phase !== "dayAnnounce" && hostTimeOf(view)));
   return (
     <div className="mf-game-phase-header" data-phase-header="" data-discussion-header={view.phase === "discussion" ? "" : undefined} data-early={early ? "" : undefined}>
       <span className="mv-phase__line" data-tod={tod?.id}>

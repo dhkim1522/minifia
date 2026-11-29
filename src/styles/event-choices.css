@@ -9,5 +9,3 @@
 .mf-event-choice .mv-faces:has(> .mv-face:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .mf-event-choice .mv-face { min-height: 76px; }
 .mf-event-choice :is(.mv-face__img, .mv-face--fallback) { width: min(100%, 48px); }
-.mf-event-choice .mf-playtest__ballot-count { justify-content: center; }
-.mf-event-choice .mf-playtest__ballot-result { min-height: 0; align-items: center; text-align: center; }

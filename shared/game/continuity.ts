@@ -4,23 +4,13 @@ import type { Player, RoomState } from "./room";
 
 /** 방장이 끊긴 뒤 다음 방장에게 넘기기까지의 유예(D-17). 요구사항 30~60초의 중간. */
 export const HOST_GRACE_MS = 45_000;
-/** 테스트 방(state.testMode)의 유예 — 검사용. */
-export const HOST_GRACE_TEST_MS = 3_000;
 /** 대기실에서 끊긴 사람을 방에서 지우기까지(D-18). 쉬는 사람 정리(11-08)도 같은 상수를 쓴다. */
 export const LOBBY_PRUNE_MS = 180_000;
-/** 테스트 방의 정리 시간 — 검사용. */
-export const LOBBY_PRUNE_TEST_MS = 6_000;
 
 /** 게임 중(대기실 밖) 연결된 사람이 아무도 없는 상태가 이만큼 이어지면 방을 닫는다(결정 0076). 버려진 방이 만료(3시간)까지 단계를 돌며 저장소를 쓰지 않게 한다. */
 export const EMPTY_GAME_CLOSE_MS = 5 * 60_000;
 
 const isHuman = (p: Player): boolean => p.isBot !== true;
-
-export const hostGraceOf = (state: Pick<RoomState, "testMode">): number =>
-  state.testMode === true ? HOST_GRACE_TEST_MS : HOST_GRACE_MS;
-
-export const pruneAfterOf = (state: Pick<RoomState, "testMode">): number =>
-  state.testMode === true ? LOBBY_PRUNE_TEST_MS : LOBBY_PRUNE_MS;
 
 /**
  * 새 방장 후보: 봇이 아니고 지금 연결돼 있고 나가지 않은 사람 가운데 joinSeq 가 가장 작은 사람.
@@ -52,7 +42,7 @@ function absentHost(state: RoomState): Player | undefined {
 export function resolveHost(state: RoomState, now: number): RoomState {
   const host = absentHost(state);
   if (!host) return state;
-  if (host.left !== true && now - (host.disconnectedAt as number) < hostGraceOf(state)) return state;
+  if (host.left !== true && now - (host.disconnectedAt as number) < HOST_GRACE_MS) return state;
   const successor = hostSuccessor(state.players, host.id);
   if (!successor) return state;
   return { ...state, hostId: successor.id };
@@ -63,14 +53,13 @@ const prunable = (state: RoomState): Player[] =>
   state.players.filter((p) => p.id !== state.hostId && isHuman(p) && !p.connected && p.disconnectedAt !== undefined);
 
 /**
- * 대기실에서만: 끊긴 지 정리 시간(테스트 방은 6초) 이상인 사람을 players 에서 뺀다. 방장·봇은 지우지 않고, 게임 중·결과 단계는 절대 지우지 않는다.
+ * 대기실에서만: 끊긴 지 정리 시간 이상인 사람을 players 에서 뺀다. 방장·봇은 지우지 않고, 게임 중·결과 단계는 절대 지우지 않는다.
  * 아무도 없으면 같은 객체(멱등). removedIds 는 월드 정리(despawn)에 쓴다. 이양을 먼저 적용한 상태를 넣으면 옛 방장도 같은 규칙을 받는다.
  */
 export function pruneLobby(state: RoomState, now: number): { state: RoomState; removedIds: string[] } {
   if (state.phase !== "lobby") return { state, removedIds: [] };
-  const limit = pruneAfterOf(state);
   const removedIds = prunable(state)
-    .filter((p) => now - (p.disconnectedAt as number) >= limit)
+    .filter((p) => now - (p.disconnectedAt as number) >= LOBBY_PRUNE_MS)
     .map((p) => p.id);
   if (removedIds.length === 0) return { state, removedIds };
   const drop = new Set(removedIds);
@@ -82,14 +71,13 @@ const prunableBench = (state: RoomState): Player[] =>
   (state.bench ?? []).filter((p) => !p.connected && p.disconnectedAt !== undefined);
 
 /**
- * 쉬는 사람 정리(D-13·D-18, 11-08): 끊긴 지 정리 시간(LOBBY_PRUNE_MS, 테스트 방 6초) 이상이면 bench 에서 뺀다. 단계와 무관하게 일한다.
+ * 쉬는 사람 정리(D-13·D-18, 11-08): 끊긴 지 정리 시간(LOBBY_PRUNE_MS) 이상이면 bench 에서 뺀다. 단계와 무관하게 일한다.
  * bench 가 비면 키째 지운다. 아무도 없으면 같은 객체(멱등). 결과 단계 players 의 끊긴 사람은 여기서도 지우지 않는다 — 다시 하기가 한 번에 정리한다.
  */
 export function pruneBench(state: RoomState, now: number): { state: RoomState; removedIds: string[] } {
   if (state.bench === undefined) return { state, removedIds: [] };
-  const limit = pruneAfterOf(state);
   const removedIds = prunableBench(state)
-    .filter((p) => now - (p.disconnectedAt as number) >= limit)
+    .filter((p) => now - (p.disconnectedAt as number) >= LOBBY_PRUNE_MS)
     .map((p) => p.id);
   if (removedIds.length === 0) return { state, removedIds };
   const drop = new Set(removedIds);
@@ -106,14 +94,13 @@ export function nextContinuityAt(state: RoomState): number {
   let at = Number.POSITIVE_INFINITY;
   const host = absentHost(state);
   if (host && host.left !== true && hostSuccessor(state.players, host.id)) {
-    at = Math.min(at, (host.disconnectedAt as number) + hostGraceOf(state));
+    at = Math.min(at, (host.disconnectedAt as number) + HOST_GRACE_MS);
   }
   if (state.phase === "lobby") {
-    const limit = pruneAfterOf(state);
-    for (const p of prunable(state)) at = Math.min(at, (p.disconnectedAt as number) + limit);
+    for (const p of prunable(state)) at = Math.min(at, (p.disconnectedAt as number) + LOBBY_PRUNE_MS);
   }
   // 쉬는 사람 정리(11-08)는 단계와 무관하다.
-  for (const p of prunableBench(state)) at = Math.min(at, (p.disconnectedAt as number) + pruneAfterOf(state));
+  for (const p of prunableBench(state)) at = Math.min(at, (p.disconnectedAt as number) + LOBBY_PRUNE_MS);
   return at;
 }
 

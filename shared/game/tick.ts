@@ -33,7 +33,6 @@ import { enterMorning, enterNight } from "./night";
 import { PHASE_DEFS, PHASE_INTRO_MS, PHASE_INTRO_SWITCH, nextPhaseOf, phaseHasIntro } from "./phases";
 import { resetRoomForLobby } from "./rematch";
 import { RULES } from "./ruleset";
-import { firstPlaytestDay, stepFirstBallot } from "./playtest";
 import type { RoomState } from "./room";
 import { resolveVerdict } from "./verdict";
 
@@ -98,7 +97,7 @@ const HOOKS: PhaseHooks = {
     showdown: stepShowdown,
     nomination: stepNomination,
     runoff: stepRunoff,
-    verdict: (s) => firstPlaytestDay(s) ? stepFirstBallot(s) : resolveVerdict(s),
+    verdict: resolveVerdict,
     execution: routeAfterExecution,
     morning: routeAfterMorning,
     ended: (s) => ({ state: resetRoomForLobby(s, true), stay: false, next: "lobby" }),

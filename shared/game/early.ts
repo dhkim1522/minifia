@@ -3,7 +3,7 @@
 // 키워드·투표·밤의 개인 행동이 모두 끝나면 마감을 "지금 + 1.5초" 로 줄인다(원래 마감을 넘지 않는다).
 //  - 키워드: 산 사람 중 사람 전원이 확정 제출(봇은 대상 아님 — 봇은 답을 내지 않는다).
 //  - 찬반: 산 사람 전원이 투표. 번복이 들어오면 다시 지금 + 1.5초(상한은 원래 마감, D-25).
-//  - 밤: 능력 사용과 실험방 시민의 밤 마치기를 센다. 처음 한 번만 줄이고 연장하지 않는다 — 연장 방송은 밤 행동에 대해 새 신호가 된다(D-25).
+//  - 밤: 능력 사용과 시민의 밤 마치기를 센다. 처음 한 번만 줄이고 연장하지 않는다 — 연장 방송은 밤 행동에 대해 새 신호가 된다(D-25).
 //  - 결선·결전의 동시 투표: 선택권이 있는 생존자 전원의 표를 센다.
 // 연결이 끊긴 사람은 고르지 않으므로 조건이 참이 되지 않아 그 판은 정해진 시간을 다 쓴다(D-12, 연결 여부는 보지 않는다).
 // 역할 확인(전원 확인), 유언([남기기]), 단계 건너뛰기(전원 동의)는 별도의 메시지에서 정상 마감 경로로 진행한다.
@@ -14,7 +14,6 @@
 import { isAlive } from "./alive";
 import { botPlanKey, isBot } from "./bots";
 import { nightDoneOf, nightPickOf } from "./night";
-import { firstPlaytestDay } from "./playtest";
 import type { RoomState } from "./room";
 import { runoffVotersOf } from "./runoff";
 
@@ -23,7 +22,7 @@ export const EARLY_GRACE_MS = 1_500;
 
 /** 지금 단계의 "개인 행동"이 산 사람 전원 끝났는가. 연결 여부는 보지 않는다 — 끊긴 사람은 고르지 않으니 자연히 거짓이다(D-12). */
 export function earlyReady(state: RoomState): boolean {
-  const alive = state.players.filter((p) => isAlive(p) && (state.playtest !== true || p.left !== true));
+  const alive = state.players.filter(isAlive);
   switch (state.phase) {
     case "keyword": {
       const humans = alive.filter((p) => !isBot(p));
@@ -32,9 +31,6 @@ export function earlyReady(state: RoomState): boolean {
       return humans.every((p) => submits.some((s) => s.seat === p.seat));
     }
     case "verdict":
-      if (firstPlaytestDay(state)) {
-        return state.firstBallotOutcome === undefined && alive.length > 0 && alive.every((p) => p.firstBallot !== undefined);
-      }
       return alive.length > 0 && alive.every((p) => p.verdictVote !== undefined);
     case "runoff": {
       if (state.runoff?.step !== 1) return false;

@@ -60,25 +60,6 @@ describe("서버 단계 건너뛰기", () => {
     expect(votePhaseSkip(two.state, "p2", OPEN, true, state.phaseEndsAt!)).toEqual({ ok: false, error: "WRONG_PHASE" });
   });
 
-  it("조기 집계 뒤 결과 발표에서 새 동의 창이 +3초에 열린다", () => {
-    const shortened = START + 4_500;
-    const voting = room("verdict", {
-      playtest: true,
-      phaseStartsAt: START,
-      phaseEndsAt: shortened,
-      earlyFrom: { phase: "verdict", day: 1, endsAt: START + 28_000 },
-      phaseSkipVotes: ["p0"],
-    });
-    const result = tick(voting, shortened);
-    expect(result.phase).toBe("verdict");
-    expect(result.firstBallotOutcome).toBeDefined();
-    expect(result.phaseSkipVotes).toBeUndefined();
-    expect(result.earlyFrom).toBeUndefined();
-    expect(phaseSkipOpensAt(result)).toBe(shortened + 3_000);
-    expect(phaseSkipOpensAt({ ...result, earlyFrom: voting.earlyFrom })).toBe(shortened + 3_000);
-    expect(votePhaseSkip(result, "p1", OPEN, true, shortened + 3_000)).toEqual({ ok: false, error: "WRONG_PHASE" });
-  });
-
   it("지목 차례 기권 시 정상 사이와 다음 차례를 밟고 이전 동의가 따라오지 않는다", () => {
     const phaseEndsAt = START + PICK_TURN_MS;
     const state = room("nomination", {
@@ -102,7 +83,9 @@ describe("서버 단계 건너뛰기", () => {
   it("처형과 아침 결과의 읽는 시간, 짧은 정답·일반 낮 발표를 보호한다", () => {
     expect(phaseSkipOpensAt(room("execution"))).toBe(START + 5_000);
     expect(phaseSkipOpensAt(room("morning"))).toBeUndefined();
-    expect(phaseSkipOpensAt(room("morning", { playtest: true, phaseEndsAt: START + 8_000 }))).toBe(START + 4_600);
+    const morning = room("morning", { phaseStartsAt: START, phaseEndsAt: START + 9_000, morning: { eliminated: 1 } });
+    morning.players[1] = { ...morning.players[1]!, will: "남겨 둔 말" };
+    expect(phaseSkipOpensAt(morning)).toBe(START + 8_100);
     expect(phaseSkipOpensAt(room("dayAnnounce"))).toBeUndefined();
     expect(phaseSkipOpensAt(room("answerReveal"))).toBeUndefined();
   });

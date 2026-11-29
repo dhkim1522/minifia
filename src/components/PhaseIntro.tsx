@@ -9,7 +9,6 @@ export function PhaseIntro({ view, startsAt, offset, summary }: { view: RoomView
   const [elapsed] = useState(() => Math.max(0, Date.now() + offset - (startsAt - PHASE_INTRO_MS)));
   const title = view.phase === "roleReveal" ? "역할 확인"
     : view.phase === "dayAnnounce" ? "답안 공개"
-    : view.phase === "verdict" && view.day?.firstBallot !== undefined ? "투표"
     : headerFor(view).title;
   const timing = { "--mf-intro-duration": `${PHASE_INTRO_MS}ms`, "--mf-intro-delay": `${-elapsed}ms` } as CSSProperties;
   return (

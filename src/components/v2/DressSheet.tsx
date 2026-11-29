@@ -30,7 +30,6 @@ export interface DressSheetProps {
     taken: ReadonlySet<AnimalId>;
     pending: AnimalId | null;
     onPick(id: AnimalId): void;
-    only?: boolean;
   };
 }
 
@@ -42,10 +41,7 @@ const TAB_ICON: Readonly<Record<DressTab, V2IconName>> = { dress: "hanger", anim
 export function DressSheet({ value, onPick, onClose, disabled = false, taken, tab: openTab = "dress", animals, wearer = animals?.value }: DressSheetProps) {
   const stripRef = useRef<HTMLDivElement>(null);
   const animalsRef = useRef<HTMLDivElement>(null);
-  const tabs: DressTab[] = [
-    ...(animals ? ["animal" as const] : []),
-    ...(animals?.only ? [] : ["dress" as const]),
-  ];
+  const tabs: DressTab[] = animals ? ["animal", "dress"] : ["dress"];
   const [chosenTab, setTab] = useState<DressTab>(openTab);
   const tab = tabs.includes(chosenTab) ? chosenTab : (animals ? "animal" : "dress");
   useEffect(() => {

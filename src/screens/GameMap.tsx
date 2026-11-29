@@ -50,7 +50,7 @@ import { todOf, todWordOf } from "../game/timeOfDay";
 import { nightDarkOf } from "../game/nightDark";
 import { BADGE_TEXT, chipsOf, claimLook, floatLabel } from "../game/badgeView";
 import { WHISPER_TEXT } from "../game/whisperView";
-import { SUSPECT_TEXT, suspectStacks, suspectVisible } from "../game/suspectView";
+import { SUSPECT_TEXT, suspectStacks } from "../game/suspectView";
 import { DAY_COPY, headerFor } from "../game/dayView";
 import { callTargetsOf } from "../game/hostLine";
 import { blockModeOf, isMyTurn, turnStageOf, turnTopLine } from "../game/pickTurn";
@@ -182,7 +182,7 @@ function MapHeader({ view, offset, extra, tod, epoch, timeless }: { view: RoomVi
   const blocked = blockModeOf(view) !== null;
   const turn = useTurnLook(view, offset);
   const presenting = keywordPresentationOf(view) !== undefined;
-  const title = presenting ? "답안 공개" : view.phase === "verdict" && view.day?.firstBallot !== undefined ? "투표" : headerFor(view).title;
+  const title = presenting ? "답안 공개" : headerFor(view).title;
   const showTurnGauge = !timeless && turn !== null && (turn.stage === "turn" || turn.stage === "done");
   const turnEndsAt = turn?.mode === "pick" ? view.day?.turn?.endsAt
     : turn?.mode === "runoff" ? view.phaseEndsAt : view.day?.showdown?.endsAt ?? view.phaseEndsAt;
@@ -225,7 +225,6 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   // 스테이지 측정과 키보드 올림은 대기실과 같은 훅이다. 토론은 키보드가 열리면 기록 칸만 줄인다.
   // 지목이면 스테이지 윗변을 차례 알약 아랫변 + 4 로 내리고(UI-SPEC A-1) 작은 폰은 압축형 알약을 받는다(turnCompact). 알약 요소는 훅이 루트에서 `[data-turn-block]` 으로 찾는다.
   // 튜토리얼 지도 장면(panelless prop, 18-03)은 아래 패널이 없다: 스테이지가 띠 아래부터 화면 아래까지 넓어진다
-  const playtest = view.playtest === true;
   const phase = phaseKey({ phase: view.phase, day: view.day?.n, round: view.round });
   const tableKey = `${epoch}:${phase}`;
   const [tableChoice, setTableChoice] = useState<{ key: string; focus: number; focusAt: number }>();
@@ -241,15 +240,11 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const activeResultStage = inEnding && resultStage?.view.round === view.round ? resultStage : undefined;
   const tableCameraOn = view.map === "bar" && !camera && !panelless;
   const tableDock = tableCameraOn && !inOpening && !inEnding && !timeless;
-  const firstBallot = tableCameraOn && playtest && view.phase === "verdict" ? view.day?.firstBallot : undefined;
-  const firstBallotOpen = firstBallot !== undefined && firstBallot.result === undefined;
-  const tableOn = tableCameraOn && (view.phase === "discussion" || view.phase === "nomination" || view.phase === "runoff" || view.phase === "showdown" || firstBallotOpen);
+  const tableOn = tableCameraOn && (view.phase === "discussion" || view.phase === "nomination" || view.phase === "runoff" || view.phase === "showdown");
   const rawTableFocus = tableChoice?.key === tableKey ? tableChoice.focus : undefined;
   const tableFocus = view.players.some((p) => p.seat === rawTableFocus && isAlive(p)) ? rawTableFocus : undefined;
   const tableFocusAt = tableFocus !== undefined && tableChoice?.key === tableKey ? tableChoice.focusAt : undefined;
-  const toastText = playtest && toast.props.visible ? toast.props.text : undefined;
-  const playtestPanel = presentation !== undefined || tableOn || toastText !== undefined || view.me.chat === "ghost" || view.phase === "discussion" || view.phase === "night" && view.spectate === undefined || view.phase === "verdict" || view.phase === "defense" && view.day?.candidate === view.me.seat;
-  const noPanel = panelless === true || (playtest && !playtestPanel && !(tableDock && suspectVisible(view)));
+  const noPanel = panelless === true;
   const { rootRef, headerRef, panelRef, inputRef, kbOpen: kbLifted, kbInSheet, turnCompact: compactTurn, stageInsets: measuredInsets } = useMapInsets(blockModeOf(view) !== null, noPanel, !inOpening && !inEnding);
   // 튜토리얼(24 D-31): 아래 여백에 bottomExtra 를 더한다. 키보드 높이를 프레임마다 읽는 getter 는 그대로 살린다. 실제 판은 0 이라 측정값 그대로다.
   const stageInsets = useMemo(
@@ -411,7 +406,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const nighting = view.phase === "night";
   // 시민 편(산 시민·경찰·의사)의 밤: 같은 어둠 표식과 긴장 비네트를 본다. 역할마다 다르지 않다(NIGHT-10, E3 #20). 마피아·유령·낮에는 없다.
   // 판정식은 nightDarkOf 하나다 — RoomScreen 이 같은 식으로 소리의 시각 큐 갈래를 정한다(12-09).
-  const nightDark = !playtest && nightDarkOf(view);
+  const nightDark = nightDarkOf(view);
   const recordCue = useMemo(
     () =>
       tensionHooksOn()
@@ -677,7 +672,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   // 빛남 대상(14-04): 열린 시트·키보드·귓속말 모드·이미 썼음이면 켜지 않는다. 한 화면에는 한 종류(tool 하나 / 이름표 무리 / 얼굴 칸 무리)만 나온다.
   // 마피아 밤·산 시민·유령·할 일 없는 사람은 callTargetsOf 가 null 이라 빛이 0개다(HOST-05).
   const callTarget = useMemo(() => callTargetsOf(view), [view]);
-  const callOn = !playtest && callTarget !== null && !callUsed && layerKind === null && !kbOpen && !whisper.mode && !suspect.mode;
+  const callOn = callTarget !== null && !callUsed && layerKind === null && !kbOpen && !whisper.mode && !suspect.mode;
   const callTool = callOn && callTarget.kind === "tool" ? callTarget.tool : null;
   const callFaceSeats = useMemo<ReadonlySet<number> | undefined>(
     () => (callOn && callTarget.kind === "tag" && nighting && view.me.pick === undefined ? new Set(callTarget.seats) : undefined),
@@ -735,7 +730,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
 
   // 판결 순간(UI-SPEC C-1, 22-12 P22-13·P22-14): 처형자 존재 기준 처형 진입 시각의 어둡게 막·카메라 줌·유언 공개 카드(0~3.0초). 모션 줄이기는 줌 없이 막·핀·카드만 쓴다
   const moment = useVerdictMoment(view, offset);
-  const verdictZoom = !tableCameraOn && moment.active && !reducedMotion && !playtest ? moment.zoom : undefined;
+  const verdictZoom = !tableCameraOn && moment.active && !reducedMotion ? moment.zoom : undefined;
   const investigated = morningPolice === null ? undefined : view.players.find((player) => player.seat === morningPolice.seat);
   const willReveal = moment.will?.visible === true ? moment.will : null;
   const executed = view.players.find((player) => player.seat === view.day?.execution?.seat);
@@ -779,26 +774,8 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
 
   const tablePlayers = view.players.filter((player) => player.seat !== view.me.seat && isAlive(player)).sort((a, b) => a.seat - b.seat);
   const dockVoting = tableBallot && !introActive && pick !== undefined && pick.seats.size > 0;
-  const firstChoice = view.me.firstBallot;
-  const chooseFirst = (target: number | null): void => {
-    if (!meAlive || !canSend || !firstBallotOpen || layerKind !== null || firstChoice === target) return;
-    if (target === null || tablePlayers.some((player) => player.seat === target)) send({ t: "firstBallot", target });
-  };
-  const firstTarget: WorldPick | undefined = firstBallotOpen && !introActive && meAlive ? {
-    seats: new Set(tablePlayers.map((player) => player.seat)),
-    ...(typeof firstChoice === "number" ? { mine: firstChoice } : {}),
-    ...(!canSend || layerKind !== null ? { disabled: true } : {}),
-    label: (nickname) => `${nickname} 님에게 투표`,
-    group: "첫날 지목",
-    onPick: chooseFirst,
-  } : undefined;
-  const dockTarget = dockSuspect ? pick : firstTarget ?? (dockVoting ? pick : undefined);
-  const dockTitle = dockSuspect ? "딱지 붙이기" : firstTarget ? "첫날 지목" : runoff ? "결선 지목" : "처형 지목";
-  const firstHold = firstTarget ? (
-    <button type="button" className="mf-game-dock__hold" data-first-ballot-hold="" disabled={firstTarget.disabled} aria-label="오늘은 안 뽑기" aria-pressed={firstChoice === null} onClick={() => chooseFirst(null)}>
-      안 뽑기
-    </button>
-  ) : undefined;
+  const dockTarget = dockSuspect || dockVoting ? pick : undefined;
+  const dockTitle = dockSuspect ? "딱지 붙이기" : runoff ? "결선 지목" : "처형 지목";
   const suspectHold = (tableDock || inOpening) && suspect.visible && connected && !whisper.mode && layerKind === null ? {
     seats: suspect.targets,
     onRelease: (seat: number) => changeSuspect(seat, "hold-suspect"),
@@ -807,7 +784,6 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
     kind: dockSuspect ? "suspect" : "vote",
     title: dockTitle,
     ...(dockSuspect ? { onLeave: suspect.off } : {}),
-    ...(!dockSuspect && firstTarget ? { firstBallot: true, footer: firstHold } : {}),
     roster: {
       players: tablePlayers,
       self: dockSuspect ? undefined : me,
@@ -828,14 +804,14 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
     notes: suspectStack,
     myNoteTarget: view.me.suspectTo,
     suspectHold,
-    onChoose: tableDock && (tableBallot || dockSuspect || firstBallotOpen) ? lookAtTableSeat : chooseTableSeat,
+    onChoose: tableDock && (tableBallot || dockSuspect) ? lookAtTableSeat : chooseTableSeat,
   };
-  const standaloneRoster = firstBallotOpen ? dockAction?.roster : tableOn ? tableRoster : undefined;
+  const standaloneRoster = tableOn ? tableRoster : undefined;
   const standalonePlayers = standaloneRoster?.self && standaloneRoster.pick
     ? [standaloneRoster.self, ...standaloneRoster.players]
     : standaloneRoster?.players;
   const guideBlocked = !firstGameGuide || !canSend || inEnding || pauseGuide || layerKind !== null || !tableCameraOn || letter !== null || moment.active;
-  const guideVote = !dockSuspect && (firstBallotOpen && firstChoice === undefined || canPick);
+  const guideVote = !dockSuspect && canPick;
   const guideNight = nighting && meAlive && (!nightWithoutExecution || nightIntroSummary !== undefined);
   const guideGhost = ghost && view.me.chat === "ghost" && view.phase !== "execution" && !moment.active && letter === null && !killStillPlaying && shownAnnounce === null;
   const guideAnswerSuspect = canSuspectSpeaker && !speakerMarked && !guideSuspectDone.has("answer-suspect");
@@ -843,20 +819,19 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const guideSteps = useMemo(() => firstGameGuideSteps(view, {
     blocked: guideBlocked,
     canVote: guideVote,
-    firstDayVote: firstBallotOpen,
     nightAvailable: guideNight,
     ghostChat: guideGhost,
     answerSuspect: guideAnswerSuspect,
     holdSuspect: guideHoldSuspect,
-  }), [view, guideBlocked, guideVote, firstBallotOpen, guideNight, guideGhost, guideAnswerSuspect, guideHoldSuspect]);
+  }), [view, guideBlocked, guideVote, guideNight, guideGhost, guideAnswerSuspect, guideHoldSuspect]);
   useEffect(() => {
     if (!firstGameGuide) return;
     if (view.me.roleReady) firstGameGuide.markSeen("role");
     if (view.me.answer?.final) firstGameGuide.markSeen("clue");
     if (view.me.verdictVote !== undefined) firstGameGuide.markSeen("verdict");
-    if (firstChoice !== undefined || (nominating && serverMine !== undefined)) firstGameGuide.markSeen("nomination");
+    if (nominating && serverMine !== undefined) firstGameGuide.markSeen("nomination");
     if (nighting && (view.me.pick !== undefined || view.me.nightDone)) firstGameGuide.markSeen("night");
-  }, [firstGameGuide, view.me, firstChoice, nominating, serverMine, nighting]);
+  }, [firstGameGuide, view.me, nominating, serverMine, nighting]);
 
   const scene = useMemo(() => {
     const look = sceneLook(view, { stageH, ...(view.phase === "execution" && fading ? { fading } : {}), ...(mine !== undefined ? { mine } : {}), ...(verdictZoom !== undefined ? { verdictZoom } : {}) });
@@ -898,7 +873,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
           offset={offset}
           epoch={epoch}
           timeless={timeless || introActive}
-          tod={tod && !playtest}
+          tod={tod}
           extra={(
             <>
               {!introActive ? <PhaseSkip view={headerView} offset={offset} canSend={canSend} send={send} rejected={rejects} tutorial={timeless} /> : null}
@@ -922,7 +897,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
         scene={scene}
         canWalk={!introActive && !inOpening && canWalk}
         underlay={
-          inOpening || inEnding || playtest ? null : nightDark ? (
+          inOpening || inEnding ? null : nightDark ? (
             <TensionVignette reducedMotion={reducedMotion} onCue={onTensionCue} />
           ) : (
             // 지목 동안 화면을 살짝 어둡게(UI-SPEC A-1): 모이기·차례·확정에 켜고 끝 알림에 걷는다. 캔버스 위·이름표 층 아래라서 WorldStage 의 underlay 자리에 둔다
@@ -932,7 +907,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
         {...(deny ? { deny } : {})}
         {...(surprise ? { surprise } : {})}
         {...(pick && !introActive && !tableBallot && !dockSuspect ? { pick } : {})}
-        {...(tableOn ? { onTableSeat: tableBallot || dockSuspect || firstBallotOpen ? lookAtTableSeat : chooseTableSeat } : {})}
+        {...(tableOn ? { onTableSeat: tableBallot || dockSuspect ? lookAtTableSeat : chooseTableSeat } : {})}
         {...(stageTagProps ? { tagProps: stageTagProps } : {})}
         onNotice={(text) => show(text)}
         onLeave={() => onLeave?.()}
@@ -948,7 +923,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
           <div className="mf-sr-only" role="status" data-suspect-said="">{suspect.said}</div>
         </div> : null}
       </div> : <>
-      {!playtest ? <TopToast {...toast.props} /> : null}
+      <TopToast {...toast.props} />
       {/* 붙인 사람에게만 읽히는 한 줄(P24-8) — 서버 view(me.suspectTo)가 확인한 뒤에만 채워진다. 화면에는 안 보인다 */}
       {suspect.visible ? (
         <div className="mf-sr-only" role="status" data-suspect-said="">
@@ -974,8 +949,8 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
         </PhaseEvent>
       ) : null}
       {/* 장면 전환 막(09-20): 결과 알림보다 앞(DOM 순서)에 두어 막을 붙잡는 동안 알림이 막 위로 올라올 수 있게 한다. 덮기는 공개 마감만의 함수다 */}
-      {!playtest ? <SceneCurtain view={view} offset={offset} reducedMotion={reducedMotion} {...(killFx !== null ? { holdUntil: killFx.at + KILL_HOLD_MS } : {})} /> : null}
-      {!playtest ? <KillFx nonce={killNonce} reducedMotion={reducedMotion} /> : null}
+      <SceneCurtain view={view} offset={offset} reducedMotion={reducedMotion} {...(killFx !== null ? { holdUntil: killFx.at + KILL_HOLD_MS } : {})} />
+      <KillFx nonce={killNonce} reducedMotion={reducedMotion} />
       {view.phase === "answerReveal" && view.day?.n === 1 && view.day.keyword?.answer !== undefined && shownAnnounce?.label === DAY_COPY.answerLabel && !introActive && !moment.active ? (
         <KeywordPublicReveal view={view} still={shownAnnounce.still} {...(!timeless && suspect.visible ? {
           suspect: {
@@ -1029,10 +1004,9 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
             <AnswerPresentation turn={presentation} player={speaker} mySeat={view.me.seat} marked={speakerMarked}
               canSuspect={canSuspectSpeaker} {...(timeless ? {} : { onSuspect: suspectSpeaker })} />
           ) : undefined}
-          tableControls={!tableDock && standaloneRoster ? <TableControls {...standaloneRoster} players={standalonePlayers ?? standaloneRoster.players} extra={firstHold} /> : undefined}
-          tableFirstBallot={firstBallot !== undefined}
+          tableControls={!tableDock && standaloneRoster ? <TableControls {...standaloneRoster} players={standalonePlayers ?? standaloneRoster.players} /> : undefined}
           dock={tableDock ? { chatStore: chat, roster: tableRoster, ...(dockAction ? { peopleAction: dockAction } : {}) } : undefined}
-          suspect={suspect.visible && (!playtest || layerKind === null) ? {
+          suspect={suspect.visible ? {
             ...suspect,
             disabled: layerKind !== null || suspect.disabled,
             toggleMode: () => {
@@ -1041,12 +1015,9 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
               if (result === "deny") denySuspect();
               return result;
             },
-            ...(!playtest && canSend && layerKind === null && suspect.targets.size === 0 ? { deny: denySuspect } : {}),
+            ...(canSend && layerKind === null && suspect.targets.size === 0 ? { deny: denySuspect } : {}),
           } : undefined}
           pauseNightEvent={nightWithoutExecution && nightIntroSummary === undefined}
-          notice={playtest ? (
-            toastText ? <p className="mf-playtest__feedback" role="status" {...(toast.props.marker ? { [toast.props.marker]: "" } : {})}>{toastText}</p> : null
-          ) : undefined}
           call={{
             ...(callTool === "chat" ? { chat: true } : {}),
             ...(callTool === "will" ? { will: true } : {}),

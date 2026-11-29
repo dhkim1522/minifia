@@ -1,4 +1,5 @@
 import type { ApiError, ApiErrorCode, CreateRoomResponse, JoinRoomResponse, RoomPreview } from "../../shared/protocol";
+import { testFeaturesEnabled } from "../../shared/testMode";
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiErrorCode | "NETWORK" };
 
@@ -57,11 +58,10 @@ export function testModeFromSearch(search: string): boolean {
 }
 
 // testMode 는 true 일 때만 본문에 싣는다 — 일반 방 본문은 nickname 하나로 그대로다.
-export function createRoom(nickname: string, options: { testMode?: boolean; playtest?: true } = {}): Promise<ApiResult<CreateRoomResponse>> {
+export function createRoom(nickname: string, options: { testMode?: boolean } = {}): Promise<ApiResult<CreateRoomResponse>> {
   return postJson<CreateRoomResponse>("/api/rooms", {
     nickname,
-    ...(options.testMode === true ? { testMode: true } : {}),
-    ...(options.playtest === true ? { playtest: true } : {}),
+    ...(testFeaturesEnabled(options) ? { testMode: true } : {}),
   });
 }
 

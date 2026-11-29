@@ -3,9 +3,7 @@ import type { RoomState as _RS } from "../../shared/game/room";
 import { describe, expect, it } from "vitest";
 import {
   HOST_GRACE_MS,
-  HOST_GRACE_TEST_MS,
   LOBBY_PRUNE_MS,
-  LOBBY_PRUNE_TEST_MS,
   nextContinuityAt,
   pruneBench,
   pruneLobby,
@@ -47,9 +45,8 @@ function room(players: Player[], over: Partial<RoomState> = {}, phase: PhaseId =
 const hostDown = (over: Partial<Player> = {}): Player => player(0, { connected: false, connId: null, disconnectedAt: T0, ...over });
 
 describe("resolveHost (방장 이양, D-17, CONNX-01)", () => {
-  it("상수: 45초, 테스트 방 3초", () => {
+  it("상수: 45초, 테스트 방도 45초", () => {
     expect(HOST_GRACE_MS).toBe(45_000);
-    expect(HOST_GRACE_TEST_MS).toBe(3_000);
   });
 
   it("방장이 연결돼 있으면 같은 객체", () => {
@@ -91,10 +88,10 @@ describe("resolveHost (방장 이양, D-17, CONNX-01)", () => {
     expect(resolveHost(s, T0 + 10 * HOST_GRACE_MS)).toBe(s);
   });
 
-  it("테스트 방은 3초에 넘어간다", () => {
+  it("테스트 방도 45초에 넘어간다", () => {
     const s = room([hostDown(), player(1)], { testMode: true });
-    expect(resolveHost(s, T0 + HOST_GRACE_TEST_MS - 1)).toBe(s);
-    expect(resolveHost(s, T0 + HOST_GRACE_TEST_MS).hostId).toBe("p1");
+    expect(resolveHost(s, T0 + HOST_GRACE_MS - 1)).toBe(s);
+    expect(resolveHost(s, T0 + HOST_GRACE_MS).hostId).toBe("p1");
   });
 
   it("멱등: 이양된 결과에 다시 불러도 같은 객체", () => {
@@ -126,7 +123,7 @@ describe("nextContinuityAt", () => {
 
   it("끊긴 방장 + 후보가 있으면 disconnectedAt + 유예", () => {
     expect(nextContinuityAt(room([hostDown(), player(1)]))).toBe(T0 + HOST_GRACE_MS);
-    expect(nextContinuityAt(room([hostDown(), player(1)], { testMode: true }))).toBe(T0 + HOST_GRACE_TEST_MS);
+    expect(nextContinuityAt(room([hostDown(), player(1)], { testMode: true }))).toBe(T0 + HOST_GRACE_MS);
   });
 
   it("후보가 없으면 알람을 걸지 않는다 (과거 시각으로 알람이 돌지 않게)", () => {
@@ -138,9 +135,8 @@ const gone = (i: number, at: number, over: Partial<Player> = {}): Player =>
   player(i, { connected: false, connId: null, disconnectedAt: at, ...over });
 
 describe("pruneLobby (대기실 정리, D-18, CONNX-02)", () => {
-  it("상수: 3분, 테스트 방 6초", () => {
+  it("상수: 3분, 테스트 방도 3분", () => {
     expect(LOBBY_PRUNE_MS).toBe(180_000);
-    expect(LOBBY_PRUNE_TEST_MS).toBe(6_000);
   });
 
   it("끊긴 지 정리 시간 이상 지난 사람만 뺀다 — 연결됨·유예 미만·disconnectedAt 없음은 남는다", () => {
@@ -178,10 +174,10 @@ describe("pruneLobby (대기실 정리, D-18, CONNX-02)", () => {
     expect(pruneLobby(s, T0 + 1).state).toBe(s);
   });
 
-  it("테스트 방은 6초", () => {
+  it("테스트 방도 3분", () => {
     const s = room([player(0), gone(1, T0)], { testMode: true });
-    expect(pruneLobby(s, T0 + LOBBY_PRUNE_TEST_MS - 1).removedIds).toEqual([]);
-    expect(pruneLobby(s, T0 + LOBBY_PRUNE_TEST_MS).removedIds).toEqual(["p1"]);
+    expect(pruneLobby(s, T0 + LOBBY_PRUNE_MS - 1).removedIds).toEqual([]);
+    expect(pruneLobby(s, T0 + LOBBY_PRUNE_MS).removedIds).toEqual(["p1"]);
   });
 
   it("옛 방장: 이양된 뒤 계속 끊겨 있으면 같은 규칙으로 지워지고, 방에는 연결된 새 방장이 남는다", () => {
@@ -204,7 +200,7 @@ describe("nextContinuityAt — 정리 마감 합류", () => {
   it("대기실의 끊긴 사람(방장 제외) 가운데 가장 이른 disconnectedAt + 정리 시간", () => {
     const s = room([player(0), gone(1, T0 + 500), gone(2, T0)]);
     expect(nextContinuityAt(s)).toBe(T0 + LOBBY_PRUNE_MS);
-    expect(nextContinuityAt({ ...s, testMode: true })).toBe(T0 + LOBBY_PRUNE_TEST_MS);
+    expect(nextContinuityAt({ ...s, testMode: true })).toBe(T0 + LOBBY_PRUNE_MS);
   });
 
   it("방장 이양 마감이 더 이르면 그것이다", () => {
@@ -241,10 +237,10 @@ describe("pruneBench (쉬는 사람 정리, D-13·D-18, 11-08)", () => {
     expect(Object.hasOwn(later.state, "bench")).toBe(false);
   });
 
-  it("테스트 방은 6초", () => {
+  it("테스트 방도 3분", () => {
     const s = withBench([sitter(4, { connected: false, connId: null, disconnectedAt: T0 })], { testMode: true });
-    expect(pruneBench(s, T0 + LOBBY_PRUNE_TEST_MS - 1).removedIds).toEqual([]);
-    expect(pruneBench(s, T0 + LOBBY_PRUNE_TEST_MS).removedIds).toEqual(["p4"]);
+    expect(pruneBench(s, T0 + LOBBY_PRUNE_MS - 1).removedIds).toEqual([]);
+    expect(pruneBench(s, T0 + LOBBY_PRUNE_MS).removedIds).toEqual(["p4"]);
   });
 
   it("연결된 쉬는 사람과 끊긴 시각이 없는 사람은 지우지 않는다. bench 가 없으면 같은 객체", () => {
@@ -270,7 +266,7 @@ describe("pruneBench (쉬는 사람 정리, D-13·D-18, 11-08)", () => {
   it("nextContinuityAt 가 bench 정리 마감을 합친다", () => {
     const s = withBench([sitter(4, { connected: false, connId: null, disconnectedAt: T0 + 5 })]);
     expect(nextContinuityAt(s)).toBe(T0 + 5 + LOBBY_PRUNE_MS);
-    expect(nextContinuityAt({ ...s, testMode: true })).toBe(T0 + 5 + LOBBY_PRUNE_TEST_MS);
+    expect(nextContinuityAt({ ...s, testMode: true })).toBe(T0 + 5 + LOBBY_PRUNE_MS);
     expect(nextContinuityAt(withBench([sitter(4)]))).toBe(Number.POSITIVE_INFINITY);
   });
 });

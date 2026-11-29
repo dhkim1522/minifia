@@ -68,7 +68,6 @@ export function Keyword({ view, offset, epoch = 0, myRoleButton, send, canSend, 
   const genre = view.day?.keyword?.genre ?? "";
   const endsAt = view.phaseEndsAt;
   const durationMs = view.phaseDurationMs;
-  const playtest = view.playtest === true;
 
   // 단계 시작 뒤 420ms 안에 마운트되면 등장 모션, 그보다 늦으면(재접속·새로고침) 바로 보인다. 마운트 때 한 번만 정한다.
   const [still] = useState(() => endsAt === null || durationMs === null || sinceStartMs(endsAt, durationMs, offset, Date.now()) >= CARD_ENTER_MS);
@@ -107,9 +106,9 @@ export function Keyword({ view, offset, epoch = 0, myRoleButton, send, canSend, 
   // 단계 안내 뒤 입력칸이 열리면 초점을 준다.
   const wasLocked = useRef(answer.state === "locked");
   useEffect(() => {
-    if (!timeless && !playtest && wasLocked.current && answer.state === "open") inputRef.current?.focus({ preventScroll: true });
+    if (!timeless && wasLocked.current && answer.state === "open") inputRef.current?.focus({ preventScroll: true });
     wasLocked.current = answer.state === "locked";
-  }, [answer.state, timeless, playtest]);
+  }, [answer.state, timeless]);
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -192,13 +191,13 @@ export function Keyword({ view, offset, epoch = 0, myRoleButton, send, canSend, 
                 </span>}
               </div>
             </form>
-            <div className="mf-keyword__meta" id={META_ID} hidden={timeless && playtest && !answer.notice}>
+            <div className="mf-keyword__meta" id={META_ID}>
               <span className="mf-keyword__status" role="status" data-answer-notice="">
                 {answer.notice ?? ""}
               </span>
-              {!playtest ? <span className="mf-keyword__count" data-answer-count="" data-full={answer.count >= ANSWER_MAX_GRAPHEMES ? "true" : undefined}>
+              <span className="mf-keyword__count" data-answer-count="" data-full={answer.count >= ANSWER_MAX_GRAPHEMES ? "true" : undefined}>
                 {KEYWORD_COPY.count(answer.count)}
-              </span> : null}
+              </span>
             </div>
           </div> : null}
         </div>

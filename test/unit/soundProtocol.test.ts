@@ -25,7 +25,6 @@ const CLIENT_MESSAGE_KINDS = [
   "dress",
   "emote",
   "endDiscussion",
-  "firstBallot",
   "hello",
   "kick",
   "leave",
