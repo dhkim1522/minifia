@@ -379,7 +379,7 @@ describe("Home 닉네임 시트 키패드 대응 (폰)", () => {
       vv.height = height;
       act(() => {
         vv.dispatchEvent(new Event("resize"));
-        vi.advanceTimersByTime(20);
+        vi.advanceTimersByTime(40);
       });
     };
     try {
