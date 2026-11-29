@@ -138,11 +138,11 @@ afterEach(() => {
 
 // 기본판(결정 0072)에서 꺼짐 — 판 규칙의 whisper 를 켜면 다시 돈다(귓속말 버튼·시트가 있어야 성립한다). 꺼진 상태는 badgeUi.test.tsx 의 기본판 describe 가 본다.
 describe.skipIf(!GAME_RULES.whisper)("귓속말 버튼 → 모드 → 이름표 → 한 줄 시트 → whisper 전송 (UI-SPEC B-1·B-2, 트레이서)", () => {
-  it("토론에서 산 사람 화면에 [data-float=whisper] 가 하나, 배지 버튼 아래, 이름 '귓속말 보내기, 오늘 1번 남음', 점이 있다", () => {
+  it("토론에서 산 사람 화면에 [data-float=whisper] 가 하나, 배지 버튼 아래, 이름 '귓속말 보내기, 이번 라운드에 1번 남음', 점이 있다", () => {
     const { container } = mount(makeView());
     expect(container.querySelectorAll('[data-float="whisper"]')).toHaveLength(1);
     const btn = floatBtn(container)!;
-    expect(btn.getAttribute("aria-label")).toBe("귓속말 보내기, 오늘 1번 남음");
+    expect(btn.getAttribute("aria-label")).toBe("귓속말 보내기, 이번 라운드에 1번 남음");
     expect(btn.getAttribute("aria-pressed")).toBe("false");
     expect(btn.getAttribute("aria-disabled")).toBeNull();
     expect(btn.querySelector(".mv-float__dot")).not.toBeNull();
@@ -298,11 +298,11 @@ describe("채팅 줄 세 가지 (UI-SPEC B-3, 트레이서)", () => {
 // ---- Task 2: 사용함·거절·받음·모드 해제·시트 위치 ----
 // 기본판(결정 0072)에서 꺼짐 — 판 규칙의 whisper 를 켜면 다시 돈다(귓속말 버튼·시트가 있어야 성립한다). 꺼진 상태는 badgeUi.test.tsx 의 기본판 describe 가 본다.
 describe.skipIf(!GAME_RULES.whisper)("사용함 표시 (UI-SPEC B-1, O-4)", () => {
-  it("서버가 whisperUsed 를 켜면 버튼은 aria-disabled·점 없음·이름 '오늘 귓속말을 이미 보냈어요'이고 눌러도 모드가 켜지지 않는다", () => {
+  it("서버가 whisperUsed 를 켜면 버튼은 aria-disabled·점 없음·이름 '이번 라운드에 귓속말을 이미 보냈어요'이고 눌러도 모드가 켜지지 않는다", () => {
     const { container } = mount(makeView({ used: true }));
     const btn = floatBtn(container)!;
     expect(btn.getAttribute("aria-disabled")).toBe("true");
-    expect(btn.getAttribute("aria-label")).toBe("오늘 귓속말을 이미 보냈어요");
+    expect(btn.getAttribute("aria-label")).toBe("이번 라운드에 귓속말을 이미 보냈어요");
     expect(btn.querySelector(".mv-float__dot")).toBeNull();
     fireEvent.click(btn);
     expect(btn.getAttribute("aria-pressed")).toBe("false");
@@ -337,7 +337,7 @@ describe.skipIf(!GAME_RULES.whisper)("사용함 표시 (UI-SPEC B-1, O-4)", () =
     show(makeView({ used: true }));
     expect(sheet(container)).toBeNull();
     expect(floatBtn(container)!.getAttribute("aria-disabled")).toBe("true");
-    expect(floatBtn(container)!.getAttribute("aria-label")).toBe("오늘 귓속말을 이미 보냈어요");
+    expect(floatBtn(container)!.getAttribute("aria-label")).toBe("이번 라운드에 귓속말을 이미 보냈어요");
   });
 
   it("확인을 기다리는 동안 보내기를 연타해도 send 는 한 번이다", () => {
@@ -621,7 +621,7 @@ describe.skipIf(!GAME_RULES.whisper)("접근성 (UI-SPEC 접근성 · 모션 · 
 // 11-07: 귓속말 보내기 시트 위쪽의 공개 예고(A-4, D-23) — 시트가 열려 있는 동안 항상 같은 한 줄이다
 // 기본판(결정 0072)에서 꺼짐 — 판 규칙의 whisper 를 켜면 다시 돈다(귓속말 버튼·시트가 있어야 성립한다). 꺼진 상태는 badgeUi.test.tsx 의 기본판 describe 가 본다.
 describe.skipIf(!GAME_RULES.whisper)("공개 예고 한 줄 (11-07, A-4)", () => {
-  const PRE = "끝나면 밤 대화와 귓속말이 공개돼요";
+  const PRE = "끝나면 마피아 대화와 귓속말이 공개돼요";
   const notice = (c: ParentNode) => c.querySelector<HTMLElement>("[data-line-sheet] [data-pre-notice]");
 
   it("시트가 열려 있는 동안 위쪽(상대 칩 앞)에 항상 있다", () => {

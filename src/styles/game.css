@@ -14,7 +14,7 @@
 /* 제목·시간 게이지·도구를 얹고 아이콘 버튼만 맵 위에서 입력을 받는다. */
 .mf-game__header { position: absolute; top: 0; left: 0; right: 0; z-index: var(--z-toast); box-sizing: border-box; height: 62px; padding: var(--space-sm) var(--space-md) 0; pointer-events: none; }
 .mf-game__header .mf-btn, .mf-game__header .mf-tt { pointer-events: auto; }
-.mf-game__header .mv-phase__title, .mf-game__header .mv-phase__tod, .mf-game__header .mv-phase__sep { text-shadow: var(--shadow-text); }
+.mf-game__header .mv-phase__title { text-shadow: var(--shadow-text); }
 
 /* 테스트 방에서도 차례 안내와 겹치지 않도록 메뉴 옆에 둔다. */
 .mf-game__test { display: flex; align-items: center; }

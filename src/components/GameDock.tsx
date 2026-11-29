@@ -307,7 +307,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
           return (
             <button key={tab} ref={(node) => { tabs.current[tab] = node; }} type="button" data-dock-tab={tab} data-dock-vote={vote ? "" : undefined}
               data-dock-pending={pending ? "" : undefined}
-              disabled={!contents[tab] || (paused && tab !== "people")} aria-label={vote ? "지목" : pending ? "밤 대상 선택" : count > 0 ? `${label}, 읽지 않은 메시지 ${count}개` : label}
+              disabled={!contents[tab] || (paused && tab !== "people")} aria-label={vote ? "지목" : pending ? "비공개 행동 대상 선택" : count > 0 ? `${label}, 읽지 않은 메시지 ${count}개` : label}
               aria-expanded={pane === tab} aria-controls={pane === tab ? id : undefined}
               onPointerDown={(event) => {
                 holdInputUntilTap(event);
@@ -317,7 +317,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
               onClick={(event) => afterSwipe(event, () => open(pane === tab && !pending ? "closed" : tab))}
               {...(tab === "people" ? { onPointerUp: (event: PointerEvent<HTMLButtonElement>) => endSwipe(event, -1, () => open(tab)), onPointerCancel: () => { gesture.current = undefined; } } : {})}>
               <V2Icon name={icon} size={21} />
-              {vote ? <span>지목</span> : pending ? <span>밤 선택</span> : null}
+              {vote ? <span>지목</span> : pending ? <span>대상 선택</span> : null}
               {count > 0 ? <span data-dock-unread="" className="mf-game-dock__unread" aria-hidden="true">{count}</span> : null}
             </button>
           );

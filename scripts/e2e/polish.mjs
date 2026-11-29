@@ -21,34 +21,25 @@ export const ROLE_SHEET_MAX_LINES = 3;
 export const ROLE_ART_MIN_H = 64;
 /** 카드 면 안쪽 틀선(.mf-card__face::after inset, A1e) */
 export const CARD_INNER_INSET = 14;
-/** 헤더 시간대 글자 한 줄 높이 상한(24px × 줄 높이 1.2 ≈ 29 — 두 줄이면 58, 0083-1) */
-export const TOD_LINE_MAX_H = 40;
+/** 단계 이름 한 줄 높이와 게임 헤더 높이 (D4) */
+export const PHASE_TITLE_MAX_H = 40;
 /** 카드 위 끝과 공용 헤더 아랫변의 최소 간격(P181-2, A2b) */
 export const REVEAL_DOCK_GAP = 8;
-/** 게임 헤더 높이(.mf-game__header, D4 — 시간대 글자가 헤더를 키우지 않는다) */
 export const GAME_HEADER_H = 62;
-/** 시간대 id 네 개, 표시 순서 (src/game/timeOfDay.ts TOD_ORDER 의 사본) */
-export const TOD_IDS = Object.freeze(["morning", "day", "dusk", "night"]);
-/** 시간대 → 헤더 낱말 (src/game/timeOfDay.ts TOD_LABEL 의 사본 — test/unit/e2eContract.test.ts 가 같음을 고정한다) */
-export const TOD_WORD = Object.freeze({ morning: "아침", day: "낮", dusk: "저녁", night: "밤" });
-/** 낱말 요소 없이 단계 이름 한 단어로만 쓰는 시간대(밤·아침 — 단계 이름이 낱말과 같다, 0083-1) */
-const ONE_WORD_TODS = Object.freeze(["morning", "night"]);
-/** 게임 맵 단계 → 시간대 (src/game/timeOfDay.ts todOf 의 사본 — test/unit/e2eContract.test.ts 가 모든 키에서 같음을 고정한다) */
-export const TOD_BY_PHASE = Object.freeze({
-  dayAnnounce: "day",
-  discussion: "day",
-  nomination: "dusk",
-  runoff: "dusk",
-  showdown: "dusk",
-  defense: "dusk",
-  verdict: "day", // 22-13(P22-3): 찬반은 토론 장면 그대로
-  execution: "dusk",
-  answerReveal: "day",
-  night: "night",
-  morning: "morning",
+/** 일반 맵 헤더 제목. 답안 발표와 1라운드 특별투표는 현재 화면의 제목을 따로 넘긴다. */
+export const MAP_PHASE_TITLES = Object.freeze({
+  dayAnnounce: "토론",
+  discussion: "토론",
+  nomination: "지목",
+  runoff: "결선",
+  showdown: "마지막 셋",
+  defense: "유언",
+  verdict: "찬반",
+  execution: "처형",
+  answerReveal: "제시어",
+  night: "비공개 행동",
+  morning: "결과 발표",
 });
-/** 시간대 글자를 그리지 않는 단계(대기실·역할 배정·역할 확인·첫날 키워드 카드·결과, D 계약 2, 23-01 P23-2) */
-export const TOD_ABSENT_PHASES = Object.freeze(["lobby", "assigning", "roleReveal", "keyword", "ended"]);
 
 /** 허용 오차(px) — 반올림·서브픽셀 */
 const TOL = 1;
@@ -207,57 +198,39 @@ export function roleLineBoxChecks(boxes, { max, id, count }) {
   return row(id, label, bad);
 }
 
-// ---- D 헤더 시간대 글자 (0083-1) ----
+// ---- D 게임 헤더 단계 이름 ----
 
-/**
- * D1·D4·D5 판정(게임 맵 단계 하나). 입력 m = { count, tod, word, titleText, line, title, header, headerButtons: [rect], oldBadges, weatherImgs } (readTodHead).
- * ctx = { phase }. 사각형은 같은 좌표계(보이는 화면)다.
- * D1 [data-tod] 하나·값 = TOD_BY_PHASE[phase]·낱말 규칙(토론·밤·아침은 낱말 요소 없음) ·
- * D4 헤더 높이 62·시간대 글자가 한 줄·글자 오른쪽 끝이 헤더 단추 왼쪽 끝을 넘지 않음 ·
- * D5 옛 날씨 배지(.mv-tod) 0개·날씨 그림 요소 0개.
- */
-export function todChecks(m, { phase }) {
+/** D1 단계 이름과 시간대 표식 제거, D4 한 줄 배치, D5 구형 날씨 요소 부재. */
+export function phaseHeaderChecks(m, { phase, titleText = MAP_PHASE_TITLES[phase] }) {
   const L = {
-    D1: `시간대 표식은 하나·값 ${TOD_BY_PHASE[phase] ?? "?"}·토론·밤·아침은 제목만 보인다`,
-    D4: "헤더 높이가 그대로고 시간대 글자가 한 줄이며 헤더 단추와 겹치지 않는다",
+    D1: `헤더에 단계 이름 '${titleText ?? "?"}'만 표시된다`,
+    D4: "헤더 높이가 그대로고 제목이 한 줄이며 헤더 단추와 겹치지 않는다",
     D5: "옛 날씨 배지와 날씨 그림이 없다",
   };
-  if (m === null || typeof m !== "object") return ["D1", "D4", "D5"].map((id) => noMeasure(id, L[id], "시간대 글자 읽기 값"));
+  if (m === null || typeof m !== "object") return ["D1", "D4", "D5"].map((id) => noMeasure(id, L[id], "헤더 읽기 값"));
   const out = [];
-  const want = TOD_BY_PHASE[phase];
 
-  // D1
-  if (!isNum(m.count)) out.push(noMeasure("D1", L.D1, "[data-tod] 수"));
+  if (!isNum(m.timeLabels) || typeof m.titleText !== "string") out.push(noMeasure("D1", L.D1, "단계 이름과 시간대 표식 수"));
   else {
     const bad = [];
-    if (want === undefined) bad.push(`${phase} 는 시간대 글자가 있는 맵 단계가 아님`);
-    if (m.count !== 1) bad.push(`[data-tod] ${m.count}개 (기대 1)`);
-    else {
-      if (m.tod !== want) bad.push(`값 ${m.tod} (기대 ${want})`);
-      if (want !== undefined) {
-        if (phase === "discussion" || ONE_WORD_TODS.includes(want)) {
-          if (m.word !== null) bad.push(`${phase} 제목 앞에 낱말 요소 '${m.word}' 가 있음`);
-        } else if (m.word !== TOD_WORD[want]) bad.push(`낱말 ${m.word === null ? "없음" : `'${m.word}'`} (기대 '${TOD_WORD[want]}')`);
-      }
-      if (typeof m.titleText !== "string" || m.titleText === "") bad.push("측정값 없음(단계 이름 글자)");
-    }
+    if (titleText === undefined) bad.push(`${phase}는 제목이 있는 맵 단계가 아님`);
+    else if (m.titleText !== titleText) bad.push(`제목 '${m.titleText}' (기대 '${titleText}')`);
+    if (m.timeLabels !== 0) bad.push(`시간대 표식 ${m.timeLabels}개 (기대 0)`);
     out.push(row("D1", L.D1, bad));
   }
 
-  // D4
-  if (!isRect(m.line) || !isRect(m.title) || !isRect(m.header) || !Array.isArray(m.headerButtons) || !m.headerButtons.every(isRect)) out.push(noMeasure("D4", L.D4, "헤더 줄·제목·헤더·헤더 단추 사각형"));
+  if (!isRect(m.title) || !isRect(m.header) || !Array.isArray(m.headerButtons) || !m.headerButtons.every(isRect)) out.push(noMeasure("D4", L.D4, "제목·헤더·헤더 단추 사각형"));
   else {
     const bad = [];
     if (Math.abs(m.header.height - GAME_HEADER_H) > TOL) bad.push(`헤더 높이 ${fmt(m.header.height)} (기대 ${GAME_HEADER_H})`);
-    if (m.line.height > TOD_LINE_MAX_H) bad.push(`헤더 줄 높이 ${fmt(m.line.height)} (한 줄 상한 ${TOD_LINE_MAX_H} — 줄이 바뀜)`);
-    const right = Math.max(rightOf(m.line), rightOf(m.title));
+    if (m.title.height > PHASE_TITLE_MAX_H) bad.push(`제목 높이 ${fmt(m.title.height)} (한 줄 상한 ${PHASE_TITLE_MAX_H})`);
+    const right = rightOf(m.title);
     m.headerButtons.forEach((b, i) => {
-      if (right > b.left + TOL) bad.push(`헤더 줄 오른쪽 끝 ${fmt(right)} 가 헤더 단추 ${i} 왼쪽 끝 ${fmt(b.left)} 를 넘음`);
+      if (right > b.left + TOL) bad.push(`제목 오른쪽 끝 ${fmt(right)} 가 헤더 단추 ${i} 왼쪽 끝 ${fmt(b.left)} 를 넘음`);
     });
     out.push(row("D4", L.D4, bad));
   }
 
-  // D5
   if (!isNum(m.oldBadges) || !isNum(m.weatherImgs)) out.push(noMeasure("D5", L.D5, "옛 배지·날씨 그림 수"));
   else {
     const bad = [];
@@ -268,11 +241,10 @@ export function todChecks(m, { phase }) {
   return out;
 }
 
-/** D2: 시간대 글자를 그리지 않는 화면에 `[data-tod]` 가 0개다. screen = 화면 이름(로비·역할 확인 등) */
-export function todAbsentChecks(count, { screen }) {
+export function timeLabelsAbsentChecks(count, { screen }) {
   const label = `시간대 글자가 없다(${screen})`;
-  if (!isNum(count)) return noMeasure("D2", label, "[data-tod] 수");
-  return row("D2", label, count === 0 ? [] : [`[data-tod] ${count}개 (기대 0)`]);
+  if (!isNum(count)) return noMeasure("D2", label, "시간대 표식 수");
+  return row("D2", label, count === 0 ? [] : [`시간대 표식 ${count}개 (기대 0)`]);
 }
 
 // ---- 페이지 읽기 ----
@@ -379,25 +351,19 @@ export function readRoleLineBoxes(page, selector) {
   }, selector);
 }
 
-/** 헤더 시간대 글자 읽기: [data-tod] 수와(있으면) 값·낱말·단계 이름 글자, 헤더 줄·제목·헤더·헤더 단추 사각형, 옛 배지·날씨 그림 수 */
-export function readTodHead(page) {
+/** 헤더 제목·위치, 옛 시간대 및 날씨 요소를 센다. */
+export function readPhaseHeader(page) {
   return page.evaluate(() => {
     const rect = (el) => {
       if (!el) return null;
       const r = el.getBoundingClientRect();
       return { left: r.left, top: r.top, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
     };
-    const els = [...document.querySelectorAll("[data-tod]")];
-    const el = els[0] ?? null;
-    const word = el ? el.querySelector(".mv-phase__tod") : null;
     const header = document.querySelector(".mf-game__header");
     const title = header ? header.querySelector(".mv-phase__title") : null;
     return {
-      count: els.length,
-      tod: el ? el.getAttribute("data-tod") : null,
-      word: word ? (word.textContent ?? "") : null,
-      titleText: title ? (title.textContent ?? "") : null,
-      line: rect(el),
+      timeLabels: document.querySelectorAll("[data-tod], .mv-phase__tod, .mv-phase__sep").length,
+      titleText: title?.textContent?.trim() ?? null,
       title: rect(title),
       header: rect(header),
       headerButtons: header ? [...header.querySelectorAll("button")].map(rect) : [],

@@ -700,68 +700,40 @@ describe("GameMap — 헤더·[역할 카드] (UI-SPEC A2)", () => {
   });
 });
 
-describe("GameMap — 헤더 시간대 글자 (0083-1)", () => {
+describe("GameMap — 단계 제목과 남은 시간", () => {
   const header = (c: ParentNode) => c.querySelector(".mf-game__header") as HTMLElement;
-  const word = (c: ParentNode) => header(c).querySelector(".mv-phase__tod");
+  const titleOf = (c: ParentNode) => header(c).querySelector(".mv-phase__title")?.textContent;
+  const timeOfDay = "[data-tod], .mv-phase__tod, .mv-phase__sep";
 
-  it("낮 토론은 시간대를 보존하고 제목 '토론', 숫자 없는 게이지, 메뉴만 보인다", () => {
+  it("토론 제목 옆에 게임 메뉴, 아래에 남은 시간 게이지가 있다", () => {
     const { container } = mount(makeView());
-    const lines = header(container).querySelectorAll("[data-tod]");
-    expect(lines.length).toBe(1);
-    expect(lines[0]?.getAttribute("data-tod")).toBe("day");
-    expect(lines[0]?.classList.contains("mv-phase__line")).toBe(true);
-    expect(word(container)).toBeNull();
-    expect(lines[0]?.querySelector(".mv-phase__sep")).toBeNull();
-    expect(lines[0]?.querySelector(".mv-phase__title")?.textContent).toBe("토론");
-    expect(header(container).querySelectorAll("img").length).toBe(0);
-    expect(header(container).querySelectorAll("[data-game-menu]").length).toBe(1);
+    expect(titleOf(container)).toBe("토론");
+    expect(header(container).querySelector(timeOfDay)).toBeNull();
+    expect(header(container).querySelector('[data-phase-gauge][role="timer"]')).not.toBeNull();
+    expect(header(container).querySelectorAll("img")).toHaveLength(0);
+    expect(header(container).querySelectorAll("[data-game-menu]")).toHaveLength(1);
   });
 
-  it("토론에서 지목으로 넘어가면 '토론'이 '저녁 · 지목'으로 바뀐다", () => {
+  it("토론에서 지목으로 넘어가면 단계 제목만 바뀐다", () => {
     const m = mount(makeView());
-    expect(header(m.container).querySelector("[data-tod]")?.getAttribute("data-tod")).toBe("day");
+    expect(titleOf(m.container)).toBe("토론");
     m.show(makeView({ phase: "nomination", candidate: 1 }));
-    expect(header(m.container).querySelectorAll("[data-tod]").length).toBe(1);
-    expect(header(m.container).querySelector("[data-tod]")?.getAttribute("data-tod")).toBe("dusk");
-    expect(word(m.container)?.textContent).toBe("저녁");
-    expect(header(m.container).querySelector(".mv-phase__title")?.textContent).toBe("지목");
+    expect(titleOf(m.container)).toBe("지목");
+    expect(header(m.container).querySelector(timeOfDay)).toBeNull();
   });
 
-  it("단계마다 todOf 대응: 낱말·제목", () => {
-    const cells: Array<[PhaseId, string, string | null, string]> = [
-      ["dayAnnounce", "day", "낮", "토론"],
-      ["nomination", "dusk", "저녁", "지목"],
-      ["defense", "dusk", "저녁", "유언"],
-      ["verdict", "day", "낮", "찬반"], // 22-13(P22-3): 찬반은 토론 장면(낮) 그대로
-      ["execution", "dusk", "저녁", "처형"],
-    ];
-    for (const [phase, tod, w, title] of cells) {
-      const { container, unmount } = mount(makeView({ phase, candidate: 1 }));
-      const lines = header(container).querySelectorAll("[data-tod]");
-      expect(lines.length, phase).toBe(1);
-      expect(lines[0]?.getAttribute("data-tod"), phase).toBe(tod);
-      expect(word(container)?.textContent ?? null, phase).toBe(w);
-      expect(header(container).querySelector(".mv-phase__title")?.textContent, phase).toBe(title);
-      unmount();
-    }
-  });
-
-  it("밤·아침은 한 단어: 낱말 요소·가운뎃점 0개, data-tod 는 night·morning", () => {
-    for (const [phase, tod, title] of [["night", "night", "밤"], ["morning", "morning", "아침"]] as const) {
-      const { container, unmount } = mount(makeView({ phase }));
-      expect(header(container).querySelector("[data-tod]")?.getAttribute("data-tod"), phase).toBe(tod);
-      expect(word(container), phase).toBeNull();
-      expect(header(container).querySelector(".mv-phase__sep"), phase).toBeNull();
-      expect(header(container).querySelector(".mv-phase__title")?.textContent, phase).toBe(title);
-      unmount();
-    }
-  });
-
-  it("tod={false} 로 그리면 [data-tod] 가 없다", () => {
-    const { container } = render(<GameMap view={makeView()} store={new WorldStore()} chat={new ChatStore()} send={() => true} tod={false} />);
-    expect(container.querySelectorAll("[data-tod]").length).toBe(0);
-    expect(container.querySelector(".mv-phase__tod")).toBeNull();
-    expect(container.querySelector(".mv-phase__title")?.textContent).toBe("토론");
+  it.each([
+    ["dayAnnounce", "토론"],
+    ["nomination", "지목"],
+    ["defense", "유언"],
+    ["verdict", "찬반"],
+    ["execution", "처형"],
+    ["night", "비공개 행동"],
+    ["morning", "결과 발표"],
+  ] as const)("%s 단계에는 제목 %s만 표시한다", (phase, title) => {
+    const { container } = mount(makeView({ phase, candidate: 1 }));
+    expect(titleOf(container)).toBe(title);
+    expect(header(container).querySelector(timeOfDay)).toBeNull();
   });
 });
 
@@ -829,12 +801,12 @@ describe("GameMap — 낮 시작 결과 알림과 채팅 줄 (E5 #17~#19)", () =
   const announces = (c: ParentNode) => Array.from(c.querySelectorAll("[data-announce]"));
   const logText = (c: ParentNode) => c.querySelector("[data-chat-log]")?.textContent ?? "";
 
-  it("밤에서 낮 시작으로 들어오면 36px '낮이 되었습니다' 알림은 없고(U-5 띠가 대신 말한다) 채팅 시스템 줄 '2일차' 는 나온다", () => {
+  it("밤에서 낮 시작으로 들어오면 36px '낮이 되었습니다' 알림은 없고(U-5 띠가 대신 말한다) 채팅 시스템 줄 '2라운드' 는 나온다", () => {
     const m = mount(makeView({ phase: "night", n: 1 }));
     expect(announces(m.container).length).toBe(0);
     m.show(makeView({ phase: "dayAnnounce", n: 2, noClock: true }));
     expect(announces(m.container).length).toBe(0);
-    expect(logText(m.container)).toContain("2일차");
+    expect(logText(m.container)).toContain("2라운드");
     advance(2000);
     expect(announces(m.container).length).toBe(0);
   });
@@ -853,14 +825,14 @@ describe("GameMap — 낮 시작 결과 알림과 채팅 줄 (E5 #17~#19)", () =
   it("처음 받은 스냅샷이 낮 시작이면(재접속·새로 고침) 알림도 '일차' 줄도 없다", () => {
     const { container } = mount(makeView({ phase: "dayAnnounce", n: 2, noClock: true }));
     expect(announces(container).length).toBe(0);
-    expect(logText(container)).not.toContain("2일차");
+    expect(logText(container)).not.toContain("2라운드");
   });
 
   it("연결 번호(epoch)가 바뀐 첫 낮 시작 스냅샷도 이펙트 없이 정상 상태로 그린다", () => {
     const m = mount(makeView({ phase: "night" }));
     m.show(makeView({ phase: "dayAnnounce", n: 2, noClock: true }), { epoch: 2 });
     expect(announces(m.container).length).toBe(0);
-    expect(logText(m.container)).not.toContain("2일차");
+    expect(logText(m.container)).not.toContain("2라운드");
   });
 
   it("처형 알림은 유언 카드(0~3.0초) 뒤에 선다: 3.0초 전에는 알림이 없고 3.0초에 '{이름} 님이 처형됐어요'가 나타나고 3.0초 뒤 사라진다(22-12 P22-13)", () => {
@@ -1571,7 +1543,7 @@ describe("GameMap — 꺼진 장치의 화면 (19-02, D-09, 22-07)", () => {
     expect(census(container)).toBe(NONE);
     advance(2500);
     expect(census(container)).toBe(NONE);
-    expect(container.textContent).toContain("서준 님이 밤사이 탈락했어요");
+    expect(container.textContent).toContain("서준 님이 탈락했어요");
   });
 
   it("낮 단계(투표·변론·찬반·처형) 어디에도 기록·흔적·증거 요소가 없다", () => {
@@ -1603,13 +1575,13 @@ describe("공개 예고 문구 — 규칙은 인자다 (19-02, D-03)", () => {
     return text;
   };
 
-  it("문구 표: 귓속말이 꺼진 판은 '끝나면 밤 대화가 공개돼요', 켜진 규칙은 귓속말을 함께 말한다", () => {
-    expect(RESULT_PANEL_TEXT.preNotice(false)).toBe("끝나면 밤 대화가 공개돼요");
-    expect(RESULT_PANEL_TEXT.preNotice(true)).toBe("끝나면 밤 대화와 귓속말이 공개돼요");
+  it("문구 표: 귓속말이 꺼진 판은 '끝나면 마피아 대화가 공개돼요', 켜진 규칙은 귓속말을 함께 말한다", () => {
+    expect(RESULT_PANEL_TEXT.preNotice(false)).toBe("끝나면 마피아 대화가 공개돼요");
+    expect(RESULT_PANEL_TEXT.preNotice(true)).toBe("끝나면 마피아 대화와 귓속말이 공개돼요");
   });
 
   it("LineSheet: whisper 속성이 없거나 false 면 밤 대화만, true 면 귓속말을 함께 말한다", () => {
-    expect([noticeOf(), noticeOf(false), noticeOf(true)].join(" | ")).toBe("끝나면 밤 대화가 공개돼요 | 끝나면 밤 대화가 공개돼요 | 끝나면 밤 대화와 귓속말이 공개돼요");
+    expect([noticeOf(), noticeOf(false), noticeOf(true)].join(" | ")).toBe("끝나면 마피아 대화가 공개돼요 | 끝나면 마피아 대화가 공개돼요 | 끝나면 마피아 대화와 귓속말이 공개돼요");
   });
 });
 
@@ -1640,7 +1612,7 @@ describe("GameMap — bottomExtra 는 스테이지 아래 여백에 더해진다
   });
 
   const mountMap = (extra: { bottomExtra?: number }) =>
-    render(<GameMap view={makeView()} store={new WorldStore()} chat={new ChatStore()} send={() => true} tod={false} {...extra} />);
+    render(<GameMap view={makeView()} store={new WorldStore()} chat={new ChatStore()} send={() => true} {...extra} />);
 
   it("주지 않으면 패널 높이 그대로다", () => {
     mountMap({});

@@ -363,7 +363,7 @@ describe("찬반 화면 — 유령·헤더·조명 (22-10)", () => {
     expect(verdictBtns(container).length).toBe(2);
     expect(countRow(container)).not.toBeNull();
     const event = container.querySelector('[data-phase-event="verdict"]')!;
-    expect(event.querySelector("h2")?.textContent).toBe("오늘 처형할까요?");
+    expect(event.querySelector("h2")?.textContent).toBe("처형할까요?");
     expect(event.contains(countRow(container))).toBe(true);
     expect(verdictBtns(container).every((button) => event.contains(button))).toBe(true);
     expect(container.querySelector("[data-world-panel] [data-verdict-row]")).toBeNull();

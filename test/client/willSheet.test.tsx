@@ -283,13 +283,13 @@ describe("WillSheet — 한글 조합 중 저장·닫기 (연구 Pitfall 11)", (
 
 describe("WillSheet — 쪽지 모드·입력 규격 (NIGHT-12, UI-SPEC Color)", () => {
   it("title 쪽지·icon note·tone mafia → data-will-sheet=note, 루트 mv-will--mafia", () => {
-    const { container } = render(<Harness title="쪽지" icon="note" tone="mafia" placeholder="이름 없이 아침에 공개돼요" />);
+    const { container } = render(<Harness title="쪽지" icon="note" tone="mafia" placeholder="결과 발표 때 이름 없이 공개돼요" />);
     const root = container.querySelector("[data-will-sheet]") as HTMLElement;
     expect(root.getAttribute("data-will-sheet")).toBe("note");
     expect(root.getAttribute("aria-label")).toBe("쪽지");
     expect(root.classList.contains("mv-will")).toBe(true);
     expect(root.classList.contains("mv-will--mafia")).toBe(true);
-    expect(area(container).getAttribute("placeholder")).toBe("이름 없이 아침에 공개돼요");
+    expect(area(container).getAttribute("placeholder")).toBe("결과 발표 때 이름 없이 공개돼요");
   });
 
   it("일반 유언 시트에는 mv-will--mafia 가 없다", () => {

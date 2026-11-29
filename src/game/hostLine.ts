@@ -12,6 +12,7 @@ import type { PhaseId, RoomView } from "../../shared/protocol";
 import { isAlive } from "../../shared/game/alive";
 import { connectedCount } from "../../shared/game/room";
 import { keywordPresentationOf } from "./keywordView";
+import { PRIVATE_ACTION_READY } from "./phaseText";
 import { TIMELESS_PHASES } from "./scenes";
 
 /** 문구 표의 키 하나 = 한 줄. */
@@ -62,7 +63,7 @@ export const HOST_LINES: Readonly<Record<HostKey, string>> = {
   "defense.act": "마지막 한마디",
   "defense.wait": "마지막 한마디를 들어요",
   "defense.ghost": "지켜봐 주세요",
-  "verdict.act": "오늘 처형할까요?",
+  "verdict.act": "처형할까요?",
   "verdict.ghost": "지켜봐 주세요",
   // 큰 글(처형 결과)이 말한다
   "execution.passed": "",
@@ -71,8 +72,8 @@ export const HOST_LINES: Readonly<Record<HostKey, string>> = {
   "night.mafia": "없앨 사람의 얼굴을 눌러 주세요",
   "night.police": "조사할 사람의 얼굴을 눌러 주세요",
   "night.doctor": "지킬 사람의 얼굴을 눌러 주세요",
-  "night.citizen": "밤 마치기를 눌러요",
-  "night.ghost": "모두의 밤 행동을 지켜봐 주세요",
+  "night.citizen": `${PRIVATE_ACTION_READY}를 눌러요`,
+  "night.ghost": "비공개 행동을 지켜봐 주세요",
   // 큰 글(아침 결과)이 말한다
   morning: "",
   ended: "게임이 끝났습니다. 다음 판을 준비해 주세요.",

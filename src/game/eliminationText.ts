@@ -8,7 +8,7 @@ import type { MorningView } from "../../shared/protocol";
 
 export const MORNING_TEXT = {
   /** 피해자가 있는 아침(다른 모두에게) */
-  killed: (name: string): string => `${name} 님이 밤사이 탈락했어요`,
+  killed: (name: string): string => `${name} 님이 탈락했어요`,
   /** 의사가 확정 대상을 지킨 아침. 누구인지는 없다 */
   saved: "누군가를 지켜냈어요",
   /** 아무도 안 죽고 아무도 안 지킨 아침 */

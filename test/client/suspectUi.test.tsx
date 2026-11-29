@@ -428,7 +428,7 @@ function mountMap(view: RoomView, o: MapOpts = {}) {
     listeners.add(fn);
     return () => listeners.delete(fn);
   };
-  const ui = (v: RoomView) => <GameMap view={v} store={store} chat={chat} send={send} canSend={o.canSend ?? true} tod={false} onEvent={onEvent} />;
+  const ui = (v: RoomView) => <GameMap view={v} store={store} chat={chat} send={send} canSend={o.canSend ?? true} onEvent={onEvent} />;
   const r = render(ui(view));
   return {
     ...r,
@@ -641,7 +641,7 @@ describe("GameMap — 튜토리얼 prop timeless (D-31)", () => {
   const modeOn = (props: { timeless?: boolean }) => {
     const store = new WorldStore();
     store.applyFrame({ t: "world", k: "snap", at: NOW, ents: [0, 1].map((s) => ({ s, p: [s * 50, 0], t0: NOW, v: 0 })) }, 1);
-    const r = render(<GameMap view={makeView()} store={store} chat={new ChatStore()} send={() => true} tod={false} {...props} />);
+    const r = render(<GameMap view={makeView()} store={store} chat={new ChatStore()} send={() => true} {...props} />);
     fireEvent.click(suspectBtn(r.container)!);
     return r;
   };

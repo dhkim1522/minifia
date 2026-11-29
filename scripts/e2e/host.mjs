@@ -28,7 +28,7 @@ import {
   tapTurnPick,
   waitForPhaseStart,
 } from "./browser.mjs";
-import { TOD_ABSENT_PHASES, TOD_BY_PHASE, readTodHead, todAbsentChecks, todChecks } from "./polish.mjs";
+import { MAP_PHASE_TITLES, readPhaseHeader, timeLabelsAbsentChecks, phaseHeaderChecks } from "./polish.mjs";
 import { TIMELESS_PHASES, willLeakChecks, hostChimeChecks, hostLeakChecks, toolLabelChecks, viewKeyChecks } from "./lib.mjs";
 
 const BAND_NICK = "띠검사방장";
@@ -115,21 +115,17 @@ async function closeTopSheet(page) {
 export function makeHostFlows({ recorder, attempt, startHost, openGuest, closeGame, gameGH, settledResult }) {
   const asGame = (host) => ({ host, guests: host.guestPages ?? [] });
 
-  /**
-   * 18.1-08 시간대 글자 한 번 읽기(D1·D4·D5 또는 D2, 0083-1). 게임 맵 단계면 todChecks 줄을, 글자가 없어야 하는 화면(대기실·역할 배정·역할 확인·결과)이면 todAbsentChecks 줄을 쌓는다.
-   * 읽기 실패는 띠 판정을 막지 않고 D0 실패 줄로만 남는다.
-   */
-  async function recordTod(page, rec, sc, phase) {
+  async function recordPhaseHeader(page, rec, sc, phase, titleText) {
     const r = await attempt(async () => {
-      const m = await readTodHead(page);
-      if (Object.hasOwn(TOD_BY_PHASE, phase)) {
-        for (const l of todChecks(m, { phase })) rec(sc, l.id, `${l.label} (${phase})`, l.ok, l.detail);
-      } else if (TOD_ABSENT_PHASES.includes(phase)) {
-        const l = todAbsentChecks(m.count, { screen: phase });
+      const m = await readPhaseHeader(page);
+      if (Object.hasOwn(MAP_PHASE_TITLES, phase)) {
+        for (const l of phaseHeaderChecks(m, { phase, titleText })) rec(sc, l.id, `${l.label} (${phase})`, l.ok, l.detail);
+      } else {
+        const l = timeLabelsAbsentChecks(m.timeLabels, { screen: phase });
         rec(sc, l.id, l.label, l.ok, l.detail);
       }
     });
-    if (!r.ok) rec(sc, "D0", `시간대 글자를 읽는다(${phase})`, false, r.detail);
+    if (!r.ok) rec(sc, "D0", `단계 제목을 읽는다(${phase})`, false, r.detail);
   }
 
   /** 방장 한 명 + 봇 n 으로 시작 직전(로비)까지 만든다. 시트는 닫아 둔다. */
@@ -179,18 +175,21 @@ export function makeHostFlows({ recorder, attempt, startHost, openGuest, closeGa
         : [presenting || (phase !== "dayAnnounce" && timedOf(view)) ? 1 : 0];
       const correctTimer = expectTimers.includes(header.timers.length) &&
         header.timers.every((gauge) => gauge.role === "timer" && gauge.inHeader && gauge.visual && /^남은 시간 \d+초$/.test(gauge.label));
+      const round = view.day?.n ?? 1;
       const correctAnnouncement = header.announcementCount === 1 && header.announcementReady &&
         (phase === "lobby" ? header.announcement === "" : header.announcement !== "") &&
-        (phase !== "dayAnnounce" || !presenting || header.announcement === "답안 공개") &&
-        (phase !== "answerReveal" || header.announcement === "제시어 공개");
+        (phase !== "dayAnnounce" || header.announcement === (presenting ? "답안 공개" : `${round}라운드 토론 시작`)) &&
+        (phase !== "answerReveal" || header.announcement === "제시어 공개") &&
+        (phase !== "night" || header.announcement.includes(`${round}라운드 비공개 행동. `)) &&
+        (phase !== "morning" || header.announcement.startsWith("결과 발표. "));
       const correctGuide = header.guideCount === 1 && header.guideReady && (!GUIDED_PHASES.includes(phase) || header.guideAccessible);
       rec(sc, "HB", `헤더와 화면 읽기 안내가 현재 단계에 맞는다 (${phase})`,
         header.headers === Number(expectHeader) && (!expectHeader || header.title !== "") &&
         correctTimer && correctAnnouncement && correctGuide && header.obsolete === 0,
         `헤더 ${header.headers} · 게이지 ${header.timers.length}/${expectTimers.join(" 또는 ")} · 타이머 ${correctTimer} · 단계 안내 ${correctAnnouncement} · 사회자 줄 ${correctGuide} · 구형 요소 ${header.obsolete}`);
       announcements.set(phase, header.announcement);
-      // 답안 발표 머리는 토론처럼 낮 낱말을 반복하지 않는다.
-      await recordTod(hp, rec, sc, presenting ? "discussion" : phase);
+      const titleText = presenting ? "답안 공개" : phase === "verdict" && view.day?.firstBallot !== undefined ? "투표" : undefined;
+      await recordPhaseHeader(hp, rec, sc, phase, titleText);
       if (GH_PHASES.includes(phase)) await gameGH(ctx, id, phase, host);
     };
 

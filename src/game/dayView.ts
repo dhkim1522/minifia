@@ -12,13 +12,13 @@ import { ANSWER_REVEAL_MS, EXEC_ANNOUNCE_MS, EXECUTION_MS, NO_EXECUTION_MS, WILL
 import type { ChatChannel, PhaseId, RoomView } from "../../shared/protocol";
 import type { V2IconName } from "../components/v2/V2Icon";
 import { MORNING_TEXT, morningText } from "./eliminationText";
+import { PRIVATE_ACTION_READY, PRIVATE_ACTION_TITLE, RESULT_ANNOUNCEMENT_TITLE, roundLabel } from "./phaseText";
 import { isMyTurn, TURN_COPY, turnStageOf } from "./pickTurn";
 import { isMySpeakTurn, pointSeatsOf, SHOWDOWN_COPY, showdownStageOf } from "./showdownView";
 
 /** 문구 표. UI-SPEC "Copywriting Contract" 원문 — 해요체, 마침표·느낌표 없음. 역할 단어는 토론 안내의 '마피아'(모두에게 같은 문장) 하나뿐이다. */
 export const DAY_COPY = {
   // ---- 채팅 시스템 줄 ----
-  dayLine: (n: number): string => `${n}일차`,
   /** 결선(09.1.1-14) 시작 채팅 시스템 줄 */
   runoffStart: "결선 시작",
   executedText: (name: string): string => `${name} 님 처형`,
@@ -29,15 +29,10 @@ export const DAY_COPY = {
   willEmpty: "남긴 유언이 없어요",
   /** 첫날 정답 공개 큰 글의 위 줄(23-07, P23-20) — 아래 줄이 키워드다 */
   answerLabel: "제시어",
-  // ---- 결과 알림(36px) ----
-  // 14페이즈 U-5: 아래 두 문구는 결과 알림(36px)으로 쓰지 않는다(자막 띠가 같은 말을 한다). 상수는 지우지 않는다.
-  announceDay: "낮이 되었습니다",
-  /** 14페이즈 U-5: 결과 알림으로 쓰지 않는다(띠가 말한다). 모든 역할에게 같은 문구라는 기록으로만 남긴다 */
-  announceNight: "밤이 되었습니다",
   // ---- 단계 제목 ----
   titles: {
     keyword: "라이어 게임", // 첫날 키워드 카드(23-01, P23-2) — PreGame 틀이라 시간대 낱말이 없다
-    dayAnnounce: "토론", // 앞의 "낮" 은 헤더 시간대 낱말이 말한다(결정 0083-1)
+    dayAnnounce: "토론",
     discussion: "토론",
     nomination: "지목",
     runoff: "결선",
@@ -46,21 +41,21 @@ export const DAY_COPY = {
     verdict: "찬반",
     execution: "처형",
     answerReveal: "제시어",
-    night: "밤",
-    morning: "아침",
+    night: PRIVATE_ACTION_TITLE,
+    morning: RESULT_ANNOUNCEMENT_TITLE,
   } as Partial<Record<PhaseId, string>>,
   // ---- 단계 안내 한 줄 ----
   discussionHint: "이야기하며 마피아를 찾아요",
   /** 밤 산 마피아 헤더 안내(UI-SPEC 단계표 202행). 이 문자열은 마피아 분기 안에서만 만든다 — 다른 신분 DOM 에 없다(T-09-29) */
   nightHintMafia: "대상에게 다가가요",
   /** 밤 산 시민·경찰·의사 헤더 안내(UI-SPEC 단계표 203~205행). 각 문자열은 그 역할 분기 안에서만 만든다 — 다른 신분 DOM 에 없다(T-09-33) */
-  nightHintCitizen: "날이 밝길 기다려요",
+  nightHintCitizen: `${PRIVATE_ACTION_READY}를 눌러요`,
   nightHintPolice: "조사할 사람을 골라요",
   nightHintDoctor: "지킬 사람을 골라요",
   /** 마피아 전원 일치 확정이 새로 섰을 때 마피아 채팅의 hot 줄(UI-SPEC 330행) */
   sureLine: (name: string): string => `${name} · 확정`,
   ghostHint: "모두의 직업이 보여요",
-  ghostNightHint: "모두의 직업과 밤 행동이 보여요",
+  ghostNightHint: "모두의 직업과 비공개 행동이 보여요",
 } as const;
 
 // ---- 결과 알림 시간표 (결정 0060-5, UI-SPEC 남은 위험 8, 22-12 P22-13) ----
@@ -237,8 +232,7 @@ export function answerStillOf(view: RoomView): { text: string; label: string; ms
 function phaseEntry(prev: RoomView, cur: RoomView, day: NonNullable<RoomView["day"]>, out: DayEvents): void {
   switch (cur.phase) {
     case "dayAnnounce":
-      // U-5: "낮이 되었습니다" 36px 알림은 없다(띠가 말한다). 채팅 줄 "{N}일차" 는 그대로
-      out.lines.push({ kind: "system", text: DAY_COPY.dayLine(day.n) });
+      out.lines.push({ kind: "system", text: roundLabel(day.n) });
       return;
     case "runoff":
       out.lines.push({ kind: "system", text: DAY_COPY.runoffStart });
@@ -339,8 +333,8 @@ export function dayEvents(prev: RoomView | null, cur: RoomView, opts: { reset?: 
 /**
  * 단계 머리(제목 24px + 안내 한 줄): UI-SPEC 단계표 그대로. 안내는 단계 시작 뒤 약 2.5초만 보이고 접히는 것은 화면 몫이다.
  * 지목(09.1)은 순차라 모이는 중 '모이는 중', 내 차례 '의심되는 사람을 눌러요', 남의 차례·끝 알림은 제목만.
- * 유령(내 alive 가 false)은 같은 제목에 '모두의 직업이 보여요'(밤은 '모두의 직업과 밤 행동이 보여요').
- * 밤은 산 사람마다 역할별 한 줄(마피아 '대상에게 다가가요', 경찰 '조사할 사람을 골라요', 의사 '지킬 사람을 골라요', 시민 '날이 밝길 기다려요'). 아침은 제목만. 낮 틀이 아닌 단계는 빈 제목.
+ * 유령(내 alive 가 false)은 같은 제목에 '모두의 직업이 보여요'(밤은 '모두의 직업과 비공개 행동이 보여요').
+ * 비공개 행동은 생존자의 역할에 맞는 한 줄을 안내하고, 결과 발표는 제목을 표시한다.
  */
 export function headerFor(view: RoomView): { title: string; hint?: string } {
   const title = DAY_COPY.titles[view.phase];
@@ -373,7 +367,7 @@ export function headerFor(view: RoomView): { title: string; hint?: string } {
       // 유언 단계(22-11 D-23): 제목만 — 안내는 띠('마지막 한마디'·'마지막 한마디를 들어요')가 말한다
       return { title };
     case "verdict":
-      // 후보가 없다(22-10, D-11): 제목만 — 안내는 띠('오늘 처형할까요?')가 말한다
+      // 후보가 없다(22-10, D-11): 제목만 — 안내는 띠('처형할까요?')가 말한다
       return { title };
     case "night":
       switch (view.me.role) {

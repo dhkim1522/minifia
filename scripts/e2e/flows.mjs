@@ -28,6 +28,7 @@ import {
   clearToasts,
   consoleCollector,
   clickInDialog,
+  closeRoleCard,
   closeSheet,
   collectSnapshot,
   createTestRoom,
@@ -40,6 +41,7 @@ import {
   leaveLobby,
   openGuestJoinPage,
   openHostPage,
+  openRoleCard,
   openPerfPage,
   openTableDockPane,
   openTestSheet,
@@ -59,6 +61,7 @@ import {
   readJoinFit,
   readHeaderContrast,
   resetAndLeave,
+  selectRoleCardTab,
   setBots,
   setLifecycle,
   settle,
@@ -1656,7 +1659,7 @@ async function seatedOpeningFlow(ctx) {
     && await page.locator("[data-table-view]").count() === 0);
   await checkRoomWidth(ctx, `${id}/discussion`, page, [".mf-game__header", ".mf-game__panel"], ['[data-dock-pane="chat"]']);
 
-  for (const [phase, title] of [["verdict", "찬반"], ["nomination", "지목"], ["defense", "유언"], ["execution", "처형"], ["night", "밤"]]) {
+  for (const [phase, title] of [["verdict", "찬반"], ["nomination", "지목"], ["defense", "유언"], ["execution", "처형"], ["night", "비공개 행동"]]) {
     let sameChair;
     if (phase === "execution") {
       await skipTo(page, tracker, phase);
@@ -2610,9 +2613,9 @@ async function nightUntil(page, pred, ms = 6000) {
 }
 
 const MORNING_SAVED = "누군가를 지켜냈어요";
-const MORNING_SENTENCE_RE = /님이 밤사이 탈락했어요$|^누군가를 지켜냈어요$|^아무 일도 없었습니다$/;
+const MORNING_SENTENCE_RE = /님이 탈락했어요$|^누군가를 지켜냈어요$|^아무 일도 없었습니다$/;
 
-/** 아침 문장(밤사이 탈락·지켜냄·아무 일도)이 나올 때까지 알림 기록을 본다. 밤 진입 때 남은 알림('처형 없음' 등)은 건너뛴다. */
+/** 결과 발표 문장(탈락·지켜냄·아무 일도)이 나올 때까지 알림 기록을 본다. 밤 진입 때 남은 알림('처형 없음' 등)은 건너뛴다. */
 async function waitMorningAnnounce(page, ms, re = MORNING_SENTENCE_RE) {
   const start = performance.now();
   for (;;) {
@@ -2808,13 +2811,13 @@ async function nightAssassin(ctx) {
     if (morning?.text === MORNING_SAVED) throw new SetupError("의사 봇이 우연히 이 밤의 대상을 지킴");
     const chalk = await nightUntil(hp, (x) => x.chalk !== null, 2000);
     rec(sc, "MA1", "아침에 암살 현장 분필([data-chalk])이 있다", !!chalk && /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(chalk.chalk), `chalk ${chalk?.chalk ?? "없음"}`);
-    rec(sc, "MA2", `아침 알림이 '${victim} 님이 밤사이 탈락했어요' 이다`, morning?.text === `${victim} 님이 밤사이 탈락했어요`, `알림 ${log.filter((a) => a.text).map((a) => a.text).join(" → ") || "없음"}`);
+    rec(sc, "MA2", `아침 알림이 '${victim} 님이 탈락했어요' 이다`, morning?.text === `${victim} 님이 탈락했어요`, `알림 ${log.filter((a) => a.text).map((a) => a.text).join(" → ") || "없음"}`);
     if (morning) {
       recMany(rec, sc, announceChecks(morning, { fontPx: ctx.size.w <= 350 ? 16 : 20 }), " (아침)");
       rec(sc, "MA2b", "탈락 문장 옆 조준 아이콘이 22px이다", morning.iconWidth === 22, `폭 ${morning.iconWidth}px`);
     }
     // 유언 편지(09.1-11): 일반 화면은 아침 0.4초에 편지가 뜨고 T0 + 5.0초에 접히며 카드가 채팅에 나온다. 편지가 걷힌 뒤에 아래 카드·G 검사를 본다.
-    await morningLetterChecks(ctx, sc, rec, game, { appearMaxMs: ANNOUNCE_MORNING_AT + 600, announceRe: /님이 밤사이 탈락했어요$/, wills: BOT_WILL_TEXTS, name: victim });
+    await morningLetterChecks(ctx, sc, rec, game, { appearMaxMs: ANNOUNCE_MORNING_AT + 600, announceRe: /님이 탈락했어요$/, wills: BOT_WILL_TEXTS, name: victim });
     const cards = await nightUntil(hp, (x) => x.cards.some((c) => c.kind === "will"), 7000);
     const kinds = (cards ?? (await readNight(hp)))?.cards.map((c) => c.kind) ?? [];
     rec(sc, "MA3", "편지가 접힌 뒤 채팅에 유언 카드가 나온다", !!cards && kinds.includes("will"), `카드 ${kinds.join(",") || "없음"}`);
@@ -3066,6 +3069,21 @@ async function nightPolice(ctx, shared) {
     const eye = await nightUntil(hp, (x) => x.cards.some((c) => c.kind === "eye"), 6000);
     const eyeText = eye?.cards.find((c) => c.kind === "eye")?.text ?? null;
     rec(sc, "PL7", "채팅에 조사 카드([data-card=eye])가 있고 같은 결과다", !!eyeText && label !== null && eyeText.includes(label) && (label === "마피아" ? !eyeText.includes("마피아 아님") : true), `카드 글 ${eyeText}, 결과 카드 ${label}`);
+    const round = view.day?.n ?? 1;
+    const journal = await attempt(async () => {
+      await openRoleCard(hp);
+      try {
+        await selectRoleCardTab(hp, "활동 기록");
+        const row = hp.locator(".mf-journal__row").first();
+        const text = await row.locator(".mf-journal__d").textContent({ timeout: 3000 });
+        const accessibleName = await row.getAttribute("aria-label");
+        return text === `${round}라운드` && (accessibleName ?? "").includes(`${round}라운드,`)
+          ? true : { ok: false, detail: `기록의 라운드 표기 '${text}'` };
+      } finally {
+        await closeRoleCard(hp);
+      }
+    });
+    rec(sc, "PL8", "개인 활동 기록과 화면 읽기에 같은 라운드 번호가 보인다", journal.ok, journal.detail);
   } finally {
     await closeGame(game);
   }
@@ -3145,7 +3163,7 @@ async function nightVictim(ctx, shared) {
     shared.dark.citizen = n.nightDark;
     sideChecks(rec, sc, "시민", n, g);
     recTagInStageFaces(rec, sc, "VC4", "시민", n);
-    rec(sc, "VC5", "시민 밤 화면에는 밤 마치기 버튼이 있고 선택 목록은 없다", n.nightDone === "밤 마치기" && !n.faceList && n.noteButton === null);
+    rec(sc, "VC5", "시민은 비공개 행동에서 준비 완료를 누르며 대상 목록이 없다", n.nightDone === "준비 완료" && !n.faceList && n.noteButton === null);
     await gameGH(ctx, id, "night-citizen", host);
     await citizenDone.click();
     await ht.waitFor((v) => v.me.nightDone === true, 3000, "시민의 개인 밤 완료");
@@ -3281,7 +3299,7 @@ async function nightSizesFlow(ctx) {
     try {
       const n = await readNightWithTools(game.hp);
       sideChecks(rec, sc, "시민", n, g);
-      rec(sc, "SZ-CITIZEN", "시민에게 밤 마치기만 표시된다", n.nightDone === "밤 마치기" && !n.faceList);
+      rec(sc, "SZ-CITIZEN", "시민에게 준비 완료만 표시된다", n.nightDone === "준비 완료" && !n.faceList);
       recTagInStageFaces(rec, sc, "SZ6", "시민", n);
     } finally {
       await closeGame(game);

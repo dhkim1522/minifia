@@ -3,7 +3,8 @@ import { useState } from "react";
 import { useEffect, useRef } from "react";
 import type { CSSProperties, KeyboardEvent, ReactNode, Ref } from "react";
 import "../../styles/v2.css";
-import { dayDivider, nightDivider, RESULT_PANEL_TEXT, RESULT_TABS_SHOWN } from "../../game/resultText";
+import { roundLabel } from "../../game/phaseText";
+import { RESULT_PANEL_TEXT, RESULT_TABS_SHOWN } from "../../game/resultText";
 import type { ResultTabId } from "../../game/resultText";
 import type { ResultLogChatLine, ResultLogWhisperLine } from "../../../shared/protocol";
 import type { AnimalId } from "../../../shared/game/animals";
@@ -76,7 +77,7 @@ function Empty() {
 }
 
 /** 줄의 n 이 바뀔 때마다 앞에 구분선을 한 번 끼워 넣는다 */
-function withDividers<L extends { n: number }>(lines: readonly L[], label: (n: number) => string, row: (l: L, i: number) => ReactNode): ReactNode[] {
+function withDividers<L extends { n: number }>(lines: readonly L[], row: (l: L, i: number) => ReactNode): ReactNode[] {
   const out: ReactNode[] = [];
   let last: number | null = null;
   lines.forEach((l, i) => {
@@ -84,7 +85,7 @@ function withDividers<L extends { n: number }>(lines: readonly L[], label: (n: n
       last = l.n;
       out.push(
         <p key={`d${i}`} className="mf-result__divider" data-result-divider="" data-day={l.n}>
-          {label(l.n)}
+          {roundLabel(l.n)}
         </p>,
       );
     }
@@ -95,11 +96,11 @@ function withDividers<L extends { n: number }>(lines: readonly L[], label: (n: n
 
 type ResultIdentities = Pick<ResultPanelProps, "contacts"> & { animals: ResultPanelProps["animals"] };
 
-function ChatRows({ lines, contacts, animals, label, ch }: ResultIdentities & { lines: readonly ResultLogChatLine[]; label: (n: number) => string; ch: "mafia" | "ghost" }) {
+function ChatRows({ lines, contacts, animals, ch }: ResultIdentities & { lines: readonly ResultLogChatLine[]; ch: "mafia" | "ghost" }) {
   if (lines.length === 0) return <Empty />;
   return (
     <>
-      {withDividers(lines, label, (l, i) => (
+      {withDividers(lines, (l, i) => (
         <ChatPlayerLine key={`l${i}`} channel={ch} seat={l.seat} animal={animals?.get(l.seat)} name={contacts.get(l.seat) ?? ""} text={l.text} />
       ))}
     </>
@@ -110,7 +111,7 @@ function WhisperRows({ lines, contacts, animals }: ResultIdentities & { lines: r
   if (lines.length === 0) return <Empty />;
   return (
     <>
-      {withDividers(lines, dayDivider, (l, i) => (
+      {withDividers(lines, (l, i) => (
         <div key={`l${i}`} className="mf-result__whisper" data-result-whisper="" data-seat={l.seat} data-to={l.to}>
           <span className="mf-result__whisper-head">
             <PlayerPortrait className="mf-result__face" seat={l.seat} animal={animals?.get(l.seat)} label={contacts.get(l.seat) ?? ""} />
@@ -154,8 +155,8 @@ export function ResultPanel(props: ResultPanelProps) {
 
   let body: ReactNode;
   if (tab === "all") body = allSlot;
-  else if (tab === "mafia") body = <ChatRows lines={lines.mafia.lines} contacts={contacts} animals={animals} label={nightDivider} ch="mafia" />;
-  else if (tab === "ghost") body = <ChatRows lines={lines.ghost.lines} contacts={contacts} animals={animals} label={dayDivider} ch="ghost" />;
+  else if (tab === "mafia") body = <ChatRows lines={lines.mafia.lines} contacts={contacts} animals={animals} ch="mafia" />;
+  else if (tab === "ghost") body = <ChatRows lines={lines.ghost.lines} contacts={contacts} animals={animals} ch="ghost" />;
   else if (tab === "whisper") body = <WhisperRows lines={lines.whisper.lines} contacts={contacts} animals={animals} />;
   else body = logSlot ?? null;
 

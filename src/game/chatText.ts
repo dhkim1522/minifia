@@ -30,7 +30,7 @@ export const CHAT_TEXT = {
     phase: "지금은 보낼 수 없어요",
     other: "보내지 못했어요. 다시 해 보세요",
   },
-  channelStart: { mafia: "밤 · 마피아 채팅", ghost: "유령 채팅 · 산 사람에게 안 보여요" },
+  channelStart: { mafia: "마피아 채팅", ghost: "유령 채팅 · 산 사람에게 안 보여요" },
   // 6페이즈 TopToast 와 같은 문구
   joined: (name: string) => `${name} 님 입장`,
   left: (name: string) => `${name} 님 퇴장`,

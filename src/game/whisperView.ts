@@ -16,8 +16,8 @@ export const WHISPER_TEXT = {
   /** 이름표 묶음의 접근성 이름 */
   groupLabel: "귓속말",
   tagLabel: (nickname: string): string => `${nickname} 님에게 귓속말`,
-  floatReady: "귓속말 보내기, 오늘 1번 남음",
-  floatUsed: "오늘 귓속말을 이미 보냈어요",
+  floatReady: "귓속말 보내기, 이번 라운드에 1번 남음",
+  floatUsed: "이번 라운드에 귓속말을 이미 보냈어요",
   placeholder: (name: string): string => `${name} 님에게만 보여요`,
   inputLabel: "귓속말 입력",
   send: "보내기",

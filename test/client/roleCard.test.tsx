@@ -205,9 +205,9 @@ describe("RoleCard 입력", () => {
 describe("roleText (역할 문구 한 곳)", () => {
   const CONFIRMED = {
     citizen: "단서와 행동을 살펴 마피아를 찾으세요.",
-    mafia: "밤마다 노릴 사람을 고르세요.",
-    police: "밤마다 한 사람을 조사하세요.",
-    doctor: "밤마다 지킬 사람을 고르세요.",
+    mafia: "비공개 행동에서 노릴 사람을 고르세요.",
+    police: "비공개 행동에서 한 사람을 조사하세요.",
+    doctor: "비공개 행동에서 지킬 사람을 고르세요.",
   } as const;
   const ROLES = ["mafia", "police", "doctor", "citizen"] as const;
 

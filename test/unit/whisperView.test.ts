@@ -122,8 +122,8 @@ describe("문구 단일 출처 (UI-SPEC Copywriting Contract 원문)", () => {
     expect(WHISPER_TEXT.groupLabel).toBe("귓속말");
   });
 
-  it("버튼 이름: 가능 '귓속말 보내기, 오늘 1번 남음' / 불가 '오늘 귓속말을 이미 보냈어요'", () => {
-    expect(WHISPER_TEXT.floatReady).toBe("귓속말 보내기, 오늘 1번 남음");
-    expect(WHISPER_TEXT.floatUsed).toBe("오늘 귓속말을 이미 보냈어요");
+  it("버튼 이름: 가능 '귓속말 보내기, 이번 라운드에 1번 남음' / 불가 '이번 라운드에 귓속말을 이미 보냈어요'", () => {
+    expect(WHISPER_TEXT.floatReady).toBe("귓속말 보내기, 이번 라운드에 1번 남음");
+    expect(WHISPER_TEXT.floatUsed).toBe("이번 라운드에 귓속말을 이미 보냈어요");
   });
 });

@@ -44,7 +44,7 @@ import * as smoke from "../../scripts/smoke.mjs";
 import * as resultE2e from "../../scripts/e2e/result.mjs";
 // @ts-expect-error -- 선언 없는 스크립트 모듈
 import * as polishE2e from "../../scripts/e2e/polish.mjs";
-import { TOD_LABEL, TOD_ORDER, todOf } from "../../src/game/timeOfDay";
+import { DAY_COPY } from "../../src/game/dayView";
 import { enterMorning, pickTarget } from "../../shared/game/night";
 import { attachConnection, createRoomState, joinRoom, startGame } from "../../shared/game/room";
 import type { Player, RoomState } from "../../shared/game/room";
@@ -463,7 +463,7 @@ describe("11페이즈 결과 화면 E2E 표식·표(11-05)", () => {
 
   it("탭 id 와 접근성 이름·구분선 꼴이 앱 상수와 같다 (11-07, E2E 사본이 어긋나지 않게)", () => {
     expect([...(r as unknown as { RESULT_TAB_IDS: readonly string[] }).RESULT_TAB_IDS]).toEqual([...RESULT_TABS]);
-    expect(RESULT_PANEL_TEXT.tabName.mafia).toBe("마피아 밤 대화");
+    expect(RESULT_PANEL_TEXT.tabName.mafia).toBe("마피아 대화");
   });
 
   it("직업 의상 표·승리 한 줄·패널 높이가 앱 상수와 같다 (E2E 사본이 어긋나지 않게)", () => {
@@ -925,25 +925,12 @@ describe("smoke 허용 키·경로와 서버 view (18-13, G-18-3)", () => {
   });
 });
 
-describe("E2E 의 시간대 사본과 앱 todOf·TOD_LABEL (18.1-11, 0083-1)", () => {
-  const e = polishE2e as { TOD_BY_PHASE: Record<string, string>; TOD_ABSENT_PHASES: readonly string[]; TOD_IDS: readonly string[]; TOD_WORD: Record<string, string> };
-  const ALL_PHASES: PhaseId[] = ["lobby", "assigning", "roleReveal", "keyword", "dayAnnounce", "discussion", "nomination", "runoff", "showdown", "defense", "verdict", "execution", "answerReveal", "night", "morning", "ended"];
+describe("E2E 의 게임 맵 헤더 제목 사본", () => {
+  const e = polishE2e as { MAP_PHASE_TITLES: Partial<Record<PhaseId, string>> };
 
-  it("TOD_BY_PHASE 의 모든 키에서 값이 todOf(키)와 같다", () => {
-    for (const [phase, tod] of Object.entries(e.TOD_BY_PHASE)) expect(tod, phase).toBe(todOf(phase as PhaseId));
-  });
-
-  it("TOD_BY_PHASE 키와 TOD_ABSENT_PHASES 를 합치면 PhaseId 전부다(겹침 없음)", () => {
-    const keys = Object.keys(e.TOD_BY_PHASE);
-    expect([...keys, ...e.TOD_ABSENT_PHASES].sort()).toEqual([...ALL_PHASES].sort());
-  });
-
-  it("TOD_IDS 가 앱 TOD_ORDER 와 같다", () => {
-    expect([...e.TOD_IDS]).toEqual([...TOD_ORDER]);
-  });
-
-  it("TOD_WORD 의 네 값이 앱 TOD_LABEL 과 같다(0083-1)", () => {
-    expect({ ...e.TOD_WORD }).toEqual({ ...TOD_LABEL });
+  it("게임 맵 단계의 기본 제목이 앱과 같다", () => {
+    const { keyword, ...mapTitles } = DAY_COPY.titles;
+    expect(e.MAP_PHASE_TITLES).toEqual(mapTitles);
   });
 });
 

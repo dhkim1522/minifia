@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactElement, SyntheticEvent } from "react";
 import type { PublicPlayer, RoleRecord } from "../../shared/protocol";
 import { JOURNAL_TEXT, journalResult } from "../game/journalText";
+import { roundLabel } from "../game/phaseText";
 import { journalArt } from "../net/assets";
 import type { JournalRole } from "../net/assets";
 import { PlayerName } from "./PlayerName";
@@ -48,8 +49,8 @@ export function Journal({ role, records, players, mySeat, newCount }: JournalPro
             const isNew = i < newCount;
             const name = nameOf(r.target);
             return (
-              <li key={r.n} className="mf-journal__row" aria-label={`${isNew ? "새 기록, " : ""}${r.n}일차 밤, ${name}, ${result.text}`}>
-                <span className="mf-journal__d">{`${r.n}일차 밤`}</span>
+              <li key={r.n} className="mf-journal__row" aria-label={`${isNew ? "새 기록, " : ""}${roundLabel(r.n)}, ${name}, ${result.text}`}>
+                <span className="mf-journal__d">{roundLabel(r.n)}</span>
                 <span className="mf-journal__w">
                   <b><PlayerName seat={r.target}>{name}</PlayerName></b>
                 </span>

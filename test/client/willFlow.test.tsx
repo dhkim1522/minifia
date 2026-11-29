@@ -494,7 +494,7 @@ describe("마피아 [쪽지] (NIGHT-12, E2 #18·#19)", () => {
     const s = sheet(m.container, "note")!;
     expect(s.classList.contains("mv-will--mafia")).toBe(true);
     expect(s.getAttribute("aria-label")).toBe("쪽지");
-    expect(area(m.container).getAttribute("placeholder")).toBe("이름 없이 아침에 공개돼요");
+    expect(area(m.container).getAttribute("placeholder")).toBe("결과 발표 때 이름 없이 공개돼요");
     fireEvent.change(area(m.container), { target: { value: "조용히 끝냈다" } });
     fireEvent.click(saveBtn(m.container));
     expect(sent(send).filter((x) => x.t === "note")).toEqual([{ t: "note", text: "조용히 끝냈다" }]);

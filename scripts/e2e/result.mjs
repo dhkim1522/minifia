@@ -13,7 +13,7 @@ export const RESULT_MARKERS = Object.freeze([
   "__mfResult", // 테스트 훅 window.__mfResult = { stage, chips, dimmed, costumes, tab }
   "data-result-tab", // 탭 버튼 data-result-tab="{all|mafia|ghost|whisper|log}" (11-07)
   "data-result-dot", // 처음 나타난 마피아·유령·귓속말 탭의 점 표식 (11-07)
-  "data-result-divider", // 탭 안 `{n}밤`·`{n}일차` 구분선 (11-07)
+  "data-result-divider", // 탭 안 `{n}라운드` 구분선 (11-07)
   "data-ready-pill", // 공용 도구 줄 오른쪽 다시 하기 알약
   "data-ready", // 손님 알약 data-ready="true|false" (11-12)
   "data-ready-count", // 방장 알약 data-ready-count="n/m" (11-12)

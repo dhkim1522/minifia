@@ -17,11 +17,8 @@ import {
   ROLE_CARD_MAX_LINES,
   ROLE_CARD_MAX_LINES_SHORT_DOCTOR,
   ROLE_SHEET_MAX_LINES,
-  TOD_BY_PHASE,
-  TOD_IDS,
-  TOD_ABSENT_PHASES,
-  TOD_LINE_MAX_H,
-  TOD_WORD,
+  MAP_PHASE_TITLES,
+  PHASE_TITLE_MAX_H,
   revealCardChecks,
   chatOpenChecks,
   chatOpenHeight,
@@ -30,8 +27,8 @@ import {
   liveGhostChecks,
   revealStageChecks,
   roleLineBoxChecks,
-  todAbsentChecks,
-  todChecks,
+  phaseHeaderChecks,
+  timeLabelsAbsentChecks,
 } from "./polish.mjs";
 import { ROLE_LINES } from "./lib.mjs";
 
@@ -47,21 +44,8 @@ test("상수: UI-SPEC 값 그대로", () => {
   assert.equal(ROLE_SHEET_MAX_LINES, 3);
   assert.equal(ROLE_ART_MIN_H, 64);
   assert.equal(CARD_INNER_INSET, 14);
-  assert.equal(TOD_LINE_MAX_H, 40);
-  assert.deepEqual({ ...TOD_WORD }, { morning: "아침", day: "낮", dusk: "저녁", night: "밤" });
+  assert.equal(PHASE_TITLE_MAX_H, 40);
   assert.equal(REVEAL_DOCK_GAP, 8);
-  assert.deepEqual([...TOD_IDS], ["morning", "day", "dusk", "night"]);
-});
-
-test("TOD_BY_PHASE 키 11개(첫날 정답 공개 포함, 23-05)·TOD_ABSENT_PHASES 5개(키워드 카드 포함, 23-01), 값은 네 시간대 안", () => {
-  assert.equal(Object.keys(TOD_BY_PHASE).length, 11);
-  assert.deepEqual([...TOD_ABSENT_PHASES].sort(), ["assigning", "ended", "keyword", "lobby", "roleReveal"]);
-  for (const v of Object.values(TOD_BY_PHASE)) assert.ok(TOD_IDS.includes(v));
-  assert.equal(TOD_BY_PHASE.night, "night");
-  assert.equal(TOD_BY_PHASE.morning, "morning");
-  assert.equal(TOD_BY_PHASE.nomination, "dusk");
-  assert.equal(TOD_BY_PHASE.answerReveal, "day", "첫날 제시어 공개는 토론 전 낮 조명");
-  assert.equal(TOD_BY_PHASE.verdict, "day", "찬반은 토론 장면(낮) 그대로 — 22-13 P22-3");
 });
 
 // ---- revealCardChecks ----
@@ -242,19 +226,13 @@ test("roleLineBoxChecks: 상자가 없거나 비면 측정값 없음으로 실�
   assert.equal(roleLineBoxChecks([lineGood(), lineGood(), lineGood(), lineGood()], { max: 3, id: "x", count: 4 }).ok, true);
 });
 
-// ---- todChecks ----
+// ---- 게임 헤더 ----
 
-const WORD_OF = { day: "낮", dusk: "저녁", night: null, morning: null };
-const TITLE_OF = { dayAnnounce: "토론", discussion: "토론", nomination: "지목", runoff: "결선", showdown: "마지막 3인", defense: "유언", verdict: "찬반", execution: "처형", answerReveal: "제시어", night: "밤", morning: "아침" };
-const todGood = (phase = "discussion") => {
-  const tod = TOD_BY_PHASE[phase];
+const headerGood = (phase = "discussion") => {
   return {
-    count: 1,
-    tod,
-    word: phase === "discussion" ? null : WORD_OF[tod],
-    titleText: TITLE_OF[phase],
-    line: box(16, 18, 150, 29),
-    title: box(76, 18, 90, 29),
+    timeLabels: 0,
+    titleText: MAP_PHASE_TITLES[phase],
+    title: box(16, 18, 150, 29),
     header: box(0, 0, 360, 62),
     headerButtons: [box(300, 8, 44, 44)],
     oldBadges: 0,
@@ -262,82 +240,75 @@ const todGood = (phase = "discussion") => {
   };
 };
 
-test("todChecks: 정상 입력은 D1·D4·D5 통과", () => {
-  const rows = todChecks(todGood(), { phase: "discussion" });
+test("phaseHeaderChecks: 정상 입력은 D1·D4·D5 통과", () => {
+  const rows = phaseHeaderChecks(headerGood(), { phase: "discussion" });
   assert.deepEqual(ids(rows), ["D1", "D4", "D5"]);
   for (const r of rows) assert.equal(r.ok, true, `${r.id}: ${r.detail}`);
 });
 
-test("todChecks: 모든 맵 단계의 기대 입력이 통과", () => {
-  for (const phase of Object.keys(TOD_BY_PHASE)) assert.deepEqual(failing(todChecks(todGood(phase), { phase })), [], phase);
+test("phaseHeaderChecks: 모든 맵 단계의 기대 입력이 통과", () => {
+  for (const phase of Object.keys(MAP_PHASE_TITLES)) assert.deepEqual(failing(phaseHeaderChecks(headerGood(phase), { phase })), [], phase);
 });
 
-test("todChecks: 값이 단계 기대와 다르면 D1 실패", () => {
-  assert.deepEqual(failing(todChecks({ ...todGood("discussion"), tod: "night" }, { phase: "discussion" })), ["D1"]);
+test("phaseHeaderChecks: 제목이 다르거나 옛 시간대 표식이 있으면 D1 실패", () => {
+  assert.deepEqual(failing(phaseHeaderChecks({ ...headerGood("night"), titleText: "밤" }, { phase: "night" })), ["D1"]);
+  assert.deepEqual(failing(phaseHeaderChecks({ ...headerGood("morning"), titleText: "아침" }, { phase: "morning" })), ["D1"]);
+  assert.deepEqual(failing(phaseHeaderChecks({ ...headerGood(), timeLabels: 1 }, { phase: "discussion" })), ["D1"]);
 });
 
-test("todChecks: [data-tod] 가 0개거나 2개면 D1 실패", () => {
-  assert.ok(failing(todChecks({ ...todGood(), count: 0 }, { phase: "discussion" })).includes("D1"));
-  assert.ok(failing(todChecks({ ...todGood(), count: 2 }, { phase: "discussion" })).includes("D1"));
+test("phaseHeaderChecks: 답안 발표와 1라운드 특별투표의 제목도 확인한다", () => {
+  for (const [phase, titleText] of [["dayAnnounce", "답안 공개"], ["verdict", "투표"]]) {
+    assert.deepEqual(failing(phaseHeaderChecks({ ...headerGood(phase), titleText }, { phase, titleText })), []);
+  }
 });
 
-test("todChecks: 밤인데 낱말 요소가 있으면 D1 실패, 아침도 같다", () => {
-  assert.deepEqual(failing(todChecks({ ...todGood("night"), word: "밤" }, { phase: "night" })), ["D1"]);
-  assert.deepEqual(failing(todChecks({ ...todGood("morning"), word: "아침" }, { phase: "morning" })), ["D1"]);
+test("phaseHeaderChecks: 헤더 높이가 62 가 아니면 D4 실패, ±1 은 허용", () => {
+  assert.deepEqual(failing(phaseHeaderChecks({ ...headerGood(), header: box(0, 0, 360, 70) }, { phase: "discussion" })), ["D4"]);
+  assert.deepEqual(failing(phaseHeaderChecks({ ...headerGood(), header: box(0, 0, 360, 63) }, { phase: "discussion" })), []);
 });
 
-test("todChecks: 토론 제목 앞에 시간대 낱말을 쓰면 D1 실패", () => {
-  assert.deepEqual(failing(todChecks({ ...todGood(), word: "낮" }, { phase: "discussion" })), ["D1"]);
-  assert.deepEqual(failing(todChecks({ ...todGood(), word: "저녁" }, { phase: "discussion" })), ["D1"]);
+test("phaseHeaderChecks: 헤더 줄이 두 줄 높이면 D4 실패", () => {
+  assert.deepEqual(failing(phaseHeaderChecks({ ...headerGood(), title: box(16, 18, 90, 58) }, { phase: "discussion" })), ["D4"]);
 });
 
-test("todChecks: 헤더 높이가 62 가 아니면 D4 실패, ±1 은 허용", () => {
-  assert.deepEqual(failing(todChecks({ ...todGood(), header: box(0, 0, 360, 70) }, { phase: "discussion" })), ["D4"]);
-  assert.deepEqual(failing(todChecks({ ...todGood(), header: box(0, 0, 360, 63) }, { phase: "discussion" })), []);
+test("phaseHeaderChecks: 헤더 줄 오른쪽 끝이 헤더 단추 왼쪽 끝을 넘으면 D4 실패", () => {
+  assert.deepEqual(failing(phaseHeaderChecks({ ...headerGood(), title: box(76, 18, 240, 29) }, { phase: "discussion" })), ["D4"]);
+  assert.deepEqual(failing(phaseHeaderChecks({ ...headerGood(), headerButtons: [box(100, 8, 44, 44)] }, { phase: "discussion" })), ["D4"]);
+  assert.deepEqual(failing(phaseHeaderChecks({ ...headerGood(), headerButtons: [] }, { phase: "discussion" })), []);
 });
 
-test("todChecks: 헤더 줄이 두 줄 높이면 D4 실패", () => {
-  assert.deepEqual(failing(todChecks({ ...todGood(), line: box(16, 18, 90, 58), title: box(16, 47, 90, 29) }, { phase: "discussion" })), ["D4"]);
+test("phaseHeaderChecks: 옛 배지 수 1 이거나 날씨 그림 수 1 이면 D5 실패", () => {
+  assert.deepEqual(failing(phaseHeaderChecks({ ...headerGood(), oldBadges: 1 }, { phase: "discussion" })), ["D5"]);
+  assert.deepEqual(failing(phaseHeaderChecks({ ...headerGood(), weatherImgs: 1 }, { phase: "discussion" })), ["D5"]);
 });
 
-test("todChecks: 헤더 줄 오른쪽 끝이 헤더 단추 왼쪽 끝을 넘으면 D4 실패", () => {
-  assert.deepEqual(failing(todChecks({ ...todGood(), title: box(76, 18, 240, 29) }, { phase: "discussion" })), ["D4"]);
-  assert.deepEqual(failing(todChecks({ ...todGood(), headerButtons: [box(100, 8, 44, 44)] }, { phase: "discussion" })), ["D4"]);
-  assert.deepEqual(failing(todChecks({ ...todGood(), headerButtons: [] }, { phase: "discussion" })), []);
-});
-
-test("todChecks: 옛 배지 수 1 이거나 날씨 그림 수 1 이면 D5 실패", () => {
-  assert.deepEqual(failing(todChecks({ ...todGood(), oldBadges: 1 }, { phase: "discussion" })), ["D5"]);
-  assert.deepEqual(failing(todChecks({ ...todGood(), weatherImgs: 1 }, { phase: "discussion" })), ["D5"]);
-});
-
-test("todChecks: 측정값이 없으면 측정값 없음으로 실패(공허 통과 금지)", () => {
-  const rows = todChecks(null, { phase: "discussion" });
+test("phaseHeaderChecks: 측정값이 없으면 측정값 없음으로 실패(공허 통과 금지)", () => {
+  const rows = phaseHeaderChecks(null, { phase: "discussion" });
   assert.deepEqual(ids(rows), ["D1", "D4", "D5"]);
   for (const r of rows) {
     assert.equal(r.ok, false);
     assert.match(r.detail, /측정값 없음/);
   }
-  const g = todGood();
-  delete g.line;
-  assert.match(todChecks(g, { phase: "discussion" }).find((r) => r.id === "D4").detail, /측정값 없음/);
-  const h = todGood();
+  const g = headerGood();
+  delete g.title;
+  assert.match(phaseHeaderChecks(g, { phase: "discussion" }).find((r) => r.id === "D4").detail, /측정값 없음/);
+  const h = headerGood();
   delete h.oldBadges;
-  assert.match(todChecks(h, { phase: "discussion" }).find((r) => r.id === "D5").detail, /측정값 없음/);
+  assert.match(phaseHeaderChecks(h, { phase: "discussion" }).find((r) => r.id === "D5").detail, /측정값 없음/);
 });
 
-test("todChecks: 게임 맵 밖 단계를 부르면 D1 실패(호출 실수)", () => {
-  assert.ok(failing(todChecks(todGood(), { phase: "lobby" })).includes("D1"));
+test("phaseHeaderChecks: 게임 맵 밖 단계를 부르면 D1 실패(호출 실수)", () => {
+  assert.ok(failing(phaseHeaderChecks(headerGood(), { phase: "lobby" })).includes("D1"));
 });
 
-// ---- todAbsentChecks ----
+// ---- timeLabelsAbsentChecks ----
 
-test("todAbsentChecks: 0개면 통과, 1개면 D2 실패, 숫자가 아니면 측정값 없음", () => {
-  assert.equal(todAbsentChecks(0, { screen: "lobby" }).ok, true);
-  const r = todAbsentChecks(1, { screen: "lobby" });
+test("timeLabelsAbsentChecks: 0개면 통과, 1개면 D2 실패, 숫자가 아니면 측정값 없음", () => {
+  assert.equal(timeLabelsAbsentChecks(0, { screen: "lobby" }).ok, true);
+  const r = timeLabelsAbsentChecks(1, { screen: "lobby" });
   assert.equal(r.ok, false);
   assert.equal(r.id, "D2");
-  assert.match(todAbsentChecks(null, { screen: "lobby" }).detail, /측정값 없음/);
+  assert.match(timeLabelsAbsentChecks(null, { screen: "lobby" }).detail, /측정값 없음/);
 });
 
 // ---- B 채팅 두 줄 창 (18.1-09) ----

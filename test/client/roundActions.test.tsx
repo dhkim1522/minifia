@@ -56,8 +56,8 @@ describe("공통 판 조작", () => {
     const send = vi.fn();
     const node = (room: RoomView) => <GamePanel view={room} send={send} binding={binding} canSend />;
     const { container, rerender } = render(node(view));
-    expect(screen.queryByRole("group", { name: "밤 대상" })).toBeNull();
-    const ready = screen.getByRole("button", { name: "밤 마치기" });
+    expect(screen.queryByRole("group", { name: "행동 대상" })).toBeNull();
+    const ready = screen.getByRole("button", { name: "준비 완료" });
     expect(ready.closest('[data-phase-event="night-action"]')).not.toBeNull();
     expect(container.querySelector("[data-world-panel] [data-night-done]")).toBeNull();
     fireEvent.click(ready);
@@ -70,7 +70,7 @@ describe("공통 판 조작", () => {
     expect(self).toHaveProperty("disabled", true);
     fireEvent.click(self);
     expect(send).not.toHaveBeenCalledWith({ t: "pick", target: view.me.seat });
-    expect(screen.getByRole("group", { name: "밤 대상" }).closest('[data-phase-event="night-action"]')).not.toBeNull();
+    expect(screen.getByRole("group", { name: "행동 대상" }).closest('[data-phase-event="night-action"]')).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "지호 고르기" }));
     expect(send).toHaveBeenCalledWith({ t: "pick", target: 1 });
   });

@@ -101,9 +101,9 @@ describe("참가자 카드 의심딱지 홀드", () => {
     const nightPick = vi.fn();
     update({
       peopleAction: {
-        kind: "night", title: "밤 대상", roster: {
+        kind: "night", title: "행동 대상", roster: {
           ...people, onChoose: nightPick,
-          pick: { seats: new Set([1]), group: "밤 대상", label: (name) => name, onPick: nightPick },
+          pick: { seats: new Set([1]), group: "행동 대상", label: (name) => name, onPick: nightPick },
         },
       },
     });

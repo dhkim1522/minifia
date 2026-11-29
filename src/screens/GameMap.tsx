@@ -46,7 +46,6 @@ import { ownAnimalOf } from "../game/playerIdentity";
 import { firstGameGuideSteps } from "../game/firstGameGuide";
 import { jobOutfit } from "../world/jobOutfit";
 import { keywordPresentationOf } from "../game/keywordView";
-import { todOf, todWordOf } from "../game/timeOfDay";
 import { nightDarkOf } from "../game/nightDark";
 import { BADGE_TEXT, chipsOf, claimLook, floatLabel } from "../game/badgeView";
 import { WHISPER_TEXT } from "../game/whisperView";
@@ -91,7 +90,7 @@ const REJECT_TEXT = "지금은 고를 수 없어요";
 /** 지목이 단계 어긋남이 아닌 이유로 거절됐을 때 위 알림 */
 const SEND_FAIL_TEXT = "보내지 못했어요. 다시 해 보세요";
 /** 쪽지 시트 입력칸 안내(UI-SPEC 쪽지: 이름 없이 아침에 공개된다) */
-const NOTE_PLACEHOLDER = "이름 없이 아침에 공개돼요";
+const NOTE_PLACEHOLDER = "결과 발표 때 이름 없이 공개돼요";
 /** 지목·밤 선택을 보낸 뒤 이 시간 안의 오류 프레임은 그 선택의 거절로 본다(서버는 거절을 곧바로 돌려준다) */
 const PICK_REPLY_MS = 3000;
 /** 스테이지 사각형을 아직 못 쟀을 때 WorldStage 기본값(헤더 아래 62 · 패널 250)과 같은 값 — 장면 표의 확대 판정에만 쓴다 */
@@ -145,8 +144,6 @@ interface GameMapProps {
   pauseGuide?: boolean;
   introAt?: number | undefined;
   ending?: Pick<ResultScreenProps, "view" | "resultLog" | "arrivedFrom" | "onExit">;
-  /** 헤더 시간대 글자(0083-1, "낮 · 토론"). 튜토리얼만 false — 17·18 레이아웃을 건드리지 않는다. 기본 true */
-  tod?: boolean;
   /** 아래 패널을 그리지 않는 지도 장면(18-03) */
   panelless?: boolean;
   /** 튜토리얼이 카메라를 정해 덮어쓴다(18-03, P18-8). 없으면 sceneLook 의 카메라 그대로 — 실제 판은 넘기지 않는다 */
@@ -178,7 +175,7 @@ interface GameMapProps {
 }
 
 /** 차례와 일반 단계는 같은 위치의 게이지를 쓰고, 차례 이름은 TurnBlock에서 보여 준다. */
-function MapHeader({ view, offset, extra, tod, epoch, timeless }: { view: RoomView; offset: number; extra: ReactNode; tod: boolean; epoch: number; timeless: boolean }) {
+function MapHeader({ view, offset, extra, epoch, timeless }: { view: RoomView; offset: number; extra: ReactNode; epoch: number; timeless: boolean }) {
   const blocked = blockModeOf(view) !== null;
   const turn = useTurnLook(view, offset);
   const presenting = keywordPresentationOf(view) !== undefined;
@@ -197,7 +194,6 @@ function MapHeader({ view, offset, extra, tod, epoch, timeless }: { view: RoomVi
         <PhaseGauge seconds={turn.seconds} ratio={turn.ratio} tone={turn.tone}
           {...(turn.stage === "turn" && turnEndsAt != null ? { clock: { endsAt: turnEndsAt, duration: turn.totalMs, offset } } : {})} />
       ) : null}
-      {...(tod ? { tod: { id: todOf(view.phase), word: presenting || view.phase === "discussion" ? null : todWordOf(view.phase, title) } } : {})}
       extra={extra}
     />
   );
@@ -217,7 +213,7 @@ function TurnBlock({ view, offset, line, compact, reducedMotion }: { view: RoomV
 // 8페이즈 게임 맵 화면 틀(08-13, UI-SPEC "게임 화면 틀"): 지하 재즈 바 맵(WorldStage) 위에 위쪽 가림막, 헤더(단계 이름 + 접히는 안내 + 시간 링 + [역할 카드]), [테스트], 결과 알림, 아래 패널을 얹는다.
 // 낮 시작·낮 토론·찬반·지목·유언·처형이 이 화면 하나를 같은 장면 키로 그려 단계가 바뀌어도 맵이 다시 만들어지지 않는다.
 // 화면은 서버가 보낸 view 만으로 다시 그린다. 닉네임(이름표)·알림 글자는 React 텍스트 노드로만 그린다.
-export function GameMap({ view, store, chat, send, canSend: connected = true, offset = 0, roleCard, headerAction, opening, firstGameGuide, pauseGuide = false, introAt, ending, tod = true, panelless, camera, testButton, announce = null, deny, fading, killFx = null, policeResult = null, letter = null, onEvent, epoch = 0, onLeave, bottomExtra = 0, timeless = false }: GameMapProps) {
+export function GameMap({ view, store, chat, send, canSend: connected = true, offset = 0, roleCard, headerAction, opening, firstGameGuide, pauseGuide = false, introAt, ending, panelless, camera, testButton, announce = null, deny, fading, killFx = null, policeResult = null, letter = null, onEvent, epoch = 0, onLeave, bottomExtra = 0, timeless = false }: GameMapProps) {
   const introActive = introAt !== undefined;
   const canSend = connected && !introActive;
   const toast = useTopToast();
@@ -873,7 +869,6 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
           offset={offset}
           epoch={epoch}
           timeless={timeless || introActive}
-          tod={tod}
           extra={(
             <>
               {!introActive ? <PhaseSkip view={headerView} offset={offset} canSend={canSend} send={send} rejected={rejects} tutorial={timeless} /> : null}

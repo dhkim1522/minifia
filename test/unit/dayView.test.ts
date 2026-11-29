@@ -183,9 +183,9 @@ describe("dayEvents — 단계 진입 줄 (DAY-05·06)", () => {
     same(dayEvents(nominationOf([]), viewOf("defense")).lines, []);
   });
 
-  it("낮 시작(U-5 띠가 대신 말한다): system '{N}일차' 줄은 그대로, 36px '낮이 되었습니다' 알림은 없다", () => {
+  it("낮 시작(U-5 띠가 대신 말한다): 채팅에 '{N}라운드' 구분선이 있고 별도 결과 알림은 없다", () => {
     const events = dayEvents(viewOf("morning", { day: { n: 1 } }), viewOf("dayAnnounce", { day: { n: 2 } }));
-    same(events.lines, [{ kind: "system", text: "2일차" }]);
+    same(events.lines, [{ kind: "system", text: "2라운드" }]);
     same(events.announces, []);
   });
 
@@ -403,29 +403,29 @@ describe("headerFor — 단계표의 제목·안내 (UI-SPEC)", () => {
 
   it("처형·아침은 제목만, 역할이 없는 산 사람의 밤은 시민 안내", () => {
     same(hdr(executionView("잘 있어")), { title: "처형" });
-    same(hdr(viewOf("morning")), { title: "아침" });
-    same(hdr(viewOf("night")), { title: "밤", hint: "날이 밝길 기다려요" });
+    same(hdr(viewOf("morning")), { title: "결과 발표" });
+    same(hdr(viewOf("night")), { title: "비공개 행동", hint: "준비 완료를 눌러요" });
   });
 
-  it("유령은 같은 제목에 '모두의 직업이 보여요'(밤은 '모두의 직업과 밤 행동이 보여요')", () => {
+  it("유령은 같은 제목에 '모두의 직업이 보여요'(밤은 '모두의 직업과 비공개 행동이 보여요')", () => {
     const g = { players: ghostPlayers, mySeat: 0 };
     same(hdr(viewOf("discussion", g)), { title: "토론", hint: "모두의 직업이 보여요" });
     same(hdr(nominationOf([], g)), { title: "지목", hint: "모두의 직업이 보여요" });
     same(hdr(defenseView(g)), { title: "유언", hint: "모두의 직업이 보여요" });
     same(hdr(verdictView(g)), { title: "찬반", hint: "모두의 직업이 보여요" });
     same(hdr(executionView("잘 있어", g)), { title: "처형", hint: "모두의 직업이 보여요" });
-    same(hdr(viewOf("morning", g)), { title: "아침", hint: "모두의 직업이 보여요" });
-    same(hdr(viewOf("night", g)), { title: "밤", hint: "모두의 직업과 밤 행동이 보여요" });
+    same(hdr(viewOf("morning", g)), { title: "결과 발표", hint: "모두의 직업이 보여요" });
+    same(hdr(viewOf("night", g)), { title: "비공개 행동", hint: "모두의 직업과 비공개 행동이 보여요" });
   });
 
-  it("밤 안내는 역할마다 한 줄: 마피아 '대상에게 다가가요', 경찰 '조사할 사람을 골라요', 의사 '지킬 사람을 골라요', 시민 '날이 밝길 기다려요'", () => {
+  it("밤 안내는 역할마다 한 줄: 마피아 '대상에게 다가가요', 경찰 '조사할 사람을 골라요', 의사 '지킬 사람을 골라요', 시민 '준비 완료를 눌러요'", () => {
     const night = (role: "mafia" | "police" | "doctor" | "citizen"): RoomView => ({ ...viewOf("night"), me: { seat: 0, isHost: false, role } });
-    same(hdr(night("mafia")), { title: "밤", hint: "대상에게 다가가요" });
-    same(hdr(night("police")), { title: "밤", hint: "조사할 사람을 골라요" });
-    same(hdr(night("doctor")), { title: "밤", hint: "지킬 사람을 골라요" });
-    same(hdr(night("citizen")), { title: "밤", hint: "날이 밝길 기다려요" });
+    same(hdr(night("mafia")), { title: "비공개 행동", hint: "대상에게 다가가요" });
+    same(hdr(night("police")), { title: "비공개 행동", hint: "조사할 사람을 골라요" });
+    same(hdr(night("doctor")), { title: "비공개 행동", hint: "지킬 사람을 골라요" });
+    same(hdr(night("citizen")), { title: "비공개 행동", hint: "준비 완료를 눌러요" });
     const ghost = { ...viewOf("night", { players: ghostPlayers, mySeat: 0 }), me: { seat: 0, isHost: false, role: "mafia" as const } };
-    same(hdr(ghost), { title: "밤", hint: "모두의 직업과 밤 행동이 보여요" });
+    same(hdr(ghost), { title: "비공개 행동", hint: "모두의 직업과 비공개 행동이 보여요" });
   });
 
   it("낮 틀이 아닌 단계는 빈 제목", () => {
@@ -456,10 +456,10 @@ describe("dayEvents — 아침 알림 (MORN-03)", () => {
     same([ANNOUNCE_MORNING_AT, ANNOUNCE_MORNING_MS], [400, 2400]);
   });
 
-  it("밤 → 아침(피해자 3): 0.4초 target 알림 '지호 님이 밤사이 탈락했어요' 2.4초, 같은 문장의 hot 줄(범위 all) 0.4초", () => {
+  it("밤 → 아침(피해자 3): 0.4초 target 알림 '지호 님이 탈락했어요' 2.4초, 같은 문장의 hot 줄(범위 all) 0.4초", () => {
     const events = dayEvents(nightView(), morningView({ eliminated: 3 }));
-    same(events.announces, [{ text: "지호 님이 밤사이 탈락했어요", icon: "target", at: 400, ms: 2400 }]);
-    same(events.lines, [{ kind: "hot", text: "지호 님이 밤사이 탈락했어요", at: 400 }]);
+    same(events.announces, [{ text: "지호 님이 탈락했어요", icon: "target", at: 400, ms: 2400 }]);
+    same(events.lines, [{ kind: "hot", text: "지호 님이 탈락했어요", at: 400 }]);
     expect(events.lines[0]?.scope).toBeUndefined();
   });
 
@@ -502,16 +502,16 @@ describe("dayEvents — 피해자 본인 '암살당했습니다' (NIGHT-11, 결�
     same([ANNOUNCE_VICTIM_AT, ANNOUNCE_VICTIM_MS], [700, 2000]);
   });
 
-  it("채팅 hot 줄은 다른 사람과 같은 '{닉네임} 님이 밤사이 탈락했어요'(0.4초)다", () => {
+  it("채팅 hot 줄은 다른 사람과 같은 '{닉네임} 님이 탈락했어요'(0.4초)다", () => {
     const events = dayEvents(nightOfMe(), morningOfMe());
-    same(events.lines, [{ kind: "hot", text: "민준 님이 밤사이 탈락했어요", at: 400 }]);
+    same(events.lines, [{ kind: "hot", text: "민준 님이 탈락했어요", at: 400 }]);
   });
 
   it("처형으로 이미 탈락한 유령 화면(밤에도 탈락)은 세 문장 중 하나를 받는다 (가정 A3)", () => {
     const ghostNight = viewOf("night", { mySeat: 1, players: deadMe });
     const ghostMorning = viewOf("morning", { mySeat: 1, players: deadMe, day: { morning: { eliminated: 3 } } });
     const events = dayEvents(ghostNight, ghostMorning);
-    same(events.announces, [{ text: "지호 님이 밤사이 탈락했어요", icon: "target", at: 400, ms: 2400 }]);
+    same(events.announces, [{ text: "지호 님이 탈락했어요", icon: "target", at: 400, ms: 2400 }]);
   });
 
   it("의사가 살린 사람(아침에도 산 사람) 화면은 다른 시민과 같은 '누군가를 지켜냈어요' 다 (T-09-41)", () => {
@@ -533,7 +533,7 @@ describe("policeResultOf — 경찰 조사 결과 판정 (A1, E6 #35, L8)", () =
     expect(policeResultOf(prev, police("morning", [{ n: 1, target: 4, isMafia: true }]))).toEqual({ seat: 4, isMafia: true });
   });
 
-  it("2일차 밤: 앞선 밤 기록이 있어도 이번 밤 일차의 새 줄만 센다", () => {
+  it("2라운드 밤: 앞선 밤 기록이 있어도 이번 밤 일차의 새 줄만 센다", () => {
     const old = { n: 1, target: 3, isMafia: false };
     const prev = police("night", [old], { n: 2 });
     expect(policeResultOf(prev, police("morning", [old, { n: 2, target: 0, isMafia: true }], { n: 2 }))).toEqual({ seat: 0, isMafia: true });
@@ -576,7 +576,7 @@ describe("dayEvents — 경찰 화면 순서 (UI-SPEC 245·266행, E6 #35)", () 
 
   it("대상이 마피아면 본문 '마피아', 피해자 문장도 2.6초", () => {
     const events = dayEvents(police("night", []), police("morning", [{ n: 1, target: 4, isMafia: true }], undefined, { morning: { eliminated: 3 } }));
-    same(events.announces, [{ text: "지호 님이 밤사이 탈락했어요", icon: "target", at: 2600, ms: 2200 }]);
+    same(events.announces, [{ text: "지호 님이 탈락했어요", icon: "target", at: 2600, ms: 2200 }]);
     same(events.localCards, [{ at: 2400, seat: 4, title: "하윤", text: "마피아" }]);
   });
 
@@ -759,13 +759,13 @@ describe("기본판 투표 (결정 0072, U-1·U-4·U-5)", () => {
 });
 
 describe("headerFor — 단계 제목 (22-04: 원인 흐름 제목을 지웠다, 22-07: 판 종류가 없다)", () => {
-  it("morning 은 '아침'이다", () => {
-    same(headerFor(viewOf("morning")), { title: "아침" });
+  it("morning 은 '결과 발표'를 표시한다", () => {
+    same(headerFor(viewOf("morning")), { title: "결과 발표" });
   });
 
-  it("그 밖의 단계 제목은 그대로다", () => {
+  it("토론과 비공개 행동은 단계 이름을 표시한다", () => {
     same(headerFor(viewOf("discussion")), { title: "토론", hint: "이야기하며 마피아를 찾아요" });
-    same(headerFor(viewOf("night")).title, "밤");
+    same(headerFor(viewOf("night")).title, "비공개 행동");
   });
 });
 

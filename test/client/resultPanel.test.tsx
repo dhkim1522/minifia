@@ -103,11 +103,11 @@ describe("마피아 탭: 확장 (D-3, D-9)", () => {
     expect(Array.from(container.querySelectorAll(".mv-chat__msg .mv-chat__text")).map((e) => text(e))).toEqual(["오늘 밤은 지우", "좋아", "다음은 하윤"]);
   });
 
-  it("줄의 n 이 바뀔 때마다 앞에 `{n}밤` 구분선이 한 번 있다", () => {
+  it("줄의 n 이 바뀔 때마다 앞에 `{n}라운드` 구분선이 한 번 있다", () => {
     const { container } = open();
     const body = container.querySelector("[data-result-body]")!;
     const order = Array.from(body.children).map((e) => (e.hasAttribute("data-result-divider") ? `|${text(e)}` : text(e.querySelector(".mv-chat__text"))));
-    expect(order).toEqual(["|1밤", "오늘 밤은 지우", "좋아", "|2밤", "다음은 하윤"]);
+    expect(order).toEqual(["|1라운드", "오늘 밤은 지우", "좋아", "|2라운드", "다음은 하윤"]);
   });
 
   it("줄은 좌석 초상화 + 닉네임 + 본문 모양이다", () => {
@@ -142,17 +142,17 @@ describe("마피아 탭: 확장 (D-3, D-9)", () => {
 });
 
 describe("유령·귓속말·기록 탭 (A-3)", () => {
-  it("유령 탭: 유령 줄 + `{n}일차` 구분선", () => {
+  it("유령 탭: 유령 줄 + `{n}라운드` 구분선", () => {
     const { container } = setup({ tab: "ghost", expanded: true });
     const body = container.querySelector("[data-result-body]")!;
     const order = Array.from(body.children).map((e) => (e.hasAttribute("data-result-divider") ? `|${text(e)}` : text(e.querySelector(".mv-chat__text"))));
-    expect(order).toEqual(["|2일차", "억울해", "|3일차", "누가 범인"]);
+    expect(order).toEqual(["|2라운드", "억울해", "|3라운드", "누가 범인"]);
   });
 
-  it("귓속말 탭: 줄마다 `보낸 얼굴 → 받은 얼굴` 머리줄 + 본문 한 줄 + `{n}일차` 구분선", () => {
+  it("귓속말 탭: 줄마다 `보낸 얼굴 → 받은 얼굴` 머리줄 + 본문 한 줄 + `{n}라운드` 구분선", () => {
     const { container } = setup({ tab: "whisper", expanded: true });
     const body = container.querySelector("[data-result-body]")!;
-    expect(Array.from(body.querySelectorAll("[data-result-divider]")).map((e) => text(e))).toEqual(["1일차", "2일차"]);
+    expect(Array.from(body.querySelectorAll("[data-result-divider]")).map((e) => text(e))).toEqual(["1라운드", "2라운드"]);
     const rows = Array.from(body.querySelectorAll<HTMLElement>("[data-result-whisper]"));
     expect(rows).toHaveLength(2);
     const heads = rows.map((r) => Array.from(r.querySelectorAll<HTMLImageElement>(".mf-result__face")).map((i) => i.getAttribute("src")));

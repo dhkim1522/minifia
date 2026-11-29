@@ -1,5 +1,6 @@
 import type { RoomView } from "../../shared/protocol";
 import type { FirstGameGuideStep } from "../components/FirstGameGuide";
+import { PRIVATE_ACTION_READY, PRIVATE_ACTION_TITLE } from "./phaseText";
 
 const ROLE_FLIP: FirstGameGuideStep = {
   id: "role", title: "내 역할 확인", text: "카드를 눌러 내 역할을 확인하세요.",
@@ -40,16 +41,16 @@ const VOTE: FirstGameGuideStep = {
 };
 const VOTE_TAB: FirstGameGuideStep = { ...VOTE, target: "[data-dock-tab='people'][data-dock-vote]", text: "지목을 열어 표를 줄 사람을 골라요." };
 const NIGHT_TARGET: FirstGameGuideStep = {
-  id: "night", title: "밤 행동", text: "밤에 행동할 대상을 골라요.",
+  id: "night", title: PRIVATE_ACTION_TITLE, text: "행동할 대상을 골라요.",
   target: "[data-night-targets] [data-table-controls]:has(button[data-pick]:enabled), [data-face-list]:has(button[data-face]:enabled)",
   cardBoundary: "[data-dock-pane='people']", group: true,
 };
 const NIGHT_MAFIA: FirstGameGuideStep = { ...NIGHT_TARGET, text: "마피아 전원이 같은 상대를 고르면 지목이 확정돼요." };
 const NIGHT_POLICE: FirstGameGuideStep = { ...NIGHT_TARGET, text: "조사할 사람을 골라 주세요." };
 const NIGHT_DOCTOR: FirstGameGuideStep = { ...NIGHT_TARGET, text: "보호할 사람을 골라 주세요." };
-const NIGHT_TAB: FirstGameGuideStep = { ...NIGHT_TARGET, target: "[data-dock-tab='people'][data-dock-pending]", text: "밤 선택을 열어 대상을 골라요." };
+const NIGHT_TAB: FirstGameGuideStep = { ...NIGHT_TARGET, target: "[data-dock-tab='people'][data-dock-pending]", text: "대상 선택을 열어 상대를 골라요." };
 const NIGHT_DONE: FirstGameGuideStep = {
-  id: "night", title: "밤 행동", text: "밤 마치기를 누르고 다음 날을 기다려요.",
+  id: "night", title: PRIVATE_ACTION_TITLE, text: `${PRIVATE_ACTION_READY}를 누르고 결과를 기다려요.`,
   target: "[data-night-done]:enabled", preferBelow: true,
 };
 const GHOST_CHAT: FirstGameGuideStep = {

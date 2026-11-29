@@ -21,7 +21,9 @@ import { TestToolsButton, TestToolsSheet } from "../components/TestTools";
 import { HostBand, HostDock } from "../components/v2/HostBand";
 import { SoundButton } from "../components/v2/SoundButton";
 import { V2Icon } from "../components/v2/V2Icon";
+import { DAY_COPY } from "../game/dayView";
 import { MORNING_TEXT, morningText } from "../game/eliminationText";
+import { PRIVATE_ACTION_TITLE, RESULT_ANNOUNCEMENT_TITLE, roundLabel } from "../game/phaseText";
 import { READY_TEXT } from "../game/resultText";
 import { keywordPresentationOf } from "../game/keywordView";
 import { isMyTurn } from "../game/pickTurn";
@@ -70,8 +72,8 @@ const PHASE_ANNOUNCE: Record<PhaseId, (view: RoomView) => string> = {
   assigning: (view) => view.map === "bar" ? "테이블로 모이고 있어요" : "직업을 배정하고 있습니다",
   roleReveal: () => "역할 확인",
   keyword: () => "라이어 게임",
-  dayAnnounce: (view) => keywordPresentationOf(view) === undefined ? `${view.day?.n ?? 1}일차 낮이 되었습니다` : "답안 공개",
-  discussion: () => "낮 토론",
+  dayAnnounce: (view) => keywordPresentationOf(view) === undefined ? `${roundLabel(view.day?.n ?? 1)} 토론 시작` : "답안 공개",
+  discussion: () => "토론",
   night: nightAnnounce,
   morning: morningAnnounce,
   defense: () => "유언", // 22-11 P22-1: 처형자의 10초 유언 단계(이름을 읽지 않는다)
@@ -85,15 +87,15 @@ const PHASE_ANNOUNCE: Record<PhaseId, (view: RoomView) => string> = {
   ended: (view) => (view.result ? winnerText(view.result.winner).announce : "게임이 끝났습니다"),
 };
 
-// 아침 안내: "아침이 밝았습니다. " + 36px 알림과 같은 출처의 세 문장 중 하나(결정 0061-17). 피해자 본인(이번 아침 탈락자가 나)은 '암살당했습니다'.
+// 결과 발표에서는 화면의 공개 결과 또는 본인의 탈락 결과를 읽는다.
 function morningAnnounce(view: RoomView): string {
   const morning = view.day?.morning;
-  if (morning?.eliminated !== undefined && morning.eliminated === view.me.seat) return `아침이 밝았습니다. ${MORNING_TEXT.victim}`;
+  if (morning?.eliminated !== undefined && morning.eliminated === view.me.seat) return `${RESULT_ANNOUNCEMENT_TITLE}. ${MORNING_TEXT.victim}`;
   const nicknameOf = (seat: number) => view.players.find((p) => p.seat === seat)?.nickname;
-  return `아침이 밝았습니다. ${morningText(morning, nicknameOf).text}`;
+  return `${RESULT_ANNOUNCEMENT_TITLE}. ${morningText(morning, nicknameOf).text}`;
 }
 
-// 밤 안내: "{N}일차 밤. " 뒤에 내 처지에 맞는 한 줄. 탈락한 사람은 역할과 무관하게 관전 문구다(결정 0021).
+// 라운드와 비공개 행동 단계 뒤에 내 조작이나 관전 상태를 읽는다.
 // 처형 없음으로 온 밤이면 그 앞에 `처형 없음. ` 을 붙인다(22-10 P22-4 — 이유별 문구 없음). 큰 글은 시각 알림이고 이 문구가 읽는다.
 function nightAnnounce(view: RoomView): string {
   const noExecution = view.day?.noExecution;
@@ -101,7 +103,7 @@ function nightAnnounce(view: RoomView): string {
 }
 
 function nightAnnounceBase(view: RoomView): string {
-  const head = `${view.day?.n ?? 1}일차 밤. `;
+  const head = `${roundLabel(view.day?.n ?? 1)} ${PRIVATE_ACTION_TITLE}. `;
   const me = view.players.find((p) => p.seat === view.me.seat);
   if (me && !isAlive(me)) return `${head}탈락했어요, 관전 중`;
   switch (view.me.role) {
@@ -112,9 +114,9 @@ function nightAnnounceBase(view: RoomView): string {
     case "doctor":
       return `${head}지킬 사람을 고르세요`;
     case "citizen":
-      return `${head}밤 마치기를 눌러요`;
+      return `${head}${DAY_COPY.nightHintCitizen}`;
     default:
-      return `${head}밤이 되었어요`;
+      return head.trimEnd();
   }
 }
 

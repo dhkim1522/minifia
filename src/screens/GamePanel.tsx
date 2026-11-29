@@ -15,6 +15,7 @@ import { V2Icon } from "../components/v2/V2Icon";
 import { VerdictPicker } from "../components/v2/VerdictPicker";
 import type { Verdict } from "../components/v2/VerdictPicker";
 import { hostLineOf } from "../game/hostLine";
+import { PRIVATE_ACTION_READY } from "../game/phaseText";
 import { faceSrc } from "../net/assets";
 import { playerColor } from "../game/playerIdentity";
 import { useViewChoice } from "../net/useViewChoice";
@@ -107,7 +108,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
     onCallUsed?.();
   };
 
-  // 밤 대상판은 내 카드를 보여 주며, 의사만 자신을 보호 대상으로 선택할 수 있다.
+  // 행동 대상판은 내 카드를 보여 주며, 의사만 자신을 보호 대상으로 선택할 수 있다.
   // 채팅 패널은 서버가 보낸 view.me.chat 이 그 채널일 때만 그린다(서버 값이 기준, T-08-47). 산 마피아의 밤 채팅은 그리지 않는다.
   const night = view.phase === "night";
   const myRole = view.me.role;
@@ -131,7 +132,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
     chooseNightPick(seat);
     onCallUsed?.();
   };
-  const nightTitle = myRole === "police" ? "조사할 사람" : myRole === "doctor" ? "보호할 사람" : myRole === "mafia" ? "암살할 사람" : "밤 대상";
+  const nightTitle = myRole === "police" ? "조사할 사람" : myRole === "doctor" ? "보호할 사람" : myRole === "mafia" ? "암살할 사람" : "행동 대상";
   const nightAction: PeopleAction | undefined = dock && !introActive && !pauseNightEvent && nightPlayers.length > 0 ? {
     kind: "night",
     title: nightTitle,
@@ -231,7 +232,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
   return (
     <>
       {showVerdictCount ? (
-        <PhaseEvent kind="verdict" title="오늘 처형할까요?" interactive={showVerdict}>
+        <PhaseEvent kind="verdict" title="처형할까요?" interactive={showVerdict}>
           <div className="mf-game__verdict" data-verdict-row="">
             {showVerdict ? (
               <VerdictPicker {...(verdict ? { value: verdict } : {})} onChange={pressVerdict} {...(canSend ? {} : { disabled: true })} {...(call?.verdict ? { call: true } : {})} />
@@ -258,7 +259,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
             }))}
             {...(selectedNightSeat !== undefined ? { value: selectedNightSeat } : {})}
             onPick={pickFace}
-            label="밤 대상"
+            label="행동 대상"
             ariaLabel={(name) => `${name} 고르기`}
             {...(canSend ? {} : { disabled: true })}
             {...(call?.faces !== undefined ? { callSeats: call.faces } : {})}
@@ -267,9 +268,9 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
           />
         </PhaseEvent>
       ) : !pauseNightEvent && citizenNight ? (
-        <PhaseEvent kind="night-action" title="아침을 기다려요" interactive={!nightDone}>
-          <Button block data-night-done="" disabled={!canSend || nightDone} onClick={() => send({ t: "nightDone" })} icon={<V2Icon name={nightDone ? "check" : "sunrise"} size={22} />}>
-            {nightDone ? "준비 완료" : "밤 마치기"}
+        <PhaseEvent kind="night-action" title="결과를 기다려요" interactive={!nightDone}>
+          <Button block data-night-done="" disabled={!canSend || nightDone} onClick={() => send({ t: "nightDone" })} icon={<V2Icon name={nightDone ? "check" : "chevronRight"} size={22} />}>
+            {PRIVATE_ACTION_READY}
           </Button>
         </PhaseEvent>
       ) : null)}

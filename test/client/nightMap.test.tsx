@@ -202,11 +202,11 @@ const tapFloor = (c: HTMLElement): void => {
 };
 
 describe("밤 마피아 전용 화면 없음 (15페이즈 D-05)", () => {
-  it("산 마피아 밤: 이름표 버튼(밤 대상 묶음)·접근 걷기·마피아 고리·선택 수 이름표 배지·확정 도장이 없다(서버 집계가 와도)", () => {
+  it("산 마피아 밤: 이름표 버튼(행동 대상 묶음)·접근 걷기·마피아 고리·선택 수 이름표 배지·확정 도장이 없다(서버 집계가 와도)", () => {
     const send = vi.fn<(m: ClientMessage) => boolean>(() => true);
     const { container } = mount(makeView({ mySeat: 0, pick: 2, allyPicks: [3], nightTally: [{ seat: 2, n: 2 }], nightSure: 2 }), { send });
     expect(pickSeats(container)).toEqual([]);
-    expect(container.querySelector('[role="group"][aria-label="밤 대상"] [data-pick]')).toBeNull();
+    expect(container.querySelector('[role="group"][aria-label="행동 대상"] [data-pick]')).toBeNull();
     expect(ringSeats(container)).toEqual([]);
     expect(container.querySelector('[data-ring-kind="mafia"], [data-ring-kind="mafia-ally"]')).toBeNull();
     expect(container.querySelector("[data-night-pick], [data-night-mark]")).toBeNull();
@@ -296,11 +296,11 @@ const faceOf = (c: ParentNode, seat: number): HTMLElement | null => c.querySelec
 const pressed = (c: ParentNode, seat: number): string | null => faceOf(c, seat)?.getAttribute("aria-pressed") ?? null;
 const pickMsgs = (send: ReturnType<typeof vi.fn<(m: ClientMessage) => boolean>>): ClientMessage[] => send.mock.calls.map(([x]) => x).filter((x) => x.t === "pick");
 
-describe("밤 대상 목록과 시민의 완료", () => {
+describe("행동 대상 목록과 시민의 완료", () => {
   it("밤 능력이 있는 사람은 나를 포함한 6개 얼굴을 보고, 의사만 자신을 고를 수 있다", () => {
     for (const mySeat of [0, 1, 2]) {
       const { container } = mount(makeView({ mySeat }));
-      expect(container.querySelector("[data-face-list]")?.getAttribute("aria-label"), `seat ${mySeat}`).toBe("밤 대상");
+      expect(container.querySelector("[data-face-list]")?.getAttribute("aria-label"), `seat ${mySeat}`).toBe("행동 대상");
       expect(faceSeats(container), `seat ${mySeat}`).toEqual([0, 1, 2, 3, 4, 5]);
       expect(faceOf(container, 2)?.getAttribute("aria-label")).toBe(mySeat === 2 ? "서준 고르기, 나" : "서준 고르기");
       expect(faceOf(container, 2)?.querySelector("img")?.getAttribute("src")).toBe(faceSrc(2));
@@ -313,7 +313,7 @@ describe("밤 대상 목록과 시민의 완료", () => {
       expect(pickSeats(container)).toEqual([]);
       expect(container.querySelector("[data-chat-panel]")).toBeNull();
       expect(container.querySelectorAll("[data-face][data-call]"), `seat ${mySeat}: 빛남`).toHaveLength(6 - disabledCount);
-      expect(titleText(container)).toBe("밤");
+      expect(titleText(container)).toBe("비공개 행동");
       cleanup();
     }
   });
@@ -423,7 +423,7 @@ describe("밤 대상 목록과 시민의 완료", () => {
     const view = makeView({ mySeat: 3 });
     const game = mount(view, { send });
     const done = game.container.querySelector<HTMLButtonElement>("[data-night-done]")!;
-    expect(done.textContent).toBe("밤 마치기");
+    expect(done.textContent).toBe("준비 완료");
     expect(game.container.querySelector("[data-face-list]")).toBeNull();
     fireEvent.click(done);
     expect(send).toHaveBeenCalledWith({ t: "nightDone" });
@@ -565,7 +565,7 @@ describe("아침 알림 (MORN-03, UI-SPEC 아침)", () => {
     advance(399);
     expect(announceText(m.container)).toBe("");
     advance(1);
-    expect(announceText(m.container)).toBe("서준 님이 밤사이 탈락했어요");
+    expect(announceText(m.container)).toBe("서준 님이 탈락했어요");
     expect(m.container.querySelector('[data-announce]')?.getAttribute("role")).toBe("status");
     const icon = m.container.querySelector<SVGElement>("[data-announce] svg");
     expect(icon?.getAttribute("width")).toBe("22");
@@ -577,9 +577,9 @@ describe("아침 알림 (MORN-03, UI-SPEC 아침)", () => {
     expect(m.container.querySelector('[data-seat="2"] .mv-tag')).toBeNull();
     expect(Object.values(lastScene().seats).some((look) => look.fadeAt !== undefined)).toBe(false);
     expect(chatChannel(m.container)).toBe("all");
-    expect(titleText(m.container)).toBe("아침");
+    expect(titleText(m.container)).toBe("결과 발표");
     // 같은 시각 채팅에 같은 문장의 hot 줄(범위 all)
-    expect([...m.container.querySelectorAll("[data-chat-log] > p.is-hot")].map((p) => (p.textContent ?? "").trim())).toEqual(["서준 님이 밤사이 탈락했어요"]);
+    expect([...m.container.querySelectorAll("[data-chat-log] > p.is-hot")].map((p) => (p.textContent ?? "").trim())).toEqual(["서준 님이 탈락했어요"]);
   });
 
   it("무사한 아침: 0.4초에 아이콘 없는 '아무 일도 없었습니다', 전원이 그대로 서 있다", () => {
@@ -664,7 +664,7 @@ describe("아침 알림 (MORN-03, UI-SPEC 아침)", () => {
     const icon = m.container.querySelector<SVGElement>("[data-announce] svg");
     expect(icon?.getAttribute("width")).toBe("56");
     expect(icon?.classList.contains("is-death")).toBe(false);
-    expect([...m.container.querySelectorAll("[data-chat-log] > p.is-hot")].map((p) => (p.textContent ?? "").trim())).toEqual(["서준 님이 밤사이 탈락했어요"]);
+    expect([...m.container.querySelectorAll("[data-chat-log] > p.is-hot")].map((p) => (p.textContent ?? "").trim())).toEqual(["서준 님이 탈락했어요"]);
     advance(1_999);
     expect(announceText(m.container)).toBe("암살당했습니다");
     advance(1);

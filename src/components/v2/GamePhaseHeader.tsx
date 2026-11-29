@@ -17,12 +17,11 @@ interface GamePhaseHeaderProps {
   extra: ReactNode;
   timeless?: boolean;
   turnGauge?: ReactNode;
-  tod?: { id: string; word: string | null };
   epoch?: number;
   skipControls?: PhaseSkipControls;
 }
 
-export function GamePhaseHeader({ title, view, offset, extra, timeless, turnGauge, tod, epoch, skipControls }: GamePhaseHeaderProps) {
+export function GamePhaseHeader({ title, view, offset, extra, timeless, turnGauge, epoch, skipControls }: GamePhaseHeaderProps) {
   const { phaseEndsAt, phaseDurationMs } = view;
   const early = useEarlyCalm(view, epoch);
   const presentation = keywordPresentationOf(view);
@@ -30,13 +29,7 @@ export function GamePhaseHeader({ title, view, offset, extra, timeless, turnGaug
     && (presentation !== undefined || (view.phase !== "dayAnnounce" && hostTimeOf(view)));
   return (
     <div className="mf-game-phase-header" data-phase-header="" data-discussion-header={view.phase === "discussion" ? "" : undefined} data-early={early ? "" : undefined}>
-      <span className="mv-phase__line" data-tod={tod?.id}>
-        {tod?.word ? (
-          <>
-            <span className="mv-phase__tod">{tod.word}</span>
-            <span className="mv-phase__sep" aria-hidden="true">·</span>
-          </>
-        ) : null}
+      <span className="mv-phase__line">
         <span className="mv-phase__title">{title}</span>
       </span>
       {turnGauge ?? (hasTime ? (

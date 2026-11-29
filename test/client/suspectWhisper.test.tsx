@@ -53,7 +53,7 @@ afterEach(() => {
 const mountMap = () => {
   const store = new WorldStore();
   store.applyFrame({ t: "world", k: "snap", at: NOW, ents: [0, 1, 2, 3].map((s) => ({ s, p: [...restSegment(s * 50, 0, NOW).p], t0: NOW, v: 0 })) }, 1);
-  return render(<GameMap view={makeView()} store={store} chat={new ChatStore()} send={() => true} tod={false} />);
+  return render(<GameMap view={makeView()} store={store} chat={new ChatStore()} send={() => true} />);
 };
 const suspectBtn = (c: ParentNode): HTMLButtonElement => c.querySelector<HTMLButtonElement>("[data-suspect-btn]")!;
 const whisperBtn = (c: ParentNode): HTMLButtonElement => c.querySelector<HTMLButtonElement>('[data-float="whisper"]')!;

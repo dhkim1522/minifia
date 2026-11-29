@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PRIVATE_ACTION_TITLE, RESULT_ANNOUNCEMENT_TITLE } from "../game/phaseText";
 import type { ReactElement } from "react";
 import { ROLE_IDS, testRoleOptions } from "../../shared/game/roles";
 import type { RoleId } from "../../shared/game/roles";
@@ -23,10 +24,10 @@ export const TEST_PHASE_LABEL: Readonly<Record<PhaseId, string>> = {
   assigning: "직업 배정",
   roleReveal: "역할 확인",
   keyword: "키워드",
-  dayAnnounce: "낮 시작 발표",
-  discussion: "낮 토론",
-  night: "밤",
-  morning: "아침",
+  dayAnnounce: "토론 시작",
+  discussion: "토론",
+  night: PRIVATE_ACTION_TITLE,
+  morning: RESULT_ANNOUNCEMENT_TITLE,
   defense: "유언",
   execution: "처형",
   answerReveal: "정답 공개",

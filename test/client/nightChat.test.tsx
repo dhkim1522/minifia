@@ -133,7 +133,7 @@ describe("산 마피아의 밤 채팅 패널은 화면에 없다 (15페이즈 D-
     expect(container.querySelector(".mf-game__panel .mf-nightpanel")).toBeNull();
   });
 
-  it("낮에서 밤으로 넘어와도 마피아 시스템 줄 '밤 · 마피아 채팅' 은 DOM 에 없고, 아침이 되면 공개 채널 패널이 돌아온다", () => {
+  it("낮에서 밤으로 넘어와도 마피아 시스템 줄 '마피아 채팅' 은 DOM 에 없고, 아침이 되면 공개 채널 패널이 돌아온다", () => {
     const r = scene(makeView({ phase: "discussion", role: "mafia", chat: "all" }));
     r.rerender(makeView({ phase: "night", role: "mafia", chat: "mafia" }));
     expect(r.container.textContent).not.toContain("마피아 채팅");
@@ -222,7 +222,7 @@ describe("탈락자 채팅 (CHAT-03, 채널 ghost)", () => {
     vi.setSystemTime(T0 + 1000);
     r.rerender(ghostView("night"));
     expect(logLines(r.container)).toEqual([{ kind: "system", text: "유령 채팅 · 산 사람에게 안 보여요", icon: ICON_GHOST }]);
-    expect(r.container.textContent).not.toContain("밤 · 마피아 채팅");
+    expect(r.container.textContent).not.toContain("마피아 채팅");
   });
 
   it("재접속(epoch 변화)이나 처음 마운트한 밤에는 유령 시작 줄을 만들지 않는다", () => {
