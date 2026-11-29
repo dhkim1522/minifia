@@ -24,7 +24,6 @@ const HOLD_SUSPECT: FirstGameGuideStep = {
   id: "hold-suspect", title: "의심 표시", text: "의심 가는 상대의 카드를 꾹 눌렀다 떼면 의심 고깔을 씌울 수 있어요.",
   target: "[data-dock-pane='people'] [data-table-controls]:has([data-suspect-holdable])",
   cardBoundary: "[data-dock-pane='people']", hold: true, group: true,
-  inlineViewport: { selector: ".mf-game-dock__guide", maxWidth: 420, maxHeight: 600 },
 };
 const HOLD_SUSPECT_TAB: FirstGameGuideStep = {
   id: "hold-suspect-tab", title: "의심 표시", text: "참가자를 열어 의심할 상대를 찾아요.",

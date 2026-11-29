@@ -15,7 +15,6 @@ export interface FirstGameGuideStep {
   hold?: boolean;
   preferBelow?: boolean;
   inlineWhenShort?: string;
-  inlineViewport?: { selector: string; maxWidth: number; maxHeight: number };
   pointFromSide?: boolean;
 }
 
@@ -66,11 +65,9 @@ function locate(root: HTMLElement, target: HTMLElement, step: FirstGameGuideStep
   const belowAnchor = boundary.bottom - frame.top + 2;
   const above = aboveAnchor - safeTop;
   const belowSpace = visibleBottom - belowAnchor;
-  const viewportInline = step.inlineViewport;
-  const inlineSelector = viewportInline !== undefined && frame.width <= viewportInline.maxWidth && frame.height <= viewportInline.maxHeight
-    ? viewportInline.selector
-    : above < 180 ? step.inlineWhenShort : undefined;
-  const inlineHost = inlineSelector === undefined ? null : boundaryElement?.querySelector<HTMLElement>(inlineSelector) ?? null;
+  const inlineHost = step.inlineWhenShort !== undefined && above < 180
+    ? boundaryElement?.querySelector<HTMLElement>(step.inlineWhenShort) ?? null
+    : null;
   const fullGap = step.cardBoundary === undefined ? 32 : 8;
   const fullSize = cardHeight + fullGap + 4;
   const below = (step.preferBelow === true && belowSpace >= fullSize) || (above < fullSize && belowSpace > above);

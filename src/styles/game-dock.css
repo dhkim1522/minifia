@@ -48,24 +48,6 @@
   background: var(--noir-silver);
 }
 
-/* 짧은 토론 화면의 의심 안내는 이미 확보한 손잡이 영역을 쓴다. */
-.mf-game-dock__pane:has(> .mf-game-dock__guide:not(:empty)) { position: relative; }
-.mf-game-dock__pane:has(> .mf-game-dock__guide:not(:empty)) > .mf-game-dock__handle {
-  place-items: start center;
-  padding-block: 5px 0;
-}
-.mf-game-dock__guide {
-  position: absolute;
-  inset: 10px 8px auto;
-  color: var(--noir-paper);
-  font: var(--type-label);
-  line-height: 16px;
-  text-align: center;
-  word-break: keep-all;
-  pointer-events: none;
-}
-.mf-game-dock__guide:empty { display: none; }
-
 .mf-game-dock__title {
   display: flex;
   align-items: center;

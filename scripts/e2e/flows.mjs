@@ -4010,7 +4010,6 @@ export const FLOWS = [
   { id: "table-dock", run: tableDockFlow },
   { id: "table-dock-pc", run: tableDockFlow, size: { w: 1280, h: 800, label: "1280x800", mobile: false } },
   { id: "wide-roster", run: wideRosterFlow, size: GAME_SIZE },
-  { id: "wide-roster-short", run: wideRosterFlow, size: { w: 320, h: 568, label: "320x568" } },
   { id: "wide-roster-pc", run: wideRosterFlow, size: { w: 1280, h: 800, label: "1280x800", mobile: false } },
   { id: "night-dock", run: nightDockFlow },
   { id: "night-dock-pc", run: nightDockFlow, size: { w: 1280, h: 800, label: "1280x800", mobile: false } },
