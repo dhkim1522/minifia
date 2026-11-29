@@ -1,6 +1,7 @@
 import { act, cleanup, render, renderHook } from "@testing-library/react";
 import type { RefObject } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useFixedRoomHeight } from "../../src/net/useFixedRoomHeight";
 import { useKeyboardLift } from "../../src/net/useKeyboardLift";
 import { useMapInsets } from "../../src/net/useMapInsets";
 
@@ -267,6 +268,37 @@ describe("useKeyboardLift: 한 줄 시트(귓속말, 09.1.1-09)의 입력칸도 
     frame();
     expect(css("--mf-kb-lift")).toBe("0px");
     expect(result.current.inSheet).toBe(false);
+  });
+});
+
+describe("useFixedRoomHeight: 글 입력 화면을 바꿀 때의 기준 높이", () => {
+  it("같은 방향에서는 이전 화면의 높이를 이어받고 폭이 바뀌면 새로 측정한다", () => {
+    const originalWidth = window.innerWidth;
+    try {
+      window.innerWidth = 390;
+      const nextTarget = document.createElement("div");
+      document.body.append(nextTarget);
+      vi.spyOn(target, "offsetHeight", "get").mockImplementation(() => window.innerHeight);
+      vi.spyOn(nextTarget, "offsetHeight", "get").mockImplementation(() => window.innerHeight - 24);
+      const entry = renderHook(() => useFixedRoomHeight(targetRef, "--entry-height"));
+      act(() => input.focus());
+      window.innerHeight = 508;
+      act(() => void window.dispatchEvent(new Event("resize")));
+      expect(css("--entry-height")).toBe("844px");
+      entry.unmount();
+
+      const nextRef = { current: nextTarget };
+      renderHook(() => useFixedRoomHeight(nextRef));
+      expect(nextTarget.style.getPropertyValue("--mf-room-h")).toBe("820px");
+
+      window.innerWidth = 844;
+      window.innerHeight = 390;
+      act(() => void window.dispatchEvent(new Event("resize")));
+      frame();
+      expect(nextTarget.style.getPropertyValue("--mf-room-h")).toBe("366px");
+    } finally {
+      window.innerWidth = originalWidth;
+    }
   });
 });
 
