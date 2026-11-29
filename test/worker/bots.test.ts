@@ -8,7 +8,9 @@ import { LAST_WORD_CHIPS } from "../../shared/game/showdown";
 import { PHASE_DEFS, PICK_TURN_MS } from "../../shared/game/phases";
 import { RULES } from "../../shared/game/ruleset";
 import { openKeyword } from "../helpers/keyword";
-import type { PhaseId, RoomView, ServerMessage } from "../../shared/protocol";
+import { countGraphemes } from "../../shared/nickname";
+import { OUTFIT_IDS } from "../../shared/protocol";
+import type { PhaseId, PublicPlayer, RoomView, ServerMessage } from "../../shared/protocol";
 import {
   advanceTo,
   alarmOf,
@@ -83,7 +85,12 @@ function lastView(sock: TestSocket): RoomView {
 }
 
 type Raw = Record<string, unknown>;
-interface BotRaw { id: string; seat: number; isBot?: boolean; token: string; connId: unknown; connected: boolean; nickname: string }
+interface BotRaw extends Pick<PublicPlayer, "seat" | "nickname" | "connected" | "animal" | "look"> {
+  id: string;
+  isBot?: boolean;
+  token: string;
+  connId: unknown;
+}
 const stored = async (code: string): Promise<Raw> => (await storedRoom(code)) as unknown as Raw;
 const playersOf = async (code: string): Promise<BotRaw[]> => (await stored(code)).players as BotRaw[];
 const botsOf = async (code: string): Promise<BotRaw[]> => (await playersOf(code)).filter((p) => p.isBot === true).sort((a, b) => a.seat - b.seat);
@@ -261,7 +268,11 @@ describe("testBots 거부", () => {
     expect(summary(await sendAndSettle(r.guests[0]!.sock, { t: "testBots", count: 3 }))).toBe("[error:NOT_HOST,state:lobby]");
     expect(JSON.stringify((await stored(r.code)).players)).toBe(before);
     await sendAndSettle(r.host, { t: "testBots", count: 2 });
-    expect((await botsOf(r.code)).length).toBe(2);
+    const bots = await botsOf(r.code);
+    expect(bots.length).toBe(2);
+    expect(new Set(bots.map((bot) => countGraphemes(bot.nickname))).size).toBe(2);
+    expect(new Set(bots.map((bot) => bot.look)).size).toBe(2);
+    expect(bots.every(({ look }) => look !== undefined && OUTFIT_IDS.includes(look))).toBe(true);
   });
 
   it("테스트 방 손님은 NOT_HOST 와 그 소켓에만 state 가 간다", async () => {
@@ -305,6 +316,14 @@ describe("testBots 추가·제거", () => {
     const bots = await botsOf(r.code);
     expect(bots.length).toBe(3);
     expect(bots.every((b) => b.isBot === true && b.token === "" && b.connId === null && b.connected)).toBe(true);
+    const lengths = new Set(bots.map((bot) => countGraphemes(bot.nickname)));
+    expect(lengths.size).toBe(3);
+    expect(lengths.has(8)).toBe(true);
+    expect(new Set(bots.map((bot) => bot.look)).size).toBe(3);
+    expect(hostMsg.view.players).toEqual(guestMsg.view.players);
+    for (const { seat, nickname, animal, look } of bots) {
+      expect(guestMsg.view.players.find((p) => p.seat === seat)).toMatchObject({ nickname, animal, look });
+    }
   });
 
   it("testBots 7 이면 인원 8(봇 6)이고 다시 2 면 봇 seat 가 가장 낮은 둘이다", async () => {

@@ -498,8 +498,7 @@ export function beginGame(
       hiddenCitizenSeats.push(candidates.splice(randInt(candidates.length), 1)[0]!);
     }
   }
-  // 옷장 조작이 없는 실험방은 좌석별 외형과 기본 코트로 인물을 구분한다.
-  // 동물로 구분되는 방에서는 직접 고른 옷만 입는다.
+  // 실험방과 전원이 동물인 방은 이미 배정된 공개 의상을 유지한다.
   const dressed = state.playtest === true || state.players.every((p) => p.animal !== undefined)
     ? state.players
     : resolveLookConflicts(state.players);

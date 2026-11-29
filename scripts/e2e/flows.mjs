@@ -1452,7 +1452,7 @@ async function openGame(ctx, flowId, { guests = 0, bots = 3, role = "citizen", v
   await ht.waitFor((v) => v.players.length === guests + 1, 6000, `방장 쪽 인원 ${guests + 1}`);
   await openTestSheet(hp);
   if (bots > 0) await setBots(hp, ht, bots);
-  // 봇 이름 길이는 1~8자 무작위(첫 봇만 8자)라, 가장 넓은 이름표·찬반 알약 모양이 필요한 흐름은 이름 글자 수 합이 찰 때까지 봇을 다시 앉힌다(최대 12번)
+  // 봇 이름은 1~8자다. 긴 이름표·찬반 알약에 필요한 글자 수 합이 찰 때까지 봇을 다시 앉힌다(최대 12번).
   for (let tries = 0; bots > 0 && minBotNameChars > 0 && tries < 12; tries++) {
     const total = ht.last().players.filter((p) => p.seat !== ht.last().me.seat).reduce((n, p) => n + graphemeCount(p.nickname), 0);
     if (total >= minBotNameChars) break;
@@ -2387,7 +2387,7 @@ const BASIC_VOTE_GUESTS = ["가나다라", "마바사아", "자차카타", "파�
 /**
  * basic-vote (FLOW-01, U-8 → 22-13): 8명(방장 + 사람 손님 7, 모두 4자 이름) 지목 화면의 기하. 22페이즈 D-12 로 지목이 순차 차례가 되어 동시 투표 8인 화면은 뜻이 없다 —
  * politics-pin 은 핀 조명만 보므로 "내 차례 이름표 7개 44×44·무가림(pickButtonChecks)"을 이 흐름이 잰다: 손님 일곱은 자기 차례에 방장을 가리키고(기다리는 시간을 줄인다), 방장은 자기 차례에 이름표를 읽은 뒤 첫 손님을 가리킨다.
- * 묶음 G·H, 제목 '지목', 차례 블록이 있고 득표 배지가 어디에도 없다. 계획은 봇 7 이었으나 봇 이름은 첫 봇이 8자 고정이라 UI-SPEC 의 '4자 이름' 전제와 다르다 — 사람 손님으로 4자 이름을 만든다(결정 0052-3 과 같은 이유).
+ * 묶음 G·H, 제목 '지목', 차례 블록이 있고 득표 배지가 어디에도 없다. UI-SPEC 의 '4자 이름' 조건을 재현하기 위해 사람 손님으로 4자 이름을 만든다.
  */
 async function basicVoteFlow(ctx) {
   const id = "basic-vote";
@@ -3447,15 +3447,17 @@ async function resultRematchFlow(ctx) {
 
     await step("대기실 꾸미기 열기", () => A.page.locator('[data-room-tool="dress"]').click({ timeout: 4000 }));
     await step("옷장 탭", () => A.page.locator('[data-customize-tab="dress"]').click({ timeout: 4000 }));
-    await step("의상 선택", () => A.page.locator('button[data-outfit="noir"]').click({ timeout: 4000 }));
-    await A.tracker.waitFor((v) => v.players.find((p) => p.seat === A.seat)?.look === "noir", 4000, "대기실에서 A가 옷장 사용");
+    const availableOutfit = A.page.locator('button[data-outfit]:not([data-taken]):not([aria-pressed="true"])').first();
+    const selectedLook = await availableOutfit.getAttribute("data-outfit");
+    await step("의상 선택", () => availableOutfit.click({ timeout: 4000 }));
+    await A.tracker.waitFor((v) => v.players.find((p) => p.seat === A.seat)?.look === selectedLook, 4000, "대기실에서 A가 옷장 사용");
     await A.page.locator('[data-dress-sheet]').getByRole("button", { name: "닫기", exact: true }).click({ timeout: 4000 });
     await startGame(hp, ht);
     const next = await Promise.all(trackers.map((t) => t.waitFor((v) => v.phase === "roleReveal", 8000, "모두 두 번째 판 역할 확인")));
     rec(sc, "RM6", "대기실의 일반 시작 버튼으로 전원 다음 판에 입장한다",
       next.every((v, i) => v.code === before.code && v.me.seat === results[i].me.seat && (v.round ?? 1) === round + 1));
     rec(sc, "RM8", "대기실에서 선택한 의상은 다음 판에 이어진다",
-      next.every((v) => v.players.find((p) => p.seat === A.seat)?.look === "noir"));
+      next.every((v) => v.players.find((p) => p.seat === A.seat)?.look === selectedLook));
   } finally {
     await closeGame(game);
   }

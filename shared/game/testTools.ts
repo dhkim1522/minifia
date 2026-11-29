@@ -6,12 +6,13 @@
 // (finishShowdown: 아직 안 던진 산 봇만 좌석 순 randInt(2)(자기를 뺀 산 사람 둘 중 하나) 한 번씩, 고정 pick 이면 없음.)
 // (finishNomination 의 난수 호출 순서: 남은 차례의 산 봇만 좌석 순 randInt(후보 수) 한 번씩. finishRunoff: 아직 안 던진 후보 아닌 산 봇만 좌석 순 randInt(2) 한 번씩, 고정 pick 이면 없음.)
 // 결정 0017-5(방장 연장·넘기기 제거)와 0020 은 일반 방에서 그대로다. 이 도구는 테스트 방 전용 예외다.
-import { NICKNAME_MAX_GRAPHEMES, graphemePrefix, validateNickname } from "../nickname";
-import { MAX_PLAYERS, MAX_TEST_BOTS } from "../protocol";
+import { NICKNAME_MAX_GRAPHEMES, countGraphemes, graphemePrefix, validateNickname } from "../nickname";
+import { MAX_PLAYERS, MAX_TEST_BOTS, OUTFIT_IDS } from "../protocol";
 import type { BotVoteExec, BotVotePick } from "../protocol";
 import { isAlive } from "./alive";
 import { pickFreeAnimal } from "./animalRoster";
 import { BOT_NAMES, botCount, botExecAgree, botFirstBallotTarget, botNightTarget, botPointTarget, botRunoffTarget, isBot } from "./bots";
+import { DEFAULT_LOOK } from "./look";
 import { testRoleOptions } from "./roles";
 import type { RoleId } from "./roles";
 import { nightPickOf, pickTarget } from "./night";
@@ -193,24 +194,37 @@ export function setTestRole(state: RoomState, actorId: string, role: RoleId | nu
   return { ok: true, state: { ...state, testRole: role } };
 }
 
-/** 봇 이름 하나: 방에 없는 기본 이름 중 첫 것의 앞 wantLen 그래핌(겹치면 길이를 늘림). 쓸 수 있는 이름이 없으면 null. */
-function botNickname(keys: ReadonlySet<string>, wantLen: number): { nickname: string; key: string } | null {
-  for (const base of BOT_NAMES) {
-    const full = validateNickname(base);
-    if (!full.ok || keys.has(full.key)) continue;
-    for (let len = wantLen; len <= NICKNAME_MAX_GRAPHEMES; len += 1) {
-      const checked = validateNickname(graphemePrefix(base, len));
-      if (checked.ok && !keys.has(checked.key)) return { nickname: checked.nickname, key: checked.key };
-    }
-  }
-  return null;
+const BOT_NAME_LENGTHS = Array.from({ length: NICKNAME_MAX_GRAPHEMES }, (_, i) => i + 1);
+const BOT_NAME_PREFIXES = BOT_NAMES.flatMap((base) => {
+  const full = validateNickname(base);
+  if (!full.ok) return [];
+  const prefixes = BOT_NAME_LENGTHS.map((length) => validateNickname(graphemePrefix(base, length)));
+  return [{ key: full.key, prefixes }];
+});
+
+/** 방에 없는 이름 중 길이부터 고르고, 그 길이의 후보를 섞는다. */
+function botNickname(keys: ReadonlySet<string>, usedLengths: ReadonlySet<number>, wantLongest: boolean, randInt: RandInt) {
+  const freeNames = BOT_NAME_PREFIXES.filter(({ key }) => !keys.has(key));
+  const options = BOT_NAME_LENGTHS.map((length, i) => {
+    const names = freeNames.flatMap(({ prefixes }) => {
+      const prefix = prefixes[i]!;
+      return prefix.ok && !keys.has(prefix.key) ? [prefix] : [];
+    });
+    return { length, names };
+  }).filter(({ names }) => names.length > 0);
+  const unusedLengths = options.filter(({ length }) => !usedLengths.has(length));
+  const available = unusedLengths.length > 0 ? unusedLengths : options;
+  const longest = wantLongest ? available.find(({ length }) => length === NICKNAME_MAX_GRAPHEMES) : undefined;
+  if (available.length === 0) return null;
+  const { length, names } = longest ?? available[randInt(available.length)]!;
+  return { ...names[randInt(names.length)]!, length };
 }
 
 /**
  * 서버 봇 수를 count(원하는 봇 수, 절대값)로 맞춘다(결정 0024, 0075 부터 일반 방 방장도). 대기실에서만, 사람 + 봇 <= MAX_PLAYERS 로 잘라 정확히 그만큼 둔다.
- * 더할 때는 가장 낮은 빈 자리에 BOT_NAMES 중 방에 같은 비교 키가 없는 첫 이름으로 앉히고, 뺄 때는 가장 높은 자리 봇부터 뺀다. 사람은 손대지 않는다.
- * 09-24: 이름 길이는 1~8 그래핌 무작위다(결정 0052-3 개정, feedback-10) — 봇이 0명일 때 더해지는 첫 봇만 8자 그대로 두어 가장 넓은 이름표를 늘 시험하고,
- * 나머지는 길이 1 + randInt(8) 로 그 기본 이름의 앞부분을 쓴다. 겹치면 길이를 하나씩 늘리고, 8자까지 늘려도 겹치면 그 기본 이름은 건너뛴다.
+ * 더할 때는 가장 낮은 빈 자리에 앉히고, 뺄 때는 가장 높은 자리 봇부터 뺀다. 사람은 손대지 않는다.
+ * 이름의 후보와 1~8 그래핌 길이를 무작위로 고르며, 봇끼리 다른 길이를 우선한다. 봇이 세 명 이상이면 가장 긴 이름도 포함시켜 이름표를 검수할 수 있게 한다.
+ * 동물과 의상은 방의 빈 선택지에서 고른다. 의상은 역할 배정과 무관하다.
  * 사람이 봇 이름을 쓰고 있어 쓸 수 있는 이름이 모자라면 그 수까지만 둔다. 잘린 결과가 지금과 같으면 입력 상태를 그대로 돌려준다.
  * 봇은 토큰이 없고(빈 문자열) 소켓이 없으며 connected 가 항상 true 다 — makeId 는 호출하는 쪽(방 DO 는 crypto.randomUUID)이 준다.
  */
@@ -231,10 +245,7 @@ export function setBotCount(
   const current = botCount(state);
   const bench = state.bench ?? [];
   const usedKeys = new Set([...state.players, ...bench].map((p) => p.nicknameKey));
-  const freeNames = BOT_NAMES.filter((name) => {
-    const checked = validateNickname(name);
-    return checked.ok && !usedKeys.has(checked.key);
-  }).length;
+  const freeNames = BOT_NAME_PREFIXES.filter(({ key }) => !usedKeys.has(key)).length;
   const target = Math.min(count, MAX_PLAYERS - humans - bench.length, current + freeNames);
   if (target === current) return { ok: true, state };
 
@@ -251,12 +262,15 @@ export function setBotCount(
 
   let players = state.players;
   let nextJoinSeq = state.nextJoinSeq;
+  const usedLengths = new Set(players.filter(isBot).map((p) => countGraphemes(p.nickname)));
+  const usedLooks = new Set([...players, ...bench].map((p) => p.look ?? DEFAULT_LOOK));
   for (let added = current; added < target; added += 1) {
     const occupants = [...players, ...bench];
-    const keys = new Set(occupants.map((p) => p.nicknameKey));
-    const wantLen = added === 0 ? NICKNAME_MAX_GRAPHEMES : 1 + randInt(NICKNAME_MAX_GRAPHEMES);
-    const nickname = botNickname(keys, wantLen);
+    const wantLongest = target >= 3 && !usedLengths.has(NICKNAME_MAX_GRAPHEMES);
+    const nickname = botNickname(usedKeys, usedLengths, wantLongest, randInt);
     if (nickname === null) break;
+    const availableLooks = OUTFIT_IDS.filter((look) => !usedLooks.has(look));
+    const look = availableLooks[randInt(availableLooks.length)]!;
     const bot: Player = {
       id: makeId(),
       token: "",
@@ -268,7 +282,11 @@ export function setBotCount(
       connId: null,
       isBot: true,
       animal: pickFreeAnimal(occupants, animalRandInt),
+      look,
     };
+    usedKeys.add(nickname.key);
+    usedLengths.add(nickname.length);
+    usedLooks.add(look);
     nextJoinSeq += 1;
     players = [...players, bot];
   }

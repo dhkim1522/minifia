@@ -38,6 +38,7 @@ import { WILL_MAX_GRAPHEMES } from "../../shared/game/will";
 import { KEYWORD_MS, PHASE_DEFS } from "../../shared/game/phases";
 import { GENRES } from "../../shared/game/keywords";
 import { violatesKeyword } from "../../shared/game/keywordGuard";
+import { setLook } from "../../shared/game/look";
 import { rolesInPlay } from "../../shared/game/roles";
 import {
   attachConnection,
@@ -51,7 +52,7 @@ import type { Player, RoomState } from "../../shared/game/room";
 import { resetToLobby, setBotCount } from "../../shared/game/testTools";
 import { tick } from "../../shared/game/tick";
 import { buildPreview, buildView } from "../../shared/game/view";
-import { MAX_PLAYERS, MAX_TEST_BOTS } from "../../shared/protocol";
+import { MAX_PLAYERS, MAX_TEST_BOTS, OUTFIT_IDS } from "../../shared/protocol";
 import type { PhaseId } from "../../shared/protocol";
 import { seededRandInt } from "../helpers/seededRandom";
 import { castPoints, startedFrom, stateWithVerdict } from "../helpers/voteState";
@@ -211,16 +212,14 @@ describe("setBotCount 거부", () => {
 });
 
 describe("setBotCount 추가·제거", () => {
-  it("방장 혼자 count 4 면 인원 5, 봇 넷이 seat 1~4·고정 이름·고정 모양으로 앉고 사람은 그대로다", () => {
+  it("방장 혼자 count 4 면 인원 5, 봇 넷이 seat 1~4에 앉고 사람은 그대로다", () => {
     const lobby = lobbyOf(1);
     const before = canon(lobby.players[0]);
     const next = withBots(lobby, 4);
     expect(next.players.length).toBe(5);
     const bots = botsOf(next);
     expect(seatsOf(bots)).toBe("1,2,3,4");
-    // 09-24: 첫 봇은 8자 그대로, 나머지는 쓸 수 있는 기본 이름의 앞부분(1~8자, feedback-10)
-    expect(bots[0]!.nickname).toBe(BOT_NAMES[0]);
-    expect(bots.slice(1).every((b) => BOT_NAMES.some((name) => name.startsWith(b.nickname)))).toBe(true);
+    expect(bots.every((b) => BOT_NAMES.some((name) => name.startsWith(b.nickname)))).toBe(true);
     expect(bots.every((b) => b.isBot === true && b.connected && b.connId === null && b.token === "")).toBe(true);
     expect(bots.map((b) => b.id).join(",")).toBe([1, 2, 3, 4].map((n) => `bot-id-${n}-bbbbbbbb`).join(","));
     expect(bots.map((b) => b.joinSeq).join(",")).toBe(
@@ -230,13 +229,15 @@ describe("setBotCount 추가·제거", () => {
     expect(canon(next.players.find((p) => p.id === HOST_ID))).toBe(before);
   });
 
-  it("봇 이름 길이는 1~8 그래핌 무작위다: 모두 닉네임 규칙을 통과하고 비교 키가 겹치지 않으며 첫 봇만 8자 고정이다 (09-24, feedback-10)", () => {
+  it("봇 7명은 닉네임 규칙을 통과하고 중복 키 없이 8자를 포함한 서로 다른 길이를 받는다", () => {
     for (let seed = 1; seed <= 30; seed += 1) {
       const result = setBotCount(lobbyOf(1), HOST_ID, 7, idMaker(), seededRandInt(seed));
       if (!result.ok) throw new Error(`seed ${seed}: ${result.error}`);
       const bots = botsOf(result.state);
       expect(`${seed}:${bots.length}`).toBe(`${seed}:7`);
-      expect(`${seed}:${countGraphemes(bots[0]!.nickname)}`).toBe(`${seed}:8`);
+      const lengths = new Set(bots.map((b) => countGraphemes(b.nickname)));
+      expect(lengths.size).toBe(7);
+      expect(lengths.has(8)).toBe(true);
       for (const b of bots) {
         const checked = validateNickname(b.nickname);
         expect(`${seed}:${b.nickname}:${checked.ok}`).toBe(`${seed}:${b.nickname}:true`);
@@ -249,23 +250,25 @@ describe("setBotCount 추가·제거", () => {
     }
   });
 
-  it("같은 시드는 같은 이름 목록을 만들고(고정 값) 일곱 봇에서 길이가 세 가지 이상 나온다", () => {
-    const names = (seed: number): string[] => {
+  it("이름과 의상은 같은 시드로 재현되고 다른 시드로 섞인다", () => {
+    const roster = (seed: number) => {
       const r = setBotCount(lobbyOf(1), HOST_ID, 7, idMaker(), seededRandInt(seed));
       if (!r.ok) throw new Error(r.error);
-      return botsOf(r.state).map((b) => b.nickname);
+      return botsOf(r.state);
     };
-    expect(names(42).join(",")).toBe(names(42).join(","));
-    expect(names(42).join(",")).toBe("봇가나다라마바사,봇아자차카,봇아자차,봇아자차카타파,봇아자차카타,봇아,봇아자차카타파하");
-    expect(new Set(names(42).map((n) => countGraphemes(n))).size >= 3).toBe(true);
+    const first = roster(42);
+    const second = roster(43);
+    expect(roster(42)).toEqual(first);
+    expect(first.map((b) => b.nickname)).not.toEqual(second.map((b) => b.nickname));
+    expect(first.map((b) => b.look)).not.toEqual(second.map((b) => b.look));
   });
 
-  it("앞부분 이름이 이미 방에 있으면 길이를 늘려 겹치지 않는 가장 짧은 이름을 쓴다 (길이 1 '봇' 이 있으면 '봇' + 한 글자)", () => {
+  it("길이 1인 '봇'을 사람이 먼저 쓰면 남은 길이에서 중복 없는 이름을 고른다", () => {
     const created = createRoomState({
       code: "0420", hostId: HOST_ID, hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: "봇", now: 0, testMode: true,
     });
     if (!created.ok) throw new Error("createRoomState failed");
-    // randInt 가 항상 0 이면 둘째 봇부터 길이 1 을 원한다. 첫 봇은 8자 그대로다.
+    // 봇 3명의 긴 이름을 고른 뒤, randInt 0 이면 가장 짧은 빈 길이부터 고른다.
     const r = setBotCount(created.state, HOST_ID, 3, idMaker(), () => 0);
     if (!r.ok) throw new Error(r.error);
     const names = botsOf(r.state).map((b) => b.nickname);
@@ -312,17 +315,37 @@ describe("setBotCount 추가·제거", () => {
     expect(zero.ok && zero.state.players.length === 1).toBe(true);
   });
 
-  it("사람 닉네임이 첫 봇 이름이면 봇은 둘째 이름부터 쓰고 비교 키가 겹치지 않는다", () => {
+  it("사람이 8자 이름 후보를 쓰고 있어도 봇 닉네임의 비교 키가 겹치지 않는다", () => {
     const created = createRoomState({
       code: "0420", hostId: HOST_ID, hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: BOT_NAMES[0]!, now: 0, testMode: true,
     });
     if (!created.ok) throw new Error("createRoomState failed");
     const next = withBots(created.state, 2);
     const names = botsOf(next).map((b) => b.nickname);
-    expect(names[0]).toBe(BOT_NAMES[1]);
-    expect(BOT_NAMES[1]!.startsWith(names[1]!) || BOT_NAMES[2]!.startsWith(names[1]!)).toBe(true);
+    expect(names.every((name) => BOT_NAMES.slice(1).some((base) => base.startsWith(name)))).toBe(true);
     const keys = next.players.map((p) => p.nicknameKey);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it.each([true, false])("방 모드 %s에서 봇의 의상·동물은 중복 없이 생성되고 인원을 늘릴 때 기존 조합을 지킨다", (testMode) => {
+    const lobby = setLook(lobbyOf(2, testMode), HOST_ID, "mafia");
+    if (!lobby.ok) throw new Error(lobby.error);
+    const makeId = idMaker();
+    const initial = setBotCount(lobby.state, HOST_ID, 1, makeId, () => 0);
+    if (!initial.ok) throw new Error(initial.error);
+    const single = botsOf(initial.state)[0]!;
+    expect(single.nickname).toBe("봇");
+
+    const filled = setBotCount(initial.state, HOST_ID, 6, makeId, seededRandInt(42), seededRandInt(43));
+    if (!filled.ok) throw new Error(filled.error);
+    const bots = botsOf(filled.state);
+    expect(filled.state.players).toContain(single);
+    expect(filled.state.players.slice(0, 2)).toEqual(lobby.state.players);
+    expect(new Set(bots.map((bot) => countGraphemes(bot.nickname))).size).toBe(6);
+    expect(bots.some((bot) => countGraphemes(bot.nickname) === 8)).toBe(true);
+    expect(new Set(filled.state.players.map((p) => p.animal)).size).toBe(8);
+    expect(new Set(filled.state.players.map((p) => p.look ?? "coat")).size).toBe(8);
+    expect(bots.every(({ look }) => look !== undefined && OUTFIT_IDS.includes(look))).toBe(true);
   });
 
   it("사람이 봇 이름을 여럿 쓰면 남은 이름 수까지만 둔다", () => {
@@ -370,12 +393,17 @@ describe("방 규칙과 봇", () => {
     expect(left.ok && left.state === null).toBe(true);
   });
 
-  it("방장 혼자 + 봇 3 으로 시작할 수 있고 봇도 역할을 받는다", () => {
+  it("방장 혼자 + 봇 3 으로 시작하면 봇도 역할을 받고 공개 이름·동물·의상은 유지된다", () => {
     const state = withBots(lobbyOf(1), 3);
     const started = startGame(state, state.hostId, START_AT, seededRandInt(3));
     expect(started.ok ? "ok" : started.error).toBe("ok");
     if (!started.ok) return;
     expect(started.state.players.every((p) => p.role !== undefined)).toBe(true);
+    const appearances = (room: RoomState) => botsOf(room).map(({ nickname, animal, look }) => ({ nickname, animal, look }));
+    expect(appearances(started.state)).toEqual(appearances(state));
+    const reset = resetToLobby(started.state, HOST_ID);
+    if (!reset.ok) throw new Error(reset.error);
+    expect(appearances(reset.state)).toEqual(appearances(state));
   });
 
   it("resetToLobby 는 봇과 사람의 동물을 남기고 botPlan 을 지운다", () => {
