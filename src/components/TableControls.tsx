@@ -7,6 +7,7 @@ import { V2Icon } from "./v2/V2Icon";
 import type { WorldPick } from "./WorldStage";
 
 export const SUSPECT_HOLD_MS = 700;
+const SUSPECT_PROGRESS_DELAY_MS = 180;
 
 export interface TableControlsProps {
   players: readonly PublicPlayer[];
@@ -103,7 +104,10 @@ export function TableControls({ players, self, focus, selected, readOnly = false
             {countBadge}
             {holdingSuspect === seat ? (
               <svg className="mf-table-controls__suspect-progress" data-suspect-hold="" aria-hidden="true">
-                <rect x="1.5%" y="1.5%" width="97%" height="97%" rx="8" pathLength="100" style={{ animationDuration: `${SUSPECT_HOLD_MS}ms` }} />
+                <rect x="1.5%" y="1.5%" width="97%" height="97%" rx="8" pathLength="100" style={{
+                  animationDelay: `${SUSPECT_PROGRESS_DELAY_MS}ms`,
+                  animationDuration: `${SUSPECT_HOLD_MS - SUSPECT_PROGRESS_DELAY_MS}ms`,
+                }} />
               </svg>
             ) : null}
             {sure ? <span className="mv-face__count" role="img" aria-label="확정"><V2Icon name="check" size={14} /></span>

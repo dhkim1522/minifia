@@ -80,6 +80,22 @@ describe("참가자 카드 의심딱지 홀드", () => {
     expect(people.onChoose).not.toHaveBeenCalled();
   });
 
+  it("테두리가 나타나기 전에 옆으로 밀면 진행 표시를 없애고 페이지만 바꾼다", () => {
+    const { container, card, people, advance } = setup();
+    fireEvent.pointerDown(card(), point());
+    const outline = card().querySelector("[data-suspect-hold] rect") as SVGRectElement;
+    expect(outline.style.animationDelay).toBe("180ms");
+    expect(outline.style.animationDuration).toBe("520ms");
+    advance(100);
+    fireEvent.pointerMove(card(), point(10));
+    expect(container.querySelector("[data-suspect-hold]")).toBeNull();
+    fireEvent.pointerUp(card(), point(10));
+    pointerClick(card(5));
+    expect(container.querySelector("[data-people-page]")?.textContent).toBe("2/2");
+    expect(people.suspectHold.onRelease).not.toHaveBeenCalled();
+    expect(people.onChoose).not.toHaveBeenCalled();
+  });
+
   it("밤 선택 중 홀드나 Shift+Enter는 의심만 보내고, 밤 선택은 짧은 탭으로만 보낸다", () => {
     const { card, people, advance, update } = setup(4);
     const nightPick = vi.fn();

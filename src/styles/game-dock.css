@@ -127,11 +127,15 @@
   pointer-events: none;
 }
 .mf-table-controls__suspect-progress rect {
+  visibility: hidden;
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
   animation: mf-suspect-hold linear forwards;
 }
-@keyframes mf-suspect-hold { to { stroke-dashoffset: 0; } }
+@keyframes mf-suspect-hold {
+  from { visibility: visible; }
+  to { visibility: visible; stroke-dashoffset: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .mf-table-controls__suspect-progress rect { animation-timing-function: steps(1, end); }
 }

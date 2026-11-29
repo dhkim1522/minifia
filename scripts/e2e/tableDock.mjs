@@ -186,6 +186,23 @@ async function holdCard(page, card, mobile, whilePressed) {
   }
 }
 
+async function outlineAt(card, times) {
+  return card.locator("[data-suspect-hold] rect").evaluate((rect, samples) => {
+    const animation = rect.getAnimations()[0];
+    if (!animation) return [];
+    const current = animation.currentTime;
+    animation.pause();
+    const result = samples.map((time) => {
+      animation.currentTime = time;
+      const style = getComputedStyle(rect);
+      return { shown: style.visibility === "visible", remaining: Number.parseFloat(style.strokeDashoffset) };
+    });
+    animation.currentTime = current;
+    animation.play();
+    return result;
+  }, times);
+}
+
 const GAME_RAILS = [".mf-game__header", ".mf-game__panel"];
 
 const readPublicNight = (page) => page.evaluate(() => ({
@@ -421,8 +438,26 @@ export function makeTableDockFlow({ recorder, openGame, closeGame, writeSheet, g
       rec(sc, "TD-HOLD-TAP", "짧게 탭하면 바라보는 사람만 바뀌고 내 딱지는 기존 배지에 남는다",
         await secondCard.getAttribute("aria-pressed") === "true" && ht.last().me.suspectTo === first.seat
         && await firstCard.locator("[data-suspect-mine]").count() === 1);
-      await holdCard(hp, secondCard, mobile, () => sleep(320));
+      let outline;
+      await holdCard(hp, secondCard, mobile, async () => {
+        outline = await outlineAt(secondCard, [0, 179, 300, 699, 700]);
+        await sleep(270);
+      });
+      rec(sc, "TD-HOLD-OUTLINE", "짧은 탭·밀기 구간에서는 숨기고 180ms부터 나타나 700ms에 테두리를 완성한다",
+        outline?.[0]?.shown === false && outline[1]?.shown === false && outline[2]?.shown === true
+        && outline[2].remaining > 0 && outline[2].remaining < 100 && outline[3]?.remaining > 0 && outline[4]?.remaining === 0,
+        JSON.stringify(outline));
       rec(sc, "TD-HOLD-EARLY", "0.7초 전 손을 떼면 딱지는 움직이지 않는다", ht.last().me.suspectTo === first.seat);
+      let reducedOutline;
+      await hp.emulateMedia({ reducedMotion: "reduce" });
+      try {
+        await holdCard(hp, secondCard, mobile, async () => { reducedOutline = await outlineAt(secondCard, [0, 179, 181]); });
+      } finally {
+        await hp.emulateMedia({ reducedMotion: "no-preference" });
+      }
+      rec(sc, "TD-HOLD-REDUCED", "모션을 줄여도 180ms 전에는 테두리가 번쩍이지 않는다",
+        reducedOutline?.[0]?.shown === false && reducedOutline[1]?.shown === false && reducedOutline[2]?.shown === true,
+        JSON.stringify(reducedOutline));
       let waitedForRelease = false;
       await holdCard(hp, secondCard, mobile, async () => {
         await secondCard.locator("[data-suspect-hold]").waitFor({ timeout: 1500 });
