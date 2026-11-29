@@ -50,21 +50,23 @@ interface HatFit {
   tilt?: number;
   scale?: Point;
   brim?: number;
+  policeSeat?: readonly [drop: number, forward: number];
+  detectiveSeat?: readonly [rise: number, forward: number];
 }
 
 const HAT_FITS: Readonly<Record<AnimalId, HatFit>> = {
-  rabbit:    { radius: 0.268, y: 0.378, z: 0.237, tilt: 0.21, scale: [0.89, 0.77, 0.69], brim: 0.42 },
+  rabbit:    { radius: 0.30,  y: 0.398, z: 0.046, tilt: 0.07, scale: [0.89, 0.77, 0.78], brim: 0.42 },
   elephant:  { radius: 0.38,  y: 0.392, z: 0.01,  scale: [1, 0.88, 0.92], brim: 0.75 },
   crocodile: { radius: 0.34,  y: 0.369, z: -0.11, tilt: -0.26, scale: [0.98, 0.82, 0.94], brim: 0.70 },
-  penguin:   { radius: 0.37,  y: 0.421, z: -0.024, scale: [1, 0.83, 0.91], brim: 0.78 },
-  fox:       { radius: 0.297, y: 0.349, z: 0.18,  tilt: 0.15, scale: [0.79, 0.77, 0.72], brim: 0.46 },
-  pig:       { radius: 0.373, y: 0.394, z: -0.008, scale: [0.99, 0.85, 0.91], brim: 0.72 },
-  lion:      { radius: 0.37,  y: 0.467, z: -0.035, tilt: 0.08, scale: [1, 0.85, 0.94], brim: 0.67 },
-  ram:       { radius: 0.31,  y: 0.48,  z: 0.042, tilt: 0.06, scale: [0.89, 0.82, 0.96], brim: 0.52 },
-  frog:      { radius: 0.34,  y: 0.345, z: -0.17, tilt: -0.36, scale: [1, 0.83, 0.93], brim: 0.61 },
+  penguin:   { radius: 0.37,  y: 0.409, z: -0.024, scale: [1, 0.83, 0.91], brim: 0.78, policeSeat: [0.035, 0.033] },
+  fox:       { radius: 0.327, y: 0.367, z: 0.032, tilt: 0.05, scale: [0.84, 0.77, 0.81], brim: 0.46 },
+  pig:       { radius: 0.373, y: 0.380, z: -0.008, scale: [0.99, 0.85, 0.91], brim: 0.72 },
+  lion:      { radius: 0.37,  y: 0.467, z: -0.035, tilt: 0.08, scale: [1, 0.85, 0.94], brim: 0.67, policeSeat: [0.026, -0.018] },
+  ram:       { radius: 0.31,  y: 0.455, z: 0.042, tilt: 0.06, scale: [0.89, 0.82, 0.96], brim: 0.52, detectiveSeat: [0.014, 0] },
+  frog:      { radius: 0.34,  y: 0.345, z: -0.17, tilt: -0.36, scale: [1, 0.83, 0.93], brim: 0.61, detectiveSeat: [0.040, 0.073] },
   parrot:    { radius: 0.347, y: 0.398, z: 0.024, scale: [1, 0.82, 0.93], brim: 0.65 },
   hedgehog:  { radius: 0.343, y: 0.378, z: 0.083, tilt: 0.1, scale: [0.91, 0.83, 0.80], brim: 0.51 },
-  bat:       { radius: 0.296, y: 0.346, z: 0.057, scale: [0.79, 0.78, 0.89], brim: 0.48 },
+  bat:       { radius: 0.296, y: 0.348, z: 0.018, scale: [0.79, 0.78, 0.89], brim: 0.48 },
 };
 
 export function animalHatFit(animal: AnimalId): HatFit {

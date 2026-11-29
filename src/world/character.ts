@@ -252,7 +252,7 @@ function buildAnimalFaces(head: Object3D, animal: AnimalId): void {
   const hatMount = new Group();
   hatMount.position.y = -HAT_Y;
   hatRest.add(hatMount);
-  buildHats(hatMount, fit.radius, "", 28, fit.brim, false);
+  buildHats(hatMount, fit.radius, "", fit);
 
   // 귀와 뿔을 덮지 않도록 동물의 후드는 목 뒤로 접어 입는다.
   const hood = tagged(new Group(), "hat:hood");
@@ -298,10 +298,12 @@ const HAT_Y = 0.26;
 function brimGeo(rIn: number, outR: (a: number) => number, a0: number, a1: number, thick: number, bend: (a: number, d: number) => number, AS: number): BufferGeometry {
   const RS = AS < 40 ? 3 : 4;
   const W = RS + 1;
+  const closed = a1 - a0 === Math.PI * 2;
+  const columns = closed ? AS : AS + 1;
   const pos: number[] = [];
   const idx: number[] = [];
   function sheet(off: number): void {
-    for (let i = 0; i <= AS; i++) {
+    for (let i = 0; i < columns; i++) {
       const a = a0 + ((a1 - a0) * i) / AS;
       const ro = outR(a);
       for (let j = 0; j <= RS; j++) {
@@ -314,13 +316,26 @@ function brimGeo(rIn: number, outR: (a: number) => number, a0: number, a1: numbe
   const B = pos.length / 3;
   sheet(-thick);
   for (let i = 0; i < AS; i++) {
+    const next = ((i + 1) % columns) * W;
     for (let j = 0; j < RS; j++) {
       const k = i * W + j;
-      idx.push(k, k + 1, k + W, k + 1, k + W + 1, k + W, B + k, B + k + W, B + k + 1, B + k + 1, B + k + W, B + k + W + 1);
+      const l = next + j;
+      idx.push(k, k + 1, l, k + 1, l + 1, l, B + k, B + l, B + k + 1, B + k + 1, B + l, B + l + 1);
     }
-    const o = i * W + RS;
-    const n = i * W;
-    idx.push(o, B + o, o + W, o + W, B + o, B + o + W, n, n + W, B + n, n + W, B + n + W, B + n);
+    const inside = i * W;
+    const outside = inside + RS;
+    const nextOutside = next + RS;
+    idx.push(outside, B + outside, nextOutside, nextOutside, B + outside, B + nextOutside,
+      inside, next, B + inside, next, B + next, B + inside);
+  }
+  // 짧은 챙은 양 끝에 두께 면을 닫고, 원형 챙은 첫 정점을 다시 써서 이음매에 같은 법선을 준다.
+  if (!closed) {
+    const end = AS * W;
+    for (let j = 0; j < RS; j++) {
+      const k = end + j;
+      idx.push(j, B + j, j + 1, j + 1, B + j, B + j + 1,
+        k, k + 1, B + k, k + 1, B + k + 1, B + k);
+    }
   }
   const g = new BufferGeometry();
   g.setAttribute("position", new Float32BufferAttribute(pos, 3));
@@ -349,7 +364,9 @@ interface BrimmedOpts {
   curl: number;
 }
 
-function buildHats(head: Object3D, F: number, defaultHat: string, brimSegments = 48, brimScale = 1, uprightHood = true): void {
+function buildHats(head: Object3D, F: number, defaultHat: string, animalFit?: ReturnType<typeof animalHatFit>): void {
+  const brimSegments = animalFit ? 40 : 48;
+  const brimScale = animalFit?.brim ?? 1;
   function grp(n: string): Group {
     const g = new Group();
     g.userData.tag = `hat:${n}`;
@@ -387,8 +404,6 @@ function buildHats(head: Object3D, F: number, defaultHat: string, brimSegments =
       o.crown,
       0,
       HAT_Y + 0.03,
-      0,
-      true,
     );
   }
   const fedora = { h: 0.33, taper: 0.07, dome: 0.26, brim: 0.27, lift: 0.02, flip: 0.3, curl: 0.4 };
@@ -405,8 +420,19 @@ function buildHats(head: Object3D, F: number, defaultHat: string, brimSegments =
 
   // 경찰 모자: 검은 띠, 위로 퍼지는 윗판(앞이 살짝 들림), 은빛 휘장·턱끈, 반짝이는 검은 챙
   let g = grp("police");
-  add(g, new CylinderGeometry(F + 0.012, F + 0.012, 0.14, 32), "#16213d", 0, HAT_Y + 0.07);
-  add(g, new CylinderGeometry(F + 0.022, F + 0.022, 0.026, 32), "#c9d3ea", 0, HAT_Y + 0.03);
+  if (animalFit) {
+    const [drop, forward] = animalFit.policeSeat ?? [0, 0];
+    g.position.set(0, -drop, forward);
+    // 머리 쪽으로 좁아지는 띠가 정수리 곡면과 맞물리고, 위쪽은 기울어진 윗판에 이어진다.
+    const band = [
+      [0, -0.047], [F * 0.80, -0.047], [F * 0.91, -0.037], [F + 0.002, -0.015],
+      [F + 0.012, 0.018], [F + 0.012, 0.139], [F, 0.165], [0, 0.165],
+    ].map(([r, y]) => new Vector2(r, y));
+    add(g, new LatheGeometry(band, 40), "#16213d", 0, HAT_Y);
+  } else {
+    add(g, new CylinderGeometry(F + 0.012, F + 0.012, 0.14, 32), "#16213d", 0, HAT_Y + 0.07);
+  }
+  add(g, new CylinderGeometry(F + 0.022, F + 0.022, 0.026, 32), "#c9d3ea", 0, HAT_Y + 0.03).userData.finish = FINISH.smooth;
   const crown = new Group();
   crown.position.y = HAT_Y + 0.13;
   crown.rotation.x = -0.1;
@@ -415,14 +441,19 @@ function buildHats(head: Object3D, F: number, defaultHat: string, brimSegments =
   add(crown, dome(F + 0.1, 0.16), "#2a4372", 0, 0.17);
   const emb = add(crown, new SphereGeometry(0.075, 14, 10), "#c9d3ea", 0, 0.075, F + 0.05);
   emb.scale.z = 0.35;
-  add(g, brimGeo(F - 0.03, visorR(F, 0.22 * brimScale, 1.2), -1.2, 1.2, 0.03, (_a, d) => -d * 0.3, brimSegments), "#121a30", 0, HAT_Y + 0.012, 0, true);
+  emb.userData.finish = FINISH.smooth;
+  add(g, brimGeo(F - 0.03, visorR(F, 0.22 * brimScale, 1.2), -1.2, 1.2, 0.03, (_a, d) => -d * 0.3, brimSegments), "#121a30", 0, HAT_Y + 0.012).userData.finish = FINISH.smooth;
 
   // 탐정 모자(디어스토커): 머리를 감싸는 둥근 몸통, 앞뒤 짧은 챙, 위로 묶어 올린 귀덮개와 매듭
   g = grp("deer");
+  if (animalFit?.detectiveSeat) {
+    const [rise, forward] = animalFit.detectiveSeat;
+    g.position.set(0, rise, forward);
+  }
   const Rd = Math.sqrt(F * F + HAT_Y * HAT_Y);
   add(g, new SphereGeometry(Rd, 32, 14, 0, Math.PI * 2, 0, Math.acos(HAT_Y / Rd)), "#8a6a45");
   for (const rot of [0, Math.PI]) {
-    const v = add(g, brimGeo(F - 0.03, visorR(F, 0.17 * brimScale, 1.15), -1.15, 1.15, 0.03, (_a, d) => -d * 0.4, brimSegments), "#6b5236", 0, HAT_Y + 0.012, 0, true);
+    const v = add(g, brimGeo(F - 0.03, visorR(F, 0.17 * brimScale, 1.15), -1.15, 1.15, 0.03, (_a, d) => -d * 0.4, brimSegments), "#6b5236", 0, HAT_Y + 0.012);
     v.rotation.y = rot;
   }
   // 귀덮개는 몸통 옆면에 납작하게 붙인다(얇은 축을 면의 바깥 방향으로)
@@ -448,10 +479,10 @@ function buildHats(head: Object3D, F: number, defaultHat: string, brimSegments =
   const rim = add(puff, new TorusGeometry(F + 0.035, 0.045, 8, 40), "#4a4f5c");
   rim.rotation.x = Math.PI / 2;
   add(puff, new SphereGeometry(0.05, 10, 8), "#3a3f4b", 0, (F + 0.07) * 0.62, 0);
-  add(g, brimGeo(F - 0.03, visorR(F, 0.18 * brimScale, 1.15), -1.15, 1.15, 0.03, (_a, d) => -d * 0.3, brimSegments), "#3a3f4b", 0, HAT_Y + 0.02, 0, true);
+  add(g, brimGeo(F - 0.03, visorR(F, 0.18 * brimScale, 1.15), -1.15, 1.15, 0.03, (_a, d) => -d * 0.3, brimSegments), "#3a3f4b", 0, HAT_Y + 0.02);
 
   // 후드: 머리카락보다 큰 두건. 앞은 이마부터 목까지 트고(가장자리 테), 아래는 어깨로 내려간다
-  if (!uprightHood) return;
+  if (animalFit) return;
   g = grp("hood");
   const Rh = F + 0.1;
   const open = 1.0;

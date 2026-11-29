@@ -691,9 +691,13 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
         sharedTarget, { timeout: 4000 },
       )));
       await sleep(650);
-      await chooseHat(markedBy, markedSeat, markedSeat);
+      await chooseHat(markedBy, sharedTarget, sharedTarget);
+      await Promise.all(pages.map(p => p.page.waitForFunction(
+        seat => window.__mfWorld?.suspectNotes()[seat]?.visible === 2,
+        sharedTarget, { timeout: 4000 },
+      )));
       rec(`${id}/discussion`, "KW8c", "첫 토론에서 같은 사람의 고깔은 포개지고 내 고깔만 떼었다가 다시 붙일 수 있다",
-        markedBy.tracker.last().me.suspectTo === markedSeat && other.tracker.last().me.suspectTo === sharedTarget);
+        markedBy.tracker.last().me.suspectTo === sharedTarget && other.tracker.last().me.suspectTo === sharedTarget);
 
       // 시민이 확인 직후 다시 들어와도 같은 판의 답안은 뜨지 않는다.
       await gp.reload({ waitUntil: "domcontentloaded" });

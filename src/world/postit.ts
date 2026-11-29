@@ -7,7 +7,8 @@ export const HAT_INNER_RADIUS = 0.18;
 export const HAT_HEIGHT = 0.35;
 export const HAT_STEP = 0.076;
 export const HAT_SETTLE_MS = 230;
-const HAT_DROP = 0.14;
+// 목 관절이 기울어져도 고깔이 머리에서 멀어 보이지 않을 만큼만 내려앉힌다.
+const HAT_DROP = 0.045;
 
 function createHatGeometry(): LatheGeometry {
   const profile = [
@@ -141,6 +142,7 @@ export function createNoteRig(parent: Object3D): NoteRig {
   const kit = shared ??= createNoteKit();
   rigs++;
   let hats: Hat[] = [];
+  let markedSeats: ReadonlySet<number> = new Set();
   let total = 0;
   let baseY = 0;
   let facing = 0;
@@ -154,6 +156,7 @@ export function createNoteRig(parent: Object3D): NoteRig {
   function clear(): void {
     for (const { mesh } of hats) parent.remove(mesh);
     hats = [];
+    markedSeats = new Set();
     total = 0;
   }
 
@@ -172,7 +175,8 @@ export function createNoteRig(parent: Object3D): NoteRig {
           mesh.rotation.y = facing + Math.PI / 4;
           mesh.raycast = () => {};
           parent.add(mesh);
-          hat = { seat, mesh, ageMs: animate ? 0 : HAT_SETTLE_MS };
+          // 아래에 가려졌던 고깔은 이미 씌워졌으므로 드러날 때 다시 내려앉지 않는다.
+          hat = { seat, mesh, ageMs: animate && !markedSeats.has(seat) ? 0 : HAT_SETTLE_MS };
         } else {
           [hat] = available.splice(index, 1);
           hat.mesh.material = material;
@@ -182,6 +186,7 @@ export function createNoteRig(parent: Object3D): NoteRig {
         return hat;
       });
       for (const { mesh } of available) parent.remove(mesh);
+      markedSeats = new Set(fromSeats);
     },
     setBaseY(y) {
       if (baseY === y) return;
@@ -194,7 +199,8 @@ export function createNoteRig(parent: Object3D): NoteRig {
       for (const { mesh } of hats) mesh.rotation.y = facing + Math.PI / 4;
     },
     top() {
-      return hats.length === 0 ? undefined : baseY + (hats.length - 1) * HAT_STEP + HAT_HEIGHT;
+      const highest = hats.at(-1);
+      return highest === undefined ? undefined : highest.mesh.position.y + HAT_HEIGHT;
     },
     update(dtMs) {
       hats.forEach((hat, layer) => {

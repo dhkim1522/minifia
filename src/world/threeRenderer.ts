@@ -48,7 +48,9 @@ function releaseGl(gl: WebGLRenderer): void {
 function makeGl(canvas: HTMLCanvasElement, allowSoftware: boolean): WebGLRenderer {
   let gl: WebGLRenderer;
   try {
-    gl = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
+    // 저밀도 화면에서 모자 챙과 같은 얇은 실루엣의 계단을 줄인다.
+    const antialias = (globalThis.devicePixelRatio || 1) < 1.5;
+    gl = new WebGLRenderer({ canvas, antialias, alpha: false, powerPreference: "high-performance" });
   } catch (e) {
     canvas.remove();
     throw new UnsupportedRendererError(e instanceof Error ? e.message : "WebGL 을 만들 수 없다");

@@ -156,6 +156,39 @@ describe("착석 동물 리그", () => {
     bare.dispose();
   });
 
+  it.each([
+    ["penguin", 0.24, 0.21, 0.0],
+    ["pig", 0.24, 0.21, 0.0],
+    ["ram", 0.18, 0.18, 0.04],
+  ] as const)("%s의 경찰모 띠 아래쪽은 정수리 둘레와 맞물린다", (animal, width, depth, centerZ) => {
+    const bare = createCharacter(0, "coat", undefined, animal);
+    const dressed = createCharacter(0, "police", undefined, animal);
+    const material = new MeshBasicMaterial({ side: DoubleSide });
+    const band = new Vector3(...new Color("#16213d").toArray());
+    const tint = new Vector3();
+    const ray = new Raycaster();
+
+    for (const density of ["close", "world"] as const) {
+      bare.setHeadDensity(density);
+      dressed.setHeadDensity(density);
+      const head = new Mesh((joint(bare.root, "neck").children[0] as Mesh).geometry, material);
+      const uniform = new Mesh((joint(dressed.root, "neck").children[0] as Mesh).geometry, material);
+      const colors = uniform.geometry.getAttribute("color");
+      for (const [x, z] of [[width, centerZ], [0, centerZ + depth], [0, centerZ - depth]]) {
+        ray.set(new Vector3(x, 2, z), new Vector3(0, -1, 0));
+        const scalp = ray.intersectObject(head)[0].point.y;
+        const bandHits = ray.intersectObject(uniform).filter(({ face }) =>
+          face && tint.fromBufferAttribute(colors, face.a).distanceTo(band) < 0.001);
+        expect(bandHits.length, `${animal}/${density} ${x}, ${z}`).toBeGreaterThanOrEqual(2);
+        expect(scalp, `${animal}/${density} ${x}, ${z}`).toBeGreaterThan(bandHits.at(-1)!.point.y);
+      }
+    }
+
+    material.dispose();
+    dressed.dispose();
+    bare.dispose();
+  });
+
   it("관전 유령은 원래 동물 관절에 반투명을 적용하고 복귀 시 공유 재질을 되돌린다", () => {
     const character = createCharacter(0, "mafia", undefined, "fox");
     const torso = character.bodyMeshes()[0] as Mesh;
