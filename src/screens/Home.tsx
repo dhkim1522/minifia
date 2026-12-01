@@ -28,8 +28,8 @@ interface HomeProps {
 
 // S-01 첫 화면. 버튼과 코드 칸만 두고, 닉네임은 [방 만들기]·[참가] 를 누른 뒤 시트에서 묻는다(결정 0014).
 export function Home({ onEnterRoom }: HomeProps) {
-  // 마지막으로 쓴 닉네임을 미리 채운다(D-06). 미리 채운 값은 입력한 것이 아니라서 오류 문장은 아직 없다.
-  const [nickname, setNickname] = useState(loadLastNickname);
+  const [createNickname, setCreateNickname] = useState("");
+  const [joinNickname, setJoinNickname] = useState(loadLastNickname);
   const [code, setCode] = useState("");
   // 닉네임 시트: 어느 버튼으로 열었는지. 닫혀 있으면 null.
   const [sheet, setSheet] = useState<"create" | "join" | null>(null);
@@ -48,13 +48,15 @@ export function Home({ onEnterRoom }: HomeProps) {
     preloadWorld();
   }, []);
 
+  const nickname = sheet === "create" ? createNickname : joinNickname;
   const validation = validateNickname(nickname);
   const localError = touched && !validation.ok ? nicknameErrorText(validation.reason) : null;
   const nicknameError = serverNicknameError ?? localError;
   const codeReady = isRoomCode(code) && !busy;
 
   function handleNicknameChange(value: string) {
-    setNickname(value);
+    if (sheet === "create") setCreateNickname(value);
+    else setJoinNickname(value);
     setTouched(true);
     setServerNicknameError(null);
   }
@@ -65,6 +67,7 @@ export function Home({ onEnterRoom }: HomeProps) {
   }
 
   function openCreate() {
+    setTouched(false);
     setServerNicknameError(null);
     setServerCodeError(null);
     setSheet("create");
@@ -80,9 +83,16 @@ export function Home({ onEnterRoom }: HomeProps) {
       onEnterRoom(code, stored.token);
       return;
     }
+    setTouched(false);
     setServerNicknameError(null);
     setServerCodeError(null);
     setSheet("join");
+  }
+
+  function closeNicknameSheet() {
+    // 오류로 자동으로 닫힌 시트는 같은 이름으로 다시 시도할 수 있다. 직접 닫을 때만 새 만들기 입력을 비운다.
+    if (sheet === "create") setCreateNickname("");
+    setSheet(null);
   }
 
   async function handleCreate() {
@@ -176,7 +186,7 @@ export function Home({ onEnterRoom }: HomeProps) {
           error={nicknameError}
           submitDisabled={!validation.ok || busy}
           onSubmit={sheet === "create" ? handleCreate : handleJoin}
-          onClose={() => setSheet(null)}
+          onClose={closeNicknameSheet}
         />
       ) : null}
       <Toast toast={toast} placement="bottom" />

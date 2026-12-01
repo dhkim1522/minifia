@@ -19,7 +19,7 @@ export interface NicknameSheetProps {
 }
 
 // 첫 화면에서 [방 만들기]·[참가] 를 누르면 올라오는 닉네임 시트(S-01, 결정 0014).
-// 마지막에 쓴 닉네임은 미리 채워져 있고, 열릴 때 쓸 수 있는 닉네임이 채워져 있으면 포커스는 제출 버튼, 아니면 입력칸에 간다.
+// 열릴 때 유효한 닉네임이 채워져 있으면 포커스는 제출 버튼, 아니면 입력칸에 간다.
 export function NicknameSheet({ mode, roomCode, nickname, onNicknameChange, error, submitDisabled, onSubmit, onClose }: NicknameSheetProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);

@@ -84,17 +84,31 @@ describe("Home 첫 화면 (S-01, 결정 0014)", () => {
     expect(codeInput().value).toBe("12");
   });
 
-  it("마지막으로 쓴 닉네임이 시트 칸에 미리 채워지고 오류 문장은 없으며 바로 만들 수 있다", () => {
+  it("마지막 닉네임이 저장돼 있어도 만들기 시트는 빈칸에서 시작한다", () => {
     saveLastNickname("민수");
     render(<Home onEnterRoom={vi.fn()} />);
     fireEvent.click(createRoomButton());
-    expect(nicknameInput().value).toBe("민수");
+    expect(nicknameInput().value).toBe("");
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(submitCreate().disabled).toBe(false);
+    expect(submitCreate().disabled).toBe(true);
+    expect(loadLastNickname()).toBe("민수");
   });
 });
 
 describe("Home 방 만들기 시트", () => {
+  it("만들기를 취소하고 다시 열면 닉네임과 오류 문장이 비워진다", async () => {
+    render(<Home onEnterRoom={vi.fn()} />);
+    fireEvent.click(createRoomButton());
+    type(nicknameInput(), "가나다라마바사아자");
+    expect(screen.getByRole("alert")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "닫기" }));
+    await waitFor(() => expect(screen.queryByLabelText("닉네임")).toBeNull());
+    fireEvent.click(createRoomButton());
+    expect(nicknameInput().value).toBe("");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(submitCreate().disabled).toBe(true);
+  });
+
   it("닉네임을 넣고 [만들기]를 누르면 POST /api/rooms 결과로 방에 들어가고 닉네임이 기억된다", async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ code: "0042", token: TOKEN, seat: 0 }), { status: 201 }));
     vi.stubGlobal("fetch", fetchMock);
@@ -338,14 +352,17 @@ describe("Home 닉네임 시트 키패드 대응 (폰)", () => {
     expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("쓸 수 있는 닉네임이 미리 채워져 있으면 포커스가 제출 버튼에 가서 키패드가 저절로 뜨지 않는다", async () => {
+  it("코드 참가에서 마지막 닉네임이 미리 채워지고 포커스가 제출 버튼에 간다", async () => {
     saveLastNickname("민수");
     render(<Home onEnterRoom={vi.fn()} />);
-    fireEvent.click(createRoomButton());
-    await waitFor(() => expect(document.activeElement).toBe(submitCreate()));
+    type(codeInput(), "0042");
+    fireEvent.click(joinCodeButton());
+    expect(nicknameInput().value).toBe("민수");
+    await waitFor(() => expect(document.activeElement).toBe(submitJoin()));
   });
 
-  it("닉네임이 비어 있으면 포커스가 입력칸에 간다", async () => {
+  it("마지막 닉네임이 있어도 만들기 시트의 포커스는 빈 입력칸에 간다", async () => {
+    saveLastNickname("민수");
     render(<Home onEnterRoom={vi.fn()} />);
     fireEvent.click(createRoomButton());
     await waitFor(() => expect(document.activeElement).toBe(nicknameInput()));
