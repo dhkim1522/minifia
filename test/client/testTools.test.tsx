@@ -1,5 +1,5 @@
 /// <reference types="node" />
-// 테스트 방 방장 도구 화면(quick 261025-f09, 결정 0022): [테스트] 버튼과 '테스트 도구' 시트, ?test=1 방 만들기.
+// 테스트 방 방장 도구 화면(결정 0022): [테스트] 버튼과 '테스트 도구' 시트, 테스트방 만들기.
 // 화면은 요청만 보낸다 — 역할 판정·단계 진행은 서버가 한다(결정 0002). 실패 출력은 한 줄이어야 해서 값은 문자열로 비교한다.
 import { readFileSync } from "node:fs";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -273,7 +273,7 @@ describe("testtools.css", () => {
   });
 });
 
-describe("Home: ?test=1 방 만들기 (U-01)", () => {
+describe("Home: 테스트방 만들기 (U-01)", () => {
   const TOKEN = "t".repeat(43);
 
   async function createWith(url: string): Promise<string> {
@@ -290,16 +290,12 @@ describe("Home: ?test=1 방 만들기 (U-01)", () => {
     return String(init.body);
   }
 
-  it("주소가 /?test=1 이면 본문에 testMode true 가 실린다", async () => {
-    expect(await createWith("/?test=1")).toBe(JSON.stringify({ nickname: "민수", testMode: true }));
+  it.each(["/test", "/test/"])("%s 에서는 본문에 testMode true 가 실린다", async (url) => {
+    expect(await createWith(url)).toBe(JSON.stringify({ nickname: "민수", testMode: true }));
   });
 
-  it("주소가 / 이면 본문은 nickname 하나뿐이다", async () => {
-    expect(await createWith("/")).toBe(JSON.stringify({ nickname: "민수" }));
-  });
-
-  it("test 값이 1 이 아니면 일반 방이다", async () => {
-    expect(await createWith("/?test=true")).toBe(JSON.stringify({ nickname: "민수" }));
+  it.each(["/", "/testing", "/?test=1"])("%s 에서는 본문에 nickname 만 실린다", async (url) => {
+    expect(await createWith(url)).toBe(JSON.stringify({ nickname: "민수" }));
   });
 });
 

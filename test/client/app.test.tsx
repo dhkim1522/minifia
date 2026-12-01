@@ -81,9 +81,9 @@ describe("App 첫 화면", () => {
 });
 
 describe("App 입장 정보 이어받기 (E1 resume, Pitfall 22)", () => {
-  it("'/' 에서 저장된 입장 정보가 있으면 방이 살아 있는지 확인하는 동안 불러오는 중을 보이고, 살아 있으면 그 방으로 간다", async () => {
+  it.each(["/", "/?test=1"])("%s 에서는 저장된 방이 살아 있는지 확인하고 그 방으로 간다", async (url) => {
     saveSession({ code: "0042", token: TOKEN });
-    window.history.replaceState(null, "", "/");
+    window.history.replaceState(null, "", url);
     const fetchMock = vi.fn(async () => ok());
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
@@ -94,15 +94,16 @@ describe("App 입장 정보 이어받기 (E1 resume, Pitfall 22)", () => {
     expect(stored()).toBe(storedAs("0042"));
   });
 
-  it("'/?test=1' 이면 저장된 입장 정보가 있어도 이전 방에 들어가지 않고 첫 화면을 보이며 입장 정보는 그대로 둔다", () => {
+  it.each(["/test", "/test/"])("%s 에서는 입장 정보를 보관한 채 첫 화면을 연다", (url) => {
     saveSession({ code: "0042", token: TOKEN });
-    window.history.replaceState(null, "", "/?test=1");
+    window.history.replaceState(null, "", url);
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
     expect(screen.getByRole("button", { name: "방 만들기" })).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(stored()).toBe(storedAs("0042"));
+    expect(window.location.pathname + window.location.search).toBe(url);
   });
 
   it("방이 없어졌으면(404) 입장 정보를 지우고 첫 화면을 보여 준다", async () => {
@@ -259,7 +260,7 @@ describe("참가 경로는 동기로 오디오를 깨운다 (SOUND-03, D-7)", ()
   it("홈 [참가] 에서 저장된 입장 정보로 바로 들어가는 분기도 제스처 안에서 unlockAudio", () => {
     const { calls } = spyOrder();
     saveSession({ code: "0042", token: TOKEN });
-    window.history.replaceState(null, "", "/?test=1");
+    window.history.replaceState(null, "", "/test");
     vi.stubGlobal("fetch", vi.fn());
     render(<App />);
     fireEvent.change(screen.getByLabelText("방 코드"), { target: { value: "0042" } });

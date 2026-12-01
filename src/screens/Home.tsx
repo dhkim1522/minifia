@@ -12,7 +12,7 @@ import { NicknameSheet } from "../components/NicknameSheet";
 import { TextField } from "../components/TextField";
 import { Toast, useToast } from "../components/Toast";
 import { V2Icon } from "../components/v2/V2Icon";
-import { createRoom, joinRoom, testModeFromSearch } from "../net/api";
+import { createRoom, joinRoom, testModeFromPath } from "../net/api";
 import { preloadEntryAssets } from "../net/assets";
 import { messageForApiError, nicknameErrorText } from "../net/copy";
 import { loadLastNickname, loadSession, saveLastNickname } from "../net/session";
@@ -52,7 +52,6 @@ export function Home({ onEnterRoom }: HomeProps) {
   const localError = touched && !validation.ok ? nicknameErrorText(validation.reason) : null;
   const nicknameError = serverNicknameError ?? localError;
   const codeReady = isRoomCode(code) && !busy;
-  const { search } = window.location;
 
   function handleNicknameChange(value: string) {
     setNickname(value);
@@ -92,7 +91,7 @@ export function Home({ onEnterRoom }: HomeProps) {
     setBusy(true);
     setServerNicknameError(null);
     setServerCodeError(null);
-    const result = await createRoom(validation.nickname, { testMode: testModeFromSearch(search) });
+    const result = await createRoom(validation.nickname, { testMode: testModeFromPath(window.location.pathname) });
     setBusy(false);
     if (result.ok) {
       saveLastNickname(validation.nickname);

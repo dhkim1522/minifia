@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { isRoomCode } from "../shared/roomCode";
 import { Backdrop } from "./components/Backdrop";
-import { getPreview } from "./net/api";
+import { getPreview, testModeFromPath } from "./net/api";
 import { exitReasonText } from "./net/copy";
-import { testModeFromSearch } from "./net/api";
 import { clearSession, loadSession, saveSession } from "./net/session";
 import { ErrorScreen } from "./screens/ErrorScreen";
 import { Home } from "./screens/Home";
@@ -18,7 +17,7 @@ type Screen =
   | { screen: "room"; code: string; token: string }
   | { screen: "error"; message: string };
 
-// 라우터 라이브러리 없이 경로로 첫 화면을 정한다. 경로에는 `/r/{코드}` 만 쓰고 토큰은 넣지 않는다.
+// 방 주소는 `/r/{코드}` 형식이며 토큰은 넣지 않는다.
 function codeFromPath(pathname: string): string | null {
   const match = /^\/r\/([^/]+)\/?$/.exec(pathname);
   return match && isRoomCode(match[1]!) ? match[1]! : null;
@@ -26,11 +25,12 @@ function codeFromPath(pathname: string): string | null {
 
 // resume: 페이지를 새로 열 때만 "/" 에서 저장된 입장 정보를 이어받는다. 뒤로 가기로 "/" 에 온 경우는 첫 화면이다.
 function screenFromLocation(resume: boolean): Screen {
-  const code = codeFromPath(window.location.pathname);
+  const { pathname } = window.location;
+  const code = codeFromPath(pathname);
   const stored = loadSession();
   if (code === null) {
-    // 테스트 방을 만들려는 주소(?test=1)는 저장된 입장 정보로 이전 방에 들어가지 않고 첫 화면을 보인다(새 방을 만들면 입장 정보가 덮어써진다).
-    if (testModeFromSearch(window.location.search)) return { screen: "home" };
+    // 테스트방 주소에서는 이전 방의 입장 정보를 보관한 채 첫 화면을 연다.
+    if (testModeFromPath(pathname)) return { screen: "home" };
     return resume && stored ? { screen: "resuming", code: stored.code, token: stored.token } : { screen: "home" };
   }
   // 한 칸뿐인 입장 정보라 다른 방 링크는 이어받지 않고 그 방의 링크 참가 화면을 보인다.

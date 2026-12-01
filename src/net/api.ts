@@ -52,9 +52,9 @@ function getJson<T>(path: string): Promise<ApiResult<T>> {
   return request<T>(path, { method: "GET" });
 }
 
-/** 주소의 ?test=1 (정확히 "1") 일 때만 true — 테스트 방 만들기 표시(결정 0022). 참가 링크에는 쓰지 않는다. */
-export function testModeFromSearch(search: string): boolean {
-  return new URLSearchParams(search).get("test") === "1";
+/** 테스트방 진입 경로(결정 0022). */
+export function testModeFromPath(pathname: string): boolean {
+  return pathname === "/test" || pathname === "/test/";
 }
 
 // testMode 는 true 일 때만 본문에 싣는다 — 일반 방 본문은 nickname 하나로 그대로다.

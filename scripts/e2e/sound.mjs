@@ -10,7 +10,7 @@ import { readTimedResult } from "./result.mjs";
 const CALC_LIMIT_MS = 60000;
 const LAB_URL = "/?e2e=1&sound-lab=1";
 
-const UNLOCK_URL = "/?e2e=1&test=1";
+const UNLOCK_URL = "/test?e2e=1";
 const UNLOCK_NICK = "소리방장";
 /** 훅 상태 기다리는 상한(ms): 탭 → running 은 3초 안 (D-21) */
 const HOOK_WAIT_MS = 3000;
