@@ -11,6 +11,7 @@ import {
   readPeoplePages,
   selectRoleCardTab,
   setBots,
+  shot,
   showPeopleTarget,
   skipTo,
   sleep,
@@ -39,13 +40,22 @@ async function peoplePage(page) {
 
 function peoplePagesFit(pages, size) {
   const viewport = { left: 0, top: 0, right: size.w, bottom: size.h };
+  const perPage = size.w >= 720 ? 8 : 4;
   const first = pages[0]?.[0]?.rect;
-  return first !== undefined && pages.every((cards) => cards.length > 0 && cards.length <= 4 &&
+  return first !== undefined && pages.every((cards) => cards.length > 0 && cards.length <= perPage &&
     cards.every(({ rect }) => rectInside(rect, viewport) && rect.width >= TAP_MIN && rect.height >= TAP_MIN &&
       Math.abs(rect.top - first.top) <= 1 && Math.abs(rect.height - first.height) <= 1));
 }
 
-export function makeWideRosterFlow({ recorder, startHost, openGuest }) {
+async function widePeoplePaneFits(page) {
+  const people = await page.locator('[data-dock-pane="people"]').boundingBox();
+  const tabs = await page.locator('.mf-game-dock__tabs').boundingBox();
+  return !!people && !!tabs && people.width > 480 && people.width <= 720 && tabs.width <= 480 &&
+    Math.abs(people.x + people.width / 2 - tabs.x - tabs.width / 2) <= 1 &&
+    await page.locator('[data-people-page]').count() === 0;
+}
+
+export function makeWideRosterFlow({ recorder, startHost, openGuest, shotPath }) {
   return async function wideRosterFlow(ctx) {
     const id = ctx.size.mobile === false ? "wide-roster-pc" : "wide-roster";
     const rec = recorder(ctx);
@@ -66,11 +76,33 @@ export function makeWideRosterFlow({ recorder, startHost, openGuest }) {
       await openTableDockPane(guest.page, "people");
       const lookPages = await readPeoplePages(guest.page, peoplePage);
       const selectedLook = guest.page.locator('[data-table-seat][aria-pressed="true"]');
+      const touch = ctx.size.mobile !== false;
+      if (ctx.shots) await shot(guest.page, shotPath(ctx, "eight-player-roster"));
+      if (ctx.size.w >= 720) {
+        const cards = lookPages[0];
+        rec(id, "FB0", "넓은 방에서 내 카드를 포함한 8명이 한 줄에 표시되고 하단 탭은 가운데에 있다",
+          peoplePagesFit(lookPages, ctx.size) && lookPages.length === 1 && new Set(cards.map(card => card.seat)).size === 8 &&
+          cards[0]?.self && cards[0]?.seat === seat && await widePeoplePaneFits(guest.page));
+        const last = guest.page.locator(`[data-table-seat="${cards.at(-1).seat}"]`);
+        if (touch) await last.tap();
+        else await last.press("Enter");
+        rec(id, "FB0a", "오른쪽 끝 참가자를 바로 선택해 바라본다", await last.getAttribute("aria-pressed") === "true");
+        if (!touch) {
+          await guest.page.setViewportSize({ width: 700, height: ctx.size.h });
+          await guest.page.locator('[data-people-page]').filter({ hasText: '2/2' }).waitFor({ timeout: 3000 });
+          rec(id, "FB0b", "창을 좁혀도 마지막으로 고른 참가자와 키보드 초점을 유지한다",
+            await last.evaluate(card => document.activeElement === card && card.getAttribute("aria-pressed") === "true"));
+          await guest.page.setViewportSize({ width: ctx.size.w, height: ctx.size.h });
+          await guest.page.locator('[data-people-page]').waitFor({ state: 'detached', timeout: 3000 });
+          rec(id, "FB0c", "창을 다시 넓히면 초점을 유지한 채 8명이 한 줄로 돌아온다",
+            await last.evaluate(card => document.activeElement === card) && await widePeoplePaneFits(guest.page));
+        }
+        return;
+      }
       const beforeSwipe = await selectedLook.evaluateAll(cards => cards.map(c => c.getAttribute("data-table-seat")));
       rec(id, "FB0", "8인 참가자 보기에서 내 카드가 첫 칸에 있고 두 페이지의 높이가 같다",
         peoplePagesFit(lookPages, ctx.size) && lookPages.length === 2 && lookPages.every(cards => cards.length === 4)
         && lookPages[0][0].self && lookPages[0][0].seat === seat && lookPages.flat().filter(card => card.self).length === 1);
-      const touch = ctx.size.mobile !== false;
       await swipe(guest.page, `[data-table-seat="${lookPages[0][2].seat}"]`, -1, touch, "x", 780);
       await guest.page.locator("[data-people-page]").filter({ hasText: "2/2" }).waitFor({ timeout: 3000 });
       rec(id, "FB0a", "참가자 카드를 옆으로 밀어도 다음 페이지로 넘어간다", (await peoplePage(guest.page))[0]?.seat === lookPages[1][0]?.seat);
@@ -179,10 +211,13 @@ export function makeNightDockFlow({ recorder, openGame, closeGame, checkRoomWidt
         await page.waitForFunction(() => window.__mfWorld?.nightSeats?.()?.length === 8, undefined, { timeout: 5000 });
       }));
       const cards = await readPeoplePages(hp, peoplePage);
-      await checkRoomWidth(ctx, id, hp, GAME_RAILS, [targets]);
+      const wide = ctx.size.w >= 720;
+      const touch = ctx.size.mobile !== false;
+      await checkRoomWidth(ctx, id, hp, GAME_RAILS, ['.mf-game-dock__tabs']);
+      if (wide) rec(id, "ND-WIDE", "넓은 방의 밤 참가자 판은 하단 탭 가운데에 8명을 한 줄로 배치한다", await widePeoplePaneFits(hp));
       const allies = ht.last().me.allies ?? [];
       rec(id, "ND1", "밤 참가자 8명 중 나와 동료는 표시되며 암살 대상으로 고를 수 없다",
-        peoplePagesFit(cards, ctx.size) && cards.length === 2 && cards.every(p => p.length === 4) &&
+        peoplePagesFit(cards, ctx.size) && cards.length === (wide ? 1 : 2) && cards.every(p => p.length === (wide ? 8 : 4)) &&
         new Set(cards.flat().map(c => c.seat)).size === 8 && cards.flat().filter(c => c.vote && !c.disabled).length === 7 - allies.length &&
         cards.flat().filter(c => c.ally && c.disabled && allies.includes(c.seat)).length === allies.length &&
         cards[0]?.[0]?.self && cards[0][0].disabled && await hp.locator('[data-phase-event="night-action"]').count() === 0);
@@ -190,13 +225,16 @@ export function makeNightDockFlow({ recorder, openGame, closeGame, checkRoomWidt
       const publicBefore = await readPublicNight(observer.page);
       const ownBefore = await readPublicNight(hp);
       const face = (seat) => `[data-face="${seat}"]`;
-      const firstSeat = cards[0].find(c => c.vote && !c.disabled).seat;
-      const secondSeat = cards[1].find(c => c.vote && !c.disabled).seat;
-      await swipe(hp, face(firstSeat), -1, ctx.size.mobile !== false, "x");
-      await hp.locator("[data-people-page]").filter({ hasText: "2/2" }).waitFor({ timeout: 3000 });
+      const eligible = (card) => card.vote && !card.disabled;
+      const firstSeat = cards[0].find(eligible).seat;
+      const secondSeat = (wide ? cards[0].findLast(eligible) : cards[1].find(eligible)).seat;
+      if (!wide) {
+        await swipe(hp, face(firstSeat), -1, touch, "x");
+        await hp.locator("[data-people-page]").filter({ hasText: "2/2" }).waitFor({ timeout: 3000 });
+        rec(id, "ND2", "후보 카드를 가로로 밀면 선택 없이 페이지를 넘긴다", ht.last().me.pick === undefined &&
+          await hp.locator('[data-face][aria-pressed="true"]').count() === 0);
+      }
       const selected = hp.locator(face(secondSeat));
-      rec(id, "ND2", "후보 카드를 가로로 밀면 선택 없이 페이지를 넘긴다", ht.last().me.pick === undefined &&
-        await hp.locator('[data-face][aria-pressed="true"]').count() === 0);
       let markColor;
       await holdCard(hp, selected, ctx.size.mobile !== false, async () => {
         markColor = await selected.locator("[data-suspect-hold]").evaluate((el) => getComputedStyle(el).stroke);
@@ -208,16 +246,17 @@ export function makeNightDockFlow({ recorder, openGame, closeGame, checkRoomWidt
       rec(id, "ND-SUSPECT", "밤 길게 누르기에는 #F2556A가 보이며 의심만 붙고 직업 행동은 선택되지 않는다",
         markColor === "rgb(242, 85, 106)" && ht.last().me.pick === undefined && observer.tracker.last().me.pick === undefined, markColor);
       await selected.click();
-      await ht.waitFor(view => view.me.pick === secondSeat, 3000, "둘째 페이지 밤 선택 서버 반영");
-      await swipe(hp, face(cards[1].find(c => c.seat !== secondSeat && c.vote && !c.disabled).seat), 1, ctx.size.mobile !== false, "x");
-      await hp.locator("[data-people-page]").filter({ hasText: "1/2" }).waitFor({ timeout: 3000 });
-      await hp.locator("[data-people-next]").click();
-      rec(id, "ND3", "대상 선택과 마피아 집계는 다른 페이지를 거쳐도 유지된다",
+      await ht.waitFor(view => view.me.pick === secondSeat, 3000, "밤 선택 서버 반영");
+      if (!wide) {
+        await swipe(hp, face(cards[1].find(c => c.seat !== secondSeat && c.vote && !c.disabled).seat), 1, touch, "x");
+        await hp.locator("[data-people-page]").filter({ hasText: "1/2" }).waitFor({ timeout: 3000 });
+        await hp.locator("[data-people-next]").click();
+      }
+      rec(id, "ND3", wide ? "오른쪽 후보를 바로 고르면 선택과 마피아 집계를 표시한다" : "대상 선택과 마피아 집계는 다른 페이지를 거쳐도 유지된다",
         ht.last().me.pick === secondSeat && await selected.getAttribute("aria-pressed") === "true" &&
         await selected.locator(".mv-face__count").count() === 1);
-      const peopleTab = hp.locator('[data-dock-tab="people"]');
-      if (ctx.size.mobile === false) await peopleTab.click();
-      else await peopleTab.tap();
+      // CDP로 드래그한 직후에는 합성 탭에서 click 이벤트가 생기지 않을 수 있다.
+      await hp.locator('[data-dock-tab="people"]').click();
       await dockMode(hp, "closed").waitFor({ timeout: 3000 });
       await openTableDockPane(hp, "people");
       rec(id, "ND3b", "밤 선택 뒤 참가자 탭을 닫았다 열어도 고른 대상이 표시된다",

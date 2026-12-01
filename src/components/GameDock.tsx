@@ -22,6 +22,7 @@ const TABS = [
 const SWIPE_DISTANCE = 32;
 const HOLD_SLOP = 10;
 const PEOPLE_PER_PAGE = 4;
+const WIDE_ROSTER_MIN_WIDTH = 720;
 
 interface RosterGesture {
   id: number;
@@ -29,6 +30,7 @@ interface RosterGesture {
   y: number;
   scope: string;
   page: number;
+  peoplePerPage: number;
   cancelled?: true;
   hold?: { seat: number; at: number; cancelled: boolean };
 }
@@ -71,10 +73,12 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
   const actionNeedsConfirmation = voting || peopleAction?.kind === "night";
   const armed = selection.scope === scope && !selection.waiting;
   const activeAction = armed ? peopleAction : undefined;
+  const hasActiveAction = activeAction !== undefined;
   const title = activeAction?.title ?? "참가자";
   const contents = { chat, people: activeAction?.roster ?? people, tools };
   const pane = selection.pane !== "closed" && contents[selection.pane] ? selection.pane : "closed";
   const tabs = useRef<Partial<Record<Pane, HTMLButtonElement | null>>>({});
+  const dockRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLDivElement>(null);
   const gesture = useRef<{ id: number; x: number; y: number } | undefined>(undefined);
   const lastSwipe = useRef<{ target: HTMLButtonElement; at: number } | undefined>(undefined);
@@ -82,10 +86,13 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
   const players = roster?.self ? [roster.self, ...roster.players] : roster?.players ?? [];
   const [peoplePage, setPeoplePage] = useState<number>();
   const [actionPage, setActionPage] = useState<{ scope: string; page: number }>();
-  const pageCount = Math.ceil(players.length / PEOPLE_PER_PAGE);
+  const [wideRoom, setWideRoom] = useState(false);
+  const wideRoster = wideRoom && players.length > PEOPLE_PER_PAGE;
+  const peoplePerPage = wideRoster ? players.length : PEOPLE_PER_PAGE;
+  const pageCount = Math.ceil(players.length / peoplePerPage);
   const selectedSeat = roster?.pick?.mine ?? roster?.selected ?? roster?.focus;
   const selectedIndex = players.findIndex((player) => player.seat === selectedSeat);
-  const initialPage = selectedIndex >= 0 ? Math.floor(selectedIndex / PEOPLE_PER_PAGE) : 0;
+  const initialPage = selectedIndex >= 0 ? Math.floor(selectedIndex / peoplePerPage) : 0;
   const savedPage = activeAction ? actionPage?.scope === scope ? actionPage.page : undefined : peoplePage;
   const page = Math.min(savedPage ?? initialPage, Math.max(0, pageCount - 1));
   const rosterGesture = useRef<RosterGesture | undefined>(undefined);
@@ -93,6 +100,35 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
   const [holding, setHolding] = useState<{ scope: string; page: number; seat: number }>();
   const holdAction = roster?.suspectHold;
   const holdingSeat = holding?.scope === scope && holding.page === page && holdAction?.seats.has(holding.seat) ? holding.seat : undefined;
+
+  useLayoutEffect(() => {
+    const room = dockRef.current?.closest(".mf-room");
+    if (!room) return;
+
+    const updateWidth = () => {
+      const next = room.clientWidth >= WIDE_ROSTER_MIN_WIDTH;
+      if (next === wideRoom) return;
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && paneRef.current?.contains(focused)) {
+        if (next && focused.matches("[data-people-prev], [data-people-next]")) {
+          paneRef.current.querySelector<HTMLButtonElement>("[data-dock-handle]")?.focus({ preventScroll: true });
+        } else if (!next && focused.matches("button[data-table-seat]")) {
+          // 좁아져도 초점이 있는 카드를 포함한 페이지를 표시한다.
+          const cards = Array.from(paneRef.current.querySelectorAll("[data-table-seat]"));
+          const focusedPage = Math.floor(cards.indexOf(focused) / PEOPLE_PER_PAGE);
+          if (hasActiveAction) setActionPage({ scope, page: focusedPage });
+          else setPeoplePage(focusedPage);
+        }
+      }
+      setWideRoom(next);
+    };
+
+    updateWidth();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(room);
+    return () => observer.disconnect();
+  }, [wideRoom, scope, hasActiveAction]);
 
   const clearRosterGesture = () => {
     rosterGesture.current = undefined;
@@ -103,7 +139,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
   useLayoutEffect(() => {
     const start = rosterGesture.current;
     if (!start || start.cancelled) return;
-    if (pane !== "people" || start.scope !== scope || start.page !== page ||
+    if (pane !== "people" || start.scope !== scope || start.page !== page || start.peoplePerPage !== peoplePerPage ||
       (start.hold && !holdAction?.seats.has(start.hold.seat))) {
       // 늦게 도착한 pointerup 뒤에 생기는 click도 소비한다.
       start.cancelled = true;
@@ -164,7 +200,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
       rosterGesture.current = undefined;
       return;
     }
-    rosterGesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, scope, page, hold };
+    rosterGesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, scope, page, peoplePerPage, hold };
     if (hold) setHolding({ scope, page, seat: hold.seat });
     if (event.isTrusted) (button ?? event.currentTarget).setPointerCapture?.(event.pointerId);
   };
@@ -184,7 +220,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
     const start = rosterGesture.current;
     if (!start || start.id !== event.pointerId) return;
     cancelRosterGesture(event);
-    if (start.cancelled || start.scope !== scope || start.page !== page) return;
+    if (start.cancelled || start.scope !== scope || start.page !== page || start.peoplePerPage !== peoplePerPage) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     if (Math.abs(dx) >= SWIPE_DISTANCE && Math.abs(dx) > Math.abs(dy)) {
@@ -237,7 +273,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
   }
 
   return (
-    <div className="mf-game-dock" data-table-dock="" data-dock-open={pane} onKeyDown={(event) => {
+    <div ref={dockRef} className="mf-game-dock" data-table-dock="" data-dock-open={pane} onKeyDown={(event) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing || pane === "closed") return;
       event.stopPropagation();
       close();
@@ -253,7 +289,8 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
         </button>
       ) : null}
       {pane !== "closed" ? (
-        <div ref={paneRef} id={id} className="mf-game-dock__pane" data-dock-pane={pane} role="region" inert={paused && pane !== "people"}
+        <div ref={paneRef} id={id} className="mf-game-dock__pane" data-dock-pane={pane}
+          data-wide-roster={pane === "people" && wideRoster ? "" : undefined} role="region" inert={paused && pane !== "people"}
           aria-label={pane === "chat" ? "채팅" : pane === "people" ? title : "더 보기"}>
           <button type="button" className="mf-game-dock__handle" data-dock-handle="" aria-label="하단 패널 닫기"
             onPointerDown={startSwipe} onPointerUp={(event) => endSwipe(event, 1, close)}
@@ -291,7 +328,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
                     event.stopPropagation();
                   }}>
                   <TableControls {...roster} suspectHold={holdAction} holdingSuspect={holdingSeat}
-                    cards players={players.slice(page * PEOPLE_PER_PAGE, (page + 1) * PEOPLE_PER_PAGE)}
+                    cards players={players.slice(page * peoplePerPage, (page + 1) * peoplePerPage)}
                     pagedPlayers={pageCount > 1 ? players : undefined} />
                 </div>
               </div>

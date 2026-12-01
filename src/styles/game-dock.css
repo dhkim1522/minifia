@@ -10,6 +10,7 @@
 
 .mf-game-dock {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-xs);
   min-width: 0;
   color: var(--noir-paper);
@@ -76,6 +77,20 @@
 .mf-game-dock__pagination [data-people-prev] svg { transform: rotate(180deg); }
 .mf-game-dock__cards { touch-action: pan-y; }
 .mf-game-dock .mf-table-controls--cards { gap: 5px; padding-inline: 0; }
+
+.mf-game-dock__pane[data-wide-roster] {
+  justify-self: center;
+  width: max-content;
+  min-width: 100%;
+}
+
+.mf-game-dock__pane[data-wide-roster] .mf-table-controls--cards {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 77px;
+  justify-content: center;
+}
+
 .mf-game-dock .mf-table-controls--cards .mf-table-controls__seat {
   justify-content: flex-start;
   min-height: 62px;

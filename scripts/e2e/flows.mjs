@@ -3965,7 +3965,7 @@ const { emceeBandFlow, emceeToolsFlow, emceeLeakFlow, emceeSoundFlow } = makeHos
 // 18.1 화면 다듬기(18.1-08): polish-reveal(역할 확인 카드 문구·무대 겹침, 네 직업 × 폰 6종). 흐름 본문은 polish.mjs, 도우미만 넘긴다
 const { polishRevealFlow } = makePolishFlows({ recorder, attempt, openGame, closeGame });
 const tableDockFlow = makeTableDockFlow({ recorder, openGame, closeGame, writeSheet, gameGH, checkRoomWidth });
-const wideRosterFlow = makeWideRosterFlow({ recorder, startHost, openGuest });
+const wideRosterFlow = makeWideRosterFlow({ recorder, startHost, openGuest, shotPath });
 const nightDockFlow = makeNightDockFlow({ recorder, openGame, closeGame, checkRoomWidth });
 
 export const FLOWS = [
@@ -4011,6 +4011,7 @@ export const FLOWS = [
   { id: "table-dock-pc", run: tableDockFlow, size: { w: 1280, h: 800, label: "1280x800", mobile: false } },
   { id: "wide-roster", run: wideRosterFlow, size: GAME_SIZE },
   { id: "wide-roster-pc", run: wideRosterFlow, size: { w: 1280, h: 800, label: "1280x800", mobile: false } },
+  { id: "wide-roster-tablet", run: wideRosterFlow, size: { w: 768, h: 900, label: "768x900", mobile: true } },
   { id: "night-dock", run: nightDockFlow },
   { id: "night-dock-pc", run: nightDockFlow, size: { w: 1280, h: 800, label: "1280x800", mobile: false } },
   // 13페이즈 기본판(결정 0072): basic-off = 봇 판 한 판 전체(로비 → 낮 → 밤 → 결과)에서 꺼진 장치 DOM·프레임·단계 순서·결과 탭 0건, basic-vote = 8명 투표 화면(이름표 버튼 7개 44×44·무가림, 묶음 G·H). 폰 6종은 basic-vote 만
