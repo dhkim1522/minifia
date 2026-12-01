@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NAMETAG_H } from "../../src/world/camera";
-import { eyeTagsOverlap, rankTags, spaceCompactTags } from "../../src/world/tagOrder";
+import { eyeTagsOverlap, rankTags, spaceCompactTags, spaceLobbyTags } from "../../src/world/tagOrder";
 import type { TagBox } from "../../src/world/tagOrder";
 
 // 06-22 (G-06-4): 이름표 순위·맨 앞 겹침 판정. 순수 함수 — 내 이름표 맨 위, 나머지는 발 y(큰 쪽이 위)·seat(큰 쪽이 위).
@@ -201,5 +201,33 @@ describe("작은 화면 고정 좌석 이름표", () => {
     expect(result[1]!.x).toBeLessThan(result[2]!.x);
     expect(result[2]!.x + result[2]!.w / 2).toBeLessThanOrEqual(314);
     expect(result.some((box, i) => result.slice(i + 1).some(other => eyeTagsOverlap(box, other)))).toBe(false);
+  });
+});
+
+describe("작은 재즈 바 대기실의 이름표", () => {
+  it.each([320, 360, 390])("%ipx에서 화면 안쪽의 8인 이름표를 가로 위치 그대로 분리한다", width => {
+    const input = [
+      box(0, { me: true, x: width / 2, w: 132, bottom: 224 }),
+      box(1, { x: width - 69, w: 126, bottom: 231 }),
+      box(2, { x: 62, w: 88, bottom: 219 }),
+      box(3, { x: 78, w: 94, bottom: 156 }),
+      box(4, { x: width - 66, w: 95, bottom: 155 }),
+      box(5, { x: width / 2, w: 100, bottom: 119 }),
+      box(6, { x: 70, w: 96, bottom: 312 }),
+      box(7, { x: width - 67, w: 94, bottom: 310 }),
+    ];
+    expect(rankTags(input).some(tag => tag.front)).toBe(true);
+
+    const placed = spaceLobbyTags(input, 91, 380, []);
+
+    expect(rankTags(placed).some(tag => tag.front)).toBe(false);
+    expect(placed[0]).toBe(input[0]);
+    expect(placed.map(tag => tag.x)).toEqual(input.map(tag => tag.x));
+    expect(placed.every((tag, index) => tag.bottom <= input[index]!.bottom && tag.bottom >= 91)).toBe(true);
+  });
+
+  it("채팅 패널이 높고 이름표를 들어 올릴 자리도 없으면 머리 위 좌표를 유지한다", () => {
+    const input = [box(0, { me: true, bottom: 117 }), box(1, { bottom: 120 })];
+    expect(spaceLobbyTags(input, 92, 130, [])).toEqual(input);
   });
 });

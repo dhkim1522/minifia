@@ -68,27 +68,10 @@ export function spaceCompactTags(
 ): TagBox[] {
   const gap = eye === undefined ? 4 : EYE_TAG_GAP;
   const step = eye === undefined ? NAMETAG_H + gap : EYE_TAG_VERTICAL_GAP;
-  const placed = [...reserved];
-  const bySeat = new Map<number, TagBox>();
   const priority = (box: TagBox): number => box.seat === eye?.focus ? 0 : box.seat === eye?.speaker || box.turn ? 1 : 2;
-  const order = [...boxes].sort(eye === undefined
-    ? (a, b) => Number(b.me) - Number(a.me)
-      || Number(Boolean(b.lead || b.turn)) - Number(Boolean(a.lead || a.turn))
-      || b.foot - a.foot || a.seat - b.seat
+  const order = [...boxes].sort(eye === undefined ? compareTagRows
     : (a, b) => priority(a) - priority(b) || Math.abs(a.x - eye.center) - Math.abs(b.x - eye.center));
-  for (const box of order) {
-    const neighbors = placed.filter(other => Math.abs(other.x - box.x) < (other.w + box.w) / 2 + gap);
-    // Eye view puts names directly above the head, so only move them upwards.
-    const candidates = [box.bottom, ...neighbors.flatMap(other => eye === undefined
-      ? [other.bottom + step, other.bottom - step] : [other.bottom - step])];
-    candidates.sort((a, b) => Math.abs(a - box.bottom) - Math.abs(b - box.bottom) || b - a);
-    const bottom = candidates.find(y => y >= minBottom && y <= maxBottom
-      && Math.abs(y - box.bottom) <= 2 * step && (eye === undefined || y <= box.bottom)
-      && neighbors.every(other => Math.abs(other.bottom - y) >= step)) ?? box.bottom;
-    const next = bottom === box.bottom ? box : { ...box, bottom };
-    bySeat.set(box.seat, next);
-    placed.push(next);
-  }
+  const bySeat = placeTagRows(order, reserved, minBottom, maxBottom, gap, step, eye !== undefined);
   const spaced = boxes.map(box => bySeat.get(box.seat) ?? box);
   if (eye === undefined || !spaced.some((box, i) => spaced.slice(i + 1).some(other => eyeTagsOverlap(box, other)))) return spaced;
 
@@ -111,4 +94,40 @@ export function spaceCompactTags(
   }
   sorted.forEach((box, i) => bySeat.set(box.seat, { ...box, x: centers[i]! }));
   return spaced.map(box => bySeat.get(box.seat) ?? box);
+}
+
+/** 대기실 이름표는 걸어 다니는 인물의 머리 위에 붙이므로, 충돌해도 같은 x에서 위로만 움직인다. */
+export function spaceLobbyTags(
+  boxes: readonly TagBox[], minBottom: number, maxBottom: number, reserved: readonly TagBox[],
+): TagBox[] {
+  const gap = 4;
+  const placed = placeTagRows([...boxes].sort(compareTagRows), reserved, minBottom, maxBottom, gap, NAMETAG_H + gap, true);
+  return boxes.map(box => placed.get(box.seat) ?? box);
+}
+
+function compareTagRows(a: TagBox, b: TagBox): number {
+  return Number(b.me) - Number(a.me)
+    || Number(Boolean(b.lead || b.turn)) - Number(Boolean(a.lead || a.turn))
+    || b.foot - a.foot || a.seat - b.seat;
+}
+
+function placeTagRows(
+  order: readonly TagBox[], reserved: readonly TagBox[], minBottom: number, maxBottom: number,
+  gap: number, step: number, liftOnly: boolean,
+): Map<number, TagBox> {
+  const placed = [...reserved];
+  const bySeat = new Map<number, TagBox>();
+  for (const box of order) {
+    const neighbors = placed.filter(other => Math.abs(other.x - box.x) < (other.w + box.w) / 2 + gap);
+    const candidates = [box.bottom, ...neighbors.flatMap(other => liftOnly
+      ? [other.bottom - step] : [other.bottom + step, other.bottom - step])];
+    candidates.sort((a, b) => Math.abs(a - box.bottom) - Math.abs(b - box.bottom) || b - a);
+    const bottom = candidates.find(y => y >= minBottom && y <= maxBottom
+      && Math.abs(y - box.bottom) <= 2 * step && (!liftOnly || y <= box.bottom)
+      && neighbors.every(other => Math.abs(other.bottom - y) >= step)) ?? box.bottom;
+    const next = bottom === box.bottom ? box : { ...box, bottom };
+    bySeat.set(box.seat, next);
+    placed.push(next);
+  }
+  return bySeat;
 }
