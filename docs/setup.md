@@ -23,3 +23,16 @@
 예전에 Codex용 GSD를 설치한 체크아웃은 `.codex/gsd-install-state.json`으로 확인할 수 있다. 설치 당시 추가된 `gsd-core`, `skills/gsd-*`, `agents/gsd-*`와 GSD가 생성한 훅 및 설정을 프로젝트 밖에 보관하면 불필요한 GSD 항목이 새 채팅에 표시되지 않는다. 위 세 역할 파일은 저장소 설정이다.
 
 Claude Code는 위의 Claude용 GSD 설치 절차와 `CLAUDE.md`를 사용한다. 두 환경 모두 `HANDOFF.md`, `.planning/`, `docs/`, `design/`의 기록을 참고한다.
+
+## 프로젝트 스킬
+
+미니피아를 체크아웃하고 프로젝트 루트에서 새 세션을 열면 아래 스킬을 쓸 수 있다. Codex는 [`.agents/skills`](../.agents/skills/)의 스킬을 읽고, Claude Code는 [`.claude/skills`](../.claude/skills/)에서 같은 파일을 불러온다. `minifia-` 접두어로 개인 설치본과 구분한다.
+
+| 작업 | Codex | Claude Code |
+| --- | --- | --- |
+| 규칙 검토와 4인·8인 플레이테스트 설계 | `$minifia-game-designer` | `/minifia-game-designer` |
+| 브라우저에서 조작 재현, 캡처, 트레이스 | `$minifia-playwright-cli` | `/minifia-playwright-cli` |
+
+두 스킬의 원본은 개인 [`ai-skills` 커밋 `279d82e`](https://github.com/dhkim1522/ai-skills/tree/279d82eb71ce8ce4d07dcb61415b459587f257d9)다. 프로젝트 사본은 호출 이름과 Codex 기본 프롬프트에 `minifia-` 접두어를 쓰고, Playwright CLI 설치 버전을 고정한다. 원본을 업데이트할 때는 본문·참고 자료·라이선스를 함께 가져오고, 프로젝트 설정을 다시 적용한 뒤 이 문서의 커밋을 갱신한다.
+
+Playwright CLI를 처음 쓰는 PC에서는 `npm install --global @playwright/cli@0.1.25`를 실행하고, Chromium이 필요하면 `playwright-cli install-browser chromium`을 실행한다. 프로젝트의 회귀 검사는 위의 `npm run e2e`를 사용한다.
