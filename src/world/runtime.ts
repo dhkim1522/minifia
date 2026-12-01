@@ -30,7 +30,7 @@ import { GHOST_SPRITE, ghostFloatY, ghostTintOf, stageLiftY } from "./presence";
 import { easeInOut, pinAt, pinLevel, pinLights } from "./pinPlan";
 import type { SceneLook } from "./presence";
 import { initialMapStatus, inputBlocked, mapStatusReducer, shouldRecreate } from "./status";
-import { eyeTagsOverlap, rankTags, spaceCompactTags, spaceLobbyTags } from "./tagOrder";
+import { eyeTagsOverlap, rankTags, spaceCompactTags } from "./tagOrder";
 import type { TagBox } from "./tagOrder";
 import type { MapStatusEvent, MapStatusState } from "./status";
 import type { LightingPhase, RendererStatusEvent } from "./renderer";
@@ -1668,8 +1668,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
     }
     let boxes: TagBox[] = [];
     const compactSeats = new Set<number>();
-    const lobbySeats = new Set<number>();
-    const compactLobby = width <= 430;
+    const lobbyEdgeSeats = new Set<number>();
     let tableCenterX: number | undefined;
     for (const a of live) {
       const tag = a.tag;
@@ -1708,7 +1707,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       const lobbyGutter = Math.min(w / 2 + 4, half);
       const x = snap(framed ? Math.min(lane + laneWidth - gutter, Math.max(lane + gutter, tagX))
         : visibleLobbyHead ? Math.min(width - lobbyGutter, Math.max(lobbyGutter, tagX)) : tagX);
-      if (visibleLobbyHead && (compactLobby || (a.seat !== mine && x !== snap(tagX)))) lobbySeats.add(a.seat);
+      if (visibleLobbyHead && a.seat !== mine && x !== snap(tagX)) lobbyEdgeSeats.add(a.seat);
       const bottom = snap(framed
         ? Math.min(stage.bottom - 11, Math.max(stage.top + 45, anchor.sy - NAMETAG_GAP))
         : anchor.sy - NAMETAG_GAP);
@@ -1733,14 +1732,12 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       );
       const adjusted = new Map(spaced.map(box => [box.seat, box]));
       boxes = boxes.map(box => adjusted.get(box.seat) ?? box);
-    } else if (lobbySeats.size > 0 && boxes.length > 1) {
-      const visible = boxes.filter(box => lobbySeats.has(box.seat));
-      const reserved = boxes.filter(box => !lobbySeats.has(box.seat));
-      const top = snap(stage.top + 29);
-      const bottom = snap(stage.bottom - 11);
-      // 작은 대기실은 가장자리뿐 아니라 화면 안쪽에서 서로 가린 이름표도 한 줄씩 띄운다.
-      const spaced = compactLobby ? spaceLobbyTags(visible, top, bottom, reserved)
-        : spaceCompactTags(visible, top, bottom, undefined, reserved);
+    } else if (lobbyEdgeSeats.size > 0) {
+      // 좌우 보정으로 이름표가 부딪히면 이동한 것만 기존 여백에 한 줄 띄운다.
+      const spaced = spaceCompactTags(
+        boxes.filter(box => lobbyEdgeSeats.has(box.seat)), snap(stage.top + 29), snap(stage.bottom - 11),
+        undefined, boxes.filter(box => !lobbyEdgeSeats.has(box.seat)),
+      );
       const adjusted = new Map(spaced.map(box => [box.seat, box]));
       boxes = boxes.map(box => adjusted.get(box.seat) ?? box);
     }
