@@ -24,15 +24,17 @@
 
 Claude Code는 위의 Claude용 GSD 설치 절차와 `CLAUDE.md`를 사용한다. 두 환경 모두 `HANDOFF.md`, `.planning/`, `docs/`, `design/`의 기록을 참고한다.
 
-## 프로젝트 스킬
+## 스킬과 MCP 선택 설치
 
-미니피아를 체크아웃하고 프로젝트 루트에서 새 세션을 열면 아래 스킬을 쓸 수 있다. Codex는 [`.agents/skills`](../.agents/skills/)의 스킬을 읽고, Claude Code는 [`.claude/skills`](../.claude/skills/)에서 같은 파일을 불러온다. `minifia-` 접두어로 개인 설치본과 구분한다.
+개인 [`ai-skills`](https://github.com/dhkim1522/ai-skills)에서 현재 작업에 필요한 항목을 고른다. 이미 설치된 스킬은 원래 이름으로 호출한다.
 
 | 작업 | Codex | Claude Code |
 | --- | --- | --- |
-| 규칙 검토와 4인·8인 플레이테스트 설계 | `$minifia-game-designer` | `/minifia-game-designer` |
-| 브라우저에서 조작 재현, 캡처, 트레이스 | `$minifia-playwright-cli` | `/minifia-playwright-cli` |
+| 규칙 검토와 4인·8인 플레이테스트 설계 | `$game-designer` | `/game-designer` |
+| 브라우저에서 조작 재현, 캡처, 트레이스 | `$playwright-cli` | `/playwright-cli` |
 
-두 스킬의 원본은 개인 [`ai-skills` 커밋 `279d82e`](https://github.com/dhkim1522/ai-skills/tree/279d82eb71ce8ce4d07dcb61415b459587f257d9)다. 프로젝트 사본은 호출 이름과 Codex 기본 프롬프트에 `minifia-` 접두어를 쓰고, Playwright CLI 설치 버전을 고정한다. 원본을 업데이트할 때는 본문·참고 자료·라이선스를 함께 가져오고, 프로젝트 설정을 다시 적용한 뒤 이 문서의 커밋을 갱신한다.
+스킬이 없는 PC에서는 개인 GitHub 계정으로 `ai-skills`를 받은 뒤, 필요한 스킬 폴더만 사용 중인 도구의 스킬 경로에 원래 폴더명으로 연결한다. `game-designer`는 `skills/games/game-designer`, `playwright-cli`는 `skills/development/playwright-cli`에 있다. 대상 경로는 Codex의 `~/.agents/skills/`와 Claude Code의 `~/.claude/skills/`다. `CLAUDE_CONFIG_DIR`이 설정돼 있으면 Claude Code는 그 아래의 `skills/`를 쓴다. Windows에서는 Junction, Mac에서는 심볼릭 링크를 쓰고, 새 세션에서 해당 이름을 확인한다.
 
-Playwright CLI를 처음 쓰는 PC에서는 `npm install --global @playwright/cli@0.1.25`를 실행하고, Chromium이 필요하면 `playwright-cli install-browser chromium`을 실행한다. 프로젝트의 회귀 검사는 위의 `npm run e2e`를 사용한다.
+Playwright CLI도 필요한 경우 [`ai-skills`의 README](https://github.com/dhkim1522/ai-skills#필요할-때-호출하기)에 적힌 버전으로 설치한다. 프로젝트의 회귀 검사는 위의 `npm run e2e`를 사용한다.
+
+MCP는 작업에 필요한 경우에만 사용하는 클라이언트에 등록한다. Worker 운영 로그를 조사할 때는 [Cloudflare API MCP 가이드](https://github.com/dhkim1522/ai-skills/blob/main/mcp/cloudflare/README.md), 투명 PNG의 크기와 여백을 가공할 때는 [PhotoCraft MCP 가이드](https://github.com/dhkim1522/ai-skills/blob/main/mcp/photocraft/README.md)를 참고한다. 연결 설정과 인증 정보는 사용하는 PC에서 관리한다.
