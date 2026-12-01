@@ -10,7 +10,7 @@ import { makeBatDetail, makeLionDetail, makePigDetail, makeRabbitDetail, makeRam
 import { makeCrocodileDetail, makeFrogDetail, makeHedgehogDetail, makeParrotDetail, makePenguinDetail } from "./mixed-detail";
 import type { ExpressionKind, HeadDensity, Point } from "./head-sculpt";
 
-const factories: Record<AnimalId, (density: HeadDensity) => Group> = {
+const factories: Record<AnimalId, (density: HeadDensity, hatted: boolean) => Group> = {
   rabbit: makeRabbitDetail, elephant: makeElephantDetail, crocodile: makeCrocodileDetail,
   penguin: makePenguinDetail, fox: makeFoxDetail, pig: makePigDetail,
   lion: makeLionDetail, ram: makeRamDetail, frog: makeFrogDetail,
@@ -23,14 +23,23 @@ interface FacialSection {
   start: number;
   end: number;
 }
-const cache = new Map<`${AnimalId}:${HeadDensity}`, { geometry: BufferGeometry; expressions: readonly FacialSection[] }>();
+const cache = new Map<string, { geometry: BufferGeometry; expressions: readonly FacialSection[] }>();
+
+export function usesFittedCrown(animal: AnimalId | undefined): boolean {
+  return animal === "parrot" || animal === "hedgehog";
+}
+
+function headKey(animal: AnimalId, density: HeadDensity, hatted: boolean): string {
+  const fitted = hatted && usesFittedCrown(animal);
+  return `${animal}:${density}${fitted ? ":hatted" : ""}`;
+}
 
 /** 조형 시안의 재질별 조각을 본편의 머리 관절/재질 배치 한 장으로 굽는다. */
-export function detailedAnimalHead(animal: AnimalId, density: HeadDensity = "close"): BufferGeometry {
-  const key = `${animal}:${density}` as const;
+export function detailedAnimalHead(animal: AnimalId, density: HeadDensity = "close", hatted = false): BufferGeometry {
+  const key = headKey(animal, density, hatted);
   const cached = cache.get(key);
   if (cached) return cached.geometry;
-  const model = factories[animal](density);
+  const model = factories[animal](density, hatted);
   model.updateMatrixWorld(true);
   const parts: BufferGeometry[] = [];
   const expressions: FacialSection[] = [];
@@ -107,8 +116,8 @@ const mouth: Readonly<Record<KnownFaceId, Deformation>> = {
 };
 
 /** 한 머리 메시의 눈·입 부분만 바꾼다. 실루엣·무늬·의상 부품은 그대로다. */
-export function applyDetailedFace(target: BufferGeometry, animal: AnimalId, density: HeadDensity, face: KnownFaceId): void {
-  const base = cache.get(`${animal}:${density}`);
+export function applyDetailedFace(target: BufferGeometry, animal: AnimalId, density: HeadDensity, face: KnownFaceId, hatted: boolean): void {
+  const base = cache.get(headKey(animal, density, hatted));
   if (!base) return;
   const positions = target.getAttribute("position");
   const normals = target.getAttribute("normal");

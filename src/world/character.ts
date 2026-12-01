@@ -30,9 +30,9 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ANIMALS, type AnimalId } from "../../shared/game/animals";
-import { animalHatFit, animalLayout, animalNoteBaseY, animalSkin, buildAnimalBody, buildAnimalHead } from "./animalGeometry";
+import { animalHatFit, animalLayout, animalNoteBaseY, animalSkin, buildAnimalBody, buildAnimalHead, type HatSeat } from "./animalGeometry";
 import { animalMaterial, FINISH, type Finish } from "./animalFinish";
-import { applyDetailedFace, detailedAnimalHead } from "./barAssets/animal-detail";
+import { applyDetailedFace, detailedAnimalHead, usesFittedCrown } from "./barAssets/animal-detail";
 import type { HeadDensity } from "./barAssets/head-sculpt";
 import { MOVE_SPEED } from "../../shared/game/world";
 import { animalGhostMaterial, buildGhost3d, type Ghost3d } from "./ghost3d";
@@ -254,17 +254,6 @@ function buildAnimalFaces(head: Object3D, animal: AnimalId): void {
   hatRest.add(hatMount);
   buildHats(hatMount, fit.radius, "", fit);
 
-  // 귀와 뿔을 덮지 않도록 동물의 후드는 목 뒤로 접어 입는다.
-  const hood = tagged(new Group(), "hat:hood");
-  head.add(hood);
-  const hoodFabric = part(hood, new SphereGeometry(1, 18, 12), "#5a5f6c");
-  hoodFabric.scale.set(0.295, 0.15, 0.19);
-  hoodFabric.position.set(0, -0.345, -0.28);
-  const hoodFold = part(hood, new TorusGeometry(0.23, 0.046, 8, 24), "#4e5360");
-  hoodFold.scale.set(1.04, 0.81, 0.74);
-  hoodFold.rotation.x = Math.PI * 0.59;
-  hoodFold.position.set(0, -0.284, -0.289);
-
   const shades = group("acc:shades");
   // 얼굴이 둥근 펭귄과 눈이 솟은 개구리는 렌즈를 눈에 맞추고 관자까지 다리를 잇는다.
   const glasses = animal === "penguin"
@@ -373,6 +362,17 @@ function buildHats(head: Object3D, F: number, defaultHat: string, animalFit?: Re
     head.add(g);
     return g;
   }
+  function seat(hat: Group, fit?: HatSeat): Group {
+    if (!fit) return hat;
+    const [drop, forward, pitch = 0] = fit;
+    // 모자의 밑단 높이를 중심으로 회전해야 각도와 앞뒤 위치를 따로 조절할 수 있다.
+    hat.position.set(0, HAT_Y - drop, forward);
+    hat.rotation.x = pitch;
+    const model = new Group();
+    model.position.y = -HAT_Y;
+    hat.add(model);
+    return model;
+  }
   function add(g: Object3D, geo: BufferGeometry, spec: string, x = 0, y = 0, z = 0, dbl = false): Mesh {
     const o = part(g, dbl ? twoSided(geo) : geo, spec);
     o.position.set(x, y, z);
@@ -383,12 +383,21 @@ function buildHats(head: Object3D, F: number, defaultHat: string, animalFit?: Re
     d.scale(1, k, 1);
     return d;
   }
+  function addCrownBase(g: Group, radius: number, top: number, height: number, color: string): void {
+    const bottom = radius * 0.82;
+    const profile = [
+      [bottom, -0.038], [radius * 0.97, -0.018], [radius, 0], [top, height],
+    ].map(([r, y]) => new Vector2(r, y));
+    add(g, new LatheGeometry(profile, 32), color, 0, HAT_Y);
+    add(g, new CircleGeometry(bottom, 32), color, 0, HAT_Y - 0.038).rotation.x = Math.PI / 2;
+  }
   // 챙 모자(페도라·밀짚): 위로 살짝 좁아지는 몸통, 둥근 윗면, 띠, 뒤가 말려 올라간 챙
   function brimmed(n: string, o: BrimmedOpts): void {
-    const g = grp(n);
+    const g = seat(grp(n), animalFit?.brimmedSeat);
     const H = o.h;
     const top = F - o.taper;
-    add(g, new CylinderGeometry(top, F + 0.005, H, 32), o.crown, 0, HAT_Y + H / 2);
+    if (animalFit) addCrownBase(g, F + 0.005, top, H, o.crown);
+    else add(g, new CylinderGeometry(top, F + 0.005, H, 32), o.crown, 0, HAT_Y + H / 2);
     add(g, dome(top, o.dome), o.crown, 0, HAT_Y + H);
     if (o.crease) {
       const cr = add(g, new SphereGeometry(0.2, 16, 8), o.crease, 0, HAT_Y + H + top * o.dome - 0.035);
@@ -419,10 +428,8 @@ function buildHats(head: Object3D, F: number, defaultHat: string, animalFit?: Re
   }
 
   // 경찰 모자: 검은 띠, 위로 퍼지는 윗판(앞이 살짝 들림), 은빛 휘장·턱끈, 반짝이는 검은 챙
-  let g = grp("police");
+  let g = seat(grp("police"), animalFit?.policeSeat);
   if (animalFit) {
-    const [drop, forward] = animalFit.policeSeat ?? [0, 0];
-    g.position.set(0, -drop, forward);
     // 머리 쪽으로 좁아지는 띠가 정수리 곡면과 맞물리고, 위쪽은 기울어진 윗판에 이어진다.
     const band = [
       [0, -0.047], [F * 0.80, -0.047], [F * 0.91, -0.037], [F + 0.002, -0.015],
@@ -445,11 +452,7 @@ function buildHats(head: Object3D, F: number, defaultHat: string, animalFit?: Re
   add(g, brimGeo(F - 0.03, visorR(F, 0.22 * brimScale, 1.2), -1.2, 1.2, 0.03, (_a, d) => -d * 0.3, brimSegments), "#121a30", 0, HAT_Y + 0.012).userData.finish = FINISH.smooth;
 
   // 탐정 모자(디어스토커): 머리를 감싸는 둥근 몸통, 앞뒤 짧은 챙, 위로 묶어 올린 귀덮개와 매듭
-  g = grp("deer");
-  if (animalFit?.detectiveSeat) {
-    const [rise, forward] = animalFit.detectiveSeat;
-    g.position.set(0, rise, forward);
-  }
+  g = seat(grp("deer"), animalFit?.detectiveSeat);
   const Rd = Math.sqrt(F * F + HAT_Y * HAT_Y);
   add(g, new SphereGeometry(Rd, 32, 14, 0, Math.PI * 2, 0, Math.acos(HAT_Y / Rd)), "#8a6a45");
   for (const rot of [0, Math.PI]) {
@@ -470,8 +473,9 @@ function buildHats(head: Object3D, F: number, defaultHat: string, animalFit?: Re
   }
 
   // 기자 모자(뉴스보이): 띠 위에 앞으로 쏠려 부푼 윗면, 꼭지 단추, 짧은 앞 챙
-  g = grp("news");
-  add(g, new CylinderGeometry(F + 0.008, F + 0.008, 0.1, 32), "#3a3f4b", 0, HAT_Y + 0.05);
+  g = seat(grp("news"), animalFit?.brimmedSeat);
+  if (animalFit) addCrownBase(g, F + 0.008, F + 0.008, 0.1, "#3a3f4b");
+  else add(g, new CylinderGeometry(F + 0.008, F + 0.008, 0.1, 32), "#3a3f4b", 0, HAT_Y + 0.05);
   const puff = new Group();
   puff.position.set(0, HAT_Y + 0.1, 0.04);
   g.add(puff);
@@ -611,6 +615,20 @@ function addCoatDetails(body: Group): void {
   }
 }
 
+/** 접어 내린 후드는 고개를 돌려도 코트의 등판과 어깨에 붙어 있다. */
+function addFoldedHood(body: Group): void {
+  const hood = tagged(new Group(), "hat:hood");
+  hood.position.set(0, 0.885, -0.285);
+  body.add(hood);
+  const fabric = part(hood, new SphereGeometry(1, 20, 12), "#5a5f6c");
+  fabric.scale.set(0.284, 0.149, 0.158);
+  fabric.rotation.x = -0.36;
+  const fold = part(hood, new TorusGeometry(0.20, 0.041, 8, 24), "#4e5360");
+  fold.scale.set(1.18, 0.65, 0.86);
+  fold.rotation.x = Math.PI * 0.64;
+  fold.position.set(0, 0.045, -0.020);
+}
+
 /** 원문 create(fig) 의 부품을 Mesh 대신 "지오메트리 + 색 + 보이기 이름" 으로 모은 관절별 목록 */
 function bakeFig(fig: Fig, animal?: AnimalId): Record<JointName, Part[]> {
   const root = new Group();
@@ -684,6 +702,7 @@ function bakeFig(fig: Fig, animal?: AnimalId): Record<JointName, Part[]> {
     }
   } else {
     addCoatDetails(body);
+    addFoldedHood(body);
   }
   const star = part(body, new SphereGeometry(0.05, 10, 8), "#c9d3ea", "badge:star");
   star.scale.z = 0.4;
@@ -1188,7 +1207,11 @@ export function createCharacter(
   const model = () => species !== undefined ? animalParts(species) : { fig: FIGS[visibleFigure], parts: figParts(visibleFigure) };
   const surfaceMaterial = () => species === undefined ? bodyMaterial : animalMaterial;
   const appearanceKey = () => `${species ?? visibleFigure}|${outfitId}`;
-  const outfitHat = () => OUTFITS[outfitId].hat ?? (species === undefined ? FIGS[visibleFigure].hat : "");
+  const outfitHat = () => {
+    const hat = OUTFITS[outfitId].hat ?? (species === undefined ? FIGS[visibleFigure].hat : "");
+    return species !== undefined && hat === "hood" ? "" : hat;
+  };
+  const noteUsesHeadVariant = () => !!outfitHat() || usesFittedCrown(species);
   const initialOutfit = outfitId;
   // 에셋 렌더에서만 카드 팔레트를 덮는다. 공개 의상 표와 지오메트리 캐시는 공유 상태를 바꾸지 않는다.
   const portraitOutfit = portraitColors === undefined ? undefined : { ...OUTFITS[initialOutfit], ...portraitColors };
@@ -1265,16 +1288,20 @@ export function createCharacter(
   const cache = new Map<string, Merged>();
   const owned = new Set<BufferGeometry>();
   function merged(j: JointName, faceId: string = face): Merged {
-    const detailed = j === "head" && species !== undefined && detailedHead;
-    const hideHat = j === "head" && noteHatOn && outfitHat() !== "";
+    const detailed = j === "head" && detailedHead ? species : undefined;
+    const noteVariant = j === "head" && noteHatOn && noteUsesHeadVariant();
+    const hideHat = noteVariant && !!outfitHat();
     const jointKey = `${appearanceKey()}|${j}`;
-    const key = j === "head" ? `${jointKey}|${detailed ? headDensity : faceId}${hideHat ? "|no-hat" : ""}` : jointKey;
+    const key = j === "head" ? `${jointKey}|${detailed ? headDensity : faceId}${noteVariant ? "|note" : ""}` : jointKey;
     let m = cache.get(key);
     if (!m) {
       const colors = (outfitId === initialOutfit ? portraitOutfit : undefined) ?? OUTFITS[outfitId];
       const { fig, parts } = model();
+      const hat = colors.hat ?? fig.hat;
+      const hatted = detailed !== undefined && (noteVariant || (!!hat && hat !== "hood"));
       m = mergeJoint(parts[j], hideHat ? { ...colors, hat: "" } : colors, fig, faceId, species === undefined ? SKIN : animalSkin(species),
-        detailed ? detailedAnimalHead(species!, headDensity) : undefined);
+        detailed ? detailedAnimalHead(detailed, headDensity, hatted) : undefined);
+      if (hatted) m.geo.userData.hatted = true;
       owned.add(m.geo);
       if (dim) paint(m, true);
       cache.set(key, m);
@@ -1351,7 +1378,7 @@ export function createCharacter(
   function detailExpression(): void {
     const geo = meshes.head.geometry;
     if (species === undefined || !detailedHead || (geo.userData.face ?? "base") === face) return;
-    applyDetailedFace(geo, species, headDensity, face);
+    applyDetailedFace(geo, species, headDensity, face, geo.userData.hatted === true);
     geo.userData.face = face;
   }
 
@@ -1394,14 +1421,14 @@ export function createCharacter(
   function setNoteHeadwear(on: boolean): void {
     if (noteHatOn === on) return;
     noteHatOn = on;
-    if (outfitHat() === "") {
+    if (!noteUsesHeadVariant()) {
       fitNoteCrown();
       return;
     }
     refresh(["head"]);
     const prefix = `${appearanceKey()}|head|`;
     for (const [key, m] of cache) {
-      if (!key.startsWith(prefix) || key.endsWith("|no-hat") === on) continue;
+      if (!key.startsWith(prefix) || key.endsWith("|note") === on) continue;
       m.geo.dispose();
       owned.delete(m.geo);
       cache.delete(key);

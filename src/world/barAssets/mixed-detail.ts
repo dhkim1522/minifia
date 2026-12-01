@@ -106,7 +106,7 @@ export function makeFrogDetail(density: HeadDensity = "close"): Group {
   return head;
 }
 
-export function makeHedgehogDetail(density: HeadDensity = "close"): Group {
+export function makeHedgehogDetail(density: HeadDensity = "close", hatted = false): Group {
   const head = sculptRoot(density);
   const bark = new Color("#765342");
   const tips = new Color("#a37a5c");
@@ -115,7 +115,8 @@ export function makeHedgehogDetail(density: HeadDensity = "close"): Group {
     const pitch = Math.atan2(unit.y, unit.x);
     const ring = Math.cos(11 * pitch - 4 * unit.z);
     const ridge = ((1 + ring) / 2) ** 3.6;
-    return ridge * smoothstep(1 - Math.abs(unit.z), 0.42, 0.95);
+    const crown = hatted ? 1 - 0.89 * smoothstep(unit.y, 0.45, 0.82) : 1;
+    return ridge * crown * smoothstep(1 - Math.abs(unit.z), 0.42, 0.95);
   }
   surface(head, (unit, out) => {
     const peak = quillPeaks(unit);
@@ -154,7 +155,7 @@ export function makeHedgehogDetail(density: HeadDensity = "close"): Group {
   return head;
 }
 
-export function makeParrotDetail(density: HeadDensity = "close"): Group {
+export function makeParrotDetail(density: HeadDensity = "close", hatted = false): Group {
   const head = sculptRoot(density);
   const cherry = new Color("#cc555b");
   const feathers = new Color("#a43d51");
@@ -173,11 +174,14 @@ export function makeParrotDetail(density: HeadDensity = "close"): Group {
     out.lerp(warm, 0.38 * bell(Math.abs(x) - 0.267, 0.061) * bell(y + 0.132, 0.072) * patch);
   });
 
+  // 모자 아래의 볏은 뒤로 눕혀 챙 표면을 뚫지 않도록 한다.
+  const crestLift = hatted ? 0.033 : 0.218;
+  const crestBase = hatted ? 0.303 : 0.328;
   for (const [side, size] of [[-1, 0.95], [1, 0.98], [0, 1.16]] as const) {
     surface(head, (unit, out) => {
       const t = (unit.z + 1) / 2;
       out.set(side * (0.042 + 0.069 * t) + unit.x * (0.119 - 0.058 * t),
-        0.328 + 0.218 * size * t + 0.097 * unit.y, 0.031 - size * 0.388 * t);
+        crestBase + crestLift * size * t + 0.097 * unit.y, 0.031 - size * 0.388 * t);
     }, (unit, _point, out) => {
       out.copy(cherry).lerp(feathers, 0.45 * smoothstep(-unit.z, -0.12, 0.95)).lerp(scarlet, 0.18 * smoothstep(unit.y, 0.07, 0.89));
     }, 30, 21);

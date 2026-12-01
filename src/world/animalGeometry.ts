@@ -42,6 +42,8 @@ const LAYOUTS: Readonly<Record<AnimalId, HeadLayout>> = {
   bat:       { radii: [0.50, 0.41, 0.46], eye: [0.19, 0.015, 0.43], mouth: [0, -0.16, 0.43] },
 };
 
+export type HatSeat = readonly [drop: number, forward: number, pitch?: number];
+
 // 귀·뿔·눈 옆에 모자를 얹는 자리. 기울기는 챙의 접촉점을 중심으로 적용한다.
 interface HatFit {
   radius: number;
@@ -50,8 +52,9 @@ interface HatFit {
   tilt?: number;
   scale?: Point;
   brim?: number;
-  policeSeat?: readonly [drop: number, forward: number];
-  detectiveSeat?: readonly [rise: number, forward: number];
+  brimmedSeat?: HatSeat;
+  policeSeat?: HatSeat;
+  detectiveSeat?: HatSeat;
 }
 
 const HAT_FITS: Readonly<Record<AnimalId, HatFit>> = {
@@ -61,11 +64,14 @@ const HAT_FITS: Readonly<Record<AnimalId, HatFit>> = {
   penguin:   { radius: 0.37,  y: 0.409, z: -0.024, scale: [1, 0.83, 0.91], brim: 0.78, policeSeat: [0.035, 0.033] },
   fox:       { radius: 0.327, y: 0.367, z: 0.032, tilt: 0.05, scale: [0.84, 0.77, 0.81], brim: 0.46 },
   pig:       { radius: 0.373, y: 0.380, z: -0.008, scale: [0.99, 0.85, 0.91], brim: 0.72 },
-  lion:      { radius: 0.37,  y: 0.467, z: -0.035, tilt: 0.08, scale: [1, 0.85, 0.94], brim: 0.67, policeSeat: [0.026, -0.018] },
-  ram:       { radius: 0.31,  y: 0.455, z: 0.042, tilt: 0.06, scale: [0.89, 0.82, 0.96], brim: 0.52, detectiveSeat: [0.014, 0] },
-  frog:      { radius: 0.34,  y: 0.345, z: -0.17, tilt: -0.36, scale: [1, 0.83, 0.93], brim: 0.61, detectiveSeat: [0.040, 0.073] },
+  lion:      { radius: 0.37,  y: 0.467, z: -0.035, tilt: 0.08, scale: [1, 0.85, 0.94], brim: 0.67,
+    brimmedSeat: [0.037, 0.021, 0.29], policeSeat: [0.037, 0.003, 0.20], detectiveSeat: [0.042, 0.016, 0.26] },
+  ram:       { radius: 0.31,  y: 0.455, z: 0.042, tilt: 0.06, scale: [0.89, 0.82, 0.96], brim: 0.52, detectiveSeat: [-0.014, 0] },
+  frog:      { radius: 0.34,  y: 0.345, z: -0.17, tilt: -0.36, scale: [1, 0.83, 0.93], brim: 0.61,
+    brimmedSeat: [0.018, 0.078, -0.06], policeSeat: [0.012, 0.057], detectiveSeat: [-0.040, 0.073] },
   parrot:    { radius: 0.347, y: 0.398, z: 0.024, scale: [1, 0.82, 0.93], brim: 0.65 },
-  hedgehog:  { radius: 0.343, y: 0.378, z: 0.083, tilt: 0.1, scale: [0.91, 0.83, 0.80], brim: 0.51 },
+  hedgehog:  { radius: 0.343, y: 0.378, z: 0.083, tilt: 0.1, scale: [0.91, 0.83, 0.80], brim: 0.51,
+    brimmedSeat: [0.018, 0, 0.25], policeSeat: [0.006, 0, 0.17], detectiveSeat: [0.029, 0, 0.23] },
   bat:       { radius: 0.296, y: 0.348, z: 0.018, scale: [0.79, 0.78, 0.89], brim: 0.48 },
 };
 

@@ -189,6 +189,91 @@ describe("착석 동물 리그", () => {
     bare.dispose();
   });
 
+  it.each([
+    ["lion", 0.24],
+    ["hedgehog", 0.25],
+    ["frog", 0.05],
+  ] as const)("%s의 중절모와 기자모 밑단은 앞이마에 닿는다", (animal, foreheadZ) => {
+    const character = createCharacter(0, "coat", undefined, animal);
+    const material = new MeshBasicMaterial({ side: DoubleSide });
+    const ray = new Raycaster(new Vector3(0, 2, foreheadZ), new Vector3(0, -1, 0));
+    const tint = new Vector3();
+    const head = () => new Mesh((joint(character.root, "neck").children[0] as Mesh).geometry, material);
+    const outfits = [
+      ["mafia", "#1a1d24"],
+      ["noir", "#3d4357"],
+      ["reporter", "#3a3f4b"],
+    ] as const;
+
+    for (const density of ["close", "world"] as const) {
+      character.setHeadDensity(density);
+      for (const [outfit, color] of outfits) {
+        character.applyOutfit("coat");
+        const forehead = ray.intersectObject(head())[0].point.y;
+        const crown = new Vector3(...new Color(color).toArray());
+        character.applyOutfit(outfit);
+        const styled = head();
+        const colors = styled.geometry.getAttribute("color");
+        const hits = ray.intersectObject(styled).filter(({ face }) =>
+          face && tint.fromBufferAttribute(colors, face.a).distanceTo(crown) < 0.001);
+        expect(hits.length, `${density}/${outfit}`).toBeGreaterThan(0);
+        expect(hits.at(-1)!.point.y - forehead, `${density}/${outfit}`).toBeLessThan(0.025);
+      }
+    }
+    material.dispose();
+    character.dispose();
+  });
+
+  it.each(["parrot", "hedgehog"] as const)("%s은 모자를 벗으면 볏과 가시를 원래대로 되돌린다", (animal) => {
+    const character = createCharacter(0, "coat", undefined, animal);
+    const head = () => (joint(character.root, "neck").children[0] as Mesh).geometry.getAttribute("position").array;
+    for (const density of ["close", "world"] as const) {
+      character.setHeadDensity(density);
+      const bare = head().slice();
+      character.applyOutfit("mafia");
+      const hatted = head().slice();
+      expect(hatted.subarray(0, bare.length)).not.toEqual(bare);
+      character.setFace("happy");
+      expect(head()).not.toEqual(hatted);
+      character.setFace("base");
+      expect(head()).toEqual(hatted);
+      character.setNotes([2], { animate: false });
+      const underNote = head().slice();
+      expect(underNote.subarray(0, bare.length)).toEqual(hatted.subarray(0, bare.length));
+      character.setNotes([], { animate: false });
+      expect(head()).toEqual(hatted);
+      character.applyOutfit("coat");
+      expect(head()).toEqual(bare);
+      character.setNotes([2], { animate: false });
+      expect(head()).toEqual(underNote.subarray(0, bare.length));
+      character.setNotes([], { animate: false });
+      expect(head()).toEqual(bare);
+      character.applyOutfit("mafia");
+      expect(head()).toEqual(hatted);
+      character.applyOutfit("coat");
+    }
+    character.dispose();
+  });
+
+  it.each(["lion", "hedgehog"] as const)("%s의 접힌 후드는 고개를 돌려도 코트 등판에 붙어 있다", (animal) => {
+    const character = createCharacter(0, "coat", undefined, animal);
+    const torso = character.bodyMeshes()[0];
+    const neck = joint(character.root, "neck");
+    const originalHead = (neck.children[0] as Mesh).geometry.getAttribute("position").array.slice();
+    const originalTorsoCount = torso.geometry.getAttribute("position").count;
+    character.applyOutfit("hood");
+    expect((neck.children[0] as Mesh).geometry.getAttribute("position").array).toEqual(originalHead);
+    const hood = torso.geometry;
+    expect(hood.getAttribute("position").count).toBeGreaterThan(originalTorsoCount);
+    character.setSeated(true, false);
+    character.setGaze(0.5, 0.2, 0);
+    character.update(0.016, 0, false);
+    expect(torso.geometry).toBe(hood);
+    character.applyOutfit("coat");
+    expect(torso.geometry.getAttribute("position").count).toBe(originalTorsoCount);
+    character.dispose();
+  });
+
   it("관전 유령은 원래 동물 관절에 반투명을 적용하고 복귀 시 공유 재질을 되돌린다", () => {
     const character = createCharacter(0, "mafia", undefined, "fox");
     const torso = character.bodyMeshes()[0] as Mesh;
