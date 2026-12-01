@@ -4,6 +4,7 @@ import type { AnimalId, ApiErrorCode, BadgeId, BotVoteExec, BotVotePick, ChatCha
 import { ANIMAL_PICK_MIN_GAP_MS, normalizeAnimalRoster, setAnimal } from "../shared/game/animalRoster";
 import { botMafiaTarget, botWakeAt, isBot, syncBotPlan, takeDueBotSteps } from "../shared/game/bots";
 import type { BotStep } from "../shared/game/bots";
+import { soloBotDiscussion, useSoloBotStrategy } from "../shared/game/botStrategy";
 import { isAlive } from "../shared/game/alive";
 import { audience, channelOf, phaseKey, worldVisibleTo } from "../shared/game/audience";
 import { emptyGameCloseAt, pruneBench, pruneLobby, resolveHost } from "../shared/game/continuity";
@@ -1130,9 +1131,15 @@ export class Room extends DurableObject<Env> {
     if (!room) return;
     switch (act.t) {
       // 자유 채팅도 사람과 같은 본체를 지난다(특권 없음, 결정 0024): 단계 키는 지금 서버 단계에서 만들고, 거절(phase·D5)은 알릴 소켓이 없어 버린다.
-      case "chat":
-        await this.applyChat(step.botId, act.text, phaseKey({ phase: room.phase, day: room.day, round: roundOf(room) }), Date.now());
+      case "chat": {
+        const bot = act.discussionLine !== undefined && room.phase === "discussion" && useSoloBotStrategy(room)
+          ? room.players.find((p) => p.id === step.botId) : undefined;
+        const text = bot === undefined || act.discussionLine === undefined
+          ? act.text
+          : soloBotDiscussion(room, bot, act.discussionLine) ?? act.text;
+        await this.applyChat(step.botId, text, phaseKey({ phase: room.phase, day: room.day, round: roundOf(room) }), Date.now());
         return;
+      }
       // 마피아 봇은 실행 시점 상태로 대상을 다시 구한다(결정 0061-18): 동료(사람 포함)가 먼저 고른 대상을 따라간다. 값이 없으면 계획의 대상.
       // 같은 applyPick 본체를 지나므로 특권이 없다(결정 0024-6).
       case "pick": {

@@ -823,14 +823,14 @@ describe("넘기기 지목 마무리 (결정 0063-1)", () => {
     return { calls: c, randInt: (n) => (c.push(n), 0) };
   };
 
-  it("지금 seat2 차례: seat1 은 그대로, seat2·3·4 봇이 좌석 순 [후보 수] 한 번씩 지목하고 방장은 기권이며 pickTurn 은 끝 알림 자리다", () => {
+  it("seat2 차례부터 남은 봇이 공개 지목을 반영하고, 방장은 기권하며 끝 알림 자리로 간다", () => {
     const state = atSeatTwo();
     const before = JSON.stringify(state);
     const rec = calls();
     const after = finishNomination(state, rec.randInt);
     expect(`${state.pickTurn?.i}|${nominateOf(state)}`).toBe("2|0>-,1>4,2>-,3>-,4>-");
     expect(nominateOf(after)).toBe("0>-,1>4,2>0,3>0,4>0");
-    expect(rec.calls.join(",")).toBe("4,4,4");
+    expect(rec.calls.join(",")).toBe("4,2,4");
     expect(JSON.stringify(after.pickTurn)).toBe(JSON.stringify({ order: state.pickTurn!.order, i: state.pickTurn!.order.length }));
     expect(JSON.stringify(state)).toBe(before);
   });
@@ -842,15 +842,15 @@ describe("넘기기 지목 마무리 (결정 0063-1)", () => {
     if (!cast.ok) throw new Error(cast.error);
     const rec = calls();
     const after = finishNomination(cast.state, rec.randInt);
-    expect(nominateOf(after)).toBe("0>-,1>4,2>3,3>0,4>0");
-    expect(rec.calls.join(",")).toBe("4,4");
+    expect(nominateOf(after)).toBe("0>-,1>4,2>3,3>4,4>0");
+    expect(rec.calls.join(",")).toBe("1,4");
   });
 
   it("모이는 중이면 산 봇 모두가 좌석 순으로 한 번씩 지목한다", () => {
     const rec = calls();
     const after = finishNomination(gathering(), rec.randInt);
     expect(nominateOf(after)).toBe("0>-,1>0,2>0,3>0,4>0");
-    expect(rec.calls.join(",")).toBe("4,4,4,4");
+    expect(rec.calls.join(",")).toBe("4,4,1,4");
     expect(String(after.pickTurn?.i)).toBe("5");
   });
 

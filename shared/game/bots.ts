@@ -4,14 +4,26 @@
 // 고정 봇 투표가 설정된 방은 예전 문구·대상·간격을 유지해 테스트 시나리오를 재현한다.
 // 일반 봇은 공개 정보나 그 역할의 의사결정에 허용된 동료 정보만 읽는다.
 import { isAlive } from "./alive";
+import { BOT_KEYWORD_CLUES } from "./botClues";
+import { soloBotClue, soloBotPointTarget, soloMafiaPressureTarget, useSoloBotStrategy } from "./botStrategy";
 import { KEYWORD_MS, SHOWDOWN_TURN_MS } from "./phases";
 import type { Player, RoomState } from "./room";
 import { NOTE_FIRST_DAY } from "./postit";
 import { LAST_WORD_CHIPS } from "./showdown";
 import type { RandInt } from "./tick";
 
-/** 서버 봇 이름을 만드는 8자 기본 목록. scripts/bots.mjs 의 NAMES 와 같다. */
-export const BOT_NAMES: readonly string[] = ["봇가나다라마바사", "봇아자차카타파하", "봇갸냐댜랴먀뱌샤", "봇야쟈챠캬탸퍄햐", "봇거너더러머버서", "봇어저처커터퍼허", "봇고노도로모보소"];
+/** 대기실에서 새 서버 봇에게 붙일 완성된 닉네임 후보. */
+export const BOT_NAMES: readonly string[] = [
+  "콩떡", "찹쌀", "귤칩", "쫑긋",
+  "딴청왕", "한입만", "낮잠중", "귤한쪽",
+  "귤껍질범", "고개끄덕", "뒤늦은척", "기억안남",
+  "회의는짧게", "눈치만백단", "아무튼한입", "졸다가들킴",
+  "말아끼는중임", "딴소리전문가", "오늘도딴청중", "지각은한번만",
+  "귤은죄가없어요", "나만빼고회의중", "목격한건간식뿐", "한밤중의귤도둑",
+  "귓속말은작게해요", "사건보다간식먼저", "졸았지만듣고있음", "나만모르는회의록",
+];
+
+export { BOT_KEYWORD_CLUES } from "./botClues";
 
 /** 단계 마감 이만큼 전보다 늦은 행동은 계획에서 버린다(마감 직전에 실행되어 거부되는 일을 줄인다). */
 export const BOT_END_MARGIN_MS = 500;
@@ -65,16 +77,6 @@ export const BOT_CHAT_LINES: readonly string[] = [
 ];
 const REPLAY_CHAT_COUNT = 8;
 
-/** 공개된 장르만으로 고르는 답. 역할·정답·금지어 판정 결과는 참조하지 않는다. */
-export const BOT_KEYWORD_CLUES: Readonly<Record<string, readonly string[]>> = {
-  movie: ["기억에 남는 장면", "작품 속 이야기", "한 편 보고 싶어요", "배우 표정이 인상적", "끝까지 보고 싶어요", "추천 받은 작품", "몰입해서 보게 돼요", "친구랑 같이 봐요"],
-  food: ["한 입 먹고 싶어요", "향부터 떠올라요", "입맛에 잘 맞아요", "같이 나눠 먹어요", "맛이 궁금하네요", "생각하면 배고파요", "한 접시 주문해요", "메뉴에 있어요"],
-  animal: ["움직임이 눈에 띄어요", "사진으로 본 적 있어요", "생김새가 특이해요", "마주치면 멈춰 봐요", "관찰하다 보면 재밌죠", "몸짓이 떠올라요", "어디서 사는지 궁금해요", "가까이서 보고 싶어요"],
-  place: ["지도에서 찾아봤어요", "길을 물어봐요", "다시 들르고 싶어요", "사진 남기고 싶어요", "둘러볼 곳이 있어요", "약속 잡아서 가요", "사람들이 오가는 곳", "가는 길을 찾아요"],
-  sport: ["경기 장면이 떠올라요", "응원할 맛이 나요", "끝날 때까지 몰라요", "집중력이 중요해요", "직접 해 보고 싶어요", "관람하면 긴장돼요", "연습부터 해야 해요", "호흡을 맞춰야 해요"],
-  object: ["손에 쥐고 써요", "필요할 때 찾게 돼요", "용도가 떠올라요", "어디 뒀는지 찾아요", "가끔 꺼내 써요", "쓰는 법이 있어요", "하나 갖고 싶어요", "제자리에 두는 편"],
-  country: ["여행하는 상상을 해요", "지도로 찾아봐요", "직접 가 보고 싶어요", "생활 풍경이 궁금해요", "어떤 언어를 쓸까요", "소개 글이 떠올라요", "여행 계획에 넣어요", "현지 사람과 얘기해요"],
-};
 /** 밤에 산 마피아 봇이 고르는 문구(3개). */
 export const BOT_NIGHT_LINES: readonly string[] = ["동의해요", "그 사람으로 가요", "다른 사람으로 해요"];
 /** 유언 단계에서 처형자인 봇이 남기는 문구(3개). 길이를 옛 템플릿 목록과 같은 3 으로 두어 defense 의 시드 호출 수가 그대로다. */
@@ -89,7 +91,7 @@ export const BOT_TYPING_LEAD_MS = 1_500;
 
 /** 봇 행동 한 가지 — 사람 ClientMessage 의 같은 칸 이름을 쓴다(chat 은 본문 text 만, 단계 키는 실행할 때 서버 상태에서 만든다). */
 export type BotAct =
-  | { t: "chat"; text: string }
+  | { t: "chat"; text: string; discussionLine?: 0 | 1 }
   | { t: "pick"; target: number }
   // 이전에 저장된 계획 호환용. 현재 봇은 건너뛰기 동의에서 제외한다.
   | { t: "endDiscussion" }
@@ -130,7 +132,7 @@ function activitySeed(state: RoomState): number {
 /**
  * 마피아 봇이 밤에 고를 대상 seat(결정 0061-18). 산 마피아 봇이 아니면 undefined.
  * 후보는 산 비마피아 seat 오름차순이다. 이미 고른 마피아 동료가 있으면 그 선택을 따른다.
- * 먼저 고를 때는 방·판·일차마다 같은 후보를 고른다. 고정 봇 투표가 설정된 재현용 방은 첫 후보를 유지한다.
+ * 혼자 플레이할 때 공개적으로 의심 표시를 붙인 상대를 먼저 고려한다. 그 외에는 방·판·일차에 따라 고르고, 고정 봇 투표에서는 첫 후보를 유지한다.
  * 난수를 부르지 않는다. 마피아 본인이 view 로도 받는 정보(동료 선택·생존·역할 구성)만 쓰고 경찰·의사의 선택은 읽지 않는다(결정 0024-6).
  */
 export function botMafiaTarget(state: RoomState, bot: Player): number | undefined {
@@ -141,12 +143,14 @@ export function botMafiaTarget(state: RoomState, bot: Player): number | undefine
     .filter((p) => isAlive(p) && p.role === "mafia" && p.id !== bot.id && p.nightPick !== undefined && candidates.includes(p.nightPick))
     .map((p) => p.nightPick!);
   if (followed.length > 0) return Math.min(...followed);
-  return candidates[replayVotes(state) ? 0 : activitySeed(state) % candidates.length];
+  const pressured = useSoloBotStrategy(state) ? soloMafiaPressureTarget(state, bot, candidates) : undefined;
+  return pressured ?? candidates[replayVotes(state) ? 0 : activitySeed(state) % candidates.length];
 }
 
 /**
  * 밤에 이 봇이 고를 대상 seat. 마피아는 botMafiaTarget(난수 없음, 결정 0061-18), 의사는 자신 포함 살아 있는 모두,
- * 경찰은 살아 있는 다른 사람(의사·경찰 모두 seat 오름차순 후보에서 randInt 한 번). 시민·탈락한 봇·후보 없음은 고르지 않는다.
+ * 경찰은 살아 있는 다른 사람을 고른다. 혼자 플레이할 때 경찰은 아직 조사하지 않은 대상을, 의사는 지난밤과 다른 사람을 우선한다.
+ * 시민·탈락한 봇·후보 없음은 고르지 않는다.
  */
 export function botNightTarget(state: RoomState, bot: Player, randInt: RandInt): number | undefined {
   if (!isAlive(bot) || bot.role === "citizen") return undefined;
@@ -156,6 +160,18 @@ export function botNightTarget(state: RoomState, bot: Player, randInt: RandInt):
   if (bot.role === "doctor") candidates = living;
   else candidates = living.filter((p) => p.id !== bot.id);
   if (candidates.length === 0) return undefined;
+  if (useSoloBotStrategy(state)) {
+    if (bot.role === "police") {
+      const unchecked = candidates.filter((p) => !bot.investigations?.some((row) => row.target === p.seat));
+      if (unchecked.length > 0) {
+        return soloBotPointTarget(state, bot, unchecked, randInt);
+      }
+    } else if (bot.role === "doctor" && bot.treatments?.at(-1) !== undefined) {
+      const last = bot.treatments.at(-1)!.target;
+      const alternatives = candidates.filter((p) => p.seat !== last);
+      if (alternatives.length > 0) candidates = alternatives;
+    }
+  }
   return candidates[randInt(candidates.length)]!.seat;
 }
 
@@ -170,7 +186,8 @@ export function botExecAgree(randInt: RandInt, fixed?: "yes" | "no"): boolean {
 }
 
 /**
- * 지목에서 이 봇이 고를 대상 seat. 후보는 자기 자신을 뺀 살아 있는 사람 seat 오름차순이고 역할을 보지 않는다(봇이 마피아를 아는 척하지 않는다).
+ * 지목에서 이 봇이 고를 대상 seat. 후보는 자신을 뺀 살아 있는 사람이다.
+ * 혼자 플레이할 때 공개 단서와 자기만 아는 역할 기록을 써서 지목한다.
  * 탈락한 봇·후보 없음은 undefined(randInt 를 부르지 않는다).
  * 고정(pick, P-13): host 는 방장이 살아 있고 이 봇이 아니면 방장 seat, other 는 방장도 자기도 아닌 살아 있는 사람 중 가장 낮은 seat 이며 randInt 를 부르지 않는다.
  * 조건이 안 맞으면(방장 탈락·후보 없음) 위 무작위로 돌아가 기존과 같이 한 번 부른다.
@@ -191,6 +208,9 @@ export function botPointTarget(
     const other = candidates.find((p) => p.id !== state.hostId);
     if (other !== undefined) return other.seat;
   }
+  if (pick === undefined && useSoloBotStrategy(state)) {
+    return soloBotPointTarget(state, bot, candidates, randInt);
+  }
   return candidates[randInt(candidates.length)]!.seat;
 }
 
@@ -205,7 +225,7 @@ export function botPlanKey(state: RoomState): string | null {
 /**
  * 순차 지목의 자기 차례에 지목한다. 일반 봇은 0.6~1.8초 차등 간격을 쓰고 재현용 방은 즉시 지목한다.
  * 차례 주인이 아닌 봇·모이는 중(i -1)·확정 뒤 사이·끝 알림(i = order.length)·탈락한 봇은 빈 배열이고 randInt 를 부르지 않는다.
- * 대상은 지금 지목과 같은 결정 함수(botPointTarget — 역할을 보지 않고 고정 pick host·other 를 따른다) — 난수는 [후보 수] 한 번뿐이다.
+ * 대상은 botPointTarget을 따르고 고정 pick host·other를 우선한다.
  */
 export function turnPointSteps(state: RoomState, bot: Player, now: number, randInt: RandInt): BotStep[] {
   const turn = state.pickTurn;
@@ -232,6 +252,10 @@ export function botRunoffTarget(state: RoomState, bot: Player, randInt: RandInt)
   let target: number | undefined;
   if (pick === "host") target = runoff.cand.find((seat) => seat === hostSeat);
   else if (pick === "other") target = runoff.cand.find((seat) => seat !== hostSeat);
+  else if (useSoloBotStrategy(state)) {
+    const candidates = state.players.filter((p) => isAlive(p) && runoff.cand.includes(p.seat)).sort(bySeat);
+    target = soloBotPointTarget(state, bot, candidates, randInt);
+  }
   return target ?? runoff.cand[randInt(2)]!;
 }
 
@@ -273,16 +297,19 @@ function planFor(state: RoomState, bot: Player, now: number, randInt: RandInt): 
     steps.push({ at, botId: bot.id, act });
   };
   // 채팅 한 줄: 바로 앞에 같은 봇의 typing 단계를 둔다(09-24). planBotSteps 가 짝(typing 바로 다음 chat)이 버려지면 typing 도 버린다.
-  const addChat = (at: number, text: string): void => {
+  const addChat = (at: number, text: string, discussionLine?: 0 | 1): void => {
     add(Math.max(now, at - BOT_TYPING_LEAD_MS), { t: "typing" });
-    add(at, { t: "chat", text });
+    add(at, { t: "chat", text, ...(discussionLine === undefined ? {} : { discussionLine }) });
   };
+  const solo = useSoloBotStrategy(state);
   if (state.phase === "keyword" && state.keyword !== undefined && state.phaseEndsAt !== null && !replayVotes(state)) {
     const lines = BOT_KEYWORD_CLUES[state.keyword.genre];
     if (Array.isArray(lines) && lines.length > 0 && !state.answerSubmits?.some((row) => row.seat === bot.seat)) {
       const early = state.earlyFrom;
       const end = early?.phase === "keyword" && early.day === (state.day ?? 0) ? early.endsAt : state.phaseEndsAt;
-      const text = lines[(activitySeed(state) + bot.seat) % lines.length]!;
+      const seed = activitySeed(state);
+      const fallback = lines[(seed + bot.seat) % lines.length]!;
+      const text = solo ? soloBotClue(state, bot, seed, fallback) : fallback;
       // 사람이 바로 제출해도 같은 1.5초 유예 안에서 봇 답을 받을 수 있다.
       add(Math.max(now, end - KEYWORD_MS) + 150 + randInt(750) + bot.seat * 45, { t: "answer", text });
     }
@@ -291,10 +318,10 @@ function planFor(state: RoomState, bot: Player, now: number, randInt: RandInt): 
     const size = replay ? REPLAY_CHAT_COUNT : BOT_CHAT_LINES.length;
     const first = now + DISCUSSION_FIRST_BASE_MS + randInt(DISCUSSION_FIRST_SPAN_MS);
     const firstLine = randInt(size);
-    addChat(first, BOT_CHAT_LINES[firstLine]!);
+    addChat(first, BOT_CHAT_LINES[firstLine]!, solo ? 0 : undefined);
     const second = first + DISCUSSION_GAP_BASE_MS + randInt(DISCUSSION_GAP_SPAN_MS);
     const nextLine = randInt(replay ? size : size - 1);
-    addChat(second, BOT_CHAT_LINES[!replay && nextLine >= firstLine ? nextLine + 1 : nextLine]!);
+    addChat(second, BOT_CHAT_LINES[!replay && nextLine >= firstLine ? nextLine + 1 : nextLine]!, solo ? 1 : undefined);
     if (!replay && (state.map ?? "bar") === "bar" && (state.day ?? 1) >= NOTE_FIRST_DAY) {
       const day = state.day ?? 1;
       if (!state.notes?.some((note) => note.n === day && note.from === bot.seat) && (activitySeed(state) + bot.seat) % 3 !== 0) {

@@ -1,8 +1,6 @@
 // 테스트 방 서버 봇 규칙(quick 261025-fx1, 결정 0024): setBotCount·bots.ts 순수 규칙을 확인한다.
 // 실패 출력은 한 줄이어야 해서(TAP) 상태 비교는 키 순서를 맞춘 문자열로, 목록 비교는 요약 문자열로 한다.
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { countGraphemes, nicknameKey, validateNickname } from "../../shared/nickname";
 import {
   BOT_CHAT_LINES,
@@ -29,6 +27,9 @@ import {
   takeDueBotSteps,
 } from "../../shared/game/bots";
 import type { BotStep } from "../../shared/game/bots";
+import { specificBotClue } from "../../shared/game/botClues";
+import { botTemperament, soloBotDiscussion } from "../../shared/game/botStrategy";
+import { submitAnswer } from "../../shared/game/keywordAnswer";
 import { channelOf, phaseKey } from "../../shared/game/audience";
 import { checkChatSend, sanitizeChatText } from "../../shared/game/chatRules";
 import { saveWill } from "../../shared/game/will";
@@ -145,26 +146,20 @@ const markDead = (s: RoomState, ...seats: number[]): RoomState => ({
 const planKeyOf = (st: RoomState): string => `${st.phase}:${st.phaseEndsAt}`;
 
 describe("BOT_NAMES", () => {
-  it("일곱 이름이 모두 닉네임 규칙을 통과하고 정확히 8 그래핌이며 비교 키가 서로 다르다 (결정 0052-3)", () => {
-    expect(BOT_NAMES.length).toBe(7);
+  it("2~8 그래핌마다 서로 다른 완성형 봇 이름이 둘 이상 있다", () => {
     const keys = new Set<string>();
+    const counts = new Map<number, number>();
     for (const name of BOT_NAMES) {
-      const checked = validateNickname(name);
-      expect(`${name}:${checked.ok}`).toBe(`${name}:true`);
-      expect(`${name}:${countGraphemes(name)}`).toBe(`${name}:8`);
+      expect(validateNickname(name).ok, name).toBe(true);
+      expect(name).not.toContain("봇");
+      const length = countGraphemes(name);
+      counts.set(length, (counts.get(length) ?? 0) + 1);
       keys.add(nicknameKey(name));
     }
-    expect(keys.size).toBe(7);
-  });
-
-  it("scripts/bots.mjs 의 NAMES 가 BOT_NAMES 와 같은 순서·같은 값이다", () => {
-    const literalOf = (file: string, constName: string): string[] => {
-      const text = readFileSync(resolve(__dirname, "../../scripts", file), "utf8");
-      const m = text.match(new RegExp(`const ${constName} = (\\[[^\\]]*\\]);`));
-      expect(`${file}:${m !== null}`).toBe(`${file}:true`);
-      return JSON.parse(m![1]) as string[];
-    };
-    expect(literalOf("bots.mjs", "NAMES")).toEqual([...BOT_NAMES]);
+    expect(keys.size).toBe(BOT_NAMES.length);
+    for (let length = 2; length <= 8; length += 1) {
+      expect(counts.get(length) ?? 0, `${length}자`).toBeGreaterThanOrEqual(2);
+    }
   });
 });
 
@@ -219,7 +214,7 @@ describe("setBotCount 추가·제거", () => {
     expect(next.players.length).toBe(5);
     const bots = botsOf(next);
     expect(seatsOf(bots)).toBe("1,2,3,4");
-    expect(bots.every((b) => BOT_NAMES.some((name) => name.startsWith(b.nickname)))).toBe(true);
+    expect(bots.every((b) => BOT_NAMES.includes(b.nickname))).toBe(true);
     expect(bots.every((b) => b.isBot === true && b.connected && b.connId === null && b.token === "")).toBe(true);
     expect(bots.map((b) => b.id).join(",")).toBe([1, 2, 3, 4].map((n) => `bot-id-${n}-bbbbbbbb`).join(","));
     expect(bots.map((b) => b.joinSeq).join(",")).toBe(
@@ -263,17 +258,17 @@ describe("setBotCount 추가·제거", () => {
     expect(first.map((b) => b.look)).not.toEqual(second.map((b) => b.look));
   });
 
-  it("길이 1인 '봇'을 사람이 먼저 쓰면 남은 길이에서 중복 없는 이름을 고른다", () => {
+  it("사람이 짧은 봇 이름 후보를 쓰면 같은 길이의 다른 완성형 이름을 고른다", () => {
     const created = createRoomState({
-      code: "0420", hostId: HOST_ID, hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: "봇", now: 0, testMode: true,
+      code: "0420", hostId: HOST_ID, hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: "콩떡", now: 0, testMode: true,
     });
     if (!created.ok) throw new Error("createRoomState failed");
     // 봇 3명의 긴 이름을 고른 뒤, randInt 0 이면 가장 짧은 빈 길이부터 고른다.
     const r = setBotCount(created.state, HOST_ID, 3, idMaker(), () => 0);
     if (!r.ok) throw new Error(r.error);
     const names = botsOf(r.state).map((b) => b.nickname);
-    expect(names[0]).toBe(BOT_NAMES[0]);
-    // 길이 1 "봇" 은 방장이 쓰고 있어 둘째 봇은 2자, 그 2자도 둘째 봇이 쓰니 셋째 봇은 3자가 된다
+    expect(countGraphemes(names[0]!)).toBe(8);
+    expect(names[1]).toBe("찹쌀");
     expect(names.slice(1).map((n) => countGraphemes(n)).join(",")).toBe("2,3");
     const keys = r.state.players.map((p) => p.nicknameKey);
     expect(new Set(keys).size).toBe(keys.length);
@@ -317,12 +312,13 @@ describe("setBotCount 추가·제거", () => {
 
   it("사람이 8자 이름 후보를 쓰고 있어도 봇 닉네임의 비교 키가 겹치지 않는다", () => {
     const created = createRoomState({
-      code: "0420", hostId: HOST_ID, hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: BOT_NAMES[0]!, now: 0, testMode: true,
+      code: "0420", hostId: HOST_ID, hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: "귓속말은작게해요", now: 0, testMode: true,
     });
     if (!created.ok) throw new Error("createRoomState failed");
-    const next = withBots(created.state, 2);
+    const next = withBots(created.state, 3);
     const names = botsOf(next).map((b) => b.nickname);
-    expect(names.every((name) => BOT_NAMES.slice(1).some((base) => base.startsWith(name)))).toBe(true);
+    expect(names.some((name) => countGraphemes(name) === 8)).toBe(true);
+    expect(names).not.toContain("귓속말은작게해요");
     const keys = next.players.map((p) => p.nicknameKey);
     expect(new Set(keys).size).toBe(keys.length);
   });
@@ -334,7 +330,7 @@ describe("setBotCount 추가·제거", () => {
     const initial = setBotCount(lobby.state, HOST_ID, 1, makeId, () => 0);
     if (!initial.ok) throw new Error(initial.error);
     const single = botsOf(initial.state)[0]!;
-    expect(single.nickname).toBe("봇");
+    expect(single.nickname).toBe("콩떡");
 
     const filled = setBotCount(initial.state, HOST_ID, 6, makeId, seededRandInt(42), seededRandInt(43));
     if (!filled.ok) throw new Error(filled.error);
@@ -348,7 +344,7 @@ describe("setBotCount 추가·제거", () => {
     expect(bots.every(({ look }) => look !== undefined && OUTFIT_IDS.includes(look))).toBe(true);
   });
 
-  it("사람이 봇 이름을 여럿 쓰면 남은 이름 수까지만 둔다", () => {
+  it("사람이 같은 길이의 봇 이름 후보를 모두 쓰더라도 빈 자리를 전부 채운다", () => {
     let state = lobbyOf(1);
     state = { ...state, players: state.players.map((p) => ({ ...p, nickname: BOT_NAMES[0]!, nicknameKey: nicknameKey(BOT_NAMES[0]!) })) };
     for (let i = 1; i <= 3; i += 1) {
@@ -357,7 +353,7 @@ describe("setBotCount 추가·제거", () => {
       state = joined.state;
     }
     const next = withBots(state, 7);
-    expect(botCount(next)).toBe(3);
+    expect(botCount(next)).toBe(4);
     const keys = next.players.map((p) => p.nicknameKey);
     expect(new Set(keys).size).toBe(keys.length);
   });
@@ -821,20 +817,107 @@ describe("일반 봇의 키워드 답과 의심딱지", () => {
     expect(overlaps).toEqual([]);
   });
 
-  it("공개 장르만 사용해 서로 다른 답을 시작 직후에 내고 고정 봇 투표에서는 답 계획을 만들지 않는다", () => {
-    const first = stateAt(1, 7, 3, "discussion");
-    const state = { ...first, phase: "keyword" as const, phaseEndsAt: KEYWORD_MS, keyword: { genre: "movie", word: "해리포터" } };
+  it("혼자 플레이할 때 제시어를 받은 봇의 답만 실제 정답에 따라 달라진다", () => {
+    const first = stateAt(1, 3, 3, "discussion");
+    const state: RoomState = {
+      ...first,
+      phase: "keyword",
+      phaseStartsAt: 0,
+      phaseEndsAt: KEYWORD_MS,
+      keyword: { genre: "object", word: "우산", hiddenCitizenSeats: [2] },
+      players: first.players.map((player) => ({
+        ...player,
+        role: player.seat === 3 ? "mafia" : player.seat === 1 ? "police" : "citizen",
+      })),
+    };
     const plans = (s: RoomState) => planBotSteps(s, 0, seededRandInt(3));
     const answers = plans(state);
-    expect(answers).toHaveLength(7);
-    expect(new Set(answers.flatMap(({ act }) => act.t === "answer" ? [act.text] : [])).size).toBe(7);
+    expect(answers).toHaveLength(3);
+    expect(new Set(answers.flatMap(({ act }) => act.t === "answer" ? [act.text] : [])).size).toBe(3);
     expect(answers.every(({ at }) => at > 0 && at < 1_500)).toBe(true);
-    const swapped = { ...state, keyword: { genre: "movie", word: "타이타닉" }, players: state.players.map((p) => ({ ...p, role: "mafia" as const })) };
-    expect(plans(swapped)).toEqual(answers);
-    const hiddenBotSeats = state.players.filter((p) => p.isBot && p.role === "citizen").map((p) => p.seat);
-    expect(hiddenBotSeats.length).toBeGreaterThan(0);
-    expect(plans({ ...state, keyword: { ...state.keyword, hiddenCitizenSeats: hiddenBotSeats } })).toEqual(answers);
+    const actor = (seat: number) => state.players.find((p) => p.seat === seat)!;
+    const stepFor = (steps: BotStep[], seat: number) => steps.find(({ botId }) => botId === actor(seat).id);
+    const swapped = plans({ ...state, keyword: { genre: "object", word: "가위", hiddenCitizenSeats: [2] } });
+    expect(stepFor(answers, 1)?.act).toMatchObject({ text: expect.stringContaining("비 오는 날") });
+    expect(stepFor(swapped, 1)?.act).toMatchObject({ text: expect.stringContaining("손가락") });
+    expect(stepFor(swapped, 2)).toEqual(stepFor(answers, 2));
+    expect(stepFor(swapped, 3)).toEqual(stepFor(answers, 3));
     expect(plans({ ...state, testBotVote: { exec: "no" } })).toEqual([]);
+  });
+
+  it("등록된 모든 제시어에서 혼자 플레이하는 봇 답은 기존 제출 판정을 통과한다", () => {
+    const first = stateAt(1, 7, 3, "discussion");
+    const base: RoomState = { ...first, phase: "keyword", phaseStartsAt: 0, phaseEndsAt: KEYWORD_MS };
+    const problems: string[] = [];
+    for (const genre of GENRES) {
+      const hints = new Set(genre.words.flatMap((entry) => [
+        specificBotClue(genre.id, entry.word, 0), specificBotClue(genre.id, entry.word, 1),
+      ]));
+      for (const entry of genre.words) {
+        const clue = specificBotClue(genre.id, entry.word, 0);
+        const alternative = specificBotClue(genre.id, entry.word, 1);
+        if (clue === undefined || alternative === undefined || clue === alternative
+            || countGraphemes(clue) > 19 || countGraphemes(alternative) > 19) problems.push(entry.word);
+        for (const hint of hints) {
+          if (hint !== undefined && violatesKeyword(hint, entry)) problems.push(`${entry.word} / ${hint}`);
+        }
+        const state = { ...base, keyword: { genre: genre.id, word: entry.word, hiddenCitizenSeats: [2, 6] } };
+        for (const { botId, act } of planBotSteps(state, 0, seededRandInt(3))) {
+          if (act.t === "answer" && !submitAnswer(state, botId, act.text, true, "bot").ok) {
+            problems.push(`${entry.word} / ${act.text}`);
+          }
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it("합의 성향은 말한 의심과 지목을 이어 가다가 새 공개 표시에 반응한다", () => {
+    const state: RoomState = {
+      ...stateAt(1, 3, 3, "discussion"),
+      day: 1,
+      keyword: { genre: "object", word: "우산" },
+      keywordReveal: "beforeDiscussion",
+      keywordAnswers: [
+        { seat: 0, order: 1, text: "비 오는 날 펴요" },
+        { seat: 1, order: 2, text: "손에 쥐고 써요" },
+        { seat: 2, order: 3, text: "밖에 나갈 때 써요" },
+        { seat: 3, order: 4, text: "발이 젖지 않아요" },
+      ],
+    };
+    const selected = state.players.find((p) => p.seat === 3)!;
+    const bot = { ...selected, role: "citizen" as const };
+    const consensus = [1, 2, 3].map((round) => ({ ...state, round })).find((s) => botTemperament(s, bot) === "consensus")!;
+    expect(botTemperament({ ...consensus, round: consensus.round! + 1 }, bot)).not.toBe("consensus");
+    expect(soloBotDiscussion(consensus, bot, 0)).toContain(state.players.find((p) => p.seat === 1)!.nickname);
+    expect(botPointTarget(consensus, bot, () => 0)).toBe(1);
+    const updated = { ...consensus, notes: [{ n: 1, from: 0, to: 2 }] };
+    expect(soloBotDiscussion(updated, bot, 1)).toContain(state.players.find((p) => p.seat === 2)!.nickname);
+    expect(botPointTarget(updated, bot, () => 0)).toBe(2);
+    const removed = { ...updated, notes: [{ ...updated.notes[0]!, removed: true as const }] };
+    expect(botPointTarget(removed, bot, () => 0)).toBe(1);
+    const replay = { ...updated, testBotVote: { pick: "host" as const } };
+    expect(botPointTarget(replay, bot, () => 0, replay.testBotVote.pick)).toBe(0);
+  });
+
+  it("밤에는 경찰의 미조사 좌석, 압박한 상대와 의사의 지난 치료를 각 역할에 맞게 쓴다", () => {
+    const first = stateAt(1, 4, 3, "night");
+    const state: RoomState = {
+      ...first,
+      day: 2,
+      notes: [{ n: 2, from: 0, to: 1 }],
+      players: first.players.map((p) => ({
+        ...p,
+        role: p.seat === 1 ? "mafia" : p.seat === 2 ? "police" : p.seat === 3 ? "doctor" : "citizen",
+        ...(p.seat === 2 ? { investigations: [0, 1, 3].map((target) => ({ n: 1, target, isMafia: target === 1 })) } : {}),
+        ...(p.seat === 3 ? { treatments: [{ n: 1, target: 0 }] } : {}),
+      })),
+    };
+    const at = (seat: number) => state.players.find((p) => p.seat === seat)!;
+    expect(botMafiaTarget(state, at(1))).toBe(0);
+    expect(botNightTarget(state, at(2), () => 0)).toBe(4);
+    expect(botPointTarget(state, at(2), () => 0)).toBe(1);
+    expect(botNightTarget(state, at(3), () => 0)).not.toBe(0);
   });
 
   it("둘째 날 재즈 바에서 일부 살아 있는 봇만 다른 살아 있는 좌석에 딱지를 붙인다", () => {

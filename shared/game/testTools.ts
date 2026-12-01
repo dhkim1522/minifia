@@ -4,9 +4,9 @@
 // → 방장이 아니면 NOT_HOST → 단계가 맞지 않으면 WRONG_PHASE → (testRole 만) 직업이 구성에 없으면 BAD_MESSAGE
 // (testBots 는 결정 0075 부터 testMode 검사가 없어 방장 → 대기실 → 개수 범위 순이다, 결정 0024. testBotVote 는 대기실 다음에 값이 범위 밖이면 BAD_MESSAGE, P-13).
 // (finishShowdown: 아직 안 던진 산 봇만 좌석 순 randInt(2)(자기를 뺀 산 사람 둘 중 하나) 한 번씩, 고정 pick 이면 없음.)
-// (finishNomination 의 난수 호출 순서: 남은 차례의 산 봇만 좌석 순 randInt(후보 수) 한 번씩. finishRunoff: 아직 안 던진 후보 아닌 산 봇만 좌석 순 randInt(2) 한 번씩, 고정 pick 이면 없음.)
+// (finishNomination과 finishRunoff는 남은 봇을 좌석 순으로 처리하고 일반 계획과 같은 대상 선택을 쓴다.)
 // 결정 0017-5(방장 연장·넘기기 제거)와 0020 은 일반 방에서 그대로다. 이 도구는 테스트 방 전용 예외다.
-import { NICKNAME_MAX_GRAPHEMES, countGraphemes, graphemePrefix, validateNickname } from "../nickname";
+import { NICKNAME_MAX_GRAPHEMES, countGraphemes, validateNickname } from "../nickname";
 import { MAX_PLAYERS, MAX_TEST_BOTS, OUTFIT_IDS } from "../protocol";
 import type { BotVoteExec, BotVotePick } from "../protocol";
 import { testFeaturesEnabled } from "../testMode";
@@ -64,7 +64,7 @@ export function skipPhase(state: RoomState, actorId: string, now: number, randIn
  * 순차 지목(09.1, 결정 0063-1)의 남은 차례를 한 번에 마무리한다: 지금 차례가 미확정이면 그 차례부터, 확정이면 다음 차례부터(모이는 중이면 처음부터)
  * 산 봇이고 아직 지목이 없는 사람만 좌석 순으로 botPointTarget(계획과 같은 결정 함수 — 자기·탈락 제외, 고정 pick 포함)으로 한 번씩 지목한다.
  * 사람은 건드리지 않는다(기권). 끝으로 pickTurn 을 끝 알림 자리 { order, i: order.length } 로 바꾼다. 지목이 아니거나 pickTurn 이 없으면 입력 그대로.
- * 난수 호출 순서: 남은 차례의 산 봇만 좌석 순 randInt(후보 수) 한 번씩.
+ * 난수는 남은 차례의 산 봇만 좌석 순으로 호출한다. 혼자 플레이할 때는 가장 높은 점수를 받은 후보 안에서 고른다.
  */
 export function finishNomination(state: RoomState, randInt: RandInt): RoomState {
   const turn = state.pickTurn;
@@ -189,35 +189,30 @@ export function setTestRole(state: RoomState, actorId: string, role: RoleId | nu
 }
 
 const BOT_NAME_LENGTHS = Array.from({ length: NICKNAME_MAX_GRAPHEMES }, (_, i) => i + 1);
-const BOT_NAME_PREFIXES = BOT_NAMES.flatMap((base) => {
-  const full = validateNickname(base);
-  if (!full.ok) return [];
-  const prefixes = BOT_NAME_LENGTHS.map((length) => validateNickname(graphemePrefix(base, length)));
-  return [{ key: full.key, prefixes }];
+const BOT_NAME_OPTIONS = BOT_NAMES.flatMap((name) => {
+  const checked = validateNickname(name);
+  return checked.ok ? [{ ...checked, length: countGraphemes(checked.nickname) }] : [];
 });
 
 /** 방에 없는 이름 중 길이부터 고르고, 그 길이의 후보를 섞는다. */
 function botNickname(keys: ReadonlySet<string>, usedLengths: ReadonlySet<number>, wantLongest: boolean, randInt: RandInt) {
-  const freeNames = BOT_NAME_PREFIXES.filter(({ key }) => !keys.has(key));
-  const options = BOT_NAME_LENGTHS.map((length, i) => {
-    const names = freeNames.flatMap(({ prefixes }) => {
-      const prefix = prefixes[i]!;
-      return prefix.ok && !keys.has(prefix.key) ? [prefix] : [];
-    });
-    return { length, names };
-  }).filter(({ names }) => names.length > 0);
+  const freeNames = BOT_NAME_OPTIONS.filter(({ key }) => !keys.has(key));
+  const options = BOT_NAME_LENGTHS.map((length) => ({
+    length,
+    names: freeNames.filter((name) => name.length === length),
+  })).filter(({ names }) => names.length > 0);
   const unusedLengths = options.filter(({ length }) => !usedLengths.has(length));
   const available = unusedLengths.length > 0 ? unusedLengths : options;
   const longest = wantLongest ? available.find(({ length }) => length === NICKNAME_MAX_GRAPHEMES) : undefined;
   if (available.length === 0) return null;
-  const { length, names } = longest ?? available[randInt(available.length)]!;
-  return { ...names[randInt(names.length)]!, length };
+  const { names } = longest ?? available[randInt(available.length)]!;
+  return names[randInt(names.length)]!;
 }
 
 /**
  * 서버 봇 수를 count(원하는 봇 수, 절대값)로 맞춘다(결정 0024, 0075 부터 일반 방 방장도). 대기실에서만, 사람 + 봇 <= MAX_PLAYERS 로 잘라 정확히 그만큼 둔다.
  * 더할 때는 가장 낮은 빈 자리에 앉히고, 뺄 때는 가장 높은 자리 봇부터 뺀다. 사람은 손대지 않는다.
- * 이름의 후보와 1~8 그래핌 길이를 무작위로 고르며, 봇끼리 다른 길이를 우선한다. 봇이 세 명 이상이면 가장 긴 이름도 포함시켜 이름표를 검수할 수 있게 한다.
+ * 이름의 후보와 2~8 그래핌 길이를 무작위로 고르며, 봇끼리 다른 길이를 우선한다. 봇이 세 명 이상이면 가장 긴 이름도 포함한다.
  * 동물과 의상은 방의 빈 선택지에서 고른다. 의상은 역할 배정과 무관하다.
  * 사람이 봇 이름을 쓰고 있어 쓸 수 있는 이름이 모자라면 그 수까지만 둔다. 잘린 결과가 지금과 같으면 입력 상태를 그대로 돌려준다.
  * 봇은 토큰이 없고(빈 문자열) 소켓이 없으며 connected 가 항상 true 다 — makeId 는 호출하는 쪽(방 DO 는 crypto.randomUUID)이 준다.
@@ -239,7 +234,7 @@ export function setBotCount(
   const current = botCount(state);
   const bench = state.bench ?? [];
   const usedKeys = new Set([...state.players, ...bench].map((p) => p.nicknameKey));
-  const freeNames = BOT_NAME_PREFIXES.filter(({ key }) => !usedKeys.has(key)).length;
+  const freeNames = BOT_NAME_OPTIONS.filter(({ key }) => !usedKeys.has(key)).length;
   const target = Math.min(count, MAX_PLAYERS - humans - bench.length, current + freeNames);
   if (target === current) return { ok: true, state };
 
