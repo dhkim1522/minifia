@@ -11,6 +11,7 @@ export interface FirstGameGuideStep {
   target: string;
   completed?: string;
   cardBoundary?: string;
+  inFlowPanel?: { selector: string; cardBoundary: string };
   group?: boolean;
   hold?: boolean;
   preferBelow?: boolean;
@@ -43,14 +44,17 @@ function visibleTarget(root: HTMLElement, selector: string): HTMLElement | undef
   });
 }
 
-function locate(root: HTMLElement, target: HTMLElement, step: FirstGameGuideStep, cardHeight: number): Placement {
+function locate(root: HTMLElement, target: HTMLElement, step: FirstGameGuideStep, cardHeight: number, panel: HTMLElement | null): Placement {
   const frame = root.getBoundingClientRect();
   const rect = target.getBoundingClientRect();
-  const boundaryElement = step.cardBoundary === undefined ? null : target.closest(step.cardBoundary);
+  const cardBoundary = panel === null ? step.cardBoundary : step.inFlowPanel?.cardBoundary;
+  const boundaryElement = cardBoundary === undefined ? null : target.closest(cardBoundary);
   const boundary = boundaryElement?.getBoundingClientRect() ?? rect;
   const viewport = window.visualViewport;
   const safeTop = Math.max(0, (viewport?.offsetTop ?? 0) - frame.top) + 64;
-  const visibleBottom = Math.min(frame.height, (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - frame.top);
+  const panelTop = panel === null ? frame.bottom : panel.getBoundingClientRect().top;
+  const viewportBottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
+  const visibleBottom = Math.min(frame.bottom, viewportBottom, panelTop) - frame.top;
   const left = rect.left - frame.left - 2;
   const top = rect.top - frame.top - 2;
   const width = rect.width + 4;
@@ -68,7 +72,7 @@ function locate(root: HTMLElement, target: HTMLElement, step: FirstGameGuideStep
   const inlineHost = step.inlineWhenShort !== undefined && above < 180
     ? boundaryElement?.querySelector<HTMLElement>(step.inlineWhenShort) ?? null
     : null;
-  const fullGap = step.cardBoundary === undefined ? 32 : 8;
+  const fullGap = cardBoundary === undefined ? 32 : 8;
   const fullSize = cardHeight + fullGap + 4;
   const below = (step.preferBelow === true && belowSpace >= fullSize) || (above < fullSize && belowSpace > above);
   const space = below ? belowSpace : above;
@@ -95,6 +99,7 @@ export function FirstGameGuide({ rootRef, session, scope, steps }: {
     if (root === null || steps.length === 0) return;
     let frame = 0;
     let watched: HTMLElement | undefined;
+    let watchedPanel: HTMLElement | null = null;
     let described: { element: HTMLElement; previous: string | null } | undefined;
     const clearDescription = () => {
       if (described === undefined) return;
@@ -102,6 +107,12 @@ export function FirstGameGuide({ rootRef, session, scope, steps }: {
       if (previous === null) element.removeAttribute("aria-describedby");
       else element.setAttribute("aria-describedby", previous);
       described = undefined;
+    };
+    const watchPanel = (panel: HTMLElement | null) => {
+      if (panel === watchedPanel) return;
+      if (watchedPanel !== null) resize?.unobserve(watchedPanel);
+      watchedPanel = panel;
+      if (panel !== null) resize?.observe(panel);
     };
     const measure = () => {
       if (frame !== 0) cancelAnimationFrame(frame);
@@ -128,7 +139,10 @@ export function FirstGameGuide({ rootRef, session, scope, steps }: {
           target.setAttribute("aria-describedby", previous === null ? descriptionId : `${previous} ${descriptionId}`);
           described = { element: target, previous };
         }
-        const next = locate(root, target, step, cardRef.current?.offsetHeight || 60);
+        const candidate = step.inFlowPanel ? root.querySelector<HTMLElement>(step.inFlowPanel.selector) : null;
+        const panel = candidate !== null && !["absolute", "fixed"].includes(getComputedStyle(candidate).position) ? candidate : null;
+        watchPanel(panel);
+        const next = locate(root, target, step, cardRef.current?.offsetHeight || 60, panel);
         presented.current = { id: step.id, scope };
         if (next.fit !== "ring") session.markSeen(step.id);
         setPlacement((old) => old?.scope === scope && old.step === step && old.left === next.left && old.top === next.top &&
@@ -139,6 +153,7 @@ export function FirstGameGuide({ rootRef, session, scope, steps }: {
       }
       if (watched !== undefined) resize?.unobserve(watched);
       watched = undefined;
+      watchPanel(null);
       clearDescription();
       setPlacement(null);
     };

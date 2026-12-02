@@ -12,6 +12,7 @@ const ROLE_READY: FirstGameGuideStep = {
 const CLUE_INPUT: FirstGameGuideStep = {
   id: "clue", title: "첫 단서 남기기", text: "제시어를 떠올릴 단서를 쓰고 보내세요.",
   target: "[data-answer-input]:not([readonly])", preferBelow: true,
+  inFlowPanel: { selector: ".mf-pregame__participants [data-dock-pane='people']", cardBoundary: "[data-keyword-card]" },
 };
 const LIAR_CLUE: FirstGameGuideStep = { ...CLUE_INPUT, text: "다른 사람에게 보여 줄 답을 쓰고 보내세요." };
 const CLUE_SEND: FirstGameGuideStep = { ...CLUE_INPUT, target: "[data-answer-send]", text: "전송 아이콘을 눌러 단서를 보내세요." };

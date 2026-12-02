@@ -129,6 +129,82 @@
 /* 입력부를 담은 카드의 크기는 그대로 유지하고, 가려지는 만큼만 올린다. */
 .mf-keyword > .mf-reveal__header { top: var(--mf-vv-top, 0px); }
 
+@container mf-room (min-width: 720px) or ((min-width: 480px) and (max-height: 560px)) {
+  /* 참가자 판은 하단 탭과 같은 가운데 축에 놓고, 카드 영역과 높이를 나눠 쓴다. */
+  .mf-pregame__participants .mf-game-dock__pane { position: static; }
+
+  .mf-pregame__content:has(.mf-pregame__participants [data-dock-pane="people"])
+    .mf-reveal:not(.mf-keyword) > .mf-reveal__stage {
+    margin-top: calc(var(--mf-host-dock, 62px) + var(--space-sm));
+    padding-block: var(--space-sm);
+    align-items: safe center;
+    justify-content: safe center;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .mf-pregame__content:has(.mf-pregame__participants [data-dock-pane="people"])
+    .mf-reveal:not(.mf-keyword) .mf-card { flex: none; }
+
+  .mf-pregame__content:has(.mf-pregame__participants [data-dock-pane="people"])
+    .mf-reveal__hints:empty { display: none; }
+}
+
+@container mf-room (min-width: 480px) and (max-height: 560px) {
+  .mf-pregame__participants .mf-game-dock__pane {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--tap-min);
+    align-items: center;
+  }
+
+  .mf-pregame__participants .mf-game-dock__title { grid-area: 1 / 1; }
+  .mf-pregame__participants .mf-game-dock__handle { grid-area: 1 / 2; }
+  .mf-pregame__participants .mf-game-dock__people { grid-column: 1 / -1; }
+  .mf-pregame__participants .mf-table-controls__portrait {
+    width: min(67px, 100%);
+    aspect-ratio: 3 / 2;
+  }
+  .mf-pregame__participants .mf-table-controls__portrait .is-participant-figure { width: 100%; }
+
+  .mf-pregame__content:has(.mf-pregame__participants [data-dock-pane="people"])
+    .mf-reveal:not(.mf-keyword) > .mf-reveal__stage { container-type: size; }
+
+  .mf-pregame__content:has(.mf-pregame__participants [data-dock-pane="people"])
+    .mf-reveal__stage--ready:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 200px) minmax(0, 1fr);
+    gap: var(--space-md);
+    align-content: safe center;
+  }
+
+  .mf-pregame__content:has(.mf-pregame__participants [data-dock-pane="people"])
+    .mf-reveal__ready { grid-column: 3; }
+
+  .mf-pregame__content:has(.mf-pregame__participants [data-dock-pane="people"])
+    .mf-reveal:not(.mf-keyword) .mf-card {
+    grid-column: 2;
+    width: min(200px, 100%);
+    height: min(100cqh, 52dvh);
+    max-height: none;
+  }
+
+  .mf-pregame__content:has(.mf-pregame__participants [data-dock-pane="people"])
+    .mf-reveal:not(.mf-keyword) .mf-card__face {
+    gap: var(--space-xs);
+    padding: var(--space-sm);
+    justify-content: safe center;
+    overflow-y: auto;
+  }
+
+  .mf-pregame__content:has(.mf-pregame__participants [data-dock-pane="people"])
+    .mf-reveal:not(.mf-keyword) :is(.mf-card__desc, .mf-card__front .mf-t-display) { flex: none; }
+
+  .mf-pregame__content:has(.mf-pregame__participants [data-dock-pane="people"])
+    .mf-keyword .mf-reveal__stage {
+    bottom: max(var(--mf-keyword-rest-bottom), calc(var(--mf-kb-lift, 0px) + var(--space-sm)));
+  }
+}
+
 /* 단계 화면 전환(phase-enter, 300ms — 토큰에 없는 길이라 지역 상수). 단계 화면 루트는 남는 높이를 채운다. */
 .mf-phase-enter { --mf-phase-enter-ms: 300ms; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; animation: mf-phase-enter var(--mf-phase-enter-ms) var(--ease-out) both; }
 @keyframes mf-phase-enter { from { opacity: 0; } to { opacity: 1; } }

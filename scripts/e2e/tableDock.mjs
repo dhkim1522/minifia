@@ -10,6 +10,7 @@ import {
   readGame,
   readPeoplePages,
   selectRoleCardTab,
+  settle,
   setBots,
   shot,
   showPeopleTarget,
@@ -55,6 +56,33 @@ async function widePeoplePaneFits(page) {
     await page.locator('[data-people-page]').count() === 0;
 }
 
+async function checkPregameRoster(ctx, page, control, rec, id, phase, shotPath) {
+  const short = { w: 1024, h: 480, label: "1024x480" };
+  const narrow = { w: 719, h: 480, label: "719x480" };
+  for (const size of [ctx.size, narrow, short]) {
+    await page.setViewportSize({ width: size.w, height: size.h });
+    await openTableDockPane(page, "people");
+    await settle(page);
+    const pane = await page.locator('[data-dock-pane="people"]').boundingBox();
+    const card = await control.boundingBox();
+    const people = await peoplePage(page);
+    const rosterFits = size.w >= 720
+      ? people.length === 8 && await widePeoplePaneFits(page)
+      : people.length === 4 && await page.locator('[data-people-page]').count() === 1;
+    const operable = await control.evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    });
+    const guideBottom = await page.locator('[data-first-game-guide="clue"] .mf-first-guide__info').evaluateAll((notes) =>
+      Math.max(0, ...notes.filter(el => getComputedStyle(el).visibility === "visible").map(el => el.getBoundingClientRect().bottom)));
+    rec(id, `FB-${phase}-${size.label}`, "역할·단서 화면의 참가자 판은 가운데이며 중앙 조작을 가리지 않는다",
+      rosterFits && peoplePagesFit([people], size) &&
+      !!card && !!pane && card.y >= 0 && card.y + card.height <= pane.y + 1 && guideBottom <= pane.y + 1 && operable,
+      JSON.stringify({ card, pane, guideBottom, operable }));
+    if (ctx.shots) await shot(page, shotPath({ ...ctx, size }, `eight-player-${phase.toLowerCase()}`));
+  }
+}
+
 export function makeWideRosterFlow({ recorder, startHost, openGuest, shotPath }) {
   return async function wideRosterFlow(ctx) {
     const id = ctx.size.mobile === false ? "wide-roster-pc" : "wide-roster";
@@ -70,6 +98,28 @@ export function makeWideRosterFlow({ recorder, startHost, openGuest, shotPath })
       await holdCard(page, openingTarget, ctx.size.mobile !== false, () => sleep(800));
       await tracker.waitFor((view) => view.me.suspectTo === seat, 3500, "역할 카드에서 의심 표시");
       rec(id, "FB-ROLE-SUSPECT", "역할을 확인하는 동안에도 참가자 카드로 의심을 표시할 수 있다", tracker.last().phase === "roleReveal");
+      if (ctx.size.mobile === false) {
+        const role = page.locator(".mf-card");
+        await checkPregameRoster(ctx, page, role, rec, id, "ROLE", shotPath);
+        await role.click();
+        if (await page.locator(".mf-card--front").count() === 0) await role.click();
+        await page.locator("[data-role-ready]").click();
+        await tracker.waitFor((view) => view.me.roleReady === true, 3500, "낮은 창의 내 역할 확인");
+        const keptOpenForRole = await dockMode(page, "people").count() === 1;
+        await page.locator('[data-dock-tab="people"]').click();
+        await skipTo(page, tracker, "keyword");
+        await openTableDockPane(page, "people");
+        await checkPregameRoster(ctx, page, page.locator("[data-keyword-card]"), rec, id, "KEYWORD", shotPath);
+        const answer = "차분한 분위기";
+        const input = page.locator("[data-answer-input]");
+        await input.click();
+        await input.fill(answer);
+        await page.locator("[data-answer-send]").click();
+        await tracker.waitFor((view) => view.me.answer?.text === answer && view.me.answer.final === true, 3500, "낮은 창의 단서 접수");
+        rec(id, "FB-PREGAME-ACTIONS", "낮은 PC 창에서 참가자 판을 연 채 역할 확인과 단서 제출을 완료한다",
+          keptOpenForRole && await dockMode(page, "people").count() === 1);
+        await page.setViewportSize({ width: ctx.size.w, height: ctx.size.h });
+      }
       await page.locator('[data-dock-tab="people"]').click();
       await skipTo(page, tracker, "discussion");
       await guest.tracker.waitFor((view) => view.phase === "discussion", 4000, "친구 화면의 첫 토론");
