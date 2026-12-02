@@ -45,7 +45,7 @@ declare global {
     __mfPin?: { seat: number | null; moving: boolean; strength: number; zoom: number };
     /** 카메라 시점(21-09, L33): 지금 그리는 시점(follow·fixed)과 배율(px/단위, 소수 둘째). 런타임이 이미 정한 값뿐이다. 훅이 켜진 문맥에서만 생기고 DOM 속성으로 싣지 않는다 */
     __mfCamera?: { mode: "follow" | "fixed"; scale: number; projection?: "eye" | "wide" };
-    /** 좌석별 고른 의상 표(좌석 → 의상 id, 10-04, L33). 이 화면이 받은 view 의 look 사본이다(결과 화면 직업 의상과 별개). 훅이 켜진 문맥에서만 생기고 DOM 속성으로 싣지 않는다 */
+    /** 좌석별 무대 기본 의상 표(좌석 → 의상 id, 10-04, L33). 옷장에서 고른 의상 또는 경기 중 공통 코트다(직업 의상과 별개). 훅이 켜진 문맥에서만 생기고 DOM 속성으로 싣지 않는다 */
     __mfLooks?: Readonly<Record<number, string>>;
     /** 지금 렌더러에 올린 맵 id(11-13, L33): 로비·시작 전은 "bar". 훅이 켜진 문맥에서만 생기고 DOM 속성으로 싣지 않는다 */
     __mfMap?: MapId;

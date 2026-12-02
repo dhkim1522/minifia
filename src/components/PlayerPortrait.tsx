@@ -1,6 +1,5 @@
 import { useState } from "react";
 import type { AnimalId } from "../../shared/game/animals";
-import type { OutfitId } from "../../shared/protocol";
 import { playerColor } from "../game/playerIdentity";
 import { faceSrc, participantPortraitSrc } from "../net/assets";
 
@@ -10,13 +9,12 @@ interface PlayerPortraitProps {
   className?: string;
   label?: string;
   variant?: "participant";
-  look?: OutfitId | undefined;
 }
 
-/** 채팅과 기록에서 닉네임과 함께 쓰는 공개 얼굴이다. */
-export function PlayerPortrait({ seat, animal, className, label, variant, look }: PlayerPortraitProps) {
+/** 채팅과 기록의 공개 얼굴, 참가자 카드의 기본 의상 초상. */
+export function PlayerPortrait({ seat, animal, className, label, variant }: PlayerPortraitProps) {
   const face = faceSrc(seat, animal);
-  const participant = variant === "participant" ? participantPortraitSrc(seat, animal, look) : face;
+  const participant = variant === "participant" ? participantPortraitSrc(seat, animal) : face;
   const [failedSrc, setFailedSrc] = useState<string>();
   const [failedFace, setFailedFace] = useState<string>();
   const src = failedSrc === participant ? face : participant;

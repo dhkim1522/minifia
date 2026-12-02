@@ -23,7 +23,6 @@ import type { AnimalId } from "./animals";
 import { pickFreeAnimal } from "./animalRoster";
 import { hostSuccessor } from "./continuity";
 import { phaseDurationOf } from "./discussion";
-import { resolveLookConflicts } from "./look";
 import { barChairAssignment } from "./map";
 import { ROOM_MAP_ID } from "./maps";
 import { enterNight } from "./night";
@@ -461,7 +460,7 @@ export function startGame(
 /**
  * 새 판의 본체(startGame 과 다시 하기 rematch 가 함께 쓴다, 11-08): 전원에게 역할과 재즈 바 좌석을 배정한다.
  * 만료(expiresAt)는 건드리지 않는다 — 시작은 now + ROOM_TTL_MS, 다시 하기는 min(방 생성 + 12시간, now + ROOM_TTL_MS)로 호출하는 쪽이 정한다.
- * 시작 순간 겹친 옷을 푼다(D-01) — 역할을 붙이기 전에 resolveLookConflicts 를 부르며 난수·역할을 읽지 않으므로 위 난수 순서는 그대로다.
+ * 옷장에서 고른 의상은 새 판에도 보관한다.
  * players 는 4~8명이어야 한다(호출하는 쪽이 보장). 입력은 바꾸지 않는다.
  * 키워드는 호출하는 쪽이 넘긴 pickKeyword 로 고른다(WR-03) — 이 파일은 키워드 목록을 알지 못한다. 시험 스위치(KEYWORD_SWITCH)도 호출하는 쪽이 읽는다.
  */
@@ -496,10 +495,6 @@ export function beginGame(
       hiddenCitizenSeats.push(candidates.splice(randInt(candidates.length), 1)[0]!);
     }
   }
-  // 전원이 동물인 방은 이미 배정된 공개 의상을 유지한다.
-  const dressed = state.players.every((p) => p.animal !== undefined)
-    ? state.players
-    : resolveLookConflicts(state.players);
   return {
     ...rest,
     ...(keyword !== undefined ? { keyword: { ...keyword, hiddenCitizenSeats } } : {}),
@@ -508,7 +503,7 @@ export function beginGame(
     map: ROOM_MAP_ID,
     phase: "assigning",
     phaseEndsAt: now + ASSIGNING_MS,
-    players: dressed.map((p) => ({ ...p, role: roles.get(p.id) })),
+    players: state.players.map((p) => ({ ...p, role: roles.get(p.id) })),
   };
 }
 

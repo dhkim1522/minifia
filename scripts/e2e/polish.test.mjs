@@ -573,7 +573,7 @@ test("liveGhostChecks: 죽은 좌석을 읽지 못했거나 훅이 없으면 측
 
 const viewGood = () => ({
   seats: [
-    { seat: 0, costume: "police" },
+    { seat: 0, look: "coat", costume: null },
     { seat: 1, costume: "mafia" },
     { seat: 3, costume: "coat" },
     { seat: 4, costume: "doctor" },
@@ -621,6 +621,11 @@ test("ghostViewChecks: 이름표나 직업 칩이 남거나 실제 의상이 빠
   const wrong = viewGood();
   wrong.seats[1].costume = "coat";
   assert.deepEqual(failing(ghostRows(wrong)), ["C3"]);
+  const visibleRole = viewGood();
+  visibleRole.seats[0].costume = "police";
+  assert.deepEqual(failing(ghostRows(visibleRole)), ["C3"]);
+  visibleRole.seats[0] = { seat: 0, look: "noir", costume: null };
+  assert.deepEqual(failing(ghostRows(visibleRole)), ["C3"]);
 });
 
 test("ghostViewChecks: 훅이 없거나(null) 좌석 읽기가 빠졌으면 측정값 없음·실패", () => {

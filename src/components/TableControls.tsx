@@ -48,7 +48,7 @@ export function TableControls({ players, self, focus, selected, readOnly = false
         ) : playerName;
         const portrait = cards ? (
           <span className="mf-table-controls__portrait">
-            <PlayerPortrait seat={seat} animal={player.animal} variant="participant" look={player.look} />
+            <PlayerPortrait seat={seat} animal={player.animal} variant="participant" />
             {identity !== null ? <span className="mf-table-controls__self-badge" aria-hidden="true">{identity}</span> : null}
           </span>
         ) : <PlayerPortrait seat={seat} animal={player.animal} />;

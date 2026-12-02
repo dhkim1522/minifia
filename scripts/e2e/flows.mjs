@@ -2141,7 +2141,7 @@ async function ghostFlow(ctx) {
       }
     }
 
-    // 탈락자는 반투명 캐릭터로 보이고 관전자는 모든 실제 직업 의상을 본다.
+    // 관전에서 탈락자는 반투명 역할 의상, 생존자는 기본 의상이다.
     {
       const sc = `${id}/outfit`;
       const got = await ghostHookMatch(hp, ht.last());

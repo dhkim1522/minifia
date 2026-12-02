@@ -631,7 +631,7 @@ describe("startGame (ROLE-01, ROOM-03, 결정 0012)", () => {
   });
 });
 
-describe("startGame — 시작 때 겹친 옷 풀기와 난수 순서 (D-01, L25)", () => {
+describe("startGame — 로비 의상 보존과 난수 순서", () => {
   const specs: Spec[] = [0, 1, 2, 3, 4].map((i) => ({ id: `p${i}`, seat: i, joinSeq: i, connected: true }));
   /** 같은 방에 좌석별 look 만 입힌다(undefined = 고르지 않음). */
   const withLooks = (looks: ReadonlyArray<string | undefined>): RoomState => {
@@ -656,13 +656,13 @@ describe("startGame — 시작 때 겹친 옷 풀기와 난수 순서 (D-01, L25
     };
   }
 
-  it("같은 시드에서 모두 기본이든 좌석 1·2 가 같은 옷을 골랐든 randInt 호출·역할 열·맵이 같고 (look ?? coat) 는 모두 다르다", () => {
+  it("같은 시드에서 역할과 맵은 로비 의상과 무관하며 기본·중복 의상을 그대로 보존한다", () => {
     for (const seed of [1, 2, 3, 7]) {
       const plain = run(withLooks([]), seed);
       const clash = run(withLooks([undefined, "hood", "hood"]), seed);
       expect(`${clash.calls}|${clash.roles}|${clash.map}`).toBe(`${plain.calls}|${plain.roles}|${plain.map}`);
-      expect(new Set(plain.looks.split(",")).size).toBe(5);
-      expect(clash.looks).toBe("coat,hood,police,doctor,mafia");
+      expect(plain.looks).toBe("coat,coat,coat,coat,coat");
+      expect(clash.looks).toBe("coat,hood,hood,coat,coat");
     }
   });
 });

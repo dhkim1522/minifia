@@ -9,6 +9,8 @@
 
 관련 결정은 [동물 캐릭터](0102-animal-characters.md), [고정 좌석과 시야](0108-seated-bar-play.md), [하단 대상 선택](0118-participant-targeting.md)이다.
 
+플레이 중 참가자 초상에는 [결정 0129](0129-v3-play-outfits.md)에 따라 기본 코트를 사용한다.
+
 ## 로컬 검수
 
 - 타입 검사, Vitest 7,885개와 브라우저·스모크·성능 도구 단위 시험 574개를 통과했다.

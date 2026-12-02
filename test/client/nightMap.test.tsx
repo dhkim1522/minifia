@@ -493,13 +493,14 @@ describe("밤 임시 틀 — 유령이 보는 밤 행동 (GHOST-02, T-08-46)", (
     expect(ringSeats(container)).toEqual([]);
   });
 
-  it("밤 관전: 유령 채팅과 직업 의상, 떠 있는 이름표·직업 칩 없음", () => {
+  it("밤 관전: 유령의 채팅과 역할 의상, 생존자의 역할 의상·이름표·칩 없음", () => {
     const { container } = mount(ghostNight());
     expect(chatChannel(container)).toBe("ghost");
     expect(hintText(container)).toBeNull();
     expect(pickSeats(container)).toEqual([]);
     expect(container.querySelectorAll("[data-role-chip], .mf-world__tag")).toHaveLength(0);
-    expect(lastScene().seats[1]?.costume).toBe("police");
+    expect(lastScene().seats[1]?.costume).toBeUndefined();
+    expect(lastScene().seats[5]?.costume).toBe("coat");
     expect(container.querySelector(".mf-game__panel .mf-nightpanel")).toBeNull();
   });
 

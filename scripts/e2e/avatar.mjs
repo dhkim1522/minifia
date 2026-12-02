@@ -2,7 +2,7 @@
 // flows.mjs 가 이미 3천 줄이라 흐름 본문은 이 파일에 둔다. flows.mjs 의 도우미는 `makeAvatarFlows(helpers)` 로 받는다(politics.mjs 와 같은 모양 — 서로 import 하지 않는다).
 // helpers: { recorder, startHost, openGuest, attempt, walkableCentersOfApp, LOBBY_HOST_NICK, WORLD_GUEST_NICK, resetAndLeave, openGame, closeGame, untilGame }  (10-08 이 판 만들기 도우미 셋을 더했다)
 // 판정 문턱은 lib.mjs 의 순수 검사 함수(emoteTrayChecks·dressChecks)에만 있고 여기서는 낮추지 않는다.
-import { chooseRole, chooseVerdict, installFakeViewport, leaveLobby, openTableDockPane, openTestSheet, sampleWorld, SetupError, setBots, settle, skipTo, sleep, startGame, tapWorld, typeAndSendChat, waitChatLine, waitWorldReady, walkableTapPoints } from "./browser.mjs";
+import { chooseRole, chooseVerdict, installFakeViewport, leaveLobby, openTableDockPane, openTestSheet, sampleWorld, SetupError, setBots, setBotVote, settle, skipDayToExecution, skipTo, sleep, startGame, tapWorld, typeAndSendChat, waitChatLine, waitWorldReady, walkableTapPoints } from "./browser.mjs";
 import { dressChecks, dressLockChecks, emoteDeliveryChecks, emoteTrayChecks, floatTrayChecks, worldTapRanking } from "./lib.mjs";
 
 /** 동작 하나를 보낸 뒤 두 페이지가 프레임을 받기까지 기다리는 상한(ms). 계획: 1.5초 안 */
@@ -330,7 +330,7 @@ export function makeAvatarFlows(helpers) {
   /**
    * avatar-dress (D-18): 방장·손님 로비. AD1 두 페이지의 떠 있는 버튼 기하 · AD2 시트가 패널을 덮고 떠 있는 버튼이 숨으며 카드 기하가 맞음 ·
    * AD3 손님이 mafia 를 고르면 손님 화면 500ms·방장 화면 1500ms 안에 반영(손님이 실제 마피아가 아니어도 된다) · AD4 방장이 noir 를 골라 두 화면의 __mfLooks 가 같음 ·
-   * AL1~AL3 손님이 고른 mafia 가 방장 옷장에서 잠기고 눌러도 방장 옷이 그대로(18-09) · AD5 시트를 닫으면 사라지고 초점이 꾸미기 버튼으로 돌아옴 · AD6 게임을 시작해 낮이 되어도 같은 look 이고 꾸미기 버튼·시트가 없음.
+   * AL1~AL3 손님이 고른 mafia 가 방장 옷장에서 잠기고 눌러도 방장 옷이 그대로(18-09) · AD5 시트를 닫으면 사라지고 초점이 꾸미기 버튼으로 돌아옴 · AD6 플레이 중 기본 의상, AD7 대기실 복귀 후 선택한 의상.
    */
   async function avatarDressFlow(ctx) {
     const rec = recorder(ctx);
@@ -418,22 +418,47 @@ export function makeAvatarFlows(helpers) {
       await hp.locator(`${DRESS_SHEET} button[aria-label="닫기"]`).click({ timeout: 3000 });
       await hp.waitForSelector(DRESS_SHEET, { state: "detached", timeout: 1000 });
 
-      // AD6: 게임을 시작해 낮이 되어도 같은 look, 꾸미기 버튼·시트는 없음
+      // AD6: 실제 역할과 로비에서 고른 의상이 모두 공개 장면과 초상에 나타나지 않는다.
       const sc6 = "avatar-dress/game";
       await openTestSheet(hp);
       await setBots(hp, ht, 2);
-      await startGame(hp, ht);
+      await setBotVote(hp, ht, { exec: "yes", pick: "host" });
+      await chooseRole(hp, ht, "mafia");
+      let assigningLooks = null;
+      const [assigned] = await Promise.all([
+        ht.waitFor(v => v.phase === "assigning", 5000, "역할 배정 시작").then(() => until(async () => {
+          assigningLooks = await readLooks(hp);
+          return ht.last().phase === "assigning" && assigningLooks?.[hSeat] === "coat" && assigningLooks?.[gSeat] === "coat";
+        }, 2000)),
+        startGame(hp, ht),
+      ]);
+      rec(sc6, "AD6-START", "역할 배정부터 원탁에는 기본 의상이 보인다", assigned !== null, JSON.stringify(assigningLooks));
       await skipTo(hp, ht, "discussion");
-      await Promise.all([gt.waitFor((v) => v.phase === "discussion", 6000, "손님 쪽 낮 토론"), waitWorldReady(hp, 4), waitWorldReady(gp, 4)]);
-      await Promise.all([settle(hp), settle(gp)]);
+      await gt.waitFor(v => v.phase === "discussion", 6000, "손님 쪽 낮 토론");
+      await Promise.all([hp, gp].map(page => page.waitForFunction(() =>
+        window.__mfWorld?.status() === "ready" && Object.keys(window.__mfLooks ?? {}).length === 4, undefined, { timeout: 5000 })));
       for (const [who, page] of [["방장", hp], ["손님", gp]]) {
         const looks = await readLooks(page);
-        const keep = !!looks && looks[hSeat] === "noir" && looks[gSeat] === "mafia";
-        rec(sc6, "AD6a", `${who}: 낮이 되어도 __mfLooks 가 방장 noir · 손님 mafia`, keep, `읽은 값 ${JSON.stringify(looks)}`);
+        const costumes = await page.evaluate(seats => seats.map(seat => window.__mfWorld?.costumeOf?.(seat)), [hSeat, gSeat]);
+        const plain = looks?.[hSeat] === "coat" && looks?.[gSeat] === "coat" && costumes.every(costume => costume === null);
+        rec(sc6, "AD6a", `${who}: 낮 원탁에서 방장·손님이 기본 의상`, plain, JSON.stringify({ looks, costumes }));
+        await openTableDockPane(page, "people");
+        const portraits = await page.locator('[data-dock-pane="people"] [data-table-seat] img').evaluateAll((images) => images.map(img => img.getAttribute("src")));
+        rec(sc6, "AD6c", `${who}: 참가자 초상 네 장이 기본 의상`, portraits.length === 4 && portraits.every(src => src?.includes("/participant-coat.webp")));
         const ui = await readDressUi(page);
         const none = ui.float === null && ui.sheet === null && (await page.locator(DRESS_FLOAT).count()) === 0 && (await page.locator(DRESS_SHEET).count()) === 0;
         rec(sc6, "AD6b", `${who}: 게임 단계에는 꾸미기 버튼도 시트도 없음`, none, `버튼 ${ui.float ? "있음" : "없음"} · 시트 ${ui.sheet ? "있음" : "없음"}`);
       }
+      await skipDayToExecution(hp, ht, [gp]);
+      await ht.waitFor(v => v.phase === "ended" && v.result?.winner === "citizenWin", 14000, "시민 승리 결과");
+      await hp.locator(`[data-result-role-row="${hSeat}"]`).waitFor({ timeout: 5000 });
+      await Promise.all([ht, gt].map(t => t.waitFor(v => v.phase === "lobby", 14000, "같은 방 대기실 복귀")));
+      await Promise.all([hp, gp].map(page => page.locator(".mf-lobby").waitFor({ timeout: 5000 })));
+      const restored = await until(async () => {
+        const restoredLooks = await Promise.all([readLooks(hp), readLooks(gp)]);
+        return restoredLooks.every(looks => looks?.[hSeat] === "noir" && looks?.[gSeat] === "mafia");
+      }, 5000);
+      rec("avatar-dress/rematch", "AD7", "한 판이 끝나면 두 화면에서 로비에 골랐던 의상이 다시 입혀진다", restored !== null);
     } finally {
       await g.context.close().catch(() => {});
     }

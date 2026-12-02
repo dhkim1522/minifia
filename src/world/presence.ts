@@ -39,7 +39,7 @@ export interface SeatLook {
   /** 처형 연출 시작 시각(ms). 생존자의 장면에서는 연출 종료 후 좌석을 거둔다. */
   fadeAt?: number;
   /**
-   * 고른 look 위에 그리는 직업 의상. 판 중에는 본인 또는 탈락자가 서버에서 받은 관전 표에만 적용한다.
+   * 무대 기본 의상 위에 그리는 직업 의상. 판 중에는 탈락자가 관전하는 유령에게만 적용한다.
    */
   costume?: OutfitId;
   /** 11페이즈 결과 화면 전용: 진 팀을 어둡게 한다(연결 끊김 어둠과 별개로 센다) */
@@ -217,7 +217,7 @@ export function sceneLook(view: RoomView, opts: { stageH: number; fading?: Reado
   }
   for (const { seat, job } of spectator?.seats ?? []) {
     const look = seats[seat];
-    if (look) look.costume = jobOutfit(job);
+    if (look?.ghost) look.costume = jobOutfit(job);
   }
   const pointing = pointingOf(view, opts.mine);
   const chalk = view.day?.chalk;

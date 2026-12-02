@@ -148,40 +148,21 @@ afterEach(() => {
   stage.props = null;
 });
 
-describe("GameMap — 내 마피아 의상", () => {
-  it("같은 공개 차림을 받아도 마피아 본인의 게임 맵만 내 의상을 덮어쓴다", () => {
+describe("GameMap — 공통 의상", () => {
+  it.each(["mafia", "police", "doctor"] as const)("살아 있는 %s 본인과 다른 좌석 모두 역할 의상이 없다", (role) => {
     const view = makeView();
+    view.players[0]!.animal = "rabbit";
     view.players[0]!.look = "hood";
+    view.players[1]!.animal = "penguin";
     view.players[1]!.look = "mafia";
-    view.me.role = "mafia";
+    view.me.role = role;
     const { show } = mount(view);
-    expect(stage.props?.scene?.seats[0]?.costume).toBe("mafia");
-    expect(stage.props?.scene?.seats[1]?.costume).toBeUndefined();
+    expect(Object.values(stage.props!.scene!.seats).every((seat) => seat.costume === undefined)).toBe(true);
     expect(view.players[0]!.look).toBe("hood");
 
     show({ ...view, me: { ...view.me, seat: 1, isHost: false, role: "citizen" } });
     expect(Object.values(stage.props!.scene!.seats).every((seat) => seat.costume === undefined)).toBe(true);
     expect(stage.props?.view.players[1]?.look).toBe("mafia");
-
-    const dead = makeView({ dead: [0] });
-    dead.me.role = "mafia";
-    show(dead);
-    expect(stage.props?.scene?.seats[0]).toMatchObject({ ghost: true });
-    expect(stage.props?.scene?.seats[0]?.costume).toBeUndefined();
-  });
-
-  it.each(["mafia", "police", "doctor"] as const)("동물의 비공개 %s 의상은 본인 화면에만 입힌다", (role) => {
-    const view = makeView();
-    view.players[0]!.animal = "rabbit";
-    view.players[1]!.animal = "penguin";
-    view.me.role = role;
-    const { show } = mount(view);
-    expect(stage.props?.scene?.seats[0]?.costume).toBe(role);
-    expect(stage.props?.scene?.seats[1]?.costume).toBeUndefined();
-
-    show({ ...view, me: { ...view.me, seat: 1, isHost: false, role: "citizen" } });
-    expect(stage.props?.scene?.seats[0]?.costume).toBeUndefined();
-    expect(stage.props?.view.players[0]?.animal).toBe("rabbit");
   });
 });
 
@@ -1293,6 +1274,8 @@ describe("GameMap — 순차 지목 이름표 (22-10, D-12)", () => {
 
   it("일반 참가자 목록의 첫 카드는 나를 표시하고 입력을 받지 않는다", () => {
     const view = makeView({ mySeat: 2, nicknames: ["하나", "둘", "서윤", "넷"] });
+    view.players[2]!.animal = "rabbit";
+    view.players[2]!.look = "hood";
     const room: RoomView = { ...view, map: "bar", day: { ...view.day!, suspects: [{ to: 2, from: 0 }] } };
     const send = vi.fn();
     const { container } = render(<GameMap view={room} store={new WorldStore()} chat={new ChatStore()} send={send} />);
@@ -1303,6 +1286,7 @@ describe("GameMap — 순차 지목 이름표 (22-10, D-12)", () => {
     expect(own.getAttribute("role")).toBe("group");
     expect(own.getAttribute("aria-label")).toBe("서윤, 나, 의심 표시 1개");
     expect(own.querySelector(".mf-table-controls__self-badge")?.textContent).toBe("나");
+    expect(own.querySelector("img")?.getAttribute("src")).toContain("/rabbit/participant-coat.webp");
     expect(own.querySelector(".mf-table-controls__count")?.textContent).toBe("1");
     expect(own.matches("button, [tabindex], [data-pick], [data-suspect-holdable]")).toBe(false);
     expect(own.querySelector("[data-player-name]")?.getAttribute("data-player-name")).toBe("2");

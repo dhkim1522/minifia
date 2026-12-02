@@ -1699,7 +1699,7 @@ describe("방 연속성 프레임 전수 (D-14·D-17·D-18, L43)", () => {
         const key = path.slice(path.lastIndexOf(".") + 1);
         expect(SERVER_ONLY_KEYS.includes(key) && !ALLOWED_WIRE_PATHS.has(path)).toBe(false);
       }
-      // ready·sat(11-08)는 준비·합류한 사람 줄에만, look 은 의상이 있는 사람 줄에만(시작 때 겹친 옷 풀기 D-01 뒤 기본 coat 를 지킨 사람은 키가 없다) 실리는 공개 표시라 같은 모양 비교에서 뺀다.
+      // ready·sat(11-08)는 준비·합류한 사람 줄에만, look 은 로비에서 고른 의상이 있는 사람 줄에 실리는 공개 표시라 같은 모양 비교에서 뺀다.
       const shape = (p: object): string => Object.keys(p).filter((k) => k !== "ready" && k !== "sat" && k !== "look").sort().join(",");
       if (msg.t === "state") for (const p of msg.view.players) expect(shape(p)).toBe(shape(msg.view.players[0]!));
     }

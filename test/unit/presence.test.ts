@@ -523,7 +523,7 @@ describe("재즈 바 밤의 공개 좌석", () => {
     expect(ghostScene.nightTable).toBeUndefined();
     expect(ghostScene.spectator).toBe(true);
     expect(ghostScene.lighting).toBe("nightGhost");
-    expect(ghostScene.seats).toEqual({ ...aliveScene.seats, 0: { show: true, ghost: false, costume: "mafia" }, 2: { show: true, ghost: true, costume: "police" } });
+    expect(ghostScene.seats).toEqual({ ...aliveScene.seats, 2: { show: true, ghost: true, costume: "police" } });
   });
 });
 
@@ -544,13 +544,13 @@ describe("탈락자 관전 장면과 직업 의상", () => {
     expect(seats[3]).toBeUndefined();
   });
 
-  it("탈락 관전에서 살아 있는 캐릭터와 유령 모두 직업 의상을 입는다", () => {
+  it("탈락 관전에서 유령만 직업 의상을 입는다", () => {
     const scene = sceneLook(ghostView([0, 3]), { stageH: 400 });
     expect(scene.spectator).toBe(true);
     expect(scene.seats[0]).toEqual({ show: true, ghost: true, costume: "mafia" });
     expect(scene.seats[3]).toEqual({ show: true, ghost: true, costume: "coat" });
-    expect(scene.seats[1]).toEqual({ show: true, ghost: false, costume: "police" });
-    expect(scene.seats[2]).toEqual({ show: true, ghost: false, costume: "doctor" });
+    expect(scene.seats[1]).toEqual({ show: true, ghost: false });
+    expect(scene.seats[2]).toEqual({ show: true, ghost: false });
   });
 
   it("살아 있는 좌석이나 탈락 정보가 없는 좌석에서 관전 의상을 적용하지 않는다", () => {

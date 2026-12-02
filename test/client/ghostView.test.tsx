@@ -229,7 +229,7 @@ describe("유령이 되는 순간 (UI Considerations E6 #20·#22)", () => {
     expect(hintEl(m.container)).toBeNull();
     expect(m.container.textContent).not.toContain("모두의 직업이 보여요");
     expect(m.container.querySelectorAll(".mf-world__tag")).toHaveLength(0);
-    expect(lastScene().seats[1]?.costume).toBe("police");
+    expect(lastScene().seats[1]?.costume).toBeUndefined();
   });
 
   it("재접속·새로 고침의 첫 스냅샷이 유령이면 역할 의상, 반투명 캐릭터와 유령 채널이 바로 보인다", () => {
@@ -416,12 +416,10 @@ describe("유령은 산 사람과 상호작용하지 않는다 (REQUIREMENTS Out
 describe("관전 전용 장면의 실제 직업 의상", () => {
   const outfitSeats = (scene: SceneLook) => Object.entries(scene.seats).filter(([, s]) => "outfit" in s || "costume" in s);
 
-  it("유령 view: 시민 탈락자는 기본 코트, 생존자들은 각각 실제 의상을 입는다", () => {
+  it("유령 view: 시민 유령은 기본 코트, 생존자에게는 역할 의상 지정이 없다", () => {
     mount(makeView({ mySeat: 4, dead: [4] }));
     expect(lastScene().seats[4]?.ghost).toBe(true);
-    expect(outfitSeats(lastScene()).map(([seat, look]) => [seat, look.costume])).toEqual([
-      ["0", "mafia"], ["1", "police"], ["2", "doctor"], ["3", "coat"], ["4", "coat"],
-    ]);
+    expect(outfitSeats(lastScene()).map(([seat, look]) => [seat, look.costume])).toEqual([["4", "coat"]]);
   });
 
   it("마피아였던 탈락자와 시민이었던 탈락자는 서로 다른 직업 의상을 입는다", () => {

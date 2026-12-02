@@ -111,7 +111,7 @@ describe("의상 — 규칙 완성 (10-02 Task 2, O-8·L26)", () => {
     await advanceTo(room.code, socks, "dayAnnounce");
     await advanceTo(room.code, socks, "discussion");
     for (const k of socks) await settle(k, mark(k));
-    // 직접 고른 옷은 그대로 남고, 기본 coat 가 겹친 사람(3·4·5)만 시작 때 남는 옷으로 바뀐다 (D-01)
+    // 옷장 선택은 겹치는 기본값까지 보존하고 게임 view 에 싣는다.
     const startedLooks = "0:-,1:mafia,2:noir,3:-,4:-,5:-";
     for (const k of socks) expect(viewLooks(k)).toBe(startedLooks); // 같은 값이 모든 소켓의 게임 view 에 실린다
     // 게임 중 dress: 보낸 소켓만 자기 state 한 프레임
@@ -210,7 +210,7 @@ const DRESS_SCRIPT: ReadonlyArray<{ seat: number; look: string; gapBefore?: numb
   { seat: 4, look: "police" },
   { seat: 2, look: "noir", gapBefore: 300 },
 ];
-// 시작 때 겹친 옷 풀기(D-01) 뒤의 모습: 좌석 0 은 기본 coat 를 지키고, 3·5 는 대본에 없는 옷 중 OUTFIT_IDS 순서의 첫 빈 옷(doctor·detective)으로 바뀐다.
+// 판을 시작한 뒤에도 로비 선택을 보관해 같은 값을 보낸다.
 const EXPECTED_LOOKS = "0:-,1:mafia,2:noir,3:-,4:police,5:-";
 
 /** 프레임에서 공개 의상 열만 남긴다: state 의 players[] 좌석·look. */

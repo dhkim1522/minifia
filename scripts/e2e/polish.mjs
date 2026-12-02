@@ -706,7 +706,7 @@ export function liveGhostChecks(m, { deadSeats } = {}) {
  * jobs는 관전자에게 공개된 모든 역할, seats는 탈락 좌석이다.
  */
 export function ghostViewChecks(m, { jobs = {}, seats } = {}) {
-  const label = "유령 화면: 이름표 없이 실제 직업 의상과 반투명 탈락자를 표시한다";
+  const label = "유령 화면: 생존자는 기본 의상, 유령은 실제 직업 의상으로 표시한다";
   const list = seats ?? Object.keys(jobs).map(Number);
   const ok = m !== null && typeof m === "object" && Array.isArray(m.seats) && isGhostsHook(m.ghosts) && list.length > 0;
   if (!ok) return [noMeasure("C3", label, "유령 화면 읽기·유령 훅")];
@@ -721,9 +721,13 @@ export function ghostViewChecks(m, { jobs = {}, seats } = {}) {
     if (!m.ghosts.seats.includes(seat)) bad.push(`좌석 ${seat} 가 유령 훅 seats 에 없음(사람 모습으로 남음)`);
   }
   for (const [seat, job] of Object.entries(jobs)) {
-    const expected = job === "citizen" ? "coat" : job;
-    const costume = m.seats.find((row) => row?.seat === Number(seat))?.costume;
-    if (costume !== expected) bad.push(`좌석 ${seat} 의상 ${costume ?? "없음"} (기대 ${expected})`);
+    const player = m.seats.find((row) => row?.seat === Number(seat));
+    if (list.includes(Number(seat))) {
+      const expected = job === "citizen" ? "coat" : job;
+      if (player?.costume !== expected) bad.push(`좌석 ${seat} 의상 ${player?.costume ?? "없음"} (기대 ${expected})`);
+    } else if (player?.look !== "coat" || player.costume !== null) {
+      bad.push(`생존 좌석 ${seat} 의상 ${player?.costume ?? player?.look ?? "없음"} (기대 coat)`);
+    }
   }
   for (const seat of m.ghosts.seats) if (!list.includes(seat)) bad.push(`산 좌석 ${seat} 이 유령 그림으로 그려짐`);
   if (!m.ghosts.ready) bad.push("유령 그림을 불러오지 못함(ready 거짓)");
@@ -746,6 +750,7 @@ export function readLiveGhost(page, seats) {
         return {
           seat,
           shown: sh ? { x: sh.x, z: sh.z } : null,
+          look: window.__mfLooks?.[seat] ?? null,
           costume: w?.costumeOf?.(seat) ?? null,
           tags: tag ? 1 : 0,
           ghostTags: tag ? tag.querySelectorAll(".mv-tag.is-ghost").length : 0,

@@ -7,6 +7,7 @@
 // three 는 loadWorld() 의 import() 두 줄로만 끌려온다(이 파일에 three 값 import 가 없다 — 메인 번들 분리, RESEARCH 번들 측정).
 // 렌더러·캐릭터 모듈은 deps.loadModules 로 바꿔 끼울 수 있다(happy-dom 테스트의 가짜, 06-14 의 시나리오 스토어).
 import type { AnimalId } from "../../shared/game/animals";
+import { DEFAULT_LOOK } from "../../shared/game/look";
 import { BAR_ROOM_HALF, BAR_SEAT_HEIGHT, BAR_STAGE_HEIGHT, BAR_STAGE_RADIUS, snapToWalkable, UNIT } from "../../shared/game/map";
 import type { Spawn } from "../../shared/game/map";
 import { mapOf } from "../../shared/game/maps";
@@ -149,8 +150,6 @@ const CAM_SLOW_MS = 800;
 const CHALK_FULL = 0.85;
 /** 분필이 그려지는 시간(ms) = dur-slow */
 const CHALK_DRAW_MS = 800;
-/** 서버가 look 을 안 준 좌석의 의상(결정 D-6: 키가 없으면 coat) */
-const DEFAULT_LOOK = "coat";
 
 /** 동작을 재생할 수 있는 캐릭터 핸들(06-11 WorldCharacter). 테스트의 가짜 캐릭터에는 playEmote 가 없을 수 있다 */
 export type PlayableCharacter = CharacterHandle & { playEmote?(id: EmoteId, opts?: { reduced?: boolean }): void; stopEmote?(): void; prewarm?(face?: FaceId): void; setFace?(id: FaceId): void };
@@ -217,7 +216,7 @@ export interface WorldRuntimeDeps {
    * 화면이 정한 값이 아니라 런타임이 적용한 값이다(E2E 훅 window.__mfResult). 제품 화면은 넘기지 않아도 된다. 결과 장면이 아니면 한 번도 불리지 않는다
    */
   onCostumes?: (costumes: Readonly<Record<number, string>>, dimmed: readonly number[]) => void;
-  /** 그리는 좌석별 고른 의상 표(좌석 → 의상 id, 결과 화면 직업 의상과 무관)가 바뀔 때만 한 번 불린다 — E2E 훅 window.__mfLooks 용(10-04, L33). 제품은 넘기지 않는다 */
+  /** 그리는 좌석별 무대 기본 의상 표(좌석 → 의상 id, 결과 화면 직업 의상과 무관)가 바뀔 때만 한 번 불린다 — E2E 훅 window.__mfLooks 용(10-04, L33). 제품은 넘기지 않는다 */
   onLooks?: (looks: Readonly<Record<number, string>>) => void;
   /** 핀 조명이 지금 비추는 좌석(없으면 null)·이동 중 여부·켜짐 수준(0~1)이 바뀔 때 불린다 — E2E 훅 window.__mfPin 용(09.1.1-11). 제품은 넘기지 않는다 */
   onPin?: (pin: { seat: number | null; moving: boolean; strength: number }) => void;
@@ -361,7 +360,7 @@ interface Actor {
   away: boolean;
   /** 결과 화면 장면 표(dim)로 어둡게 그리나 */
   sceneDim: boolean;
-  /** 서버가 준 고른 의상(view.players[].look, 없으면 coat) — 결과 화면 직업 의상을 입는 중에도 여기에 최신 값을 두고 걷히면 이 의상으로 돌아온다 */
+  /** 무대 기본 의상. 로비 선택 또는 공통 코트이며, 직업 의상이 걷히면 이 값으로 돌아온다 */
   look: string;
   animal: AnimalId | undefined;
   /** 등장 시작 시각(없으면 서 있다) */
@@ -759,7 +758,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
     a.idleId = null;
   }
 
-  /** 그리는 좌석의 고른 의상 표가 바뀌었을 때만 알린다(E2E 훅용). 결과 화면 직업 의상과 무관하게 a.look 이다 */
+  /** 그리는 좌석의 무대 기본 의상 표가 바뀌었을 때만 알린다(E2E 훅용). 결과 화면 직업 의상과 무관하게 a.look 이다 */
   let looksSent = "";
   function emitLooks(): void {
     if (deps.onLooks === undefined) return;
@@ -810,7 +809,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
         cancelPrewarm(a);
         prewarmLater(a);
       }
-      // 서버가 준 look 이 바뀌면 그 좌석만 갈아입는다. 결과 화면의 직업 의상(costume)을 입는 중에는 값만 갱신한다 — costume 이 걷힐 때 최신 look 으로 돌아온다
+      // 무대 기본 의상이 바뀌면 그 좌석만 갈아입는다. 결과 화면의 직업 의상(costume)을 입는 중에는 값만 갱신한다 — costume 이 걷힐 때 최신 look 으로 돌아온다
       const want = p.look ?? DEFAULT_LOOK;
       if (want !== a.look) {
         a.look = want;
@@ -1308,8 +1307,9 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
         : a.exit !== null && a.dusting && !wantGhost ? EXECUTION_DUST_MS : null;
       const wasDusting = a.dusting;
       a.dusting = elapsedDust !== null && elapsedDust >= 0;
-      // 장면이 허용한 직업 의상. 장면에서 지정한 동안만 입고 걷히면 고른 look 으로 돌아온다.
-      const wantCostume = wantGhost && !look?.spectator ? null : (seatLook?.costume ?? null);
+      // 장면이 허용한 직업 의상. 장면에서 지정한 동안만 입고 걷히면 현재 무대 기본 의상으로 돌아온다.
+      const costumeAllowed = look?.spectator ? wantGhost : !wantGhost;
+      const wantCostume = costumeAllowed ? (seatLook?.costume ?? null) : null;
       if (wantCostume !== a.costume) {
         if (wantCostume !== null) {
           a.handle.applyOutfit?.(wantCostume);

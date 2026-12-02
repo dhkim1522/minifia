@@ -42,9 +42,7 @@ import { GameDock } from "../components/GameDock";
 import type { PeopleAction } from "../components/GameDock";
 import { WorldStage } from "../components/WorldStage";
 import type { WorldPick, WorldStageProps } from "../components/WorldStage";
-import { ownAnimalOf } from "../game/playerIdentity";
 import { firstGameGuideSteps } from "../game/firstGameGuide";
-import { jobOutfit } from "../world/jobOutfit";
 import { keywordPresentationOf } from "../game/keywordView";
 import { nightDarkOf } from "../game/nightDark";
 import { BADGE_TEXT, chipsOf, claimLook, floatLabel } from "../game/badgeView";
@@ -849,13 +847,8 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
       }
     }
     if (tableBallot && view.phase === "runoff") look.pin = null;
-    // 역할 확인을 마친 게임 맵에서만 내 비공개 역할을 내 모델에 입힌다. 공개 의상과 다른 좌석은 그대로다.
-    const ownSeat = look.seats[view.me.seat];
-    const role = view.me.role;
-    const ownRoleOutfit = role === "mafia" || (ownAnimalOf(view) !== undefined && (role === "police" || role === "doctor"));
-    if (!inOpening && ownSeat && meAlive && view.spectate === undefined && ownRoleOutfit) ownSeat.costume = jobOutfit(role);
     return look;
-  }, [view, stageH, fading, mine, verdictZoom, camera, meAlive, inOpening, tableCameraOn, tableOn, tableBallot, centerTable, cameraFocus, executionFocus, cameraFocusAt, tableVoice]);
+  }, [view, stageH, fading, mine, verdictZoom, camera, tableCameraOn, tableOn, tableBallot, centerTable, cameraFocus, executionFocus, cameraFocusAt, tableVoice]);
 
   return (
     <main ref={rootRef} className={inOpening ? "mf-root mf-pregame mf-pregame--seated" : "mf-root mf-game"} data-game-stage={inOpening || inEnding ? undefined : ""} data-phase={view.phase} data-night-dark={nightDark ? "true" : undefined} data-ghost-view={ghost ? "true" : undefined} data-kb-open={kbLifted ? "true" : undefined} data-suspect-mode={inOpening || inEnding ? undefined : suspect.mode ? "on" : "off"} data-suspects={suspectsMirror}>

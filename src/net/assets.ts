@@ -2,6 +2,7 @@
 // 파일 이름의 @ 는 URL 에서 %40 으로 쓴다(정적 에셋 서빙이 @ 를 307 리다이렉트한다).
 import { preload } from "react-dom";
 import type { AnimalId } from "../../shared/game/animals";
+import { DEFAULT_LOOK } from "../../shared/game/look";
 import { ROLE_IDS } from "../../shared/game/roles";
 import type { RoleId } from "../../shared/game/roles";
 import type { OutfitId } from "../../shared/protocol";
@@ -95,7 +96,7 @@ export function outfitCardSrc(id: OutfitId, animal?: AnimalId): string {
 }
 
 /** 참가자 카드 전용 상반신은 실제 모델과 공개 의상으로 렌더한다. */
-export function participantPortraitSrc(seat: number, animal?: AnimalId, outfit: OutfitId = "coat"): string {
+export function participantPortraitSrc(seat: number, animal?: AnimalId, outfit: OutfitId = DEFAULT_LOOK): string {
   if (animal === undefined) return figureSrc(seat).src;
   return `/characters/animals/${animal}/participant-${outfit}.webp?v=${PARTICIPANT_PORTRAIT_VERSION}`;
 }

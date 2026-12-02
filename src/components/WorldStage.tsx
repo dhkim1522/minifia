@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { isAlive } from "../../shared/game/alive";
 import { phaseKey } from "../../shared/game/audience";
+import { DEFAULT_LOOK } from "../../shared/game/look";
 import type { ClientMessage, EmoteId, MapId, PublicPlayer, RoomView } from "../../shared/protocol";
 import { MOVE_COORD_LIMIT } from "../../shared/protocol";
 import { useReducedMotion } from "../net/useReducedMotion";
@@ -97,6 +98,8 @@ export interface WorldStageProps {
   typingSeats?: ReadonlySet<number>;
   /** 게임 단계의 장면 상태(08-08). 없으면 로비 — 모든 좌석을 그린다. 있으면 show 인 좌석만 캐릭터·이름표가 생긴다(GHOST-01) */
   scene?: SceneLook;
+  /** 결과의 역할 공개 전에는 경기 중 기본 의상을 이어서 보여 준다. */
+  showDefaultOutfits?: boolean;
   /** 그 좌석의 캐릭터가 손사래와 놀란 표정을 한 번 한다(결정 0049 — 지목 선두가 바뀐 사람). nonce 가 바뀔 때마다 한 번 */
   deny?: { seat: number; nonce: number };
   /** 그 좌석의 캐릭터가 놀란 표정만 한 번 짓는다(손사래 없음 — 암살당한 본인의 연출, 09-20). nonce 가 바뀔 때마다 한 번 */
@@ -144,9 +147,13 @@ export function WorldStage(props: WorldStageProps) {
   // 방의 맵 id(MAP-06, D-22): 로비·시작 전(view.map 없음)은 bar. 렌더러는 생성 때 한 번 장면을 고르므로 맵이 바뀌면 런타임을 새로 만든다(아래 효과의 의존)
   const mapId: MapId = view.map ?? "bar";
   const reduced = useReducedMotion();
-  const live = useRef({ props, reduced });
+  const showDefaultOutfits = props.showDefaultOutfits ?? (!view.resting && view.phase !== "lobby");
+  const stagePlayers = useMemo(() => showDefaultOutfits
+    ? view.players.map((player) => player.look === undefined || player.look === DEFAULT_LOOK ? player : { ...player, look: DEFAULT_LOOK })
+    : view.players, [showDefaultOutfits, view.players]);
+  const live = useRef({ props, reduced, stagePlayers });
   useLayoutEffect(() => {
-    live.current = { props, reduced };
+    live.current = { props, reduced, stagePlayers };
   });
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -191,7 +198,7 @@ export function WorldStage(props: WorldStageProps) {
     const cameraHook = hooksOn ? installCameraHook() : null;
     // window.__mfEmotes(받은 동작 프레임·재생 중 좌석, 10-03, L33): 같은 훅 문맥에서만. DOM 이 아니다
     const emotesHook = hooksOn ? installEmotesHook() : null;
-    // window.__mfLooks(좌석별 고른 의상, 10-04, L33): 같은 훅 문맥에서만. DOM 이 아니다
+    // window.__mfLooks(좌석별 무대 기본 의상, 10-04, L33): 같은 훅 문맥에서만. DOM 이 아니다
     const looksHook = hooksOn ? installLooksHook() : null;
     // window.__mfMap(이 렌더러에 올린 맵 id, 11-13, L33): 같은 훅 문맥에서만. DOM 이 아니다
     const mapHook = hooksOn ? installMapHook(mapId) : null;
@@ -201,7 +208,7 @@ export function WorldStage(props: WorldStageProps) {
       store: live.current.props.store,
       serverNow: () => Date.now() + live.current.props.offset,
       mySeat: () => live.current.props.view.me.seat,
-      players: () => live.current.props.view.players,
+      players: () => live.current.stagePlayers,
       reducedMotion: () => live.current.reduced,
       suspectTargets: () => {
         const { pick, canSend, exiting } = live.current.props;
@@ -272,7 +279,7 @@ export function WorldStage(props: WorldStageProps) {
   // view 가 바뀌면 퇴장·끊김 표시를 런타임에 맞춘다(그리기 전에)
   useLayoutEffect(() => {
     runtimeRef.current?.syncPlayers();
-  }, [view.players]);
+  }, [stagePlayers]);
 
   // 장면 상태가 바뀌면 런타임에 건넨다(그리기 전에)
   useLayoutEffect(() => {

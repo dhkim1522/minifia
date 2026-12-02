@@ -211,13 +211,12 @@ describe("RoomScreen: 배정 → 확인 사이에 무대가 다시 만들어지�
       const centersOnEntry = ["assigning", "dayAnnounce", "execution", "answerReveal", "morning"].includes(phase);
       expect(props.scene?.table, phase).toEqual(centersOnEntry ? { mode: "eye", centerTable: true } : { mode: "eye" });
       expect(props.canWalk, phase).toBe(false);
+      expect(Object.values(props.scene!.seats).every(seat => seat.costume === undefined), phase).toBe(true);
       if (phase === "assigning" || phase === "roleReveal" || phase === "keyword") {
         expect(props.decorative, phase).toBe(true);
         expect(props.canSend, phase).toBe(false);
-        expect(Object.values(props.scene!.seats).every(seat => seat.costume === undefined), phase).toBe(true);
       } else {
         expect(props.canSend, phase).toBe(true);
-        expect(props.scene?.seats[0]?.costume, phase).toBe("mafia");
       }
     }
     const ended = view("ended");

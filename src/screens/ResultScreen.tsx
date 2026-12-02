@@ -418,11 +418,12 @@ export function ResultScreen({ view, store, chat, send, canSend, offset, epoch, 
       {readyPill}
     </div>
   );
+  const showDefaultOutfits = state.stage === "winner" || state.stage === "gather" || state.stage === "flip";
   const stageProps = useMemo<WorldStageProps>(() => ({
-    view: dress.stageView, store, send, canSend, offset,
+    view: dress.stageView, store, send, canSend, offset, showDefaultOutfits,
     ...(stageInsets ? { stageInsets } : {}), scene, canWalk: false, onCostumes,
     onStageTap: skip, emoteCues: cues, onNotice: stageNotice, onLeave: stageLeave,
-  }), [dress.stageView, store, send, canSend, offset, stageInsets, scene, onCostumes, skip, cues, stageNotice, stageLeave]);
+  }), [dress.stageView, store, send, canSend, offset, showDefaultOutfits, stageInsets, scene, onCostumes, skip, cues, stageNotice, stageLeave]);
   useLayoutEffect(() => { stageHost?.(stageProps); }, [stageHost, stageProps]);
   const Root = stageHost ? "section" : "main";
   return (

@@ -2185,7 +2185,23 @@ describe("좌석별 의상 (D-6, L33)", () => {
     expect(handleOf(s, 1).applyOutfit).toHaveBeenCalledTimes(2);
   });
 
-  it("window.__mfLooks 는 그리는 모든 좌석의 고른 의상 표이고 look 이 바뀌면 갱신되며 DOM 속성이 아니다", async () => {
+  it("배정에서 기본 코트로 갈아입고 결과 공개가 끝나 대기실로 돌아오면 옷장 선택을 복원한다", async () => {
+    const view = makeView(lookPlayers({ 1: "mafia" }));
+    const s = await openLooks({ 1: "mafia" }, { view });
+    expect(handleOf(s, 1).outfit).toBe("mafia");
+    for (const phase of ["assigning", "roleReveal", "keyword", "discussion", "night", "morning"] as const) {
+      s.rerender({ view: { ...view, phase } });
+      expect(window.__mfLooks).toEqual({ 0: "coat", 1: "coat", 2: "coat", 3: "coat" });
+    }
+    expect(handleOf(s, 1).applyOutfit).toHaveBeenCalledExactlyOnceWith("coat");
+    s.rerender({ view: { ...view, phase: "ended" }, showDefaultOutfits: true });
+    expect(window.__mfLooks?.[1]).toBe("coat");
+    s.rerender({ view, showDefaultOutfits: false });
+    expect(handleOf(s, 1).applyOutfit).toHaveBeenLastCalledWith("mafia");
+    expect(window.__mfLooks?.[1]).toBe("mafia");
+  });
+
+  it("window.__mfLooks 는 좌석별 무대 기본 의상 표이고 로비의 옷을 갈아입으면 갱신된다", async () => {
     const s = await openLooks({ 1: "mafia" });
     expect(window.__mfLooks).toEqual({ 0: "coat", 1: "mafia", 2: "coat", 3: "coat" });
     s.rerender({ view: makeView(lookPlayers({ 1: "doctor" })) });
@@ -2209,11 +2225,11 @@ describe("탈락자 동물 유령", () => {
   const openGhost = (seats: Parameters<typeof sceneOf>[0], over: Partial<WorldStageProps> = {}, players: PublicPlayer[] = FOUR) =>
     open({ view: makeView(players), scene: sceneOf(seats), ...over }, { players, ents: FOUR_ENTS() });
 
-  it("관전 의상과 행동 고리가 실제 모델에 적용되고 일반 장면으로 돌아오면 걷힌다", async () => {
+  it("관전에서 행동 고리와 유령의 역할 의상이 적용되고 일반 장면에서는 걷힌다", async () => {
     const scene = sceneOf({ ...ALIVE, 1: { costume: "doctor" }, 3: { ghost: true, costume: "police" } }, { spectator: true });
     const s = await openGhost(ALIVE, { scene, tagProps: (seat) => seat === 1 ? { ring: "mafia" } : {} });
     expect(tagOf(s.utils, 1)).toBeNull();
-    expect(handleOf(s, 1).applyOutfit).toHaveBeenLastCalledWith("doctor");
+    expect(handleOf(s, 1).applyOutfit).not.toHaveBeenCalled();
     expect(handleOf(s, 3).applyOutfit).toHaveBeenLastCalledWith("police");
     expect(handleOf(s, 3).setGhost).toHaveBeenCalledWith(true, { opacity: 0, tint: 1, animalForm: true });
     expect(handleOf(s, 1).setRing).toHaveBeenLastCalledWith("#c8102e");
