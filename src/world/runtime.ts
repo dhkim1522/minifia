@@ -1477,9 +1477,9 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
     const s = size();
     const rect = deps.stageRect();
     const turnTagLayout = table?.mode === "eye" ? deps.getTurnTagLayout?.() : undefined;
-    const desktopTurn = turnTagLayout !== undefined && s.w >= 720 && rect.bottom - rect.top >= 400;
-    // The wide perspective can put tall rabbit ears against the top edge. Save one short tag row on desktop.
-    const nameRoom = desktopTurn ? 24 : s.w <= 430 && table?.mode === "eye" && look?.spreadTableTags === true
+    // Keep the extra room through a vote even if the participant dock changes height.
+    const desktopTurn = turnTagLayout !== undefined && s.w >= 720 && s.h >= 650;
+    const nameRoom = desktopTurn ? 40 : s.w <= 430 && table?.mode === "eye" && look?.spreadTableTags === true
       ? Math.min(18, Math.max(0, (rect.bottom - rect.top - 120) * 0.2)) : 0;
     const stageOff = stageOffsetY(s.h, rect.top, rect.bottom) - nameRoom;
     const camLook = look?.camera;
