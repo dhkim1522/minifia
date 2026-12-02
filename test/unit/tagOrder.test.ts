@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NAMETAG_H } from "../../src/world/camera";
-import { eyeTagsOverlap, rankTags, spaceCompactTags } from "../../src/world/tagOrder";
+import { eyeTagsOverlap, placeTurnTag, rankTags, spaceCompactTags } from "../../src/world/tagOrder";
 import type { TagBox } from "../../src/world/tagOrder";
 
 // 06-22 (G-06-4): 이름표 순위·맨 앞 겹침 판정. 순수 함수 — 내 이름표 맨 위, 나머지는 발 y(큰 쪽이 위)·seat(큰 쪽이 위).
@@ -8,6 +8,34 @@ import type { TagBox } from "../../src/world/tagOrder";
 const box = (seat: number, over: Partial<TagBox> = {}): TagBox => ({ seat, me: false, foot: 300, x: 100, bottom: 200, w: 100, ...over });
 const zOf = (r: ReturnType<typeof rankTags>, seat: number): number => r.find((t) => t.seat === seat)!.z;
 const frontOf = (r: ReturnType<typeof rankTags>, seat: number): boolean => r.find((t) => t.seat === seat)!.front;
+
+describe("placeTurnTag", () => {
+  const layout = { screenTop: 0, obstacles: [
+    { left: 250, right: 710, top: 0, bottom: 58 },
+    { left: 400, right: 560, top: 100, bottom: 142 },
+  ] };
+  const place = (x: number, bottom: number) => placeTurnTag(x, bottom, 64, 26, 44, 960, layout);
+
+  it("차례 알약 옆에 자리가 있으면 머리 위 높이를 유지한다", () => {
+    expect(place(280, 127)).toEqual({ x: 280, bottom: 127 });
+    expect(place(400, 127)).toEqual({ x: 362, bottom: 127 });
+    expect(place(560, 127)).toEqual({ x: 598, bottom: 127 });
+  });
+
+  it("헤더와 알약 사이를 쓸 수 있고, 실제로 늦게 나타난 요약 문구도 피한다", () => {
+    expect(place(480, 127)).toEqual({ x: 480, bottom: 94 });
+    const withLine = { ...layout, obstacles: [...layout.obstacles, { left: 340, right: 620, top: 151, bottom: 170 }] };
+    expect(placeTurnTag(480, 171, 64, 26, 44, 960, withLine)).toEqual({ x: 480, bottom: 94 });
+  });
+
+  it("헤더가 바로 위에 있으면 얼굴을 가리는 높이로 내리지 않는다", () => {
+    expect(place(480, 82)).toBeUndefined();
+    expect(place(810, 45)).toEqual({ x: 810, bottom: 45 });
+    expect(placeTurnTag(160, 126, 104, 26, 64, 320, {
+      screenTop: 0, obstacles: [{ left: 0, right: 320, top: 0, bottom: 58 }, { left: 70, right: 250, top: 72, bottom: 113 }],
+    })).toBeUndefined();
+  });
+});
 
 describe("rankTags 순위 (G-06-4)", () => {
   it("빈 목록은 빈 결과다", () => {

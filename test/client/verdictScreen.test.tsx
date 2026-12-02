@@ -18,9 +18,11 @@ vi.mock("../../src/net/useRoomConnection", () => ({
 
 // 키보드 열림은 측정 훅을 가짜로 바꿔 시험이 정한다(훅 자체는 gameMap.test 가 고정한다)
 const kb = vi.hoisted(() => ({ open: false }));
-vi.mock("../../src/net/useMapInsets", async () => {
+vi.mock("../../src/net/useMapInsets", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../src/net/useMapInsets")>();
   const { useRef } = await import("react");
   return {
+    ...real,
     useMapInsets: () => ({
       rootRef: useRef(null),
       headerRef: useRef(null),

@@ -11,6 +11,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { mapStageTop, TURN_BOTTOM_COMPACT, TURN_BOTTOM_DEFAULT, turnCompact } from "../game/pickTurn";
+import type { TurnTagLayout } from "../world/tagOrder";
 import { useKeyboardLift } from "./useKeyboardLift";
 
 export interface MapInsets {
@@ -127,4 +128,55 @@ export function useMapInsets(turnActive = false, panelless = false, active = tru
   }, [turnActive, compact, panelless, active]);
 
   return { rootRef, headerRef, panelRef, inputRef, kbOpen, kbInSheet, turnCompact: compact, stageInsets: insets };
+}
+
+/** Cache only the visible turn UI in world coordinates, separate from the camera's full-width inset. */
+export function useTurnTagLayout(
+  rootRef: RefObject<HTMLElement | null>, active: boolean, turnKey: string | null, line: string | null, compact: boolean,
+): RefObject<TurnTagLayout | undefined> {
+  const layout = useRef<TurnTagLayout | undefined>(undefined);
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!active || root === null) return;
+    const header = root.querySelector<HTMLElement>(".mf-game__header");
+    const rail = header?.querySelector<HTMLElement>(".mf-game-phase-header") ?? null;
+    const block = root.querySelector<HTMLElement>("[data-turn-block]");
+    const items = Array.from(block?.querySelectorAll<HTMLElement>(".mf-turn__pill, .mf-turn__bar, .mf-turn__line") ?? []);
+    const measure = (): void => {
+      const { left, top } = root.getBoundingClientRect();
+      const blockTop = block?.getBoundingClientRect().top ?? 0;
+      const obstacles = items.flatMap(item => {
+        if (item.offsetWidth === 0 || item.offsetHeight === 0 ||
+          (item.classList.contains("mf-turn__line") && !item.classList.contains("is-on") && getComputedStyle(item).opacity === "0")) return [];
+        const bounds = item.getBoundingClientRect();
+        // Use the resting pill position even during its small entrance animation.
+        const y = blockTop + item.offsetTop - top;
+        return [{ left: bounds.left - left, right: bounds.right - left, top: y, bottom: y + bounds.height }];
+      });
+      if (rail !== null) {
+        const bounds = rail.getBoundingClientRect();
+        obstacles.push({ left: bounds.left - left, right: bounds.right - left, top: bounds.top - top, bottom: bounds.bottom - top });
+      }
+      layout.current = { screenTop: Math.max(0, (header?.getBoundingClientRect().top ?? top) - top), obstacles };
+    };
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(root);
+    if (header !== null) observer?.observe(header);
+    if (rail !== null) observer?.observe(rail);
+    items.forEach(item => observer?.observe(item));
+    block?.addEventListener("transitionend", measure);
+    window.visualViewport?.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("scroll", measure);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      block?.removeEventListener("transitionend", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+      layout.current = undefined;
+    };
+  }, [rootRef, active, turnKey, line, compact]);
+  return layout;
 }

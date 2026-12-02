@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, ReactNode, RefObject } from "react";
 import { isAlive } from "../../shared/game/alive";
 import { phaseKey } from "../../shared/game/audience";
 import { DEFAULT_LOOK } from "../../shared/game/look";
@@ -14,6 +14,7 @@ import type { SceneLook } from "../world/presence";
 import { initialMapStatus } from "../world/status";
 import type { MapStatusState } from "../world/status";
 import type { WorldStore } from "../world/store";
+import type { TurnTagLayout } from "../world/tagOrder";
 import { installCameraHook, installEmotesHook, installGhostsHook, installLooksHook, installMapHook, installPinHook, installWorldTestHooks, worldTestHooksEnabled } from "../world/testHooks";
 import { MapStatusCard } from "./MapStatusCard";
 import { HeadStack } from "./v2/HeadStack";
@@ -94,6 +95,8 @@ export interface WorldStageProps {
   offset: number;
   /** 스테이지 사각형의 위 끝(헤더 블록 아래, 안전 영역 포함)과 아래 패널 높이 — 06-15 의 Lobby 가 재서 넘긴다. 없으면 HEADER_BOTTOM 62 / PANEL_HEIGHT 250(로비 패널 기본값, LOG_H + 154) */
   stageInsets?: { top: number; bottom: number };
+  /** 실제 지목 UI 영역을 읽어 이름표가 정수리 위의 여백을 사용하게 한다. */
+  turnTagLayout?: RefObject<TurnTagLayout | undefined>;
   /** 머리 위에 입력 중 알약(…)을 그릴 좌석(07-18). 서버가 보낸 신호와 내 입력만 담겨 온다 */
   typingSeats?: ReadonlySet<number>;
   /** 게임 단계의 장면 상태(08-08). 없으면 로비 — 모든 좌석을 그린다. 있으면 show 인 좌석만 캐릭터·이름표가 생긴다(GHOST-01) */
@@ -220,6 +223,7 @@ export function WorldStage(props: WorldStageProps) {
         const h = host.clientHeight || window.innerHeight;
         return { top: ins?.top ?? HEADER_BOTTOM, bottom: h - (ins?.bottom ?? PANEL_HEIGHT) };
       },
+      getTurnTagLayout: () => live.current.props.turnTagLayout?.current,
       onStatus: setMapStatus,
       onNotice: (text) => live.current.props.onNotice(text),
       onRing: (at) => {
@@ -280,6 +284,11 @@ export function WorldStage(props: WorldStageProps) {
   useLayoutEffect(() => {
     runtimeRef.current?.syncPlayers();
   }, [stagePlayers]);
+
+  const measuresTurnTags = view.phase === "nomination" && props.turnTagLayout !== undefined;
+  useLayoutEffect(() => {
+    if (measuresTurnTags) runtimeRef.current?.invalidateTagSizes();
+  }, [measuresTurnTags, props.typingSeats, props.tagProps]);
 
   // 장면 상태가 바뀌면 런타임에 건넨다(그리기 전에)
   useLayoutEffect(() => {

@@ -16,7 +16,7 @@ import { positionAt, segmentEndsAt } from "../../shared/game/world";
 import type { Segment } from "../../shared/game/world";
 import { NETWORK_TEXT } from "../net/copy";
 import { EXECUTION_DUST_MS } from "../game/dayView";
-import { BAR_FOLLOW_SHARE, BAR_TABLE_CAMERA, BAR_WALK_CAMERA, barNameTagFoot, barSeatAt, barSeatYaw, barTableZoom, cameraScale, clampTarget, DEFAULT_CAMERA, DEFAULT_TARGET, eyeTableCamera, followStep, gatherView, NAMETAG_GAP, NAMETAG_MAX_W, PAN_BOX, RESIZE_SETTLE_MS, stageOffsetY, TABLE_EYE_FOV, tableAim, tableEyeAt, tableHeadPitch, tableYaw, WIDE_TABLE_CAMERA } from "./camera";
+import { BAR_FOLLOW_SHARE, BAR_TABLE_CAMERA, BAR_WALK_CAMERA, barNameTagFoot, barSeatAt, barSeatYaw, barTableZoom, cameraScale, clampTarget, DEFAULT_CAMERA, DEFAULT_TARGET, eyeTableCamera, followStep, gatherView, NAMETAG_GAP, NAMETAG_H, NAMETAG_MAX_W, PAN_BOX, RESIZE_SETTLE_MS, stageOffsetY, TABLE_EYE_FOV, tableAim, tableEyeAt, tableHeadPitch, tableYaw, WIDE_TABLE_CAMERA } from "./camera";
 import type { V3 } from "./camera";
 import { figForSeat } from "./characterData";
 import type { OutfitId } from "./characterData";
@@ -31,8 +31,8 @@ import { GHOST_SPRITE, ghostFloatY, ghostTintOf, stageLiftY } from "./presence";
 import { easeInOut, pinAt, pinLevel, pinLights } from "./pinPlan";
 import type { SceneLook } from "./presence";
 import { initialMapStatus, inputBlocked, mapStatusReducer, shouldRecreate } from "./status";
-import { eyeTagsOverlap, rankTags, spaceCompactTags } from "./tagOrder";
-import type { TagBox } from "./tagOrder";
+import { eyeTagsOverlap, placeTurnTag, rankTags, spaceCompactTags } from "./tagOrder";
+import type { TagBox, TurnTagLayout } from "./tagOrder";
 import type { MapStatusEvent, MapStatusState } from "./status";
 import type { LightingPhase, RendererStatusEvent } from "./renderer";
 import type { WorldStore } from "./store";
@@ -184,6 +184,7 @@ export interface WorldRuntimeDeps {
   spectatorRing?(seat: number): RingKind | undefined;
   /** 스테이지 사각형의 위·아래 끝(px, 캔버스 위 끝 기준) */
   stageRect(): { top: number; bottom: number };
+  getTurnTagLayout?(): TurnTagLayout | undefined;
   onStatus(s: MapStatusState): void;
   onNotice(text: string): void;
   allowSoftware: boolean;
@@ -236,6 +237,7 @@ export interface WorldRuntimeDeps {
 export interface WorldRuntime {
   start(): Promise<void>;
   syncPlayers(): void;
+  invalidateTagSizes(): void;
   /** seat 이 손사래(deny)를 하고 놀란 표정을 한 번 짓는다 — 지목 선두가 바뀌었을 때의 반응(결정 0049). 그릴 캐릭터가 없으면 아무것도 하지 않는다 */
   deny(seat: number): void;
   /** 재생 중인 사람 동작을 모두 부드럽게 끝낸다 — 단계가 바뀔 때 밤 → 아침으로 동작이 이어져 보이지 않게(10-03, T-10-10) */
@@ -371,8 +373,8 @@ interface Actor {
   tagStyle: string;
   tagAlpha: string;
   tagZ: string;
-  /** 이름표 폭(px). null = 아직 안 쟀다 — 처음 필요할 때 한 번 재고 view 가 바뀔 때(syncPlayers)만 다시 잰다 */
-  tagW: number | null;
+  /** 이름표 크기(px). 처음 필요할 때 한 번 재고 view 가 바뀔 때(syncPlayers) 다시 잰다 */
+  tagSize: { w: number; h: number } | null;
   /** 지금 래퍼에 data-front 가 붙어 있나 */
   tagFront: boolean;
 }
@@ -817,8 +819,12 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       }
     }
     emitLooks();
-    // 닉네임·표시가 바뀔 수 있어 이름표 폭을 다음 프레임에 다시 잰다
-    for (const a of actors.values()) a.tagW = null;
+    // 닉네임·표시가 바뀔 수 있어 이름표 크기를 다음 프레임에 다시 잰다
+    invalidateTagSizes();
+  }
+
+  function invalidateTagSizes(): void {
+    for (const a of actors.values()) a.tagSize = null;
   }
 
   function createActor(seat: number, now: number): void {
@@ -867,7 +873,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       tagStyle: "",
       tagAlpha: "",
       tagZ: "",
-      tagW: null,
+      tagSize: null,
       tagFront: false,
     };
     // 첫 snap 에 있던 사람은 바로 서 있고, 뒤에 move 로 들어온 사람만 내려앉는다
@@ -1470,8 +1476,10 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
     // 카메라: 기본은 내 캐릭터를 따라간다(한계 상자 안에서). 장면이 고정이면 모이는 자리 구도로 옮긴 뒤 움직이지 않는다(UI-SPEC 카메라 표)
     const s = size();
     const rect = deps.stageRect();
-    // Keep a small lane above seated faces when long discussion names need a second row.
-    const nameRoom = s.w <= 430 && table?.mode === "eye" && look?.spreadTableTags === true
+    const turnTagLayout = table?.mode === "eye" ? deps.getTurnTagLayout?.() : undefined;
+    const desktopTurn = turnTagLayout !== undefined && s.w >= 720 && rect.bottom - rect.top >= 400;
+    // The wide perspective can put tall rabbit ears against the top edge. Save one short tag row on desktop.
+    const nameRoom = desktopTurn ? 24 : s.w <= 430 && table?.mode === "eye" && look?.spreadTableTags === true
       ? Math.min(18, Math.max(0, (rect.bottom - rect.top - 120) * 0.2)) : 0;
     const stageOff = stageOffsetY(s.h, rect.top, rect.bottom) - nameRoom;
     const camLook = look?.camera;
@@ -1618,7 +1626,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       if (timed) renderMs = performance.now() - a;
     }
     const b = timed ? performance.now() : 0;
-    writeTags(r, s.w, rect, compactFixed, tableView?.mode, speakerPosition ? voice?.seat : undefined);
+    writeTags(r, s.w, rect, compactFixed, tableView?.mode, speakerPosition ? voice?.seat : undefined, turnTagLayout);
     if (timed) tagsMs = performance.now() - b;
     if (deps.onProject !== undefined) deps.onProject(projectGround(r), now);
     for (const a of gone) {
@@ -1652,7 +1660,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
    */
   function writeTags(
     r: WorldRenderer, width: number, stage: { top: number; bottom: number }, compactFixed: boolean,
-    tableMode?: "eye" | "wide", speaker?: number,
+    tableMode?: "eye" | "wide", speaker?: number, turnTagLayout?: TurnTagLayout,
   ): void {
     const dpr = (typeof window !== "undefined" && window.devicePixelRatio) || 1;
     const snap = (v: number): number => Math.round(v * dpr) / dpr;
@@ -1660,10 +1668,13 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
     const spaceTableTags = tableMode === "eye" && width <= 430 && look?.spreadTableTags === true;
     const live: Actor[] = [];
     for (const a of actors.values()) {
-      if (a.tag === null || !a.tag.isConnected) a.tag = tagLayer.querySelector<HTMLElement>(`[data-seat="${a.seat}"]`);
+      if (a.tag === null || !a.tag.isConnected) {
+        a.tag = tagLayer.querySelector<HTMLElement>(`[data-seat="${a.seat}"]`);
+        a.tagSize = null;
+      }
       if (a.tag === null) continue;
-      // 폭 읽기는 쓰기보다 먼저 모아 한 번에 한다(레이아웃 강제를 한 번으로)
-      if (a.tagW === null) a.tagW = a.tag.offsetWidth;
+      // 크기 읽기는 쓰기보다 먼저 모아 한 번에 한다(레이아웃 강제를 한 번으로)
+      a.tagSize ??= { w: a.tag.offsetWidth, h: a.tag.offsetHeight };
       live.push(a);
     }
     let boxes: TagBox[] = [];
@@ -1681,11 +1692,13 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
         (tableMode === "eye" && a.seat === mine) || anchor.visible === false || anchor.sx < margin || anchor.sx > width - margin
         || anchor.sy >= stage.bottom
       );
-      const visibility = hidden ? "hidden" : "";
-      if (tag.style.visibility !== visibility) tag.style.visibility = visibility;
-      if (hidden) continue;
-      const w = a.tagW !== null && a.tagW > 0 ? a.tagW : NAMETAG_MAX_W;
+      if (hidden) {
+        if (tag.style.visibility !== "hidden") tag.style.visibility = "hidden";
+        continue;
+      }
+      const w = a.tagSize?.w || NAMETAG_MAX_W;
       const framed = (compactFixed || tableMode !== undefined) && !a.ghost && a.exit === null;
+      const avoidTurnUi = framed && tableMode === "eye" && turnTagLayout !== undefined;
       // 긴 이름이 화면에서 잘리거나 맞은편 이름표를 덮지 않게 각자의 반폭에 둔다.
       const half = width / 2;
       const gutter = Math.min(w / 2 + 12, half);
@@ -1693,7 +1706,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       const lane = ownHalf && anchor.sx >= half ? half : 0;
       const laneWidth = ownHalf ? half : width;
       let tagX = anchor.sx;
-      if (tableMode === "eye" && a.notes && a.notes.length > 0 && anchor.sy - NAMETAG_GAP < stage.top + 45) {
+      if (!avoidTurnUi && tableMode === "eye" && a.notes && a.notes.length > 0 && anchor.sy - NAMETAG_GAP < stage.top + 45) {
         // 고깔 위가 헤더에 가까우면 이웃 얼굴이 적은 탁자 바깥 쪽을 우선한다.
         tableCenterX ??= r.project({ x: 0, y: BAR_SEAT_HEIGHT, z: 0 }).sx;
         const step = (anchor.sx < tableCenterX ? -1 : 1) * (w / 2 + 28);
@@ -1705,18 +1718,28 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
         && anchor.visible !== false && anchor.sx >= 0 && anchor.sx <= width
         && anchor.sy >= stage.top && anchor.sy <= stage.bottom;
       const lobbyGutter = Math.min(w / 2 + 4, half);
-      const x = snap(framed ? Math.min(lane + laneWidth - gutter, Math.max(lane + gutter, tagX))
+      let x = snap(framed ? Math.min(lane + laneWidth - gutter, Math.max(lane + gutter, tagX))
         : visibleLobbyHead ? Math.min(width - lobbyGutter, Math.max(lobbyGutter, tagX)) : tagX);
       if (visibleLobbyHead && a.seat !== mine && x !== snap(tagX)) lobbyEdgeSeats.add(a.seat);
-      const bottom = snap(framed
+      let bottom = snap(framed && !avoidTurnUi
         ? Math.min(stage.bottom - 11, Math.max(stage.top + 45, anchor.sy - NAMETAG_GAP))
         : anchor.sy - NAMETAG_GAP);
-      if (compactFixed && tableMode === undefined && framed && a.barSeat !== undefined) compactSeats.add(a.seat);
-      if (tag.style.opacity !== a.tagAlpha) tag.style.opacity = a.tagAlpha;
-      boxes.push({ seat: a.seat, me: a.seat === mine, ghost: a.ghost, lead: tag.hasAttribute("data-lead"), turn: tag.hasAttribute("data-turn"), foot: feet.sy, x, bottom, w });
       // 발밑 고리: 이름표(WorldStage)가 data-ring-kind 로 알린 종류를 캐릭터에 옮긴다(바뀔 때만)
       const kind = look?.nightTable?.[a.seat] && !a.ghost ? null : tag.getAttribute("data-ring-kind");
       setActorRing(a, kind);
+      if (avoidTurnUi) {
+        const placement = placeTurnTag(x, Math.min(bottom, stage.bottom - 11), w, a.tagSize?.h || NAMETAG_H, gutter, width, turnTagLayout);
+        if (placement === undefined) {
+          if (tag.style.visibility !== "hidden") tag.style.visibility = "hidden";
+          continue;
+        }
+        x = snap(placement.x);
+        bottom = snap(placement.bottom);
+      }
+      if (tag.style.visibility !== "") tag.style.visibility = "";
+      if (compactFixed && tableMode === undefined && framed && a.barSeat !== undefined) compactSeats.add(a.seat);
+      if (tag.style.opacity !== a.tagAlpha) tag.style.opacity = a.tagAlpha;
+      boxes.push({ seat: a.seat, me: a.seat === mine, ghost: a.ghost, lead: tag.hasAttribute("data-lead"), turn: tag.hasAttribute("data-turn"), foot: feet.sy, x, bottom, w });
     }
     const bySeat = new Map(live.map((a) => [a.seat, a]));
     if (spaceTableTags && boxes.length > 1) {
@@ -1863,6 +1886,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       await boot();
     },
     syncPlayers,
+    invalidateTagSizes,
     setScene(l) {
       if (look?.spectator && !l?.spectator) {
         for (const actor of actors.values()) setActorRing(actor, null);

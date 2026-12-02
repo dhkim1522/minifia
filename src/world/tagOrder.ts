@@ -17,6 +17,47 @@ export interface TagBox {
   ghost?: boolean;
 }
 
+export interface TagObstacle {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+export interface TurnTagLayout {
+  screenTop: number;
+  obstacles: readonly TagObstacle[];
+}
+
+/** Keep the tag above its head, using the nearest clear lane beside or above the turn UI. */
+export function placeTurnTag(
+  x: number, bottom: number, w: number, h: number, gutter: number, width: number, layout: TurnTagLayout,
+): { x: number; bottom: number } | undefined {
+  const gap = 6;
+  const half = w / 2;
+  const minBottom = layout.screenTop + h + gap;
+  const fits = (at: number): boolean => at >= gutter && at <= width - gutter;
+  const atHeight = (y: number): number | undefined => {
+    const blockers = layout.obstacles.filter(rect => y > rect.top - gap && y - h < rect.bottom + gap);
+    const isClear = (at: number): boolean => blockers.every(rect => at + half <= rect.left - gap || at - half >= rect.right + gap);
+    if (isClear(x)) return x;
+    // Keep the tag near enough to its own head to identify it even when neighbors are visible.
+    const maxShift = Math.max(64, half + 8);
+    return blockers.flatMap(rect => [rect.left - gap - half, rect.right + gap + half])
+      .filter(at => fits(at) && Math.abs(at - x) <= maxShift && isClear(at))
+      .sort((a, b) => Math.abs(a - x) - Math.abs(b - x))[0];
+  };
+  if (bottom < minBottom) return undefined;
+  const near = atHeight(bottom);
+  if (near !== undefined) return { x: near, bottom };
+  const above = layout.obstacles.map(rect => rect.top - gap).filter(y => y >= minBottom && y < bottom).sort((a, b) => b - a);
+  for (const y of above) {
+    const side = atHeight(y);
+    if (side !== undefined) return { x: side, bottom: y };
+  }
+  return undefined;
+}
+
 /** 선두·차례 이름표가 다른 이름표(0~7)보다 높게 놓이도록 순위에 더하는 값 */
 export const LEAD_Z_BOOST = 10;
 

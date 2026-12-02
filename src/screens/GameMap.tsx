@@ -67,7 +67,7 @@ import { useViewChoice } from "../net/useViewChoice";
 import { useSuspect } from "../net/useSuspect";
 import { useWhisper } from "../net/useWhisper";
 import { useWill } from "../net/useWill";
-import { useMapInsets } from "../net/useMapInsets";
+import { useMapInsets, useTurnTagLayout } from "../net/useMapInsets";
 import { useReducedMotion } from "../net/useReducedMotion";
 import type { RoomConnection } from "../net/useRoomConnection";
 import { sceneLook } from "../world/presence";
@@ -716,6 +716,8 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const turnStage = turnStageOf(view);
   const finalTurn = turnStage === "end" || runoff?.step === 2 || showdownStage === "reveal";
   const topLine = finalTurn || (turnKey !== null && turnKey === firstTurnKey.current) ? null : turnTopLine(view);
+  const anchorTurnTags = tableOn && blockMode === "pick" && !introActive;
+  const turnTagLayout = useTurnTagLayout(rootRef, anchorTurnTags, turnKey, topLine, compactTurn);
   const showdownResult = showdownStage === "reveal" ? Object.entries(revealCounts(view)) : [];
   const turnResult = finalTurn ? turnTopLine(view) ?? (showdownResult.length === 0 ? DAY_COPY.noExecution : null) : null;
   // 결선은 전 구간 어둡게(UI-SPEC D-1: 실내등 0.6배)
@@ -881,6 +883,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
         decorative={inOpening}
         offset={offset}
         {...(stageInsets ? { stageInsets } : {})}
+        {...(anchorTurnTags ? { turnTagLayout } : {})}
         typingSeats={typingSeats}
         scene={scene}
         canWalk={!introActive && !inOpening && canWalk}
