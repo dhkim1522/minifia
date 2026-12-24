@@ -322,7 +322,7 @@ describe("headerFor — 단계표의 제목·안내 (UI-SPEC)", () => {
   it("처형·아침은 제목만, 역할이 없는 산 사람의 밤은 시민 안내", () => {
     same(hdr(executionView()), { title: "처형" });
     same(hdr(viewOf("morning")), { title: "결과 발표" });
-    same(hdr(viewOf("night")), { title: "비공개 행동", hint: "준비 완료를 눌러요" });
+    same(hdr(viewOf("night")), { title: "비공개 행동", hint: "가장 의심되는 사람을 골라요" });
   });
 
   it("유령은 같은 제목에 '모두의 직업이 보여요'(밤은 '모두의 직업과 비공개 행동이 보여요')", () => {
@@ -336,12 +336,12 @@ describe("headerFor — 단계표의 제목·안내 (UI-SPEC)", () => {
     same(hdr(viewOf("night", g)), { title: "비공개 행동", hint: "모두의 직업과 비공개 행동이 보여요" });
   });
 
-  it("밤 안내는 역할마다 한 줄: 마피아 '대상에게 다가가요', 경찰 '조사할 사람을 골라요', 의사 '지킬 사람을 골라요', 시민 '준비 완료를 눌러요'", () => {
+  it("밤 안내는 역할마다 한 줄: 마피아 '대상에게 다가가요', 경찰 '조사할 사람을 골라요', 의사 '지킬 사람을 골라요', 시민 '가장 의심되는 사람을 골라요'", () => {
     const night = (role: "mafia" | "police" | "doctor" | "citizen"): RoomView => ({ ...viewOf("night"), me: { seat: 0, isHost: false, role } });
     same(hdr(night("mafia")), { title: "비공개 행동", hint: "대상에게 다가가요" });
     same(hdr(night("police")), { title: "비공개 행동", hint: "조사할 사람을 골라요" });
     same(hdr(night("doctor")), { title: "비공개 행동", hint: "지킬 사람을 골라요" });
-    same(hdr(night("citizen")), { title: "비공개 행동", hint: "준비 완료를 눌러요" });
+    same(hdr(night("citizen")), { title: "비공개 행동", hint: "가장 의심되는 사람을 골라요" });
     const ghost = { ...viewOf("night", { players: ghostPlayers, mySeat: 0 }), me: { seat: 0, isHost: false, role: "mafia" as const } };
     same(hdr(ghost), { title: "비공개 행동", hint: "모두의 직업과 비공개 행동이 보여요" });
   });

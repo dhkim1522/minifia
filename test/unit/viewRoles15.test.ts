@@ -14,6 +14,7 @@ import { START_AT, startedAt } from "../helpers/voteState";
 const ME_ALLOWED: ReadonlySet<string> = new Set([
   "seat", "isHost", "role", "allies", "pick", "allyPicks", "records", "chat", "endDiscussion", "verdictVote",
   "whisperUsed", "ballot", "nightTally", "nightSure", "will", "note",
+  "guess", // 지금 고를 수 있는 산 시민·탈락자 본인에게만(결정 0131)
   "nightDone", // 밤에 완료한 시민 본인에게만 공개한다.
 ]);
 const SEEDS = [1, 42, 20260101] as const;

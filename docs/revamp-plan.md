@@ -207,10 +207,10 @@
 
 ### 4단계. 밤과 탈락자가 할 일
 
-- [ ] **4-1 밤에 의심 찍기**: 시민은 밤에 "가장 의심되는 사람"을 누른다. 본인만 보고, 판이 끝나면 맞았는지 알려 준다. 모두가 밤에 화면을 누르게 되어 누가 직업인지 티가 덜 난다. 공개 표시인 의심 고깔과는 별개다.
-- [ ] **4-2 탈락자 예측**: 토론부터 지목 공개 전까지 "다음에 쫓겨날 사람은?"을 고른다. 맞힌 수가 본인에게 쌓인다. 산 사람에게는 보이지 않는다.
-- [ ] **4-3 공통 메시지 하나**: 둘 다 같은 메시지(`guess`)로 처리한다. 언제, 누가 보낼 수 있는지는 서버가 정한다.
-  - `shared/schemas.ts`, `shared/protocol.ts`, `shared/game/room.ts`, `shared/game/view.ts`, `worker/room.ts`, `src/screens/BenchView.tsx`, `src/components/GameDock.tsx`
+- [x] **4-1 밤에 의심 찍기**: 시민은 밤에 "가장 의심되는 사람"을 누른다. 본인만 보고, 판이 끝나면 맞았는지 알려 준다. 모두가 밤에 화면을 누르게 되어 누가 직업인지 티가 덜 난다. 공개 표시인 의심 고깔과는 별개다.
+- [x] **4-2 탈락자 예측**: 토론부터 지목 공개 전까지 "다음에 쫓겨날 사람은?"을 고른다. 맞힌 수가 본인에게 쌓인다. 산 사람에게는 보이지 않는다.
+- [x] **4-3 공통 메시지 하나**: 둘 다 같은 메시지(`guess`)로 처리한다. 언제, 누가 보낼 수 있는지는 서버가 정한다.
+  - `shared/schemas.ts`, `shared/protocol.ts`, `shared/game/room.ts`, `shared/game/view.ts`, `worker/room.ts`, `shared/game/guess.ts`, `src/screens/GamePanel.tsx`, `src/screens/GameMap.tsx`, `src/components/GameDock.tsx`
 
 **완료 조건**: 역할과 생사에 상관없이 라운드마다 의미 있는 조작이 한 번 이상 있다. 남의 의심·예측은 판이 끝나기 전 어디에도 실리지 않는다.
 

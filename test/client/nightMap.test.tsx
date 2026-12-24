@@ -413,22 +413,19 @@ describe("행동 대상 목록과 시민의 완료", () => {
       const c = mount(makeView({ mySeat })).container;
       expect(c.querySelectorAll("[data-will-button]"), `seat ${mySeat}`).toHaveLength(1);
       expect(c.querySelectorAll("[data-note-button]"), `seat ${mySeat}`).toHaveLength(0);
-      expect(c.querySelectorAll("[data-face-list]")).toHaveLength(mySeat === 3 ? 0 : 1);
+      expect(c.querySelectorAll("[data-face-list]")).toHaveLength(1);
       cleanup();
     }
   });
 
-  it("일반방 시민은 밤을 마치고 서버 확인 뒤에는 중복 제출할 수 없다", () => {
+  it("시민은 자기를 뺀 산 사람을 고르고 pick 이 아니라 guess 를 보낸다", () => {
     const send = vi.fn<(m: ClientMessage) => boolean>(() => true);
-    const view = makeView({ mySeat: 3 });
-    const game = mount(view, { send });
-    const done = game.container.querySelector<HTMLButtonElement>("[data-night-done]")!;
-    expect(done.textContent).toBe("준비 완료");
-    expect(game.container.querySelector("[data-face-list]")).toBeNull();
-    fireEvent.click(done);
-    expect(send).toHaveBeenCalledWith({ t: "nightDone" });
-    game.show({ ...view, me: { ...view.me, nightDone: true } });
-    expect(done.disabled).toBe(true);
+    const game = mount(makeView({ mySeat: 3 }), { send });
+    const face = (seat: number) => game.container.querySelector<HTMLButtonElement>(`[data-face="${seat}"]`)!;
+    expect(face(3).disabled).toBe(true);
+    fireEvent.click(face(0));
+    expect(send).toHaveBeenCalledWith({ t: "guess", target: 0 });
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ t: "pick" }));
   });
 
   it("유령 화면에는 얼굴 목록이 없다", () => {

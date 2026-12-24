@@ -261,6 +261,7 @@ export type ClientMessage =
   | { t: "endDiscussion"; on: boolean } // 이전 클라이언트의 토론 건너뛰기
   | { t: "phaseSkip"; opensAt: number; on: boolean } // 현재 단계 또는 차례의 건너뛰기 동의/취소
   | { t: "point"; target: number } // 지목 — 대상 seat 하나, 취소 없음, 마감까지 바꿀 수 있다(DAY-04)
+  | { t: "guess"; target: number } // 밤 의심(산 시민)·탈락자 예측(결정 0131) — 지금 무엇을 고르는지는 서버가 정한다. 남에게 싣지 않는다
   | { t: "suspect"; target: number; remove?: true } // 게임 중 한 상대에게 붙이기·옮기기. remove는 해당 대상의 내 표시만 뗀다.
   | { t: "whisper"; to: number; text: string } // 귓속말(결정 0066-2) — 낮 토론, 하루 1번, 산 다른 사람 한 명에게 30자소 이하. 본문은 보낸·받은 사람 소켓에만 간다
   | { t: "badge"; role: BadgeId } // 직업 주장(결정 0066-1) — 서버가 정하는 것은 값의 형식뿐 참·거짓은 판정하지 않는다. 낮 시작 발표·토론·지목 단계에서만
@@ -314,12 +315,20 @@ export interface PublicPlayer {
   wasMafia?: boolean; // 처형된 사람만, 처형 단계가 지난 뒤부터. 마피아였는지 여부 하나다(결정 0130-5)
   gone?: true; // 판을 떠나 탈락한 사람(결정 0130). 떠났다는 사실만 알리고 역할은 싣지 않는다
 }
+/** 결정 0131. suspect: 산 시민의 밤 의심, next: 탈락한 사람의 "다음에 쫓겨날 사람" 예측. */
+export type GuessKind = "suspect" | "next";
+export interface GuessTally {
+  hits: number;
+  of: number;
+}
 export interface MyInfo {
   seat: number;
   isHost: boolean;
   role?: RoleId; // 내 역할 — 채우는 일은 01-07
   roleReady?: true; // 역할 확인 단계에 준비를 누른 본인에게만
   nightDone?: true; // 밤 단계에 완료를 누른 시민 본인에게만
+  guess?: { kind: GuessKind; target?: number }; // 지금 고를 수 있는 본인에게만(결정 0131). target 은 이미 고른 좌석
+  guessTally?: { suspect?: GuessTally; next?: GuessTally }; // 본인 적중 수. 예측은 처형이 정해진 뒤, 의심은 ended 에서만
   allies?: number[]; // 같은 마피아 동료의 seat — 채우는 일은 01-07
   pick?: number; // 밤에 본인이 고른 seat(본인에게만)
   allyPicks?: number[]; // 생존 마피아에게만: 동료들이 고른 대상 seat 오름차순·중복 없음(누가 골랐는지는 싣지 않는다)

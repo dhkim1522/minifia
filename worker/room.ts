@@ -30,6 +30,7 @@ import {
 } from "../shared/game/room";
 import type { JoinError } from "../shared/game/room";
 import type { Player, RoomState } from "../shared/game/room";
+import { placeGuess } from "../shared/game/guess";
 import { completeNight, pickRecipientIds, pickTarget } from "../shared/game/night";
 import { BADGE_MIN_GAP_MS, setBadge } from "../shared/game/badge";
 import { LOOK_MIN_GAP_MS, setLook } from "../shared/game/look";
@@ -101,7 +102,7 @@ const RATE_WINDOW_MS = 1000;
 const RATE_MAX_MESSAGES = 20;
 
 const PHASE_INPUT = new Set<ClientMessage["t"]>([
-  "roleReady", "nightDone", "pick", "endDiscussion", "phaseSkip", "point",
+  "roleReady", "nightDone", "guess", "pick", "endDiscussion", "phaseSkip", "point",
   "verdict", "move", "typing", "emote", "badge", "whisper", "will", "note", "answer",
 ]);
 // DO storage.delete(keys[]) 의 한 번 최대 키 수.
@@ -385,6 +386,9 @@ export class Room extends DurableObject<Env> {
         return;
       case "point":
         await this.handlePoint(ws, msg.target);
+        return;
+      case "guess":
+        await this.handleGuess(ws, msg.target);
         return;
       case "suspect":
         await this.handleSuspect(ws, msg.target, msg.remove);
@@ -687,6 +691,25 @@ export class Room extends DurableObject<Env> {
     await this.ctx.storage.put("room", this.room);
     this.sendViewTo(pickRecipientIds(this.room, playerId));
     return null;
+  }
+
+  // 밤 의심·탈락자 예측(결정 0131). 본인에게만 답한다. 밤에는 준비 완료와 같으므로 모두 끝났는지 다시 본다.
+  private async handleGuess(ws: WebSocket, target: number): Promise<void> {
+    const att = this.attachmentOf(ws);
+    if (!att || !this.room) {
+      this.sendTo(ws, { t: "error", code: "BAD_MESSAGE" });
+      return;
+    }
+    const result = placeGuess(this.room, att.playerId, target);
+    if (!result.ok) {
+      this.sendRejection(ws, att.playerId, result.error);
+      return;
+    }
+    if (result.state === this.room) return;
+    this.room = result.state;
+    if (this.room.phase === "night" && await this.maybeAdvanceEarly(Date.now(), { extend: false })) return;
+    await this.ctx.storage.put("room", this.room);
+    this.sendViewTo([att.playerId]);
   }
 
   private async handleNightDone(ws: WebSocket): Promise<void> {

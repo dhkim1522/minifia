@@ -14,7 +14,6 @@ import { FaceList } from "../components/v2/FaceList";
 import { V2Icon } from "../components/v2/V2Icon";
 import { voteOpenOf } from "../game/dayScene";
 import { hostLineOf } from "../game/hostLine";
-import { PRIVATE_ACTION_READY } from "../game/phaseText";
 import { faceSrc } from "../net/assets";
 import { playerColor } from "../game/playerIdentity";
 import { useViewChoice } from "../net/useViewChoice";
@@ -71,12 +70,14 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
   const presenting = answerPresentation !== undefined;
   // 거절이 오면 서버 값으로 되돌린다. 처음 그릴 때(거절 0)는 아무것도 하지 않는다.
   // 밤 경찰·의사의 선택(NIGHT-09): 내가 누른 얼굴은 즉시 눌린 모양이 되고 서버 view(me.pick)가 오면 서버 값이 이긴다.
-  const [nightPick, chooseNightPick] = useViewChoice<number | undefined>(view, view.me.pick);
+  // 시민은 같은 자리에서 가장 의심되는 사람을 고른다(결정 0131) — 네 역할의 밤 화면이 같은 모양이다.
+  const serverNightPick = view.me.role === "citizen" ? view.me.guess?.target : view.me.pick;
+  const [nightPick, chooseNightPick] = useViewChoice<number | undefined>(view, serverNightPick);
   const seenRejects = useRef(rejected);
   useEffect(() => {
     if (seenRejects.current === rejected) return;
     seenRejects.current = rejected;
-    chooseNightPick(view.me.pick);
+    chooseNightPick(serverNightPick);
     // choose 는 렌더마다 새 함수지만 setState 만 부른다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rejected]);
@@ -95,9 +96,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
   // 채팅 패널은 서버가 보낸 view.me.chat 이 그 채널일 때만 그린다(서버 값이 기준, T-08-47). 산 마피아의 밤 채팅은 그리지 않는다.
   const night = view.phase === "night";
   const myRole = view.me.role;
-  const citizenNight = night && meAlive && myRole === "citizen";
-  const nightDone = view.me.nightDone === true;
-  const nightFaces = night && meAlive && (myRole === "mafia" || myRole === "police" || myRole === "doctor");
+  const nightFaces = night && meAlive && myRole !== undefined;
   const chatChannelOk = !night || view.me.chat === "ghost";
   const nightPlayers = nightFaces ? view.players.filter(isAlive).sort((a, b) => a.seat - b.seat) : [];
   const nightAllies = new Set(myRole === "mafia" ? view.me.allies : undefined);
@@ -110,12 +109,12 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
   if (nightFaces && myRole === "mafia") for (const t of view.me.nightTally ?? []) if (t.n >= 1) tally.set(t.seat, t.n);
   const pickFace = (seat: number): void => {
     if (!canSend || !nightSeats.has(seat) || seat === selectedNightSeat) return;
-    if (send({ t: "pick", target: seat }) === false) return; // 소켓이 닫혀 못 보냈으면 눌림도 바꾸지 않는다
-    onNightPickSent?.(seat);
+    if (send({ t: myRole === "citizen" ? "guess" : "pick", target: seat }) === false) return; // 소켓이 닫혀 못 보냈으면 눌림도 바꾸지 않는다
+    if (myRole !== "citizen") onNightPickSent?.(seat);
     chooseNightPick(seat);
     onCallUsed?.();
   };
-  const nightTitle = myRole === "police" ? "조사할 사람" : myRole === "doctor" ? "보호할 사람" : myRole === "mafia" ? "암살할 사람" : "행동 대상";
+  const nightTitle = myRole === "police" ? "조사할 사람" : myRole === "doctor" ? "보호할 사람" : myRole === "mafia" ? "암살할 사람" : "가장 의심되는 사람";
   const nightAction: PeopleAction | undefined = dock && !introActive && !pauseNightEvent && nightPlayers.length > 0 ? {
     kind: "night",
     title: nightTitle,
@@ -233,12 +232,6 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
             {...(myRole === "mafia" && view.me.nightSure !== undefined ? { sure: view.me.nightSure } : {})}
           />
         </PhaseEvent>
-      ) : !pauseNightEvent && citizenNight ? (
-        <PhaseEvent kind="night-action" title="결과를 기다려요" interactive={!nightDone}>
-          <Button block data-night-done="" disabled={!canSend || nightDone} onClick={() => send({ t: "nightDone" })} icon={<V2Icon name={nightDone ? "check" : "chevronRight"} size={22} />}>
-            {PRIVATE_ACTION_READY}
-          </Button>
-        </PhaseEvent>
       ) : null)}
       <section
         ref={panelRef}
@@ -255,7 +248,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
           <GameDock
             scope={`${dockPhaseScope}:${peopleAction?.title ?? ""}`}
             phaseScope={dockPhaseScope}
-            initialPane={peopleAction ? "people" : discussion || defending ? "chat" : "closed"}
+            initialPane={peopleAction && !(peopleAction.kind === "guess" && peopleAction.roster.pick?.mine !== undefined) ? "people" : discussion || defending ? "chat" : "closed"}
             preserveWriting={view.phase === "nomination"}
             keepLooking={view.phase === "nomination" || (night && nightPlayers.length > 0)}
             keepToolsOpen={willOpen || noteOpen}

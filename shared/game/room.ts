@@ -27,6 +27,7 @@ import { barChairAssignment } from "./map";
 import { ROOM_MAP_ID } from "./maps";
 import { enterNight } from "./night";
 import { enterNomination } from "./nomination";
+import type { GuessRow } from "./guess";
 import type { NoteRow } from "./postit";
 import { afterDayOf, ASSIGNING_MS, DAY_ANNOUNCE_MS, DISCUSSION_MS, PHASE_INTRO_MS, PHASE_INTRO_SWITCH, phaseHasIntro, POINT_PICK_MS } from "./phases";
 import { assignRoles, giveRoleTo, rolesInPlay } from "./roles";
@@ -187,6 +188,8 @@ export interface RoomState {
   };
   /** 날짜별 지목·생사 투표 기록(결정 0130-8). 서버 전용이고 끝난 뒤 요약으로만 나간다. */
   voteLog?: VoteLogEntry[];
+  /** 밤 의심과 탈락자 예측(결정 0131). 서버 전용이고 placeGuess 만 쓴다. 본인 view(me.guess·me.guessTally)로만 간다. 새 판은 비운다. */
+  guesses?: GuessRow[];
   /** 처형 발표(좌석과 마피아였는지). enterDiscussion 이 지운다. */
   execution?: ExecutionView;
   /** 밤별 지목·사망 기록(판 요약 재료). 서버 전용이고 종료 전에는 어디에도 싣지 않는다. */
@@ -477,7 +480,7 @@ export function beginGame(
   const {
     keyword: _prevKeyword, answerSubmits: _prevSubmits, keywordAnswers: _prevAnswers,
     keywordPresentationIndex: _prevPresentation, keywordReveal: _prevReveal, notes: _prevNotes, notesCarryFrom: _prevNotesCarryFrom,
-    barChairs: _prevChairs, phaseSkipVotes: _prevSkip, ...rest
+    barChairs: _prevChairs, phaseSkipVotes: _prevSkip, guesses: _prevGuesses, ...rest
   } = state;
   const keyword = pickKeyword !== undefined ? pickKeyword(randInt) : undefined;
   const hiddenCitizenSeats: number[] = [];

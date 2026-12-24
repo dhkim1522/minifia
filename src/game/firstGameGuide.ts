@@ -1,6 +1,6 @@
 import type { RoomView } from "../../shared/protocol";
 import type { FirstGameGuideStep } from "../components/FirstGameGuide";
-import { PRIVATE_ACTION_READY, PRIVATE_ACTION_TITLE } from "./phaseText";
+import { PRIVATE_ACTION_TITLE } from "./phaseText";
 
 const ROLE_FLIP: FirstGameGuideStep = {
   id: "role", title: "내 역할 확인", text: "카드를 눌러 내 역할을 확인하세요.",
@@ -50,10 +50,7 @@ const NIGHT_MAFIA: FirstGameGuideStep = { ...NIGHT_TARGET, text: "마피아 전�
 const NIGHT_POLICE: FirstGameGuideStep = { ...NIGHT_TARGET, text: "조사할 사람을 골라 주세요." };
 const NIGHT_DOCTOR: FirstGameGuideStep = { ...NIGHT_TARGET, text: "보호할 사람을 골라 주세요." };
 const NIGHT_TAB: FirstGameGuideStep = { ...NIGHT_TARGET, target: "[data-dock-tab='people'][data-dock-pending]", text: "대상 선택을 열어 상대를 골라요." };
-const NIGHT_DONE: FirstGameGuideStep = {
-  id: "night", title: PRIVATE_ACTION_TITLE, text: `${PRIVATE_ACTION_READY}를 누르고 결과를 기다려요.`,
-  target: "[data-night-done]:enabled", preferBelow: true,
-};
+const NIGHT_CITIZEN: FirstGameGuideStep = { ...NIGHT_TARGET, text: "가장 의심되는 사람을 골라 두세요. 맞았는지는 게임이 끝나면 알려 줘요." };
 const GHOST_CHAT: FirstGameGuideStep = {
   id: "ghost-chat", title: "유령 채팅", text: "여기서 다른 유령과 이야기할 수 있어요.",
   target: "[data-dock-tab='chat'][aria-expanded='false']",
@@ -87,7 +84,7 @@ export function firstGameGuideSteps(view: RoomView, options: {
       case "mafia": steps.push(NIGHT_MAFIA, NIGHT_TAB); break;
       case "police": steps.push(NIGHT_POLICE, NIGHT_TAB); break;
       case "doctor": steps.push(NIGHT_DOCTOR, NIGHT_TAB); break;
-      case "citizen": steps.push(NIGHT_DONE); break;
+      case "citizen": steps.push(NIGHT_CITIZEN, NIGHT_TAB); break;
     }
   }
   if (options.ghostChat) steps.push(GHOST_INPUT, GHOST_CHAT);

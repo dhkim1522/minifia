@@ -30,6 +30,7 @@ const CLIENT_MESSAGE_KINDS = [
   "leave",
   "mapPick",
   "move",
+  "guess", // 밤 의심·탈락자 예측(결정 0131)
   "nightDone",
   "note",
   "phaseSkip",

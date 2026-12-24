@@ -426,6 +426,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
     ? view.me.ballot
     : undefined;
   const [mine, chooseMine] = useViewChoice<number | undefined>(view, serverMine);
+  const [guessed, chooseGuess] = useViewChoice<number | undefined>(view, view.me.guess?.target);
   // 동시 지목(결정 0130): 산 사람 모두가 마감까지 고르고 바꿀 수 있다. 공개 구간에는 day.picked 가 없어 버튼이 사라진다.
   const canPick = nominating && meAlive && view.day?.picked !== undefined;
   // 빛남(14-04, HOST-03·04, U-7): 13 의 투표 처음 3초 깜빡임을 대체한다. 대상은 callTargetsOf(view)(공개 정보·내 역할만) 하나가 정하고,
@@ -753,6 +754,15 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const dockVoting = tableBallot && !introActive && pick !== undefined && pick.seats.size > 0;
   const dockTarget = dockSuspect || dockVoting ? pick : undefined;
   const dockTitle = dockSuspect ? "딱지 붙이기" : runoff ? "결선 지목" : "처형 지목";
+  // 탈락한 사람의 예측(결정 0131): 고를 수 있는 때는 서버가 me.guess 로 알려 준다. 산 사람의 화면에는 아무것도 나오지 않는다.
+  const guessing = tableDock && ghost && !introActive && view.me.guess?.kind === "next";
+  const guessSeats = new Set(guessing ? tablePlayers.map((player) => player.seat) : []);
+  const guessScore = view.me.guessTally?.next;
+  const guessTitle = `다음에 쫓겨날 사람은?${guessScore ? ` · ${guessScore.of}번 중 ${guessScore.hits}번 적중` : ""}`;
+  const pickGuess = (seat: number): void => {
+    if (!canSend || !guessSeats.has(seat) || seat === guessed) return;
+    if (send({ t: "guess", target: seat }) !== false) chooseGuess(seat);
+  };
   const suspectHold = (tableDock || inOpening) && suspect.visible && connected && !whisper.mode && layerKind === null ? {
     seats: suspect.targets,
     onRelease: (seat: number) => changeSuspect(seat, "hold-suspect"),
@@ -769,6 +779,23 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
       myNoteTarget: view.me.suspectTo,
       suspectHold,
       onChoose: dockTarget.onPick,
+    },
+  } : guessing ? {
+    kind: "guess",
+    title: guessTitle,
+    roster: {
+      players: tablePlayers,
+      pick: {
+        seats: guessSeats,
+        ...(guessed !== undefined ? { mine: guessed } : {}),
+        ...(!canSend || layerKind !== null ? { disabled: true } : {}),
+        label: (name) => `${name} 고르기`,
+        group: guessTitle,
+        attr: "data-guess",
+        onPick: pickGuess,
+      },
+      notes: suspectStack,
+      onChoose: pickGuess,
     },
   } : undefined;
   const tableRoster: TableControlsProps = {

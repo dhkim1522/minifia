@@ -40,7 +40,8 @@ function movedDuringHold(start: RosterGesture, event: PointerEvent): boolean {
 }
 
 export interface PeopleAction {
-  kind: "vote" | "suspect" | "night";
+  /** guess: 탈락한 사람의 "다음에 쫓겨날 사람" 예측(결정 0131). 승패와 무관해 확인 단계를 두지 않는다 */
+  kind: "vote" | "suspect" | "night" | "guess";
   title: string;
   roster: TableControlsProps;
   onLeave?: () => void;

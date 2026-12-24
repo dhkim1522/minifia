@@ -246,19 +246,19 @@ describe("GameMap — 토론·밤 도구", () => {
     }
   });
 
-  it("밤 시민은 완료 버튼과 서버 확인을 보고 얼굴 고르기는 하지 않는다", () => {
+  it("밤 시민은 가장 의심되는 사람을 고르고 서버가 준 값을 눌린 얼굴로 본다", () => {
     const send = vi.fn();
     const view = makeView({ phase: "night" });
     view.me.role = "citizen";
+    view.me.guess = { kind: "suspect" };
     const { container, show } = mount(view, { send });
-    const button = container.querySelector<HTMLButtonElement>("[data-night-done]")!;
-    fireEvent.click(button);
-    expect(send).toHaveBeenCalledWith({ t: "nightDone" });
-    expect(container.querySelector("[data-face-list]")).toBeNull();
+    const seat = 1;
+    const face = () => container.querySelector<HTMLButtonElement>(`[data-face="${seat}"]`)!;
+    fireEvent.click(face());
+    expect(send).toHaveBeenCalledWith({ t: "guess", target: seat });
     expect(stage.props?.canWalk).toBe(false);
-    show({ ...view, me: { ...view.me, nightDone: true } });
-    expect(button.textContent).toBe("준비 완료");
-    expect(button.disabled).toBe(true);
+    show({ ...view, me: { ...view.me, nightDone: true, guess: { kind: "suspect", target: seat } } });
+    expect(face().getAttribute("aria-pressed")).toBe("true");
   });
 });
 

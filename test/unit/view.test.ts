@@ -323,6 +323,7 @@ const ME_KEYS: ReadonlySet<string> = new Set([
   "nightTally", "nightSure", // 밤 산 마피아 본인에게만(결정 0061-7) — 아래 "마피아 집계" describe 가 조건을 단언한다
   "keyword", // 첫날 키워드 — keyword 단계의 산 제시어 보유자 본인에게만
   "answer", // 키워드 단계 본인이 쓰던 글·확정 여부(23-06, P23-13) — keyword 단계의 산 본인에게만, 값이 있을 때만(phaseKeyViolations 가 단언)
+  "guess", // 밤의 산 시민, 토론·지목 고르기의 탈락자 본인에게만(결정 0131) — guess.test.ts 가 조건을 단언한다
   "suspectTo", // 현재 붙인 의심 대상 좌석 — 플레이 중의 산 본인에게만
 ]);
 const DAY_KEYS: ReadonlySet<string> = new Set([

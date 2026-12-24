@@ -51,28 +51,21 @@ describe("공통 판 조작", () => {
     expect(send).toHaveBeenLastCalledWith({ t: "phaseSkip", opensAt, on: false });
   });
 
-  it("밤 시민에게 선택이 없고 경찰은 자기 카드를 볼 수 있지만 고를 수 없다", () => {
+  it("밤 시민은 의심되는 사람을, 경찰은 조사할 사람을 고르고 둘 다 자신은 고를 수 없다", () => {
     const view = fixture({ phase: "night" });
     const send = vi.fn();
     const node = (room: RoomView) => <GamePanel view={room} send={send} binding={binding} canSend />;
-    const { container, rerender } = render(node(view));
-    expect(screen.queryByRole("group", { name: "행동 대상" })).toBeNull();
-    const ready = screen.getByRole("button", { name: "준비 완료" });
-    expect(ready.closest('[data-phase-event="night-action"]')).not.toBeNull();
-    expect(container.querySelector("[data-world-panel] [data-night-done]")).toBeNull();
-    fireEvent.click(ready);
-    expect(send).toHaveBeenCalledWith({ t: "nightDone" });
-    rerender(node({ ...view, me: { ...view.me, nightDone: true } }));
-    expect(screen.getByRole("button", { name: "준비 완료" })).toHaveProperty("disabled", true);
-    const police = { ...view, me: { ...view.me, role: "police" as const } };
-    rerender(node(police));
-    const self = screen.getByRole("button", { name: "민준 고르기, 나" });
-    expect(self).toHaveProperty("disabled", true);
-    fireEvent.click(self);
-    expect(send).not.toHaveBeenCalledWith({ t: "pick", target: view.me.seat });
-    expect(screen.getByRole("group", { name: "행동 대상" }).closest('[data-phase-event="night-action"]')).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "지호 고르기" }));
-    expect(send).toHaveBeenCalledWith({ t: "pick", target: 1 });
+    const { rerender } = render(node(view));
+    for (const [role, t] of [["citizen", "guess"], ["police", "pick"]] as const) {
+      rerender(node({ ...view, me: { ...view.me, role } }));
+      const self = screen.getByRole("button", { name: "민준 고르기, 나" });
+      expect(self).toHaveProperty("disabled", true);
+      fireEvent.click(self);
+      expect(send).not.toHaveBeenCalledWith({ t, target: view.me.seat });
+      expect(screen.getByRole("group", { name: "행동 대상" }).closest('[data-phase-event="night-action"]')).not.toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "지호 고르기" }));
+      expect(send).toHaveBeenCalledWith({ t, target: 1 });
+    }
   });
 
   it.each(["night", "verdict"] as const)("%s 단계의 유령에게 공통 고정 채팅을 표시한다", (phase) => {

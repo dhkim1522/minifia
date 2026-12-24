@@ -12,7 +12,7 @@ import { ANSWER_REVEAL_MS, EXEC_REVEAL_AT, EXEC_VANISH_AT, NO_EXECUTION_MS } fro
 import type { ChatChannel, PhaseId, RoomView } from "../../shared/protocol";
 import type { V2IconName } from "../components/v2/V2Icon";
 import { MORNING_TEXT, morningText } from "./eliminationText";
-import { PRIVATE_ACTION_READY, PRIVATE_ACTION_TITLE, RESULT_ANNOUNCEMENT_TITLE, roundLabel } from "./phaseText";
+import { PRIVATE_ACTION_TITLE, RESULT_ANNOUNCEMENT_TITLE, roundLabel } from "./phaseText";
 import { TURN_COPY } from "./turnBlock";
 import { isMySpeakTurn, pointSeatsOf, SHOWDOWN_COPY, showdownStageOf } from "./showdownView";
 
@@ -58,7 +58,7 @@ export const DAY_COPY = {
   /** 밤 산 마피아 헤더 안내(UI-SPEC 단계표 202행). 이 문자열은 마피아 분기 안에서만 만든다 — 다른 신분 DOM 에 없다(T-09-29) */
   nightHintMafia: "대상에게 다가가요",
   /** 밤 산 시민·경찰·의사 헤더 안내(UI-SPEC 단계표 203~205행). 각 문자열은 그 역할 분기 안에서만 만든다 — 다른 신분 DOM 에 없다(T-09-33) */
-  nightHintCitizen: `${PRIVATE_ACTION_READY}를 눌러요`,
+  nightHintCitizen: "가장 의심되는 사람을 골라요",
   nightHintPolice: "조사할 사람을 골라요",
   nightHintDoctor: "지킬 사람을 골라요",
   /** 마피아 전원 일치 확정이 새로 섰을 때 마피아 채팅의 hot 줄(UI-SPEC 330행) */

@@ -31,6 +31,7 @@ import { phaseDurationOf } from "./discussion";
 import { buildSummary } from "./endgame";
 import { noExecutionOf } from "./execution";
 import { answerOpenOf, keywordAnswerBlocked, knowsKeyword } from "./keywordAnswer";
+import { guessKindOf, guessOf, guessTallyOf } from "./guess";
 import { keywordPresentationOf } from "./keywordPresentation";
 import { genreLabelOf } from "./keywords";
 import { MAP_PHASES } from "./movement";
@@ -302,6 +303,15 @@ export function buildView(state: RoomState, playerId: string, now: number): Room
   if (state.phase === "night" && isAlive(me) && me.role === "citizen" && nightDoneOf(me)) {
     myInfo.nightDone = true;
   }
+
+  // 밤 의심·탈락자 예측(결정 0131)은 본인에게만. guess 키는 지금 고를 수 있을 때만 있고, 의심 적중은 ended 에서만 센다.
+  const guessKind = guessKindOf(state, me);
+  if (guessKind !== undefined) {
+    const target = guessOf(state, me, guessKind);
+    myInfo.guess = { kind: guessKind, ...(target !== undefined ? { target } : {}) };
+  }
+  const guessTally = guessTallyOf(state, me);
+  if (guessTally !== undefined && (state.phase === "ended" || !isAlive(me))) myInfo.guessTally = guessTally;
 
   // 마피아 집계(결정 0061-7, L8)는 밤에 산 마피아 본인에게만: 앉은 산 비마피아별 산 마피아 선택 수(seat 오름차순, 본인 포함)와 전원 일치로 확정된 대상.
   // 누가 골랐는지는 싣지 않는다(D-07). 다른 신분·유령·낮·아침 view 에는 두 키 자체가 없다. 저장된 선택은 집계 때 다시 검증한다(탈락자·마피아는 세지 않는다).

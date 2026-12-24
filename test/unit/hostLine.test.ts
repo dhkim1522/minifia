@@ -120,7 +120,7 @@ describe("사회자 문구 표 (D-03, UI-SPEC)", () => {
     ["밤 마피아", { phase: "night", role: "mafia" }, "없앨 사람의 얼굴을 눌러 주세요", "night.mafia"],
     ["밤 경찰", { phase: "night", role: "police" }, "조사할 사람의 얼굴을 눌러 주세요", "night.police"],
     ["밤 의사", { phase: "night", role: "doctor" }, "지킬 사람의 얼굴을 눌러 주세요", "night.doctor"],
-    ["밤 시민", { phase: "night", role: "citizen" }, "준비 완료를 눌러요", "night.citizen"],
+    ["밤 시민", { phase: "night", role: "citizen" }, "의심되는 사람의 얼굴을 눌러 주세요", "night.citizen"],
     ["밤 유령", { phase: "night", role: "police", ghost: true }, "비공개 행동을 지켜봐 주세요", "night.ghost"],
     ["아침 피해자", { phase: "morning", morning: { eliminated: 2 } }, "", "morning"],
     ["아침 구출", { phase: "morning", morning: { saved: true } }, "", "morning"],
@@ -388,6 +388,7 @@ const ALLOWED_EXACT: ReadonlySet<string> = new Set([
   "me.seat",
   "me.role",
   "me.nightDone",
+  "me.guessTally",
   "me.isHost",
   // 23-09(P23-8): 키워드 단계 띠 — 제출 여부(final)만 읽는다. 글(text)은 읽지 않는다
   "me.answer",

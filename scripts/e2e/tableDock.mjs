@@ -255,9 +255,8 @@ export function makeNightDockFlow({ recorder, openGame, closeGame, checkRoomWidt
       if (!observer) throw new SetupError("재즈 바 밤의 시민 편 관찰자를 찾지 못함");
       const targets = '[data-dock-pane="people"] [data-night-targets]';
       const active = [{ page: hp, tracker: ht }, ...guests];
-      await Promise.all(active.map(async ({ page, tracker }) => {
-        const ready = tracker.last()?.me.role === "citizen" ? "[data-night-done]" : targets;
-        await page.locator(ready).waitFor({ timeout: 8000 });
+      await Promise.all(active.map(async ({ page }) => {
+        await page.locator(targets).waitFor({ timeout: 8000 });
         await page.waitForFunction(() => window.__mfWorld?.nightSeats?.()?.length === 8, undefined, { timeout: 5000 });
       }));
       const cards = await readPeoplePages(hp, peoplePage);
@@ -311,8 +310,7 @@ export function makeNightDockFlow({ recorder, openGame, closeGame, checkRoomWidt
       await openTableDockPane(hp, "people");
       rec(id, "ND3b", "밤 선택 뒤 참가자 탭을 닫았다 열어도 고른 대상이 표시된다",
         await selected.getAttribute("aria-pressed") === "true" && ht.last().me.pick === secondSeat);
-      const observingCitizen = observer.tracker.last().me.role === "citizen";
-      if (!observingCitizen) await showPeopleTarget(observer.page, face(secondSeat));
+      await showPeopleTarget(observer.page, face(secondSeat));
       const publicAfter = await readPublicNight(observer.page);
       const ownAfter = await readPublicNight(hp);
       const stageKey = ({ nightSeats }) => JSON.stringify(nightSeats);
@@ -321,22 +319,16 @@ export function makeNightDockFlow({ recorder, openGame, closeGame, checkRoomWidt
         stageKey(publicBefore) === stageKey(publicAfter) && stageKey(publicBefore) === stageKey(ownAfter) &&
         [publicBefore, ownBefore, publicAfter, ownAfter].every(scene => scene.signals === 0));
       rec(id, "ND5", "다른 편의 같은 카드와 수신 상태에는 내 선택과 마피아 집계가 나타나지 않는다",
-        (observingCitizen ? await observer.page.locator("[data-night-done]").isEnabled() :
-          await observer.page.locator(face(secondSeat)).getAttribute("aria-pressed") === "false") &&
+        await observer.page.locator(face(secondSeat)).getAttribute("aria-pressed") === "false" &&
         await observer.page.locator("[data-night-ally]").count() === 0 &&
         await observer.page.locator(".mv-face__count").count() === 0 &&
         observer.tracker.last().me.nightTally === undefined && observer.tracker.last().me.pick === undefined);
       for (const guest of guests) {
         const role = guest.tracker.last()?.me.role;
-        if (role === "citizen") {
-          await guest.page.locator("[data-night-done]").click();
-          await guest.tracker.waitFor(view => view.me.nightDone === true, 3000, "시민의 개인 밤 완료");
-          continue;
-        }
         const targetSeat = role === "mafia" ? secondSeat : role === "doctor" ? guest.seat : game.hostSeat;
         const target = await showPeopleTarget(guest.page, face(targetSeat));
         await target.click();
-        await guest.tracker.waitFor(view => view.me.pick === targetSeat, 3000, "참가자의 밤 선택 서버 반영");
+        await guest.tracker.waitFor(view => (role === "citizen" ? view.me.guess?.target : view.me.pick) === targetSeat, 3000, "참가자의 밤 선택 서버 반영");
       }
       await ht.waitFor(view => view.phase === "morning", 38_000, "밤 마감 뒤 아침");
       await hp.locator('[data-game-stage][data-phase="morning"]').waitFor({ timeout: 8000 });

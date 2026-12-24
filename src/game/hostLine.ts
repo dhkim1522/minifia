@@ -12,7 +12,6 @@ import type { PhaseId, RoomView } from "../../shared/protocol";
 import { isAlive } from "../../shared/game/alive";
 import { connectedCount } from "../../shared/game/room";
 import { keywordPresentationOf } from "./keywordView";
-import { PRIVATE_ACTION_READY } from "./phaseText";
 import { TIMELESS_PHASES } from "./scenes";
 
 /** 문구 표의 키 하나 = 한 줄. */
@@ -73,7 +72,7 @@ export const HOST_LINES: Readonly<Record<HostKey, string>> = {
   "night.mafia": "없앨 사람의 얼굴을 눌러 주세요",
   "night.police": "조사할 사람의 얼굴을 눌러 주세요",
   "night.doctor": "지킬 사람의 얼굴을 눌러 주세요",
-  "night.citizen": `${PRIVATE_ACTION_READY}를 눌러요`,
+  "night.citizen": "의심되는 사람의 얼굴을 눌러 주세요",
   "night.ghost": "비공개 행동을 지켜봐 주세요",
   // 큰 글(아침 결과)이 말한다
   morning: "",
@@ -145,6 +144,8 @@ export function hostLineOf(view: RoomView, local: HostLocal = {}): string {
   // 답안 발표 중에는 카드에서 참가자와 답을 읽는다.
   if (keywordPresentationOf(view) !== undefined) return "";
   if (view.phase === "night" && view.me.role === "citizen" && view.me.nightDone && !isGhost(view)) return "다른 사람을 기다려요";
+  const hits = view.phase === "night" && isGhost(view) ? view.me.guessTally?.next : undefined;
+  if (hits) return `예측 ${hits.of}번 중 ${hits.hits}번 적중`;
   return HOST_LINES[hostKeyOf(view, local)];
 }
 
