@@ -3,7 +3,7 @@
    캔버스는 헤더·패널 때문에 크기가 줄지 않는다 — 카메라 중심만 스테이지 사각형(헤더 아래 ~ 패널 위)으로 옮긴다.
    안전 영역: 앱 틀(#root 패딩 · .mf-room 높이)이 이미 비켜 있어 여기서 env() 를 더하지 않는다. */
 
-.mf-game { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; isolation: isolate; background: var(--night-950); }
+.mf-game { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; overflow: clip; isolation: isolate; background: var(--night-950); }
 
 /* 맵: 자기 쌓임 맥락을 가진다 — 맵 안의 가림막(z-modal)이 헤더를 덮지 않는다. */
 .mf-game > .mf-world { z-index: var(--z-world); }

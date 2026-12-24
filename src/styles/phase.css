@@ -46,7 +46,8 @@
 
 /* S-05 역할 확인 — 3D 재즈 바 무대 위 어두운 막, 테이블 없음. 남는 높이를 카드 영역이 쓰고 카드는 52dvh 를 넘지 않는다. */
 /* 역할 배정·확인이 함께 쓰는 3D 무대 틀(PreGame, feedback-3): 남는 높이를 채우고 무대는 맨 아래 층, 내용(.mf-reveal·.mf-assign)이 그 위. */
-.mf-pregame { position: relative; flex: 1 1 0; min-height: 0; height: auto; overflow: hidden; isolation: isolate; background: var(--night-950); }
+/* clip: 무대 밖에 떠 있는 이름표 때문에 카드·입력칸 포커스가 화면을 옆으로 밀지 않게 한다. 다른 화면 틀도 같다. */
+.mf-pregame { position: relative; flex: 1 1 0; min-height: 0; height: auto; overflow: hidden; overflow: clip; isolation: isolate; background: var(--night-950); }
 .mf-pregame__stage { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .mf-pregame--seated > .mf-world { z-index: 0; }
 .mf-pregame--seated .mf-world__input { pointer-events: none; }
@@ -59,7 +60,7 @@
 .mf-pregame__participants .mf-game-dock__pane { position: absolute; inset: auto 8px 100%; }
 /* 역할 배정·확인 무대는 꾸밈이라 3D 이름표 층을 보이지 않게 한다 — 제목·띠·소리 단추·카드와 겹쳤다(18.1 P181-1). DOM 은 남겨 런타임 측정·AP7 이 그대로 돈다 */
 .mf-pregame .mf-world__tags { visibility: hidden; }
-.mf-reveal { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+.mf-reveal { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; overflow: clip; }
 .mf-reveal__dim { position: absolute; inset: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--noir-inset) 65%, transparent), color-mix(in srgb, var(--noir-inset) 38%, transparent) 45%, color-mix(in srgb, var(--noir-inset) 76%, transparent)); pointer-events: none; z-index: 0; }
 .mf-reveal > :not(.mf-reveal__dim) { position: relative; z-index: 1; }
 /* 머리는 게임 화면 헤더와 같은 모양(62, 맵 위에 얹음). 무대(카드)는 소리 단추 독 아랫변 + 8 아래에서 시작한다(18.1 P181-2) — HostBand 가 --mf-host-dock 으로 알리고, 없으면 기존 독 자리 80. */

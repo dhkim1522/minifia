@@ -4,30 +4,26 @@
 
 ## 지금 상태
 
-- **v3.0 시험판**(`v3`)은 [B안 달빛 누아르](docs/decisions/0093-v3-noir-visual-redesign.md)의 재즈 바와 공통 화면을 쓴다. **22** 토론 → 찬반 → 지목 → 유언 → 처형(결정 0090). **23** 1라운드 라이어게임과 정답 공개, 조기 진행, D1 판 기록(결정 0091). **24-01~07** 구현 완료.
-- [동물 12종](docs/decisions/0102-animal-characters.md)은 3D 모델·초상·의상을 공유한다. 의상 108조합을 검수하고 모자·볏·가시·후드 착용을 보정했다. [공용 화면](docs/decisions/0100-home-art-and-discussion-controls.md)의 채팅은 하단에 두고, [단계의 선택과 결과](docs/decisions/0103-phase-events.md)는 중앙에서 진행한다.
-- **공개 v3** `2026-12-02T06:52:08Z+da79b60d`. [일반방·테스트방](docs/decisions/0022-test-room-tools.md#v3-일반방과-테스트방). [단계와 라운드 표기](docs/decisions/0128-v3-phase-and-round-terminology.md). [내 역할 메뉴와 활동 기록](docs/decisions/0026-role-card-journals.md#v3-내-역할-메뉴), [참가자 초상화 크기](docs/decisions/0120-night-hoods-and-participant-cards.md), [역할·단서 참가자 판](docs/decisions/0116-table-dock.md#역할-확인과-첫-단서-화면의-참가자-판), [자기 카드 비활성과 의사 자기 보호](docs/decisions/0116-table-dock.md#자기-카드-선택), [의심 고깔 재착용](docs/decisions/0114-phase-intros-and-suspicion-hats.md), [첫날 시간 게이지·공개 답안](docs/decisions/0122-v3-suspect-hold-keyword-reveal-and-will.md), [작은 대기실 이름표·감정 표현](docs/decisions/0112-jazz-bar-fixed-view.md), [시민팀의 첫날 제시어 배정](docs/decisions/0119-keyword-clue-time-and-validation.md), [플레이·관전 의상](docs/decisions/0129-v3-play-outfits.md), [공개 유언과 탈락 알림](docs/decisions/0127-v3-will-and-elimination-announcements.md), [결과 표시와 채팅 권한](docs/decisions/0069-v2-result-rematch-plan-values.md#2026-11-29-결과-화면-표시-정리). [봇 플레이·이름](docs/decisions/0110-bot-test-play.md). 휴대폰 실기기 검수는 대기 중이다. [테스트 방](https://minifia-v3.dhplay.workers.dev/test)
-- **v2.0 완료 처리(2026-11-07)**: 태그 `v2.0`, 문서는 `.planning/milestones/v2.0-*`. 열린 감사 항목 26개는 STATE.md 미룬 항목. main 은 v1.0 그대로, v3.0 실테스트 통과 뒤 반영.
-- **캐릭터·맵**의 B안 모델은 `src/world/character.ts`, `src/world/ghost3d.ts`, `src/world/maps/`에 있다. 시안은 `design/v3.0/redesign/b-noir.png`. 이미지 재생성은 [에셋 자동 검사](docs/screen-map.md#에셋-자동-검사) 참고.
-- **맵**: 일반·테스트·다시 하기 모두 재즈 바. 이전 광장 방은 역할·단계를 유지해 원탁으로 옮긴다. 광장 자료는 개발 측정에서만 쓴다.
-- **브랜치**: 지금은 **`v3`**. `v2` 는 v2.0 그대로, `v1` 은 v1.0 배포본 수정 전용, `main` 은 배포된 v1.0. 다른 PC 는 `git fetch` 후 `git switch v3`.
-- 배포: v3 https://minifia-v3.dhplay.workers.dev (Worker `minifia-v3`, `scripts/deploy-target.mjs`), v2 https://minifia-v2.dhplay.workers.dev (비교용), v1.0 `https://minifia.dhplay.workers.dev`. `npm run deploy` 가 계정·배포 대상 가드를 거친다(가드는 우회하지 않는다).
-- 버전은 `/api/health`. `npm run e2e` 기본은 공개판, 로컬은 `-- --url http://localhost:5173 --only 흐름1,흐름2`. 모바일 전체 회귀는 나누어 실행하고 간헐 실패는 단독 재검수한다. `backdrop-filter`는 비접두 한 번만 쓴다.
+- **v4 개편판**(`v4` 브랜치): [작업계획서](docs/revamp-plan.md) 1~8단계의 코드가 끝났다. **아직 배포하지 않았다**(아래 "확인 대기" 첫 줄).
+  - 새 낮: 토론 → 동시 지목 → 최후 변론 → 생사 투표 → 처형(마피아 여부만 공개) → 밤([0130](docs/decisions/0130-v4-tension-day-flow.md))
+  - 밤 의심·탈락자 예측([0131](docs/decisions/0131-v4-night-suspect-and-ghost-guess.md)), 사건의 전말과 한 판 더([0132](docs/decisions/0132-v4-case-closed-and-one-more.md)), 혼자 연습과 초대([0133](docs/decisions/0133-v4-entry-practice-and-invite.md)), 저사양·넓은 화면([0134](docs/decisions/0134-v4-devices-and-wide-screens.md)), 신고·내보내기·횟수 제한([0135](docs/decisions/0135-v4-public-safety.md))
+- **v3 공개판**은 그대로다. https://minifia-v3.dhplay.workers.dev (`v3`, `2026-12-02T06:52:08Z+da79b60d`). v2 https://minifia-v2.dhplay.workers.dev (비교용), v1.0 https://minifia.dhplay.workers.dev (`main`·`v1`).
+- 그림은 [B안 달빛 누아르](docs/decisions/0093-v3-noir-visual-redesign.md) 재즈 바와 [동물 12종](docs/decisions/0102-animal-characters.md)을 그대로 쓴다. 이미지 재생성은 [에셋 자동 검사](docs/screen-map.md#에셋-자동-검사).
+- 다른 PC 는 `git fetch` 후 `git switch v4`.
+- 배포는 `npm run deploy` 가 계정·배포 대상 가드를 거친다(가드는 우회하지 않는다). 버전은 `/api/health`.
+- `npm run e2e` 기본은 공개판, 로컬은 `-- --url http://localhost:5173 --only 흐름1,흐름2`. 전체 회귀는 나누어 실행하고 간헐 실패는 단독 재검수한다. `politics-badge·whisper·runoff·showdown` 은 꺼 둔 기능이라 돌리지 않는다.
 - 커밋 제외: `design/backgrounds/indoor-draft/`, `Claude outputs/`, `.planning/milestone.lock`, `.planning/state.json`.
 
 ## 확인 대기 (사용자 답·확인이 필요한 것)
 
-- **v3.0 결정은 끝났다(2026-11-07)**: 세부는 `docs/playtest-v2.0-feedback.md`. 다시 묻지 않는다. 새 결정은 추천안으로 진행하고 기록한다. 시안은 캔버스 2~3개 + 추천안 바로 구현.
-- **실테스트는 v3.0 전체를 한 번에**(팀·실기기, v2.0 실기기 칸도 그때). 단계별 팀 테스트는 없다.
-- 결정 0071~0091 과 각 페이즈 UI-SPEC "기본값 기록"은 사용자가 돌아와 검토하고 한 줄씩 바꿀 수 있다. 0090-8: 유언 10초에 몸동작도 막았다(살리려면 audience 분기 필요).
-- **키워드 목록 초안 검토(0089-23)**: `shared/game/keywords.ts` 7장르 306개, 사용자 검토 대기.
-- **실기기 확인**은 유령·유언·처형, 작은 화면의 키보드·답 인용, 의심 고깔 길게 누르기와 음향 균형을 본다. iPhone에서 펭귄 경찰모와 고깔 재착용 위치는 확인했다.
-- **18.1·18 눈 확인**: 헤더 시간대 글자·움직임(0085)·늘어나는 기록 창과 키보드·결과판·처형 큰 글(0083), 재즈 바의 아침·낮·저녁 조명.
+- **v4 첫 배포(막힘, 사용자가 해야 풀린다)**: 이 Mac 의 Cloudflare 로그인에 D1 쓰기 권한이 없어 기록 DB 를 만들지 못했다. `npx wrangler login` 뒤 [setup.md 공개 운영](docs/setup.md#공개-운영-결정-0135)의 첫 항목대로 한다. v3 DB 는 함께 쓰지 않는다.
+- **실테스트와 공개 전 할 일**은 [TODO.md](TODO.md). 실기기·새 소리·카카오톡 안에서 열기는 아직 사람이 확인하지 않았다.
+- 개편에서 정한 것(A~H)은 모두 계획서의 추천안이다. 사용자가 한 줄씩 바꿀 수 있다. 봇 판 마피아 승률은 0130 의 표이고, 사람 판에서 4·6인이 60%를 넘으면 그 인원만 첫날 처형을 빼는 안을 본다.
+- **키워드 목록 초안 검토(0089-23)**: `shared/game/keywords.ts` 7장르 306개.
 - 레포 재생성은 하지 않는다(사용자 결정). 위생 grep 은 계속.
 - **Cloudflare 무료 한도**: DO 하루 쓰기 10만 행을 넘으면 방 만들기가 500(`1101`), 한국 09시 초기화. 대책은 결정 0076. 큰 회귀는 로컬로 돌린다.
-- **알려진 한계**: 마피아 선택 불일치의 아침 화면 6초 대기는 첫 실행에서 초과해 단독 재실행으로 확인했다. 꺼진 정치 장치 흐름 여섯은 켤 때 고친다.
 
 ## 다음 할 일
 
-- **[개편 로드맵과 작업계획서](docs/revamp-plan.md) 1단계부터 시작한다.** 계획만 있고 구현은 시작하지 않았다. 정할 것은 추천안이 기본값이다.
-- [남은 작업](TODO.md)의 첫날 라이어 4·8인 밸런스와 팀·휴대폰 실기기 검수는 개편 1~5단계 뒤 실테스트에서 함께 한다.
+1. "확인 대기" 첫 줄을 풀고 v4 를 배포한 뒤 `node scripts/smoke.mjs --prod --stage full` 과 공개 주소에서 한 판을 확인한다.
+2. 실테스트를 하고 [TODO.md](TODO.md)에 결과를 적는다. `main` 반영은 그 뒤에 정한다.

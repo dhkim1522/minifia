@@ -136,13 +136,15 @@ export async function openHostPage(browser, { origin, code, token, size, dpr, mo
   page.on("pageerror", (e) => issues.console.push(redact(String(e?.message ?? e), secrets).slice(0, 120)));
   page.on("requestfailed", (r) => {
     if (blocked.has(r)) return;
+    // 화면이 바뀌어 <img> 가 사라지면 받던 그림이 취소된다. 없는 파일은 아래 응답 검사(4xx)가 잡는다
+    if (r.resourceType() === "image" && r.failure()?.errorText === "net::ERR_ABORTED") return;
     let path = "";
     try {
       path = new URL(r.url()).pathname;
     } catch {
       /* 무시 */
     }
-    issues.failed.push(`${r.method()} ${path} 실패`);
+    issues.failed.push(`${r.method()} ${path} 실패(${r.failure()?.errorText ?? "이유 모름"}, ${r.resourceType()})`);
   });
   page.on("response", (r) => {
     if (r.status() < 400) return;

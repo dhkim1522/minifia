@@ -2334,7 +2334,7 @@ async function basicOffFlow(ctx) {
     rec(`${id}/flow`, "OFF0", "테스트 방 봇 판이 로비부터 결과(ended)까지 닿는다 (FLOW-05)", toEnd.ok, toEnd.detail);
     if (!toEnd.ok) return;
     const shown = await attempt(async () => {
-      await settledResult(hp);
+      await readResultCard(hp, "roles");
     });
     // OFF1 DOM: 로비부터 결과 연출까지 감시가 한 번도 못 본 선택자
     const scan = await readOffScan(hp);

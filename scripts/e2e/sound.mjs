@@ -320,8 +320,8 @@ export function makeSoundFlows({ recorder, attempt, startHost, openGame, closeGa
       if (!picked.ok) return;
       judge("sound-script/nomination", "SC7", await readLogWith(hp, "vote.cast"));
 
-      // ⑦ 공개: 다 같이 가리키는 소리 → 조명 → 심장
-      judge("sound-script/nomination", "SC8", await readLogWith(hp, "verdict.heart", 8000));
+      // ⑦ 공개: 다 같이 가리키는 소리 → 조명 → 심장. 봇이 늦게 고르면 공개까지 7.3초, 심장까지 9.3초다
+      judge("sound-script/nomination", "SC8", await readLogWith(hp, "verdict.heart", 12000));
 
       // ⑧ 최후 변론을 지나 생사 투표: 마감 전 초침. 지목당한 방장은 던지지 않으므로 봇이 다 던지면 마감이 당겨진다
       await skipTo(hp, ht, "defense");
