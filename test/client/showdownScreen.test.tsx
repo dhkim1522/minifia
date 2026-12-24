@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../helpers/singleLineErrors";
 import { installMemoryStorage } from "../helpers/memoryStorage";
+import { EXECUTION_MS, EXEC_REVEAL_AT } from "../../shared/game/phases";
+import { DAY_COPY } from "../../src/game/dayView";
 import type { ClientMessage, PhaseId, PublicPlayer, RoomView } from "../../shared/protocol";
 import { readFileSync } from "node:fs";
 import type { SceneLook } from "../../src/world/presence";
@@ -444,18 +446,26 @@ describe("마지막 3인 — 공개 (UI-SPEC E-3, O-18)", () => {
   });
 });
 
-describe("마지막 3인 — 처형 단계 (22-12: 처형자 존재가 켠다, 찬반 묶음 없음)", () => {
-  it("마지막 3인으로 온 처형 view 도 같은 처형 시간표다: 찬반 묶음이 없고 핀이 득표자에게 서 있으며 유언 카드(빈 유언)가 보인다", () => {
+describe("마지막 3인 — 처형 단계 (22-12: 처형자 존재가 켠다, 표 묶음 없음)", () => {
+  it("마지막 3인으로 온 처형 view 도 같은 처형 시간표다: 표 묶음·유언 카드가 없고 핀이 득표자에게 서 있으며, 정체는 EXEC_REVEAL_AT 에 열린다", () => {
+    const late = 600; // 진입 후 0.6초
     const v: RoomView = {
       ...makeShowdown({ i: 4, points: [] }),
       phase: "execution",
-      phaseEndsAt: NOW + 6000, // 진입 후 0.6초 — 유언 카드 3.0초 안
-      day: { n: 2, roles: [], candidate: 2, execution: { seat: 2 } },
+      phaseEndsAt: NOW + EXECUTION_MS - late,
+      phaseDurationMs: EXECUTION_MS,
+      day: { n: 2, roles: [], candidate: 2, execution: { seat: 2, mafia: true } },
     };
     const { container } = mount(v);
+    const card = (): Element | null => container.querySelector('[data-phase-event="execution"]');
     expect(container.querySelector("[data-ballots]")).toBeNull();
+    expect(container.querySelector("[data-will-reveal]")).toBeNull();
     expect(lastScene().pin).toMatchObject({ mode: "fixed", seat: 2 });
-    expect(container.querySelector("[data-will-reveal]")?.textContent).toBe("남긴 유언이 없어요");
+    expect(card()?.textContent ?? "").not.toContain(DAY_COPY.fateMafia);
+    act(() => {
+      vi.advanceTimersByTime(EXEC_REVEAL_AT - late + 100);
+    });
+    expect(card()?.textContent).toContain(DAY_COPY.fateMafia);
   });
 });
 

@@ -1364,17 +1364,18 @@ export async function skipOnce(page, tracker) {
 }
 
 /**
- * 22페이즈 새 낮 순서(D-10)로 처형 단계까지 당긴다: 토론 → 찬반(voters 의 페이지가 [찬성]을 누름, 봇은 넘길 때 던진다) → 지목(봇이 고정 지목, 사람은 기권) → 유언 → 처형.
- * 봇 찬반을 "모두 반대" 로 두었거나 후보가 갈리면 중간에 밤으로 가 SetupError 가 난다(호출한 흐름의 몫). voters 는 산 사람 손님 페이지 목록(방장도 넣을 수 있다).
+ * 새 낮 순서(결정 0130)로 처형 단계까지 당긴다: 토론 → 지목(봇이 고정 지목, 사람은 기권) → 최후 변론 → 생사 투표(voters 의 페이지가 [처형]을 누름, 봇은 넘길 때 던진다) → 처형.
+ * 봇 생사 투표를 "모두 살린다" 로 두었거나 후보가 갈리면 중간에 밤으로 가 SetupError 가 난다(호출한 흐름의 몫).
+ * voters 는 산 사람 페이지 목록이다. 지목당한 사람은 단추가 없으므로 넣어도 건너뛴다.
  */
 export async function skipDayToExecution(page, tracker, voters = []) {
-  await skipTo(page, tracker, "verdict");
-  for (const vp of voters) {
-    await vp.waitForSelector('[data-verdict="yes"]', { timeout: 6000 }).catch(() => {});
-    await chooseVerdict(vp, true).catch(() => {});
-  }
   await skipTo(page, tracker, "nomination");
   await skipTo(page, tracker, "defense");
+  await skipTo(page, tracker, "verdict");
+  for (const vp of voters) {
+    const open = await vp.waitForSelector('[data-verdict="yes"]', { timeout: 3000 }).then(() => true, () => false);
+    if (open) await chooseVerdict(vp, true).catch(() => {});
+  }
   await skipTo(page, tracker, "execution");
 }
 
@@ -1421,11 +1422,11 @@ export async function resetAndLeave(page, tracker) {
 
 /**
  * 테스트 시트가 열려 있어야 한다(대기실에서만 그룹이 보인다). 값은 프로토콜 값이다:
- * exec(봇 찬반 그룹) = "random"|"yes"|"no" (무작위|모두 찬성|모두 반대), pick(봇 지목 그룹) = "random"|"host"|"other" (무작위|방장|방장 아닌 사람).
+ * exec(봇 생사 투표 그룹) = "random"|"yes"|"no" (무작위|모두 처형|모두 살린다), pick(봇 지목 그룹) = "random"|"host"|"other" (무작위|방장|방장 아닌 사람).
  * 두 그룹의 칩을 누르고 view 의 me.testBotVote 가 기대와 같아질 때까지 기다린다(둘 다 random 이면 키가 없다).
  */
 export async function setBotVote(page, tracker, { exec = "random", pick = "random" } = {}) {
-  const execLabel = { random: "무작위", yes: "모두 찬성", no: "모두 반대" }[exec];
+  const execLabel = { random: "무작위", yes: "모두 처형", no: "모두 살린다" }[exec];
   const pickLabel = { random: "무작위", host: "방장", other: "방장 아닌 사람" }[pick];
   if (execLabel === undefined || pickLabel === undefined) throw new Error(`setBotVote 값이 올바르지 않음: exec=${exec}, pick=${pick}`);
   const press = (group, label) => dialogOf(page, TT_LABEL).getByRole("group", { name: group, exact: true }).getByRole("button", { name: label, exact: true }).click();
@@ -1434,8 +1435,8 @@ export async function setBotVote(page, tracker, { exec = "random", pick = "rando
     return exec === "random" && pick === "random" ? cur === undefined : cur?.exec === exec && cur?.pick === pick;
   };
   // 한쪽을 먼저 누르면 다른 쪽은 현재 서버 값과 합쳐 보내진다 — 각 클릭 뒤 서버 반영을 기다려 순서를 지킨다
-  await press("봇 찬반", execLabel);
-  await tracker.waitFor((v) => (v.me.testBotVote?.exec ?? "random") === exec, 3000, `봇 찬반 ${exec}`);
+  await press("봇 생사 투표", execLabel);
+  await tracker.waitFor((v) => (v.me.testBotVote?.exec ?? "random") === exec, 3000, `봇 생사 투표 ${exec}`);
   await press("봇 지목", pickLabel);
   await tracker.waitFor(want, 3000, `봇 투표 고정 ${exec}/${pick}`);
 }
@@ -1454,7 +1455,7 @@ export async function tapAt(page, pt) {
  * { phase, ghostView, kbOpen, title, guide: { count, text }, header, stage, panel(사각형), chatChannel, hasInput, end: { present, pressed, on, total } | null,
  *   phaseSkip: { inHeader, rect } | null, turn: { compact, no, seat, tone, block, pill, bar, pillScrollW, pillClientW, docScrollW, docClientW, minFontPx, line: { text } | null, hasLineEl } | null(09.1-08, 지목 차례 알약),
  *   dim: "on" | "off" | null(어둡게 막), 지목 단계의 stage.top = 알약·막대 아랫변 + 4,
- *   verdictRow: { hasPicker, hasCount } | null, verdictCounts: { yes, no } | null, willSheets, willReveals[], chatLockedCount, verdictBtns, picks: [{ seat, rect, pressed, label }], tags: [{ seat, me, count, lead, sure, mine, done, ring, ghostSeat, roleChip, opacity }],
+ *   verdictRow: 생사 투표 줄이 있나(불), moment: { kind, title, dots: "n/N" | null, count, votes, flips: { yes, no, covered }, tone: "red" | "cold" | null } | null(낮의 긴장 박자 글, 결정 0130), willSheets, chatLockedCount, verdictBtns, picks: [{ seat, rect, pressed, label }], tags: [{ seat, me, count, lead, sure, mine, done, ring, ghostSeat, roleChip, opacity }],
  *   announce: { text, fontPx, lineCount, wordBreak } | null, counts: { ghostView, roleChips, ghostSeats, ghostTexts }, ring, testButton, nightPanel }
  */
 export async function readGame(page) {
@@ -1472,6 +1473,21 @@ export async function readGame(page) {
     const count = (scope) => {
       const m = /^(\d+) \/ (\d+)$/.exec((q(".mv-count", scope)?.textContent ?? "").replace(/\s+/g, " ").trim());
       return m ? { on: Number(m[1]), total: Number(m[2]) } : null;
+    };
+    const momentOf = (box) => {
+      if (!box) return null;
+      const sum = (kind) => qa(`[data-flip="${kind}"]`, box).length;
+      const counting = q("[data-moment-count]", box)?.getAttribute("data-moment-count");
+      const votes = q("[data-point-votes]", box)?.getAttribute("data-point-votes");
+      return {
+        kind: box.getAttribute("data-phase-event"),
+        title: (q(".mf-phase-event__title", box)?.textContent ?? "").trim(),
+        dots: q("[data-moment-dots]", box)?.getAttribute("data-moment-dots") ?? null,
+        count: counting === undefined || counting === null ? null : Number(counting),
+        votes: votes === undefined || votes === null ? null : Number(votes),
+        flips: { yes: sum("yes"), no: sum("no"), covered: sum("covered") },
+        tone: box.classList.contains("mf-moment--red") ? "red" : box.classList.contains("mf-moment--cold") ? "cold" : null,
+      };
     };
     const header = q(".mf-game__header");
     const panel = q("[data-world-panel]");
@@ -1551,12 +1567,11 @@ export async function readGame(page) {
       hasInput: !!q("[data-chat-input]"),
       end: endBtn ? { pressed: endBtn.getAttribute("aria-pressed") === "true", ...(count(endBtn) ?? { on: 0, total: 0 }) } : null,
       phaseSkip: skipBtn ? { inHeader: header?.contains(skipBtn) === true, rect: rect(skipBtn) } : null,
-      // 22페이즈(D-11·P22-2): 찬반 숫자 줄은 두 덩이 [data-verdict-count=yes|no] 의 숫자뿐이다 — 'n / N' 모양이 아니다. 개인 표 표식은 없다
-      verdictRow: vrow ? { hasPicker: !!q(".mv-verdict", vrow), hasCount: !!q(".mv-count", vrow) } : null,
+      // 결정 0130: 던지는 동안은 던진 수의 점만, 공개 때는 이름 없는 카드가 한 장씩 뒤집힌다
+      verdictRow: !!vrow,
+      moment: momentOf(q(".mf-moment[data-phase-event]")),
       verdictCard: rect(vrow?.closest(".mf-phase-event__card")),
-      verdictCounts: qa("[data-verdict-count]").length === 2 ? Object.fromEntries(qa("[data-verdict-count]").map((el) => [el.getAttribute("data-verdict-count"), Number((q(".mv-count", el)?.textContent ?? "").trim())])) : null,
       willSheets: qa("[data-will-sheet]").length,
-      willReveals: qa("[data-will-reveal]").map((el) => (el.textContent ?? "").trim()),
       chatLockedCount: qa("[data-chat-locked]").length,
       verdictBtns: qa("[data-verdict]").map((b) => ({ v: b.getAttribute("data-verdict"), pressed: b.getAttribute("aria-pressed") === "true", disabled: b.disabled === true, rect: rect(b) })),
       picks: qa("[data-pick]:not([data-face])").map((b) => ({ seat: Number(b.getAttribute("data-pick")), rect: rect(b), pressed: b.getAttribute("aria-pressed") === "true", label: b.getAttribute("aria-label") ?? "" })),
@@ -1593,7 +1608,7 @@ export async function tapPick(page, seat) {
   await page.waitForSelector(`[data-pick="${seat}"][aria-pressed="true"]`, { timeout: 3000 });
 }
 
-/** 순차 지목 대상을 누르고 참가자 판의 선택 표시나 다음 단계 전환을 기다린다. */
+/** 지목 대상을 누르고 참가자 판의 선택 표시나 다음 단계 전환을 기다린다. */
 export async function tapTurnPick(page, seat) {
   const nomination = '[data-game-stage][data-phase="nomination"], main[data-phase="nomination"]';
   const inNomination = await page.locator(nomination).count() > 0;
@@ -1606,7 +1621,7 @@ export async function tapTurnPick(page, seat) {
   { pressed, dock, nomination }, { timeout: 3000 });
 }
 
-/** 찬반 버튼을 눌러 그 쪽이 aria-pressed 가 될 때까지 기다린다. */
+/** 생사 투표 버튼을 눌러 그 쪽이 aria-pressed 가 될 때까지 기다린다. */
 export async function chooseVerdict(page, yes) {
   const v = yes ? "yes" : "no";
   await page.locator(`[data-verdict="${v}"]`).click({ timeout: 4000 });

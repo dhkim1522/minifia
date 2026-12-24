@@ -59,7 +59,7 @@ describe("단계 → 장면 규칙표(PHASE_SCENE)", () => {
     expect(Object.keys(PHASE_SCENE).sort()).toEqual([...PHASES].sort());
   });
 
-  it("대기실·배정·역할 확인은 lobby, 낮 시작·토론은 day, 밤은 night, 아침은 morning, 지목·동점 결선·마지막 3인 결전·유언·처형·첫날 정답 공개는 dusk, 찬반은 낮 장면 day, 판 종료는 night", () => {
+  it("대기실·배정·역할 확인은 lobby, 낮 시작·토론은 day, 밤은 night, 아침은 morning, 지목·동점 결선·마지막 3인·최후 변론·생사 투표·처형은 dusk, 판 종료는 night", () => {
     expect(PHASE_SCENE).toEqual({
       lobby: "lobby",
       assigning: "lobby",
@@ -75,18 +75,18 @@ describe("단계 → 장면 규칙표(PHASE_SCENE)", () => {
       nomination: "dusk",
       runoff: "dusk",
       showdown: "dusk",
-      verdict: "day", // 22-13(P22-3): 찬반은 토론 장면 그대로
+      verdict: "dusk",
       ended: "night",
     });
     for (const phase of PHASES) expect(sceneOfPhase(phase)).toBe(PHASE_SCENE[phase]);
   });
 
-  it("dusk 는 지목·동점 결선·마지막 3인 결전·유언·처형·첫날 정답 공개 여섯 단계를 가리키고(찬반은 토론 장면 day, 22-13 P22-3) verdictDusk 는 등록만 남아 어떤 단계도 가리키지 않는다 (P-1·P-2, D-14·D-29)", () => {
+  it("dusk 는 지목부터 처형까지를 가리키고 verdictDusk 는 등록만 남아 어떤 단계도 가리키지 않는다 (P-1·P-2, D-14·D-29)", () => {
     const used = new Set(Object.values(PHASE_SCENE));
     expect(used.has("verdictDusk")).toBe(false);
     expect(used.has("dusk")).toBe(true);
     expect(PHASES.filter((p) => PHASE_SCENE[p] === "dusk").sort()).toEqual(
-      ["defense", "execution", "nomination", "runoff", "showdown"].sort(),
+      ["defense", "execution", "nomination", "runoff", "showdown", "verdict"].sort(),
     );
     expect(PHASE_SCENE.ended).toBe("night");
     expect(SCENE_IDS).toContain("dusk");

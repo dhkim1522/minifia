@@ -11,7 +11,7 @@ import type { PhaseId, PublicPlayer, RoomView } from "../../shared/protocol";
 import type { WorldStageProps } from "../../src/components/WorldStage";
 import type { RoomConnection } from "../../src/net/useRoomConnection";
 
-// 맵 화면 시험은 gameMap.test 와 같은 틀: WorldStage 는 받은 props 만 쥐는 가짜(이름표 call 은 tagProps 로 읽는다), 나머지(GamePanel·채팅·찬반·얼굴 칸)는 진짜.
+// 맵 화면 시험은 gameMap.test 와 같은 틀: WorldStage 는 받은 props 만 쥐는 가짜(이름표 call 은 tagProps 로 읽는다), 나머지(GamePanel·채팅·생사 투표·얼굴 칸)는 진짜.
 const connectionMock = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("../../src/net/useRoomConnection", () => ({
   useRoomConnection: () => connectionMock.current,
@@ -162,8 +162,8 @@ interface MapOpts {
   points?: [number, number][];
   pick?: number;
   verdictVote?: boolean;
-  /** 순차 지목 차례 번호(산 사람 오름차순 order 의 i). 지목 단계에서 기본은 내 차례(내 좌석의 자리) */
-  turnI?: number;
+  /** 고르는 동안 내가 지목한 좌석(서버 me.point) */
+  point?: number;
 }
 
 function mapView(o: MapOpts): RoomView {
@@ -193,6 +193,7 @@ function mapView(o: MapOpts): RoomView {
       chat: meDead ? "ghost" : night && o.role === "mafia" ? "mafia" : "all",
       ...(o.role !== undefined ? { role: o.role } : {}),
       ...(o.pick !== undefined ? { pick: o.pick } : {}),
+      ...(o.point !== undefined ? { point: o.point } : {}),
       ...(o.verdictVote !== undefined ? { verdictVote: o.verdictVote } : {}),
     },
     day: {
@@ -200,12 +201,8 @@ function mapView(o: MapOpts): RoomView {
       roles: [],
       ...(o.candidate !== undefined ? { candidate: o.candidate } : {}),
       ...(o.points ? { points: o.points.map(([seat, target]) => ({ seat, target })) } : {}),
-      ...(o.phase === "nomination"
-        ? (() => {
-            const order = players.filter((p) => p.alive !== false).map((p) => p.seat);
-            const i = o.turnI ?? Math.max(0, order.indexOf(mySeat));
-            return { turn: { order, i, endsAt: NOW + 8_000 } };
-          })()
+      ...(o.phase === "nomination" && o.points === undefined
+        ? { picked: { count: o.point === undefined ? 0 : 1, total: players.filter((p) => p.alive !== false).length } }
         : {}),
     },
   };
@@ -273,7 +270,7 @@ describe("맵 화면 빛남 (HOST-03·04·05)", () => {
       expect(calls(container)).toHaveLength(0);
     });
 
-    it("단계가 바뀌면 새 단계의 빛으로 넘어간다(토론 → 지목: 입력칸은 꺼지고 내 차례 이름표가 깜빡인다)", () => {
+    it("단계가 바뀌면 새 단계의 빛으로 넘어간다(토론 → 지목: 입력칸은 꺼지고 고를 이름표가 깜빡인다)", () => {
       const { container, show } = mount(mapView({ phase: "discussion" }));
       fireEvent.focus(container.querySelector("input[data-chat-input]")!);
       show(mapView({ phase: "nomination" }));
@@ -288,8 +285,8 @@ describe("맵 화면 빛남 (HOST-03·04·05)", () => {
     });
   });
 
-  // 22-10(P22-17): 지목의 빛남은 순차 지목의 깜빡임(blink)이 맡는다 — 내 차례에만 켜지고 차례 밖에는 없다. 이름표의 call(정지 빛)은 쓰지 않는다
-  describe("지목 — 내 차례에만 이름표 빛남 (P22-17)", () => {
+  // 결정 0130: 모두 동시에 고른다. 지목의 빛남은 고르는 동안의 깜빡임(blink)이 맡고 공개가 시작되면 꺼진다. 이름표의 call(정지 빛)은 쓰지 않는다
+  describe("지목 — 고르는 동안 이름표 빛남 (결정 0130)", () => {
     it("4명 중 1명 사망: 나와 죽은 사람을 뺀 이름표만 깜빡인다", () => {
       mount(mapView({ phase: "nomination", dead: [2] }));
       expect(tagBlinks(4)).toEqual([1, 3]);
@@ -307,13 +304,13 @@ describe("맵 화면 빛남 (HOST-03·04·05)", () => {
       expect(tagBlinks(4)).toEqual([]);
     });
 
-    it("차례 밖(남의 차례)에는 이름표가 빛나지 않고 누를 수도 없다", () => {
-      mount(mapView({ phase: "nomination", turnI: 2 }));
+    it("공개가 시작되면 이름표가 빛나지 않고 누를 수도 없다", () => {
+      mount(mapView({ phase: "nomination", points: [[0, 2], [1, 2]] }));
       expect(tagBlinks(4)).toEqual([]);
       expect(stage.props?.pick).toBeUndefined();
     });
 
-    it("하나를 누르면 모두 꺼지고, 서버가 거절하면 같은 차례에 다시 켜진다", () => {
+    it("하나를 골라도 마감까지 바꿀 수 있어 빛은 남고, 서버가 거절하면 내 선택만 풀린다", () => {
       const listeners: Array<(e: { t: "error"; code: string }, meta: { epoch: number }) => void> = [];
       const onEvent = vi.fn((l: (typeof listeners)[number]) => {
         listeners.push(l);
@@ -322,34 +319,31 @@ describe("맵 화면 빛남 (HOST-03·04·05)", () => {
       mount(mapView({ phase: "nomination" }), { onEvent: onEvent as unknown as RoomConnection["onEvent"] });
       expect(tagBlinks(4)).toEqual([1, 2, 3]);
       act(() => stage.props!.pick!.onPick(2));
-      expect(tagBlinks(4)).toEqual([]);
+      expect(stage.props?.pick?.mine).toBe(2);
+      expect(tagBlinks(4)).toEqual([1, 2, 3]);
       act(() => listeners.forEach((l) => l({ t: "error", code: "WRONG_PHASE" }, { epoch: 1 })));
       expect(stage.props?.pick?.mine).toBeUndefined();
       expect(tagBlinks(4)).toEqual([1, 2, 3]);
     });
 
-    it("이미 골랐으면(재접속) 처음부터 켜지 않는다", () => {
-      mount(mapView({ phase: "nomination", points: [[0, 2]] }));
-      expect(tagBlinks(4)).toEqual([]);
+    it("이미 골랐으면(재접속) 내 선택이 표시된 채 바꿀 수 있는 이름표가 계속 빛난다", () => {
+      mount(mapView({ phase: "nomination", point: 2 }));
+      expect(stage.props?.pick?.mine).toBe(2);
+      expect(tagBlinks(4)).toEqual([1, 2, 3]);
     });
   });
 
-  describe("유언 단계 — [유언] (HOST-04, 22-11 P22-17)", () => {
-    it("처형자 본인: 시트가 자동으로 열려 있으면 빛남 0개(시트 자체가 호출), [닫기]로 접으면 [유언] 단추 하나만 data-call, 누르면 시트가 열리며 0개", () => {
+  describe("최후 변론 — 변론자의 채팅 입력칸 (결정 0130-6)", () => {
+    it("변론자 본인: data-call 은 채팅 입력칸 하나, 유언 시트·[유언] 단추는 없다", () => {
       const { container } = mount(mapView({ phase: "defense", mySeat: 2, candidate: 2 }));
-      expect(container.querySelector("[data-will-sheet]")).not.toBeNull();
-      expect(calls(container)).toHaveLength(0);
-      fireEvent.click(container.querySelector<HTMLElement>('.mv-will [aria-label="닫기"]')!);
-      expect(container.querySelector("[data-will-sheet]")).toBeNull();
       const lit = calls(container);
       expect(lit).toHaveLength(1);
-      expect(lit[0]?.matches("button[data-will-button]")).toBe(true);
-      expect(container.querySelector("input[data-chat-input]")?.hasAttribute("data-call")).toBe(false);
-      fireEvent.click(lit[0]!);
-      expect(calls(container)).toHaveLength(0);
+      expect(lit[0]?.matches("input[data-chat-input]")).toBe(true);
+      expect(container.querySelector("[data-will-sheet]")).toBeNull();
+      expect(container.querySelector("[data-will-button]")).toBeNull();
     });
 
-    it("처형자가 아닌 산 사람·유령은 0개", () => {
+    it("변론자가 아닌 산 사람·유령은 0개", () => {
       const a = mount(mapView({ phase: "defense", mySeat: 0, candidate: 2 }));
       expect(calls(a.container)).toHaveLength(0);
       a.unmount();
@@ -358,24 +352,24 @@ describe("맵 화면 빛남 (HOST-03·04·05)", () => {
     });
   });
 
-  describe("찬반 — [찬성]·[반대]", () => {
-    it("변론자 아닌 산 사람: 두 단추 모두 call, 하나를 고르면 0개", () => {
+  describe("생사 투표 — [살린다]·[처형]", () => {
+    it("지목당하지 않은 산 사람: 두 단추 모두 call, 하나를 고르면 0개", () => {
       const { container } = mount(mapView({ phase: "verdict", mySeat: 0, candidate: 2 }));
       const lit = calls(container);
       expect(lit).toHaveLength(2);
-      expect(lit.map((b) => b.getAttribute("data-verdict"))).toEqual(["yes", "no"]);
+      expect(lit.map((b) => b.getAttribute("data-verdict"))).toEqual(["no", "yes"]);
       fireEvent.click(lit[1]!);
       expect(calls(container)).toHaveLength(0);
     });
 
-    it("처형 후보가 없어 누구나 두 단추(22-10) — 유령·이미 고른 사람은 0개", () => {
-      const a = mount(mapView({ phase: "verdict", mySeat: 2 }));
-      expect(calls(a.container)).toHaveLength(2);
+    it("지목당한 사람·유령·이미 고른 사람은 0개", () => {
+      const a = mount(mapView({ phase: "verdict", mySeat: 2, candidate: 2 }));
+      expect(calls(a.container)).toHaveLength(0);
       a.unmount();
-      const b = mount(mapView({ phase: "verdict", mySeat: 0, dead: [0] }));
+      const b = mount(mapView({ phase: "verdict", mySeat: 0, candidate: 2, dead: [0] }));
       expect(calls(b.container)).toHaveLength(0);
       b.unmount();
-      const c = mount(mapView({ phase: "verdict", mySeat: 0, verdictVote: true }));
+      const c = mount(mapView({ phase: "verdict", mySeat: 0, candidate: 2, verdictVote: true }));
       expect(calls(c.container)).toHaveLength(0);
     });
   });
@@ -434,7 +428,7 @@ describe("맵 화면 빛남 (HOST-03·04·05)", () => {
       for (const phase of ["dayAnnounce", "execution", "morning"] as PhaseId[]) {
         const v = mapView({ phase, candidate: 2 });
         const { container, unmount } = mount(
-          phase === "execution" ? { ...v, day: { ...v.day!, execution: { seat: 2 } } } : phase === "morning" ? { ...v, day: { ...v.day!, morning: {} } } : v,
+          phase === "execution" ? { ...v, day: { ...v.day!, execution: { seat: 2, mafia: false } } } : phase === "morning" ? { ...v, day: { ...v.day!, morning: {} } } : v,
         );
         expect(calls(container), phase).toHaveLength(0);
         expect(tagCalls(4), phase).toEqual([]);

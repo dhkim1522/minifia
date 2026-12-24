@@ -191,23 +191,12 @@ describe("결선 화면 — 알약·막대·헤더 게이지·위 한 줄 (UI-SP
     expect(gauge(m.container)).toBeNull();
   });
 
-  it("지목 끝 알림 → 결선 앞머리: 위 한 줄 '동점이에요' 가 이어서 뜬다", () => {
+  it("지목 공개 → 결선 앞머리: 위 한 줄 '동점이에요' 가 이어서 뜬다", () => {
     const nom = makeRunoff({ step: 0 });
-    const m = mount({ ...nom, phase: "nomination", day: { n: 1, roles: [], points: [{ seat: 0, target: 2 }, { seat: 1, target: 3 }, { seat: 2, target: 3 }, { seat: 3, target: 2 }], turn: { order: [0, 1, 2, 3, 4], i: 5 } } });
+    const m = mount({ ...nom, phase: "nomination", day: { n: 1, roles: [], points: [{ seat: 0, target: 2 }, { seat: 1, target: 3 }, { seat: 2, target: 3 }, { seat: 3, target: 2 }] } });
     expect(line(m.container)).toBeUndefined(); // 처음 마운트 view 의 줄은 만들지 않는다
     m.show(makeRunoff({ step: 0, left: 1000 }));
     expect(line(m.container)).toBe("동점이에요");
-  });
-
-  it("지목 결과(동점 둘): 중앙 문구가 '모두 골랐어요' 가 아니라 '동점이에요' 이다", () => {
-    const base = (i: number) => ({ order: [0, 1, 2, 3], i });
-    const mk = (i: number, points: Array<{ seat: number; target: number }>): RoomView => {
-      const v = makeRunoff({ count: 4 });
-      return { ...v, phase: "nomination", day: { n: 1, roles: [], points, turn: base(i) } };
-    };
-    const m = mount(mk(3, []));
-    m.show(mk(4, [{ seat: 0, target: 2 }, { seat: 1, target: 3 }, { seat: 2, target: 3 }, { seat: 3, target: 2 }]));
-    expect(result(m.container)?.textContent).toBe("동점이에요");
   });
 
   it("결과(step 2): 알약 없이 중앙에 '{이름} 님 {k}표' 또는 '또 동점이에요'", () => {
@@ -221,12 +210,11 @@ describe("결선 화면 — 알약·막대·헤더 게이지·위 한 줄 (UI-SP
     expect(result(m.container)?.textContent).toBe("또 동점이에요");
   });
 
-  it("지목 알약은 그대로: 결선이 아닌 지목 view 의 [data-turn-block] 은 data-turn-mode=pick", () => {
+  it("결선이 아닌 지목 view(고르는 중)에는 결선 표식(data-turn-mode=runoff)이 없다", () => {
     const v = makeRunoff({ count: 4 });
-    const pickView: RoomView = { ...v, phase: "nomination", day: { n: 1, roles: [], points: [], turn: { order: [0, 1, 2, 3], i: 1, endsAt: NOW + 7200 } } };
+    const pickView: RoomView = { ...v, phase: "nomination", day: { n: 1, roles: [], picked: { count: 0, total: 4 } } };
     const { container } = mount(pickView);
-    expect(block(container)!.getAttribute("data-turn-mode")).toBe("pick");
-    expect(block(container)!.textContent).toContain("2 / 4");
+    expect(container.querySelector('[data-turn-mode="runoff"]')).toBeNull();
   });
 
   it("닉네임은 글자로 그린다: 중앙 결선 결과에서 '<b>서준</b>' 이 HTML 이 되지 않는다", () => {
@@ -253,11 +241,11 @@ describe("결선 화면 — 단계 상태는 공용 헤더에 표시한다", () 
 });
 
 describe("결선 — 막과 레이아웃 연결", () => {
-  it("coversNext: 지목 끝 알림의 동점(둘이든 셋 이상이든)은 결선 없이 밤이라 막을 덮고(22-10), 결선 결과가 또 동점이어도 덮는다", async () => {
+  it("coversNext: 지목 공개의 동점(둘이든 셋 이상이든)은 결선 없이 밤이라 막을 덮고(22-10), 결선 결과가 또 동점이어도 덮는다", async () => {
     const { coversNext } = await import("../../src/components/SceneCurtain");
     const mkNom = (points: Array<{ seat: number; target: number }>): RoomView => {
       const v = makeRunoff({ count: 4 });
-      return { ...v, phase: "nomination", day: { n: 1, roles: [], points, turn: { order: [0, 1, 2, 3], i: 4 } } };
+      return { ...v, phase: "nomination", day: { n: 1, roles: [], points } };
     };
     expect(coversNext(mkNom([{ seat: 0, target: 2 }, { seat: 1, target: 3 }]))).toBe(true);
     expect(coversNext(mkNom([{ seat: 0, target: 1 }, { seat: 1, target: 2 }, { seat: 2, target: 3 }]))).toBe(true);

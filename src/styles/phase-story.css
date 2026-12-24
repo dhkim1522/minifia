@@ -6,12 +6,6 @@
 .mf-story__summary { font: var(--type-body-strong); }
 .mf-story__tally { padding: 0; list-style: none; font: var(--type-label); }
 
-.mf-phase-event[data-phase-event="execution"] .mf-phase-event__card:has(> .mv-quote--will) { overflow: hidden; }
-.mf-phase-event[data-phase-event="execution"] .mf-phase-event__card > .mv-quote--will {
-  flex: 0 1 auto;
-  min-block-size: 0;
-}
-
 .mf-execution-empty { margin: 0; font: var(--type-body); color: var(--gray-300); }
 
 .mf-phase-event.mf-execution-result {

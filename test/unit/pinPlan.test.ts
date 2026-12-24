@@ -1,9 +1,10 @@
-// 핀 조명 계획(결정 0066-6, UI-SPEC F): 공개 값(day.turn·day.points)에서 "무엇을 비출지"(pinOf)와 시각에 따른 위치(pinAt)를 순수하게 낸다.
+// 핀 조명 계획(결정 0066-6, UI-SPEC F): 공개 값(day.points·day.candidate·day.execution)에서 "무엇을 비출지"(pinOf)와 시각에 따른 위치(pinAt)를 순수하게 낸다.
 import { describe, expect, it } from "vitest";
 import { RUNOFF_SPOTS } from "../../shared/game/gather";
 import { UNIT } from "../../shared/game/map";
-import { EXECUTION_MS, PICK_GAP_MS, PIN_OFF_EXEC_AT } from "../../shared/game/phases";
-import type { DayView, PhaseId, PublicPlayer, RoomView } from "../../shared/protocol";
+import { POINT_FOCUS_AT } from "../../shared/game/beats";
+import { EXECUTION_MS, PIN_OFF_EXEC_AT, POINT_REVEAL_MS } from "../../shared/game/phases";
+import type { DayView, PhaseId, PointLine, PublicPlayer, RoomView } from "../../shared/protocol";
 import { easeInOut, PIN_DIM, PIN_OFF_MS, PIN_ON_MS, PIN_STRENGTH, pinAt, pinLevel, pinLights, pinOf } from "../../src/world/pinPlan";
 
 function viewOf(phase: PhaseId, day: Partial<DayView> = {}, count = 4): RoomView {
@@ -22,56 +23,38 @@ function viewOf(phase: PhaseId, day: Partial<DayView> = {}, count = 4): RoomView
   };
 }
 
-const ORDER = [0, 1, 2, 3];
-
 describe("상수", () => {
-  it("O-14: 켜진 세기 0.9, 실내등 x0.6, 켜짐 180ms, 꺼짐 420ms, 이동은 서버 사이 시간과 같은 상수", () => {
-    expect(PIN_STRENGTH).toBe(0.9);
-    expect(PIN_DIM).toBe(0.6);
-    expect(PIN_ON_MS).toBe(180);
-    expect(PIN_OFF_MS).toBe(420);
-    const done = pinOf(viewOf("nomination", { turn: { order: ORDER, i: 0, doneAt: 1000 }, points: [{ seat: 0, target: 2 }] }));
-    expect(done).toMatchObject({ mode: "slide", durationMs: PICK_GAP_MS });
+  it("O-14: 켜진 세기 0.9, 실내등 x0.6, 켜짐 180ms, 꺼짐 420ms", () => {
+    expect([PIN_STRENGTH, PIN_DIM, PIN_ON_MS, PIN_OFF_MS]).toEqual([0.9, 0.6, 180, 420]);
   });
 });
 
-describe("pinOf (공개 값만)", () => {
-  it("모이는 중(i -1)은 핀 없음", () => {
-    expect(pinOf(viewOf("nomination", { turn: { order: ORDER, i: -1 } }))).toBeNull();
-  });
+describe("pinOf — 동시 지목", () => {
+  const END = 200_000;
+  const reveal = (points: PointLine[], endsAt: number | null = END): RoomView => ({ ...viewOf("nomination", { points }), phaseEndsAt: endsAt });
 
-  it("차례 중(미확정)은 order[i] 에게 켜진다", () => {
-    expect(pinOf(viewOf("nomination", { turn: { order: ORDER, i: 2, endsAt: 9000 } }))).toEqual({ mode: "turn", seat: 2 });
-  });
-
-  it("확정 뒤 사이: 지목받은 사람으로 PICK_GAP_MS 동안 미끄러진다", () => {
-    const v = viewOf("nomination", { turn: { order: ORDER, i: 1, endsAt: 9000, doneAt: 5000 }, points: [{ seat: 0, target: 3 }, { seat: 1, target: 3 }] });
-    expect(pinOf(v)).toEqual({ mode: "slide", from: 1, to: 3, startAt: 5000, durationMs: PICK_GAP_MS });
-  });
-
-  it("기권(skip)은 이동 없이 핀 없음", () => {
-    const v = viewOf("nomination", { turn: { order: ORDER, i: 1, endsAt: 9000, doneAt: 9000, skip: true }, points: [] });
-    expect(pinOf(v)).toBeNull();
-  });
-
-  it("끝 알림(i >= 길이)은 핀 없음 — 선두·과반을 비추지 않는다", () => {
-    const v = viewOf("nomination", { turn: { order: ORDER, i: 4 }, points: [{ seat: 0, target: 2 }, { seat: 1, target: 2 }, { seat: 3, target: 2 }] });
-    expect(pinOf(v)).toBeNull();
-  });
-
-  it("지목이 아닌 단계, 차례 정보가 없는 지목은 핀 없음", () => {
-    expect(pinOf(viewOf("discussion"))).toBeNull();
-    expect(pinOf(viewOf("verdict", { candidate: 2 }))).toBeNull();
+  it("고르는 동안에는 핀이 없다 — 누구를 볼지 아직 비밀이다", () => {
+    expect(pinOf({ ...viewOf("nomination", { picked: { count: 3, total: 4 } }), phaseEndsAt: END })).toBeNull();
     expect(pinOf(viewOf("nomination"))).toBeNull();
   });
 
-  it("입력 방어: 확정인데 지목 줄이 없거나 i 가 범위 밖·정수가 아니면 null", () => {
-    expect(pinOf(viewOf("nomination", { turn: { order: ORDER, i: 1, doneAt: 5000 }, points: [{ seat: 0, target: 3 }] }))).toBeNull();
-    expect(pinOf(viewOf("nomination", { turn: { order: ORDER, i: 1, doneAt: 5000 } }))).toBeNull();
-    expect(pinOf(viewOf("nomination", { turn: { order: ORDER, i: 9 } }))).toBeNull();
-    expect(pinOf(viewOf("nomination", { turn: { order: ORDER, i: -5 } }))).toBeNull();
-    expect(pinOf(viewOf("nomination", { turn: { order: ORDER, i: 0.5 } }))).toBeNull();
-    expect(pinOf(viewOf("nomination", { turn: { order: [], i: 0 } }))).toBeNull();
+  it("공개: 단독 선두에게 손가락이 다 펴진 뒤(POINT_FOCUS_AT)부터 켜지고 단계 끝까지 이어진다", () => {
+    const d = pinOf(reveal([{ seat: 0, target: 2 }, { seat: 1, target: 2 }, { seat: 3, target: 1 }]));
+    const from = END - POINT_REVEAL_MS + POINT_FOCUS_AT;
+    expect(d).toEqual({ mode: "fixed", seat: 2, startAt: from, endAt: Number.POSITIVE_INFINITY });
+    expect(pinAt(d, from - 1)).toEqual({ on: false });
+    expect(pinAt(d, from)).toEqual({ on: true, seat: 2 });
+    expect(pinAt(d, END + 500)).toEqual({ on: true, seat: 2 });
+  });
+
+  it("동률·0표·마감 시각 없음은 아무도 비추지 않는다", () => {
+    expect(pinOf(reveal([{ seat: 0, target: 2 }, { seat: 1, target: 3 }]))).toBeNull();
+    expect(pinOf(reveal([]))).toBeNull();
+    expect(pinOf(reveal([{ seat: 0, target: 2 }], null))).toBeNull();
+  });
+
+  it("토론에는 핀이 없다", () => {
+    expect(pinOf(viewOf("discussion", { candidate: 3 }))).toBeNull();
   });
 });
 
@@ -92,34 +75,9 @@ describe("easeInOut", () => {
 });
 
 describe("pinAt", () => {
-  it("null 은 꺼짐", () => {
-    expect(pinAt(null, 1000, false)).toEqual({ on: false, t: 0, moving: false });
-  });
-
-  it("turn 은 켜짐과 좌석", () => {
-    expect(pinAt({ mode: "turn", seat: 2 }, 1000, false)).toEqual({ on: true, seat: 2, t: 0, moving: false });
-  });
-
-  it("slide: 시작 전 t 0 · 중간 0.5 · 끝 1, 이동 중에만 moving, 좌석은 t 0.5 부터 to", () => {
-    const d = { mode: "slide", from: 1, to: 3, startAt: 5000, durationMs: 900 } as const;
-    const a = pinAt(d, 4000, false);
-    expect(a).toMatchObject({ on: true, from: 1, to: 3, t: 0, seat: 1, moving: false });
-    const b = pinAt(d, 5450, false);
-    expect(b.t).toBeCloseTo(0.5, 9);
-    expect(b).toMatchObject({ moving: true, seat: 3 });
-    const early = pinAt(d, 5200, false);
-    expect(early.t).toBeGreaterThan(0);
-    expect(early.t).toBeLessThan(0.2);
-    expect(early).toMatchObject({ moving: true, seat: 1 });
-    const c = pinAt(d, 5900, false);
-    expect(c).toMatchObject({ t: 1, moving: false, seat: 3 });
-    expect(pinAt(d, 9999, false).t).toBe(1);
-  });
-
-  it("모션 줄이기: 이동 없이 곧바로 도착", () => {
-    const d = { mode: "slide", from: 1, to: 3, startAt: 5000, durationMs: 900 } as const;
-    expect(pinAt(d, 4000, true)).toMatchObject({ t: 1, moving: false, seat: 3 });
-    expect(pinAt(d, 5100, true)).toMatchObject({ t: 1, moving: false, seat: 3 });
+  it("null 은 꺼짐, turn 은 켜짐과 좌석", () => {
+    expect(pinAt(null, 1000)).toEqual({ on: false });
+    expect(pinAt({ mode: "turn", seat: 2 }, 1000)).toEqual({ on: true, seat: 2 });
   });
 });
 
@@ -147,20 +105,19 @@ describe("pinLevel / pinLights", () => {
   });
 });
 
-describe("pinOf — 처형 단계(22-12 P22-14: 처형자 존재 day.execution 이 켠다)", () => {
+describe("pinOf — 정체 공개(처형자 존재 day.execution 이 켠다)", () => {
   const exec = (extra: Partial<DayView> = {}, endsAt: number | null = 100_000 + EXECUTION_MS): RoomView => ({
-    ...viewOf("execution", { candidate: 4, execution: { seat: 4 }, ...extra }, 8),
+    ...viewOf("execution", { candidate: 4, execution: { seat: 4, mafia: false }, ...extra }, 8),
     phaseEndsAt: endsAt,
   });
 
-  it("시간표 한 표: 6.6초 단계, 핀은 처형 진입부터 6.0초까지", () => {
-    expect(EXECUTION_MS).toBe(6600);
-    expect(PIN_OFF_EXEC_AT).toBe(6000);
-    expect(pinOf(exec({ execution: { seat: 2 } }))).toEqual({ mode: "fixed", seat: 2, startAt: 100_000, endAt: 106_000 });
+  it("핀은 처형 진입부터 사라짐이 끝날 때(PIN_OFF_EXEC_AT)까지다", () => {
+    expect(PIN_OFF_EXEC_AT).toBeLessThan(EXECUTION_MS);
+    expect(pinOf(exec({ execution: { seat: 2, mafia: true } }))).toEqual({ mode: "fixed", seat: 2, startAt: 100_000, endAt: 100_000 + PIN_OFF_EXEC_AT });
   });
 
-  it("day.ballots·day.verdict 와 무관하게 처형자 존재로 켜진다", () => {
-    expect(pinOf(exec())).toEqual({ mode: "fixed", seat: 4, startAt: 100_000, endAt: 100_000 + PIN_OFF_EXEC_AT });
+  it("마피아였든 아니었든 같은 핀이다 — 빛이 정체를 앞질러 말하지 않는다", () => {
+    expect(pinOf(exec({ execution: { seat: 4, mafia: true } }))).toEqual(pinOf(exec()));
   });
 
   it("처형자 없음·마감 시각 없음은 핀 없음", () => {
@@ -168,12 +125,13 @@ describe("pinOf — 처형 단계(22-12 P22-14: 처형자 존재 day.execution �
     expect(pinOf(exec({}, null))).toBeNull();
   });
 
-  it("pinAt: 고정 핀은 [startAt, endAt) 안에서만 켜지고 같은 좌석을 비춘다(역할 분기 없음)", () => {
+  it("pinAt: 고정 핀은 [startAt, endAt) 안에서만 켜진다", () => {
     const d = pinOf(exec())!;
-    expect(pinAt(d, 99_999, false)).toMatchObject({ on: false });
-    expect(pinAt(d, 100_000, false)).toMatchObject({ on: true, seat: 4, moving: false, t: 0 });
-    expect(pinAt(d, 105_999, true)).toMatchObject({ on: true, seat: 4 });
-    expect(pinAt(d, 106_000, false)).toMatchObject({ on: false });
+    const off = 100_000 + PIN_OFF_EXEC_AT;
+    expect(pinAt(d, 99_999)).toEqual({ on: false });
+    expect(pinAt(d, 100_000)).toEqual({ on: true, seat: 4 });
+    expect(pinAt(d, off - 1)).toEqual({ on: true, seat: 4 });
+    expect(pinAt(d, off)).toEqual({ on: false });
   });
 });
 
@@ -191,10 +149,8 @@ describe("pinOf / pinAt — 결선 (09.1.1-14, UI-SPEC D-1: 두 후보 가운데
     expect(pinOf(viewOf("discussion", { runoff: { cand: [2, 3], step: 1 } }))).toBeNull();
   });
 
-  it("pinAt: point 모드는 켜짐이고 좌표를 그대로 돌려준다(좌석·이동 없음)", () => {
-    const d = { mode: "point", x: 1.05, z: 1.05 } as const;
-    expect(pinAt(d, 1000, false)).toEqual({ on: true, x: 1.05, z: 1.05, t: 0, moving: false });
-    expect(pinAt(d, 1000, true)).toEqual({ on: true, x: 1.05, z: 1.05, t: 0, moving: false });
+  it("pinAt: point 모드는 켜짐이고 좌표를 그대로 돌려준다(좌석 없음)", () => {
+    expect(pinAt({ mode: "point", x: 1.05, z: 1.05 }, 1000)).toEqual({ on: true, x: 1.05, z: 1.05 });
   });
 });
 
@@ -217,19 +173,18 @@ describe("pinOf — 마지막 3인 (09.1.1-15, UI-SPEC E-1·F)", () => {
   });
 });
 
-describe("pinOf — 유언 단계(defense, 22-11 P22-10)", () => {
-  it("처형자 한 명에게 turn 핀이 켜진다 — 조기 종료로 마감이 당겨지니 fixed 창이 아니다", () => {
-    expect(pinOf(viewOf("defense", { candidate: 3 }))).toEqual({ mode: "turn", seat: 3 });
-    expect(pinOf({ ...viewOf("defense", { candidate: 2 }), phaseEndsAt: 5000 })).toEqual({ mode: "turn", seat: 2 });
+describe("pinOf — 최후 변론·생사 투표", () => {
+  it("지목당한 사람에게 두 단계 내내 켜진다 — 마감이 당겨져도 그대로다", () => {
+    for (const phase of ["defense", "verdict"] as const) {
+      expect(pinOf(viewOf(phase, { candidate: 3 }))).toEqual({ mode: "turn", seat: 3 });
+      expect(pinOf({ ...viewOf(phase, { candidate: 2 }), phaseEndsAt: 5000 })).toEqual({ mode: "turn", seat: 2 });
+    }
   });
 
-  it("처형자 좌석이 없거나 이상한 값이면 핀이 없다", () => {
-    expect(pinOf(viewOf("defense"))).toBeNull();
-    expect(pinOf(viewOf("defense", { candidate: -1 }))).toBeNull();
-  });
-
-  it("유언 단계 밖의 단계는 candidate 가 있어도 영향이 없다(찬반·토론은 핀 없음)", () => {
-    expect(pinOf(viewOf("verdict", { candidate: 3 }))).toBeNull();
-    expect(pinOf(viewOf("discussion", { candidate: 3 }))).toBeNull();
+  it("좌석이 없거나 이상한 값이면 핀이 없다", () => {
+    for (const phase of ["defense", "verdict"] as const) {
+      expect(pinOf(viewOf(phase))).toBeNull();
+      expect(pinOf(viewOf(phase, { candidate: -1 }))).toBeNull();
+    }
   });
 });

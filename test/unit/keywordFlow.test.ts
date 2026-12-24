@@ -21,7 +21,7 @@ import { tick } from "../../shared/game/tick";
 import { buildView } from "../../shared/game/view";
 import { keywordPickerNow, openKeyword } from "../helpers/keyword";
 import { seededRandInt } from "../helpers/seededRandom";
-import { castPoints, castVerdicts, lobbyOf, startedAt, stateWithVerdict } from "../helpers/voteState";
+import { castPoints, lobbyOf, revealVerdict, startedAt, stateWithVerdict, unanimous } from "../helpers/voteState";
 
 let restore: () => void = () => {};
 beforeEach(() => {
@@ -205,8 +205,7 @@ const withoutKeyword = (state: RoomState): RoomState => {
   const { keyword: _drop, ...bare } = state;
   return bare as RoomState;
 };
-const againstAll = (state: RoomState): RoomState =>
-  castVerdicts(state, Object.fromEntries(state.players.map((p) => [p.seat, false])));
+const againstAll = (state: RoomState): RoomState => revealVerdict(state, unanimous(state, false));
 
 describe("answerReveal 상수와 단계 표 (D-02·D-22)", () => {
   it("ANSWER_REVEAL_MS 12000, NO_EXECUTION_MS 1400, answerReveal → night, 본인 역할을 싣는 단계다", () => {
@@ -274,7 +273,7 @@ describe("첫날 처형 뒤 전이", () => {
 });
 
 describe("처형 없는 첫날 → answerReveal 4.4초 (D-22)", () => {
-  it("이전 판의 day 1 찬반 부결 → answerReveal, 길이 13400, noExecutionOf 가 rejected", () => {
+  it("이전 판의 day 1 생사 투표 부결 → answerReveal, 길이 13400, noExecutionOf 가 rejected", () => {
     const verdict = legacyBeforeReveal(againstAll(stateWithVerdict(6, 1, "verdict")));
     const at = verdict.phaseEndsAt!;
     const reveal = tick(verdict, at, seededRandInt(9));

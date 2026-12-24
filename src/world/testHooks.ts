@@ -41,8 +41,8 @@ declare global {
     __mfWorld?: WorldTestHooks;
     /** 유령 그림으로 그리고 있는 좌석(오름차순)·그림 준비 여부(0083-2)·유령 배율(0.75)·좌석별 몸 방향 facing(라디안 소수 둘째, seats 와 같은 순서). 직업·의상은 싣지 않는다(L13, T-18.1-41, 22-02) */
     __mfGhosts?: { seats: number[]; ready: boolean; scale: number; facing: number[] };
-    /** 핀 조명(09.1.1-11): 지금 비추는 좌석(없으면 null)·이동 중 여부·켜짐 수준(0~1)·카메라 줌(09.1.1-13, 소수 셋째 자리). 런타임이 이미 정한 값뿐이다 */
-    __mfPin?: { seat: number | null; moving: boolean; strength: number; zoom: number };
+    /** 핀 조명(09.1.1-11): 지금 비추는 좌석(없으면 null)·켜짐 수준(0~1)·카메라 줌(09.1.1-13, 소수 셋째 자리). 런타임이 이미 정한 값뿐이다 */
+    __mfPin?: { seat: number | null; strength: number; zoom: number };
     /** 카메라 시점(21-09, L33): 지금 그리는 시점(follow·fixed)과 배율(px/단위, 소수 둘째). 런타임이 이미 정한 값뿐이다. 훅이 켜진 문맥에서만 생기고 DOM 속성으로 싣지 않는다 */
     __mfCamera?: { mode: "follow" | "fixed"; scale: number; projection?: "eye" | "wide" };
     /** 좌석별 무대 기본 의상 표(좌석 → 의상 id, 10-04, L33). 옷장에서 고른 의상 또는 경기 중 공통 코트다(직업 의상과 별개). 훅이 켜진 문맥에서만 생기고 DOM 속성으로 싣지 않는다 */
@@ -161,12 +161,12 @@ export function installGhostsHook(): { set(state: { seats: number[]; ready: bool
  * window.__mfPin 을 설치하고(처음엔 꺼짐 상태) 갱신·해제 함수를 돌려준다. 테스트 훅이 켜진 문맥에서만 부른다(T-09.1.1-31).
  * 해제는 다른 설치가 덮어썼으면 지우지 않는다.
  */
-export function installPinHook(): { set(pin: { seat: number | null; moving: boolean; strength: number }): void; setZoom(zoom: number): void; off(): void } {
-  let mine = { seat: null as number | null, moving: false, strength: 0, zoom: 1 };
+export function installPinHook(): { set(pin: { seat: number | null; strength: number }): void; setZoom(zoom: number): void; off(): void } {
+  let mine = { seat: null as number | null, strength: 0, zoom: 1 };
   window.__mfPin = mine;
   return {
     set(pin) {
-      mine = { seat: pin.seat, moving: pin.moving, strength: pin.strength, zoom: mine.zoom };
+      mine = { seat: pin.seat, strength: pin.strength, zoom: mine.zoom };
       window.__mfPin = mine;
     },
     setZoom(zoom) {

@@ -1,13 +1,11 @@
 // 수동 확인용 봇: 사람이 만든 방에 가짜 플레이어를 채워 넣는다. 방장은 브라우저에서 직접 [시작] 을 누른다.
-// 봇은 자유 채팅을 한다(7페이즈, 결정 0058): 낮 토론에서 50% 확률로 고정 문구 한 줄, 밤 마피아 봇은 가끔 한 줄. (22페이즈: 유언 단계는 서버가 채팅을 막고 봇이 처형되면 서버가 유언을 낸다 — 봇 스크립트는 말하지 않는다.)
+// 봇은 자유 채팅을 한다(7페이즈, 결정 0058): 낮 토론에서 50% 확률로 고정 문구 한 줄, 밤 마피아 봇은 가끔 한 줄. 변론자가 된 봇은 최후 변론에서 한 줄을 말한다.
 // 줄은 사람과 같은 `{t:"chat", text, pk}` 로 보낸다. 단계 키(pk)는 봇이 마지막으로 받은 state 의 일차·단계로 만든다.
 // 직업 주장 차례·빠른 메시지·이모티콘은 없다(7페이즈에서 없어졌다).
 // 밤에는 역할대로 행동한다: 마피아·경찰·의사 봇은 살아 있는 사람 중 하나를 pick 하고(마피아는 동료 제외). 탈락한 봇은 멈춘다.
 // 낮 처형 구간(결정 0024·0060-13, 서버 봇 shared/game/bots.ts 와 같은 성향): 토론(discussion) 30~60초에 토론 끝내기(endDiscussion) 한 번,
-// 22페이즈 새 낮 순서(D-10): 토론 → 찬반(verdict) → 지목(nomination) → 유언(defense) → 처형.
-// 찬반(verdict)은 후보가 없어 산 봇 모두 1~6초에 70% 찬성·30% 반대(verdict)를 던진다.
-// 지목(nomination)은 순차 지목(결정 0063-1)이라 day.turn 의 지금 차례가 내 좌석일 때만 1~3초 뒤(아직 같은 차례면) 자기를 뺀 살아 있는 한 명 지목(point)한다.
-// 유언(defense)에는 봇이 할 일이 없다(처형자가 봇이면 서버가 유언을 낸다).
+// 낮 순서(결정 0130): 토론 → 동시 지목(nomination) → 최후 변론(defense) → 생사 투표(verdict) → 처형.
+// 지목은 산 봇 모두 1~4초 뒤 자기를 뺀 살아 있는 한 명을 고르고(point), 생사 투표는 변론자를 뺀 산 봇이 1~4초 뒤 70% 처형·30% 살린다(verdict)를 던진다.
 // 동점 결선(runoff, 결정 0066-4)·마지막 3인 결전(showdown, 결정 0066-5)은 기본판(결정 0072)에서 서버가 단계에 들어가지 않아 아래 행동이 불리지 않는다(켠 판을 위해 남긴다).
 // 결선은 투표 창(step 1)에서 후보가 아닌 봇이 후보 둘 중 하나에게 point 한 번,
 // 결전은 자기 한마디 차례에 고정 문구 하나를 chat 으로, 동시 지목 창에서 자기를 뺀 산 사람 하나에게 point 한 번 보낸다(사람이 앉은 방에서 봇이 막히지 않게 하는 것이 목적).
@@ -212,49 +210,38 @@ function onState(bot, view) {
   } else if (view.phase === "nomination" || view.phase === "defense" || view.phase === "verdict") {
     stopTalk(bot);
     if (view.phase === "nomination") {
-      const turn = view.day?.turn;
-      if (turn === undefined) {
-        // 동시 투표(기본판, 결정 0072): 일차·단계 키로 한 번만, 1~3초 뒤(아직 같은 단계면) 자기를 뺀 살아 있는 한 명에게 point. 사람과 같은 메시지라 서버 검증(자기·탈락자 거절)을 그대로 받는다.
-        const voteKey = `${day}:nomination`;
-        if (bot.voteKey === voteKey) return;
-        bot.voteKey = voteKey;
-        const others = view.players.filter((p) => p.alive !== false && p.seat !== bot.seat).map((p) => p.seat);
-        if (others.length === 0) return;
-        const target = pick(others);
-        setTimeout(() => {
-          if (bot.view?.phase !== "nomination" || bot.view?.day?.n !== view.day?.n) return;
-          sendTo(bot, { t: "point", target });
-          log(`${bot.nickname}: 투표 ${target}`);
-        }, 1000 + Math.random() * 2000);
-        return;
-      }
-      // 순차 지목(결정 0063-1, day.turn 이 있는 방): 자기 차례(지금 차례 좌석이 내 좌석이고 아직 확정 전)일 때만, 차례마다 한 번 1~3초 뒤(아직 같은 차례면) 지목한다. 차례 아닌 지목은 서버가 WRONG_PHASE 로 거절한다.
-      if ( turn.i < 0 || turn.i >= turn.order.length || turn.doneAt !== undefined || turn.order[turn.i] !== bot.seat) return;
-      const turnKey = `${day}:nomination:${turn.i}`;
-      if (bot.voteKey === turnKey) return;
-      bot.voteKey = turnKey;
-      const candidates = view.players.filter((p) => p.alive !== false && p.seat !== bot.seat).map((p) => p.seat);
-      if (candidates.length === 0) return;
-      const target = pick(candidates);
+      // 동시 지목(결정 0130-2): 하루에 한 번만 고른다. 사람과 같은 메시지라 서버 검증(자기·탈락자 거절)을 그대로 받는다.
+      if (view.day?.picked === undefined) return; // 공개 구간에서는 고를 수 없다
+      const voteKey = `${day}:nomination`;
+      if (bot.voteKey === voteKey) return;
+      bot.voteKey = voteKey;
+      const others = view.players.filter((p) => p.alive !== false && p.seat !== bot.seat).map((p) => p.seat);
+      if (others.length === 0) return;
+      const target = pick(others);
       setTimeout(() => {
-        const now = bot.view?.day?.turn;
-        if (bot.view?.phase !== "nomination" || now?.i !== turn.i || now.doneAt !== undefined) return;
+        if (bot.view?.day?.n !== day || bot.view.day.picked === undefined) return;
         sendTo(bot, { t: "point", target });
         log(`${bot.nickname}: 지목 ${target}`);
-      }, 1000 + Math.random() * 2000);
+      }, 1000 + Math.random() * 3000);
       return;
     }
     // 낮 처형 구간 나머지 행동은 단계마다 한 번만 보낸다(키 = `${일차}:${단계}`). 사람과 같은 메시지 형식이라 서버 검증을 그대로 받는다.
     const key = `${day}:${view.phase}`;
     if (bot.voteKey === key) return;
     bot.voteKey = key;
+    if (view.phase === "defense") {
+      // 지목당한 봇만 말할 수 있다(결정 0130-3)
+      if (view.day?.candidate === bot.seat) sayLater(bot, "defense", day, pick(DEFENSE_LINES), 2000 + Math.random() * 3000, "최후 변론");
+      return;
+    }
     if (view.phase === "verdict") {
+      if (view.day?.candidate === bot.seat || view.day?.verdictCount !== undefined) return; // 변론자는 던지지 않는다
       const agree = Math.random() < 0.7;
       setTimeout(() => {
         if (bot.view?.phase !== "verdict") return;
         sendTo(bot, { t: "verdict", agree });
-        log(`${bot.nickname}: 찬반 ${agree ? "찬성" : "반대"}`);
-      }, 1000 + Math.random() * 5000);
+        log(`${bot.nickname}: 생사 투표 ${agree ? "처형" : "살린다"}`);
+      }, 1000 + Math.random() * 3000);
     }
   } else if (view.phase === "runoff") {
     stopTalk(bot);

@@ -1,17 +1,17 @@
 // 스모크: 배포(또는 로컬) 주소에서 방 만들기 → WebSocket hello → 대기실 상태까지 확인한다.
-// full 단계는 한 판을 끝까지 돈다(22페이즈 D-10 새 낮 흐름): 로비 채팅 한 줄 → 낮 시작 발표 → 낮 토론(자유 채팅, 결정 0058)
-// → 전원이 토론 스킵에 동의 → 찬반(D-11: 후보 없이 산 사람 전원이 답하고 공개 값은 집계 수 day.verdictCount 뿐, 값 변경은 마감 전 번복)
-// → 차례 지목(D-12: 산 사람이 한 명씩 자기 차례에 point, 자기 지목·유령 지목은 BAD_MESSAGE, day.points 는 모두에게 같고 단계가 끝나면 없다) → 유언 10초(D-15)
-// → 처형 6.6초(DAY-07: 좌석만 공개·유언이 있으면 will, 역할 키 없음) → 밤 30초(역할별 행동·마피아 채널 채팅)
+// full 단계는 한 판을 끝까지 돈다(새 낮 흐름, 결정 0130): 로비 채팅 한 줄 → 낮 시작 발표 → 낮 토론(자유 채팅, 결정 0058)
+// → 전원이 토론 스킵에 동의 → 동시 지목(고르는 동안에는 고른 수 day.picked 만, 공개 때 모두에게 같은 day.points, 자기 지목·유령 지목은 BAD_MESSAGE)
+// → 최후 변론 15초(지목당한 사람 day.candidate) → 생사 투표(변론자를 뺀 산 사람, 던지는 동안 던진 좌석 day.voted 만, 공개 때 day.verdictCount)
+// → 처형 11.5초(좌석과 마피아였는지만, 직업·유언 없음) → 밤 30초(역할별 행동·마피아 채널 채팅)
 // → 아침 5초(탈락 발표·탈락자 채널 채팅) → 승패가 날 때까지 다음 낮을 같은 방식으로 돌아 ended 에서 끝난다.
 // 아래 마지막 3인 결전(09.1.1, 결정 0066-5, 판 규칙(RULES)의 showdown 을 켠 판)은 기본판에서 꺼져 있다(판 종류가 없어진 22페이즈에서도 RULES 가 false) — 켠 판에서만 이렇게 돈다: 모이기 2초 → 좌석 순서로 한마디(8초 차례, 차례 주인의 chat 이 그 차례의 한마디, 시간 초과는 건너뜀)
-// → 동시 지목 8초(남의 선택은 마감 전에 어느 프레임에도 없고 던진 좌석만 공개) → 공개 1.5초 → 2표 이상이면 찬반 없이 처형·아니면 처형 없는 밤.
+// → 동시 지목 8초(남의 선택은 마감 전에 어느 프레임에도 없고 던진 좌석만 공개) → 공개 1.5초 → 2표 이상이면 생사 투표 없이 처형·아니면 처형 없는 밤.
 // 첫 낮은 마피아가 아닌 시민 한 명을 처형하고 그날 밤 다른 시민이 암살당한다. 마피아가 남아 있는 날은 마피아 한 명을 처형해 판을 끝낸다.
 // 자유 채팅 규칙(CHAT-01·02·03·05·06): 낮 토론의 산 사람 줄은 모두에게 ch all 로 seq 틈 없이 가고 보낸 사람에게도 돌아온다.
 // 600ms 안 두 번째 전송은 보낸 클라이언트에만 chatReject{rate} 가 가고 다른 클라이언트에는 아무것도 가지 않는다.
 // 밤 마피아 줄·입력 중은 마피아에게만 가고 시민 편 클라이언트는 chat·typing 프레임이 0건이다. 탈락자 줄은 탈락자에게만 간다.
 // 재접속한 클라이언트는 hello 직후 chatLog 로 자기가 받을 수 있던 줄만 돌려받는다. 순차 직업 주장 단계는 없다(7페이즈, CHAT-06).
-// 누설 확인: 찬반 중 다른 소켓 프레임에 남의 찬반 값이 없고, 처형 view 에 역할 키가 없다. 지목 0표·동률·부결·변론자 거부 같은 경계는 워커 시험·E2E politics-* 가 돈다.
+// 누설 확인: 지목 고르기·생사 투표 중 다른 소켓 프레임에 남의 선택이 없고, 처형 view 에 역할 키가 없으며, 처형된 사람의 유언은 누구에게도 가지 않는다. 지목 0표·동률·부결·변론자 거부 같은 경계는 워커 시험·E2E politics-* 가 돈다.
 // 탈락한 클라이언트는 그 단계부터 관전 정보(spectate)를 받는다(결정 0021).
 // 방장 연장·넘기기는 없다(결정 0017-5).
 // Node 22.12+ 내장 fetch·전역 WebSocket 만 쓴다. 셸 명령·외부 패키지 없음 (Windows 에서도 같은 명령).
@@ -31,21 +31,23 @@ import { exitIfV1 } from "./deploy-target.mjs";
 
 const TOTAL_LIMIT_MS = 30_000;
 const STATE_LIMIT_MS = 10_000;
+/** 첫날 답안 발표와 토론 사이의 제시어 공개(shared/game/phases.ts ANSWER_REVEAL_MS) */
+const ANSWER_REVEAL_MS = 12_000;
 const FULL_TOTAL_LIMIT_MS = 900_000; // 시작 → ended. 토론 스킵 대기와 순차 지목·유언·밤·아침을 포함해 최대 3일을 기다린다.
 // 낮 단계 길이(shared/game/phases.ts 와 같은 값, 결정 0060-1). 스크립트는 TS 를 import 하지 않는다.
 const DISCUSSION_MS = 90_000;
 const ROLE_REVEAL_MS = 15_000;
-// 기본판 동시 투표(결정 0072): 산 사람 모두 한 번에 15초. shared/game/phases.ts 의 NOMINATION_MS 와 같은 값 — 고치면 함께.
-const NOMINATION_MS = 15_000;
+// 동시 지목·최후 변론·생사 투표·처형 길이(결정 0130): shared/game/phases.ts 의 같은 이름 상수 사본 — 고치면 함께.
+const POINT_PICK_MS = 7_300;
+const POINT_REVEAL_MS = 6_500;
+const DEFENSE_MS = 15_000;
+const VERDICT_CAST_MS = 6_300;
+const VERDICT_REVEAL_MS = 7_500;
+const EXECUTION_MS = 11_500;
 // 봇 지연 등 서버 간격: 한 사람이 지목을 바꾸는 최소 간격(applyPoint)은 250ms 라 바꾸기 전에 이만큼 기다린다.
 const POINT_CHANGE_GAP_MS = 300;
-// 순차 지목(결정 0063-1, 판 규칙(RULES)의 pickTurn)의 길이 사본 — 기본판에서는 서버가 쓰지 않는다. 아래 마지막 3인 구간의 차례 사이 간격이 PICK_GAP_MS 를 쓴다.
+// 마지막 3인 결전의 차례 사이 간격(shared/game/showdown.ts 의 WORD_GAP_MS 사본).
 const PICK_GAP_MS = 900;
-const NOMINATION_GATHER_MS = 3_000; // 22페이즈 D-12: 순차 지목이 기본 — shared/game/phases.ts 의 모이기·차례·끝 알림 길이 사본(최악 길이 계산용)
-const PICK_TURN_MS = 8_000;
-const NOMINATION_END_MS = 2_000;
-const DEFENSE_MS = 10_000; // shared/game/phases.ts DEFENSE_MS 사본 — 유언 단계(결정 0089-19, 22-11)
-const VERDICT_MS = 10_000;
 // 마지막 3인 결전(shared/game/phases.ts 의 SHOWDOWN_* 사본, 결정 0066-5): 모이기 2초 · 차례마다 한마디 8초 · 동시 지목 8초 · 공개 1.5초. 차례 사이는 PICK_GAP_MS 와 같다.
 const SHOWDOWN_GATHER_MS = 2_000;
 const SHOWDOWN_TURN_MS = 8_000;
@@ -58,11 +60,9 @@ const RUNOFF_END_MS = 1_500;
 const RUNOFF_MAX_MS = RUNOFF_INTRO_MS + RUNOFF_VOTE_MS + RUNOFF_END_MS;
 // 마지막 3인 한마디 상한(shared/game/showdown.ts LAST_WORD_MAX_GRAPHEMES)
 const LAST_WORD_MAX_GRAPHEMES = 30;
-// shared/game/phases.ts 의 EXECUTION_MS = WILL_REVEAL_MS(3_000) + EXEC_ANNOUNCE_MS(3_000) + EXEC_TAIL_MS(600) 사본 — 유언 카드 3초 + 처형 발표 3초 + 꼬리 0.6초(22-12 P22-13). 스크립트는 TS 를 import 하지 않아 값을 옮겨 적는다.
-const EXECUTION_MS = 6_600;
 // 각 단계 + 여유: 서버 타이머가 다음 단계로 넘기는 것을 기다린다(넘기기 없음).
 const DEFENSE_WAIT_MS = DEFENSE_MS + STATE_LIMIT_MS;
-const VERDICT_WAIT_MS = VERDICT_MS + STATE_LIMIT_MS;
+const VERDICT_WAIT_MS = VERDICT_REVEAL_MS + STATE_LIMIT_MS;
 const EXECUTION_WAIT_MS = EXECUTION_MS + STATE_LIMIT_MS;
 // 아침 문구 번호·문구 수 상수는 없다(결정 0061-17: 서버가 phrase 를 채우지 않는다).
 // 밤 30초, 아침은 최대 길이 16초 + 여유. MORNING_MAX_MS 는 shared/game/phases.ts 의 사본이다(결정 0061-13: 기본 5 + 피해자 2 + 유언 2 + 쪽지 2, 상한 16초 — 16페이즈 A3).
@@ -79,7 +79,7 @@ const CHAT_REJECT_KEYS = ["t", "why"];
 // D5(shared/game/chatRules.ts)의 최소 전송 간격 600ms. 스크립트는 TS 를 import 하지 않는다.
 const CHAT_MIN_GAP_MS = 600;
 export const ALLOWED_PLAYER_KEYS = ["alive", "animal", "connected", "isHost", "nickname", "seat"];
-export const OPTIONAL_PLAYER_KEYS = ["look", "ready", "sat"]; // 공개 선택 키(결정 0068·0069). 기본판(결정 0072)에서 badge·badgeSwapped 는 허용하지 않는다 — 나오면 알 수 없는 플레이어 키로 실패한다.
+export const OPTIONAL_PLAYER_KEYS = ["look", "ready", "sat", "wasMafia"]; // 공개 선택 키(결정 0068·0069, wasMafia 는 처형된 사람만 0130-5). 기본판(결정 0072)에서 badge·badgeSwapped 는 허용하지 않는다 — 나오면 알 수 없는 플레이어 키로 실패한다.
 const PREVIEW_PLAYER_KEYS = ["animal", "nickname", "seat"];
 // 낮 시작 발표·토론 진입 편차의 판정 문턱. 재는 대상은 서버 시각(각 클라이언트 첫 프레임의 view.serverNow 차)이다 — 도착 시각 차가 아니다(18-13, G-18-3).
 // 근거: 서버는 방송 한 번에 Date.now() 를 한 번 재서 모든 소켓에 같은 serverNow 를 싣는다 → 이 차이는 서버가 단계를 모두에게 같은 순간 넘겼는가만 잰다(어떤 클라이언트가 방송이 아닌 나중 프레임으로 처음 받으면 커져 여전히 잡힌다).
@@ -95,20 +95,19 @@ const EXPECTED_ROLES = {
 };
 // 허용 전이 표(shared/game/phases.ts 의 nextPhaseOf + tick 분기와 같다). 판 종류가 없어 표는 하나다(22-08). 분기형이라 값이 배열이다(결정 0060-1).
 // test/unit/e2eContract.test.ts 가 이 표를 nextPhaseOf(단계) 와 대조한다 — 어긋나면 거짓 통과·거짓 실패가 난다.
-// 첫날: roleReveal → keyword → dayAnnounce. 낮 순서(22-09, 결정 0089-18): dayAnnounce → discussion → verdict(찬반, 후보 없음) → (통과) nomination(순차 지목) → (최다 한 명) defense(유언 자리) → execution → night | ended,
-// 찬반 부결·지목 0표·동률은 곧장 night, night → morning → dayAnnounce(다음 낮) | ended. 승패가 나지 않는 한 낮 루프라 끝이 없다.
+// 첫날: roleReveal → keyword → dayAnnounce. 낮 순서(결정 0130-1): dayAnnounce → discussion → nomination(동시 지목) → (단독 최다) defense(최후 변론) → verdict(생사 투표) → (통과) execution → night | ended,
+// 지목 0표·동률과 생사 투표 부결은 곧장 night, night → morning → dayAnnounce(다음 낮) | ended. 승패가 나지 않는 한 낮 루프라 끝이 없다.
 // 새 판의 첫날은 답안 발표와 토론 사이에 제시어 공개가 있다. 이미 첫날 토론이 시작된 이전 방의 밤 직전 공개도 전이 표에서 허용한다.
-// 주의: 이 파일의 낮 흐름 걸음(토론 끝내기 → 지목 → 변론 → 찬반 단언)은 아직 옛 순서 그대로다 — 전이 표만 새 순서로 맞췄다(22-09). 걸음 개편은 이월(SUMMARY).
 export const PHASE_NEXT = {
   lobby: ["assigning"],
   assigning: ["roleReveal"],
   roleReveal: ["keyword"], // 역할 확인 다음은 첫날 단서 작성이다(방 상태에 keyword 가 없는 옛 방만 곧장 dayAnnounce)
   keyword: ["dayAnnounce"],
   dayAnnounce: ["discussion", "answerReveal"],
-  discussion: ["verdict"],
-  verdict: ["nomination", "night", "answerReveal"], // 찬반: 던진 표의 과반 찬성이면 지목, 부결(0표·동수 포함)이면 처형 없는 밤(첫날 키워드 판은 정답 공개 뒤 밤)
-  nomination: ["defense", "night", "answerReveal"], // 동점·0표는 runoff 가 아니라 처형 없는 밤(첫날은 정답 공개 뒤)
-  defense: ["execution"],
+  discussion: ["nomination"],
+  nomination: ["defense", "night", "answerReveal"], // 단독 최다면 변론, 동률·0표면 처형 없는 밤(첫날 옛 방은 정답 공개 뒤 밤)
+  defense: ["verdict"],
+  verdict: ["execution", "night", "answerReveal"], // 과반이 처형이면 처형, 아니면 처형 없는 밤
   execution: ["night", "ended", "answerReveal"], // 첫날 키워드 판은 처형 뒤(승패 없음) 정답 공개, 승패가 나면 곧장 결과
   answerReveal: ["night", "discussion"],
   night: ["morning"],
@@ -127,12 +126,12 @@ const ENDED_ROLE_STRING_PATHS = new Set(["view.result.seats[].job"]);
 // 4페이즈 서버 전용 키(결정 0036-12): 개인 투표·판정·밤 기록·직전 처형 문구. winner·execution 은 같은 이름의 view 키(result.winner·day.execution)가 있어 넣지 않는다.
 // 7페이즈: 채팅 도배 기록·입력 중 중계 기록·줄 저장 레코드의 마스크(r)·쓰기 순번(g)은 서버 안에만 있다.
 // 9페이즈(결정 0061): 마피아 쪽지 한 줄(nightNote)은 서버 안에만 있고 아침 chat 카드(k:"note")로만 나온다.
-// 8페이즈(결정 0060): 개인 지목(nominate)·토론 끝내기(endVote)·찬반 값(verdictVote)과 판정(verdict)은 서버 안에만 있다.
-const SERVER_ONLY_KEYS = ["claimPick", "claimOrder", "claimIdx", "claimStart", "claim" + "Done", "claims", "claimLog", "turn", "pickTurn", "nominate", "endVote", "verdictVote", "verdict", "nightLog", "lastExecPhrase", "chatRates", "typingRelays", "nextSeq", "nightNote", "showdownPick", "runoffVote", "showdown", "runoff", "keywordProbed", "answerSubmits", "answerDraft", "earlyFrom", "startedAt", "gameId"]; // 23-10: startedAt·gameId 는 D1 판 기록의 시작 시각·판 id(서버 전용, D-16). 23-06: 키워드 답의 서버 전용 이름(RoomState.keyword 는 view 키 이름과 같아 값 검사로 지킨다). 23-08: earlyFrom 은 조기 진행의 원래 마감(서버 전용, D-11)
-// 같은 이름의 공개 와이어 경로(이 밖의 경로에 이름이 나오면 실패): 지목 단계의 차례 day.turn, 본인에게만 가는 me.verdictVote. 처형 단계의 찬반 수 day.verdict 는 22-12 에서 없어졌다(어떤 경로에도 허용하지 않는다).
+// 8페이즈(결정 0060): 개인 지목(nominate)·토론 끝내기(endVote)·생사 투표 값(verdictVote)과 판정(verdict)은 서버 안에만 있다.
+const SERVER_ONLY_KEYS = ["claimPick", "claimOrder", "claimIdx", "claimStart", "claim" + "Done", "claims", "claimLog", "turn", "pickTurn", "pointing", "votes", "nominate", "endVote", "verdictVote", "verdict", "nightLog", "lastExecPhrase", "chatRates", "typingRelays", "nextSeq", "nightNote", "showdownPick", "runoffVote", "showdown", "runoff", "keywordProbed", "answerSubmits", "answerDraft", "earlyFrom", "startedAt", "gameId"]; // 23-10: startedAt·gameId 는 D1 판 기록의 시작 시각·판 id(서버 전용, D-16). 23-06: 키워드 답의 서버 전용 이름(RoomState.keyword 는 view 키 이름과 같아 값 검사로 지킨다). 23-08: earlyFrom 은 조기 진행의 원래 마감(서버 전용, D-11)
+// 같은 이름의 공개 와이어 경로(이 밖의 경로에 이름이 나오면 실패): 본인에게만 가는 me.verdictVote, 판이 끝난 뒤에만 열리는 사건 기록의 표(result.summary[].exec.votes).
 // turn·showdown·runoff·pickTurn·showdownPick·runoffVote: 기본판(결정 0072)에서 꺼진 장치의 키다. 공개 경로로도 허용하지 않아 어느 프레임에도 이름이 나오면 안 된다.
 // 기본판(결정 0072): turn·showdown·runoff 는 공개 경로도 없다 — 어떤 프레임에 이름이 나오면 실패한다(T-13-07, 허용 경로를 좁히기만 한다).
-const PUBLIC_KEY_PATHS = { turn: ["view.day.turn"], verdictVote: ["view.me.verdictVote"] }; // 22페이즈: day.turn(순차 지목, 지목 단계만)이 공개 경로가 되었고 day.verdict(찬반 집계)는 사라졌다
+const PUBLIC_KEY_PATHS = { verdictVote: ["view.me.verdictVote"], votes: ["view.result.summary[].exec.votes"] };
 // 사본 상수(스크립트는 TS 를 import 하지 않는다): test/unit/e2eContract.test.ts 가 shared 와 같은지 묶는다.
 // shared/protocol.ts OUTFIT_IDS — 공개 의상 id. 직업 이름과 같은 단어(police·doctor·mafia)가 있지만 역할의 함수가 아니다(결정 D-6, 서버 쪽 증명 test/unit/dress.test.ts).
 export const OUTFIT_IDS = ["coat", "police", "doctor", "mafia", "detective", "reporter", "elder", "hood", "noir"];
@@ -423,7 +422,7 @@ export function collectRoleStringPaths(value, path, out) {
 }
 
 const sortedKeys = (o) => Object.keys(o).sort().join(",");
-// 서버가 만든 카드 줄(유언·찬반 기록)만 k 키를 더 싣는다(결정 0061-11·0066-3). 일반 대화 줄에는 k 가 없어야 한다.
+// 서버가 만든 카드 줄(유언)만 k 키를 더 싣는다(결정 0061-11·0066-3). 일반 대화 줄에는 k 가 없어야 한다.
 const lineKeys = (line, base) => [...base, ...(line.k === "will" ? ["k"] : [])].sort().join(",");
 // 클라이언트가 지금 보는 단계 키 '판:일차:단계'(shared/game/audience.ts phaseKey 와 같은 모양). 판이 없으면 1, 로비는 day 가 없어 0.
 const pkOf = (c) => {
@@ -437,6 +436,12 @@ const chatsOf = (c, from = 0) => c.frames.filter((f) => f.at >= from && f.msg?.t
 const typingsOf = (c, from = 0) => c.frames.filter((f) => f.at >= from && f.msg?.t === "typing");
 const rejectsOf = (c, from = 0) => c.frames.filter((f) => f.at >= from && f.msg?.t === "chatReject");
 const hasLine = (c, from, ch, seat, text) => chatsOf(c, from).some((f) => f.msg.ch === ch && f.msg.seat === seat && f.msg.text === text);
+
+// 단계 앞머리(약 1.2초)가 끝날 때까지 기다린다 — 그동안 서버는 채팅·행동을 받지 않는다.
+async function phaseOpen(client, phase) {
+  const v = firstState(client, phase).msg.view;
+  await sleep(Math.max(0, (v.phaseStartsAt ?? v.serverNow) - v.serverNow) + 50);
+}
 
 // 요청을 보내 error 프레임이 오고 그 코드가 기대와 같은지 본다.
 // withState 이면 거부 뒤에 최신 state 가 이어서 온다는 것(결정 0027-4)도 본다.
@@ -650,7 +655,7 @@ async function stageFull(url, args) {
   // (10) 원탁 답안 발표를 마친 뒤 토론에 들어간다. 직업 목록(day.roles)은 모두 같다.
   const opening = firstState(host, "dayAnnounce").msg.view;
   const announcementMs = (opening.day?.keyword?.presentation?.total ?? 1) * (opening.phaseDurationMs ?? 0);
-  await waitUntil(() => clients.every((c) => firstState(c, "discussion")), STATE_LIMIT_MS + announcementMs, "모든 클라이언트가 dayAnnounce 다음에 discussion 을 받지 못함");
+  await waitUntil(() => clients.every((c) => firstState(c, "discussion")), STATE_LIMIT_MS + announcementMs + ANSWER_REVEAL_MS, "모든 클라이언트가 dayAnnounce 다음에 discussion 을 받지 못함");
   const roleList = firstState(clients[1], "discussion").msg.view.day.roles;
   if (roleList.includes("doctor") !== (N >= 5)) fail(`day.roles 의 의사 포함 여부가 인원(${N})과 맞지 않음: ${roleList.join(",")}`);
   if (roleList.length < 3) fail(`day.roles 가 너무 짧음: ${roleList.join(",")}`);
@@ -676,6 +681,8 @@ async function stageFull(url, args) {
   const TEXT_A1 = "토론 첫 줄";
   const TEXT_B = "토론 둘째 줄";
   const TEXT_A2 = "토론 셋째 줄";
+  // 단계 앞머리(약 1.2초) 동안은 서버가 채팅을 받지 않는다.
+  await phaseOpen(host, "discussion");
   const dayChatAt = performance.now();
   sendChat(chatA, TEXT_A1);
   sendChat(chatA, REJECT_MARKER);
@@ -719,8 +726,8 @@ async function stageFull(url, args) {
     if (v.phaseEndsAt !== endsBefore || v.phaseDurationMs !== DISCUSSION_MS) fail(`${c.nickname} 의 discussion 마감이 extend·skip 시도 뒤 바뀜: ${v.phaseEndsAt} / ${v.phaseDurationMs}`);
   }
 
-  // 낮 하루의 처형 구간(DAY-03~07, 결정 0060): 토론 끝내기 과반 → 지목 → 변론 → 찬반 → 처형.
-  // victim 에게 지목을 몰아 주고(victim 은 다른 사람을 가리킨다) 찬반은 변론자를 뺀 전원이 찬성으로 마친다(값 변경 한 번 포함).
+  // 낮 하루의 처형 구간(DAY-03~07, 결정 0060): 토론 끝내기 전원 동의 → 동시 지목 → 최후 변론 → 생사 투표 → 처형(결정 0130).
+  // victim 에게 지목을 몰아 주고(victim 은 다른 사람을 가리킨다) 생사 투표는 변론자를 뺀 전원이 처형으로 마친다(값 변경 한 번 포함).
   // 매 걸음마다 모든 산 사람의 view 가 같은 공개 값을 보는지, 개인 값(me.*)이 본인에게만 가는지 본다.
   const dead = new Set();
   const showdownLines = []; // 마지막 3인 결전에서 ch all 로 오간 일반 줄 {seat, text}(보낸 순서) — 아래 ch all 줄 단언이 이어 붙인다
@@ -761,122 +768,109 @@ async function stageFull(url, args) {
       }
     }
 
-    // (b) 찬반: 전원 동의 직후 넘어왔다. 후보 없이 산 사람 전원이 "오늘 처형할까?" 에 답한다 — 첫 길이는 VERDICT_MS 이고
-    // 공개 값은 집계 수 day.verdictCount 뿐이다(던진 좌석 day.voted·찬반 기록 day.ballots·후보 day.candidate 는 없다, D-26). 개인 선택은 me.verdictVote 로 본인에게만 간다.
-    await waitUntil(() => allSee(alive, "verdict", n), STATE_LIMIT_MS, `${label} 스킵 전원 동의 뒤 verdict 가 모든 클라이언트에 오지 않음`);
-    const verdictEnds = new Set(alive.map((c) => firstState(c, "verdict", inDay(n)).msg.view.phaseEndsAt));
-    if (verdictEnds.size !== 1) fail(`${label} verdict 의 phaseEndsAt 이 클라이언트마다 다름 (${verdictEnds.size}종)`);
-    for (const c of alive) {
-      const vv = firstState(c, "verdict", inDay(n)).msg.view;
-      if (vv.phaseDurationMs !== VERDICT_MS) fail(`${c.nickname} 의 ${label} verdict phaseDurationMs 가 ${VERDICT_MS} 가 아님: ${vv.phaseDurationMs}`);
-      if (JSON.stringify(vv.day.verdictCount) !== JSON.stringify({ yes: 0, no: 0 })) fail(`${c.nickname} 의 ${label} verdict 첫 day.verdictCount 가 {yes:0,no:0} 이 아님: ${JSON.stringify(vv.day.verdictCount)}`);
-      for (const key of ["voted", "ballots", "candidate", "points", "turn", "verdict"]) if (vv.day[key] !== undefined) fail(`${c.nickname} 의 ${label} verdict view 에 day.${key} 가 있음(찬반에는 후보·던진 좌석·기록이 없다, D-11·D-26)`);
-      if (vv.me.verdictVote !== undefined) fail(`${c.nickname} 의 ${label} verdict 첫 view 에 verdictVote 가 이미 있음`);
-      if (vv.serverNow >= discEndsAt - 5_000) fail(`${label} 전원 동의 뒤에도 토론 마감(${discEndsAt})을 거의 다 기다림 (serverNow ${vv.serverNow})`);
-    }
-    const verdictView = firstState(alive[0], "verdict", inDay(n)).msg.view;
-    await sleep(Math.max(0, (verdictView.phaseStartsAt ?? verdictView.serverNow) - verdictView.serverNow) + 50);
-    if (ghosts.length > 0) await expectError(ghosts[0], { t: "verdict", agree: true }, "BAD_MESSAGE", `${label} 유령의 찬반`);
-    const voters = alive; // 후보가 없어 산 사람 전원이 던진다(처형 대상 victim 도)
-    const sent = new Map();
-    const sendVerdict = (c, agree) => {
-      c.ws.send(JSON.stringify({ t: "verdict", agree }));
-      sent.set(c, agree);
-      (c.verdictSent ??= []).push(agree);
-    };
-    let yesNow = 0;
-    let noNow = 0;
-    for (let k = 0; k < voters.length; k++) {
-      const agree = k !== 0; // 첫 사람은 먼저 반대를 던졌다가 아래에서 찬성으로 바꾼다
-      sendVerdict(voters[k], agree);
-      if (agree) yesNow += 1;
-      else noNow += 1;
-      const want = JSON.stringify({ yes: yesNow, no: noNow });
-      await waitUntil(
-        () => alive.every((x) => lastView(x)?.phase === "verdict" && JSON.stringify(lastView(x).day.verdictCount) === want),
-        STATE_LIMIT_MS,
-        `${label} ${k + 1}번째 찬반 뒤 모든 클라이언트의 day.verdictCount 가 ${want} 로 같아지지 않음`,
-      );
-      for (const x of alive) {
-        if (lastView(x).me.verdictVote !== sent.get(x)) fail(`${label} ${k + 1}번째 찬반 뒤 ${x.nickname} 의 me.verdictVote 가 ${sent.get(x)} 가 아님: ${lastView(x).me.verdictVote}`);
-        if (lastView(x).day.voted !== undefined) fail(`${label} ${k + 1}번째 찬반 뒤 ${x.nickname} 의 view 에 day.voted 가 있음(던진 좌석은 공개하지 않는다, D-26)`);
-      }
-    }
-    // 마감 전 번복: 첫 사람이 반대 → 찬성. 숫자가 모두에게 같이 바뀌고 다른 사람의 me.verdictVote 는 그대로다
-    const flip = voters[0];
-    sendVerdict(flip, true);
-    yesNow += 1;
-    noNow -= 1;
-    const wantFlip = JSON.stringify({ yes: yesNow, no: noNow });
-    await waitUntil(
-      () => alive.every((x) => lastView(x)?.phase === "verdict" && JSON.stringify(lastView(x).day.verdictCount) === wantFlip) && lastView(flip).me.verdictVote === true,
-      STATE_LIMIT_MS,
-      `${label} ${flip.nickname} 의 번복 뒤 모든 클라이언트의 day.verdictCount 가 ${wantFlip} 로 같아지지 않음`,
-    );
-
-    // (c) 차례 지목(22페이즈 D-12): 찬반이 과반 찬성으로 끝나 지목이 온다 — 산 사람이 한 명씩 자기 차례에 한 명을 가리킨다(자기 지목·유령 지목은 BAD_MESSAGE).
-    // victim 은 다른 사람을, 나머지는 victim 을 가리킨다. day.points 는 모두에게 같은 공개 목록이고 지목 단계가 끝나면 사라진다(기록 없음, D-14).
-    await waitUntil(() => allSee(alive, "nomination", n), VERDICT_WAIT_MS, `${label} 찬반 마감 뒤 nomination 이 모든 클라이언트에 오지 않음`);
+    // (b) 동시 지목(결정 0130-2): 산 사람 모두 함께 한 명을 고른다. 고르는 동안 공개되는 것은 고른 수 day.picked 뿐이고 내 선택은 me.point 로 나에게만 온다.
+    await waitUntil(() => allSee(alive, "nomination", n), STATE_LIMIT_MS, `${label} 스킵 전원 동의 뒤 nomination 이 모든 클라이언트에 오지 않음`);
+    const pickEnds = new Set(alive.map((c) => firstState(c, "nomination", inDay(n)).msg.view.phaseEndsAt));
+    if (pickEnds.size !== 1) fail(`${label} nomination 의 phaseEndsAt 이 클라이언트마다 다름 (${pickEnds.size}종)`);
     for (const c of alive) {
       const nv = firstState(c, "nomination", inDay(n)).msg.view;
-      if (JSON.stringify(nv.day.points) !== "[]") fail(`${c.nickname} 의 ${label} nomination 첫 day.points 가 []가 아님: ${JSON.stringify(nv.day.points)}`);
-      if (nv.day.turn === undefined) fail(`${c.nickname} 의 ${label} nomination 첫 view 에 day.turn 이 없음(순차 지목은 차례가 있다)`);
-      if (nv.day.verdictCount !== undefined) fail(`${c.nickname} 의 ${label} nomination view 에 day.verdictCount 가 남아 있음(찬반 단계에만 있다)`);
+      if (nv.phaseDurationMs !== POINT_PICK_MS) fail(`${c.nickname} 의 ${label} nomination phaseDurationMs 가 ${POINT_PICK_MS} 가 아님: ${nv.phaseDurationMs}`);
+      if (nv.day.picked?.count !== 0 || nv.day.picked?.total !== alive.length) fail(`${c.nickname} 의 ${label} nomination 첫 day.picked 가 0/${alive.length} 이 아님: ${JSON.stringify(nv.day.picked)}`);
+      for (const key of ["points", "voted", "candidate", "verdictCount"]) if (nv.day[key] !== undefined) fail(`${c.nickname} 의 ${label} nomination 첫 view 에 day.${key} 가 있음`);
+      if (nv.serverNow >= discEndsAt - 5_000) fail(`${label} 전원 동의 뒤에도 토론 마감(${discEndsAt})을 거의 다 기다림 (serverNow ${nv.serverNow})`);
     }
-    if (ghosts.length > 0) await expectError(ghosts[0], { t: "point", target: victim.seat }, "BAD_MESSAGE", `${label} 유령의 지목`);
-    const lines = new Map();
-    const linesNow = () => [...lines.entries()].sort((a, b) => a[0] - b[0]).map(([seat, target]) => ({ seat, target }));
-    const myTurn = (c) => {
-      const t = lastView(c)?.day?.turn;
-      return lastView(c)?.phase === "nomination" && t !== undefined && t.order[t.i] === c.seat && t.doneAt === undefined;
+    const waitOpen = async (phase) => {
+      const v = firstState(alive[0], phase, inDay(n)).msg.view;
+      await sleep(Math.max(0, (v.phaseStartsAt ?? v.serverNow) - v.serverNow) + 50);
     };
-    const nominationWaitMs = NOMINATION_GATHER_MS + alive.length * (PICK_TURN_MS + PICK_GAP_MS) + NOMINATION_END_MS + STATE_LIMIT_MS;
-    let selfChecked = false;
-    // 차례 순서대로 한 명씩(좌석 순서는 날마다 달라 차례가 온 사람부터 보낸다)
-    for (let k = 0; k < alive.length; k++) {
-      await waitUntil(() => alive.some((c) => !lines.has(c.seat) && myTurn(c)), nominationWaitMs, `${label} ${k + 1}번째 차례가 오지 않음`);
-      const c = alive.find((x) => !lines.has(x.seat) && myTurn(x));
-      if (!selfChecked) {
-        selfChecked = true;
-        await expectError(c, { t: "point", target: c.seat }, "BAD_MESSAGE", `${label} 자기 지목`);
-      }
+    await waitOpen("nomination");
+    if (ghosts.length > 0) await expectError(ghosts[0], { t: "point", target: victim.seat }, "BAD_MESSAGE", `${label} 유령의 지목`);
+    await expectError(alive[0], { t: "point", target: alive[0].seat }, "BAD_MESSAGE", `${label} 자기 지목`);
+    // victim 은 다른 사람을, 나머지는 victim 을 가리킨다.
+    const picks = new Map();
+    for (const c of alive) {
       const target = c === victim ? others[0].seat : victim.seat;
+      (c.pointSent ??= []).push(target);
+      picks.set(c.seat, target);
       c.ws.send(JSON.stringify({ t: "point", target }));
-      lines.set(c.seat, target);
-      const want = JSON.stringify(linesNow());
-      await waitUntil(() => alive.every((x) => lastView(x)?.phase !== "nomination" || JSON.stringify(lastView(x).day.points) === want), STATE_LIMIT_MS, `${label} ${k + 1}번째 지목 뒤 모든 클라이언트의 day.points 가 같아지지 않음 (기대 ${want})`);
+      await waitUntil(
+        () => alive.every((x) => lastView(x)?.phase === "nomination" && lastView(x).day.picked?.count === picks.size) && lastView(c).me.point === target,
+        STATE_LIMIT_MS,
+        `${label} ${picks.size}번째 지목 뒤 모든 클라이언트의 day.picked.count 가 ${picks.size} 로 같아지지 않음`,
+      );
+      for (const x of alive) if (lastView(x).me.point !== picks.get(x.seat)) fail(`${label} ${x.nickname} 의 me.point 가 본인 선택이 아님: ${lastView(x).me.point}`);
+    }
+    // 모두 골랐으니 셋·둘·하나만 남기고 한꺼번에 공개된다. 줄은 모두에게 같다.
+    const linesNow = () => [...picks.entries()].sort((a, b) => a[0] - b[0]).map(([seat, target]) => ({ seat, target }));
+    const wantLines = JSON.stringify(linesNow());
+    await waitUntil(() => alive.every((x) => lastView(x)?.phase === "nomination" && lastView(x).day.points !== undefined), POINT_PICK_MS + STATE_LIMIT_MS, `${label} 지목 공개가 모든 클라이언트에 오지 않음`);
+    for (const x of alive) {
+      if (JSON.stringify(lastView(x).day.points) !== wantLines) fail(`${label} ${x.nickname} 의 day.points 가 ${wantLines} 가 아님: ${JSON.stringify(lastView(x).day.points)}`);
+      if (lastView(x).day.picked !== undefined) fail(`${label} ${x.nickname} 의 지목 공개 view 에 day.picked 가 남아 있음`);
     }
 
-    // (d) 유언(22페이즈 D-15): 마감에 최다 득표 한 명이 처형자가 되어 유언 단계(defense, 10초)에 선다. 지목 기록(day.points·day.turn)은 모두 사라졌다.
-    await waitUntil(() => allSee(alive, "defense", n), NOMINATION_END_MS + STATE_LIMIT_MS, `${label} 지목 마감 뒤 defense 가 모든 클라이언트에 오지 않음`);
+    // (c) 최후 변론(결정 0130-3): 가장 많은 손가락이 몰린 한 명이 15초 동안 선다.
+    await waitUntil(() => allSee(alive, "defense", n), POINT_REVEAL_MS + STATE_LIMIT_MS, `${label} 지목 공개 뒤 defense 가 모든 클라이언트에 오지 않음`);
     for (const c of alive) {
       const dv = firstState(c, "defense", inDay(n)).msg.view;
       if (dv.day.candidate !== victim.seat) fail(`${c.nickname} 의 ${label} defense day.candidate 가 ${victim.seat} 가 아님: ${dv.day.candidate}`);
       if (dv.phaseDurationMs !== DEFENSE_MS) fail(`${c.nickname} 의 ${label} defense phaseDurationMs 가 ${DEFENSE_MS} 가 아님: ${dv.phaseDurationMs}`);
-      for (const key of ["points", "turn", "voted", "ballots", "verdictCount"]) if (dv.day[key] !== undefined && JSON.stringify(dv.day[key]) !== "[]") fail(`${c.nickname} 의 ${label} defense view 에 day.${key} 가 남아 있음(지목·찬반 기록은 단계가 끝나면 없다, D-14)`);
+      if (dv.me.chat !== (c === victim ? "all" : undefined)) fail(`${c.nickname} 의 ${label} defense me.chat 이 이상함(변론자만 말한다): ${dv.me.chat}`);
+      for (const key of ["points", "picked", "voted", "verdictCount"]) if (dv.day[key] !== undefined) fail(`${c.nickname} 의 ${label} defense view 에 day.${key} 가 남아 있음`);
     }
 
-    // (f) 처형(DAY-07, 결정 0053 → 22-12): 처형된 사람 좌석만 공개하고(유언이 있으면 will 도) 역할 키는 없다. 찬반 수 day.verdict·찬반 기록 day.ballots 는 없다.
-    await waitUntil(() => allSee(clients, "execution", n), DEFENSE_WAIT_MS, `${label} 유언 마감 뒤 execution 이 모든 클라이언트에 오지 않음`);
-    const execViews = clients.map((c) => firstState(c, "execution", inDay(n)).msg.view);
-    for (const [i, ev] of execViews.entries()) {
-      const c = clients[i];
-      if (ev.day.execution?.seat !== victim.seat) fail(`${c.nickname} 의 ${label} day.execution.seat 가 ${victim.seat} 가 아님: ${JSON.stringify(ev.day.execution)}`);
-      const exKeys = Object.keys(ev.day.execution).sort().join(",");
-      if (exKeys !== "seat" && exKeys !== "seat,will") fail(`${c.nickname} 의 ${label} day.execution 키 집합이 seat(유언이 있으면 seat,will)가 아님(역할 키 없음): ${exKeys}`);
-      for (const key of ["verdict", "ballots", "voteLog"]) if (ev.day[key] !== undefined) fail(`${c.nickname} 의 ${label} execution view 에 day.${key} 가 있음(찬반 집계·기록은 처형에 없다, D-14)`);
+    // (d) 생사 투표(결정 0130-4): 변론자를 뺀 산 사람이 던진다. 던지는 동안에는 던진 좌석만 보이고, 수는 공개 때 한꺼번에 나온다.
+    await waitUntil(() => allSee(alive, "verdict", n), DEFENSE_WAIT_MS, `${label} 변론 마감 뒤 verdict 가 모든 클라이언트에 오지 않음`);
+    for (const c of alive) {
+      const vv = firstState(c, "verdict", inDay(n)).msg.view;
+      if (vv.phaseDurationMs !== VERDICT_CAST_MS) fail(`${c.nickname} 의 ${label} verdict phaseDurationMs 가 ${VERDICT_CAST_MS} 가 아님: ${vv.phaseDurationMs}`);
+      if (vv.day.candidate !== victim.seat || JSON.stringify(vv.day.voted) !== "[]" || vv.day.verdictCount !== undefined) fail(`${c.nickname} 의 ${label} verdict 첫 공개 값이 후보 ${victim.seat}·빈 voted 가 아님: ${JSON.stringify(vv.day)}`);
+      if (vv.me.verdictVote !== undefined) fail(`${c.nickname} 의 ${label} verdict 첫 view 에 verdictVote 가 이미 있음`);
+    }
+    await waitOpen("verdict");
+    if (ghosts.length > 0) await expectError(ghosts[0], { t: "verdict", agree: true }, "BAD_MESSAGE", `${label} 유령의 생사 투표`);
+    await expectError(victim, { t: "verdict", agree: false }, "BAD_MESSAGE", `${label} 변론자의 생사 투표`);
+    const sent = new Map();
+    const cast = async (c, agree) => {
+      sent.set(c, agree);
+      (c.verdictSent ??= []).push(agree);
+      c.ws.send(JSON.stringify({ t: "verdict", agree }));
+      const want = JSON.stringify([...sent.keys()].map((x) => x.seat).sort((a, b) => a - b));
+      await waitUntil(
+        () => alive.every((x) => lastView(x)?.phase === "verdict" && JSON.stringify(lastView(x).day.voted) === want) && lastView(c).me.verdictVote === agree,
+        STATE_LIMIT_MS,
+        `${label} ${c.nickname} 의 생사 투표 뒤 모든 클라이언트의 day.voted 가 ${want} 로 같아지지 않음`,
+      );
+      for (const x of alive) if (lastView(x).me.verdictVote !== sent.get(x)) fail(`${label} ${x.nickname} 의 me.verdictVote 가 본인 값이 아님: ${lastView(x).me.verdictVote}`);
+    };
+    await cast(others[0], false); // 첫 사람은 살린다를 던졌다가 처형으로 바꾼다
+    await sleep(POINT_CHANGE_GAP_MS);
+    await cast(others[0], true);
+    for (const c of others.slice(1)) await cast(c, true);
+    const wantCount = { yes: others.length, no: 0, passed: true };
+    await waitUntil(() => alive.every((x) => lastView(x)?.phase === "verdict" && lastView(x).day.verdictCount !== undefined), VERDICT_CAST_MS + STATE_LIMIT_MS, `${label} 표 공개가 모든 클라이언트에 오지 않음`);
+    for (const x of alive) {
+      const got = lastView(x).day.verdictCount;
+      if (sortedKeys(got) !== "no,passed,yes" || Object.entries(wantCount).some(([k, v]) => got[k] !== v)) fail(`${label} ${x.nickname} 의 day.verdictCount 가 ${JSON.stringify(wantCount)} 가 아님: ${JSON.stringify(got)}`);
+    }
+
+    // (e) 처형(결정 0130-5): 처형된 사람 좌석과 마피아였는지만 공개한다. 직업·유언·표 기록은 없다.
+    await waitUntil(() => allSee(clients, "execution", n), VERDICT_WAIT_MS, `${label} 표 공개 뒤 execution 이 모든 클라이언트에 오지 않음`);
+    for (const c of clients) {
+      const ev = firstState(c, "execution", inDay(n)).msg.view;
+      const want = { seat: victim.seat, mafia: victim.role === "mafia" };
+      if (sortedKeys(ev.day.execution ?? {}) !== "mafia,seat" || ev.day.execution.seat !== want.seat || ev.day.execution.mafia !== want.mafia) fail(`${c.nickname} 의 ${label} day.execution 이 ${JSON.stringify(want)} 가 아님: ${JSON.stringify(ev.day.execution)}`);
       if (ev.phaseDurationMs !== EXECUTION_MS) fail(`${c.nickname} 의 ${label} execution phaseDurationMs 가 ${EXECUTION_MS} 가 아님: ${ev.phaseDurationMs}`);
-      const victimRow = ev.players.find((p) => p.seat === victim.seat);
-      if (victimRow?.alive !== false) fail(`${c.nickname} 의 ${label} execution players 에서 처형된 seat ${victim.seat} 의 alive 가 false 가 아님`);
+      if (ev.players.find((p) => p.seat === victim.seat)?.alive !== false) fail(`${c.nickname} 의 ${label} execution players 에서 처형된 seat ${victim.seat} 의 alive 가 false 가 아님`);
     }
     victim.ghostFrom = firstState(victim, "execution", inDay(n)).at;
     dead.add(victim);
-    return { yes: yesNow, no: noNow, lines: linesNow(), victimSeat: victim.seat };
+    return { yes: wantCount.yes, no: wantCount.no, lines: linesNow(), victimSeat: victim.seat };
   }
 
   // 마지막 3인 결전(09.1.1, 결정 0066-5): 산 사람이 정확히 3명인 낮. 낮 시작 발표 뒤 토론·지목 없이 showdown 으로 간다.
   // 모이기(i -1) → 좌석 오름차순 한마디 차례 셋(i 0..2: 차례 주인의 chat 한 줄이 그 차례의 word, 31자소는 length 거절, 차례 아닌 사람의 글은 단순 채팅, 시간 초과는 skip)
-  // → 동시 지목(i 3: 남의 선택은 마감 전 어느 프레임에도 없고 voted 좌석만 공개, 값 변경은 본인에게만) → 공개(i 4: points 모두 같음) → victim 이 2표 → 찬반 없는 처형(verdict.last, ballots 없음).
+  // → 동시 지목(i 3: 남의 선택은 마감 전 어느 프레임에도 없고 voted 좌석만 공개, 값 변경은 본인에게만) → 공개(i 4: points 모두 같음) → victim 이 2표 → 생사 투표 없는 처형(verdict.last, ballots 없음).
   // 한마디 본문은 출력하지 않는다. victim 은 다른 사람을 가리키고 나머지 둘이 victim 을 가리킨다.
   async function runShowdownDay(n, victim) {
     const alive = aliveNow();
@@ -1020,19 +1014,19 @@ async function stageFull(url, args) {
       if (v.day.showdown.voted !== undefined) fail(`${c.nickname} 의 ${label} 공개 view 에 voted 가 남아 있음`);
     }
 
-    // (e) 처형: victim 이 2표를 받아 찬반 없이 처형 단계로 — verdict.last, ballots 없음, 좌석만 공개
+    // (e) 처형: victim 이 2표를 받아 생사 투표 없이 처형 단계로 — verdict.last, ballots 없음, 좌석만 공개
     await waitUntil(() => allSee(clients, "execution", n), SHOWDOWN_REVEAL_MS + STATE_LIMIT_MS, `${label} 공개 마감 뒤 execution 이 모든 클라이언트에 오지 않음`);
     for (const c of clients) {
       const ev = firstState(c, "execution", inDay(n)).msg.view;
       if (ev.day.execution?.seat !== victim.seat || Object.keys(ev.day.execution).sort().join(",") !== "seat") fail(`${c.nickname} 의 ${label} day.execution 이 {seat ${victim.seat}} 뿐이 아님: ${JSON.stringify(ev.day.execution)}`);
       if (JSON.stringify(ev.day.verdict) !== JSON.stringify({ yes: 0, no: 0, passed: true, last: true })) fail(`${c.nickname} 의 ${label} day.verdict 가 {yes:0, no:0, passed:true, last:true} 가 아님: ${JSON.stringify(ev.day.verdict)}`);
-      if (ev.day.ballots !== undefined) fail(`${c.nickname} 의 ${label} execution 에 day.ballots 가 있음(마지막 3인 결전에는 찬반 기록이 없다)`);
+      if (ev.day.ballots !== undefined) fail(`${c.nickname} 의 ${label} execution 에 day.ballots 가 있음(마지막 3인 결전에는 표 기록이 없다)`);
       if (ev.day.showdown !== undefined) fail(`${c.nickname} 의 ${label} execution view 에 day.showdown 이 남아 있음`);
       if (ev.players.find((p) => p.seat === victim.seat)?.alive !== false) fail(`${c.nickname} 의 ${label} execution players 에서 처형된 seat ${victim.seat} 의 alive 가 false 가 아님`);
     }
     victim.ghostFrom = firstState(victim, "execution", inDay(n)).at;
     dead.add(victim);
-    info(`마지막 3인 ${n}일차: 모이기 → 한마디 셋(말함 2·시간 초과 1) → 동시 지목 ${pointed.size}표 → 공개 → 찬반 없는 처형 seat ${victim.seat}`);
+    info(`마지막 3인 ${n}일차: 모이기 → 한마디 셋(말함 2·시간 초과 1) → 동시 지목 ${pointed.size}표 → 공개 → 생사 투표 없는 처형 seat ${victim.seat}`);
     return { yes: 0, no: 0, victimSeat: victim.seat };
   }
 
@@ -1064,6 +1058,10 @@ async function stageFull(url, args) {
     if (c === willClient) continue;
     if (c.frames.some((f) => f.at >= willAt && f.raw.includes(WILL_TEXT))) fail(`${c.nickname} 가 아침 전에 다른 사람의 유언 본문을 받음`);
   }
+  // 처형될 사람도 유언을 적어 둔다 — 처형된 사람의 유언은 공개되지 않는다(결정 0130-7). 끝에서 모든 프레임을 훑는다.
+  const EXECUTED_WILL_TEXT = "스모크 처형자 유언";
+  e1Client.ws.send(JSON.stringify({ t: "will", text: EXECUTED_WILL_TEXT }));
+  await waitUntil(() => lastView(e1Client)?.me.will === EXECUTED_WILL_TEXT, STATE_LIMIT_MS, "처형 대상의 유언 저장이 본인 view.me.will 로 오지 않음");
   const trial1 = await runExecutionDay(1, e1Client);
 
   // (14) 밤: 처형 마감 뒤 모든 클라이언트가 night 를 받는다(넘기기 없이 서버 타이머). 처형이 성립한 날이라 처형 무효 이유가 없다.
@@ -1071,16 +1069,18 @@ async function stageFull(url, args) {
   for (const c of clients) {
     const nv = firstState(c, "night").msg.view;
     if (nv.day?.noExecution !== undefined) fail(`${c.nickname} 의 night day.noExecution 이 있음 (처형이 성립한 날): ${JSON.stringify(nv.day.noExecution)}`);
-    if (nv.day?.voteLog !== undefined) fail(`${c.nickname} 의 night view 에 day.voteLog 가 있음(지목·찬반 기록은 화면으로 가지 않는다, D-14)`);
-    for (const key of ["points", "ballots", "verdict", "voted", "verdictCount", "turn"]) if (nv.day?.[key] !== undefined) fail(`${c.nickname} 의 night view 에 day.${key} 가 남아 있음`);
+    if (nv.day?.voteLog !== undefined) fail(`${c.nickname} 의 night view 에 day.voteLog 가 있음(표 기록은 판이 끝나야 열린다)`);
+    for (const key of ["points", "picked", "candidate", "execution", "verdict", "voted", "verdictCount"]) if (nv.day?.[key] !== undefined) fail(`${c.nickname} 의 night view 에 day.${key} 가 남아 있음`);
     // 마감 뒤에는 개인 표 키가 view 어디에도 없다(마감 훅이 삭제, 결정 0053)
+    if (nv.players.find((p) => p.seat === e1Client.seat)?.wasMafia !== false) fail(`${c.nickname} 의 night players 에 처형된 seat ${e1Client.seat} 의 wasMafia=false 가 없음`);
+    if (nv.players.some((p) => p.seat !== e1Client.seat && p.wasMafia !== undefined)) fail(`${c.nickname} 의 night players 에 처형되지 않은 사람의 wasMafia 가 있음`);
     for (const key of ["verdictVote", "endDiscussion", "nominate", "endVote"]) {
       const vp = [];
       collectKeyPaths(nv, key, "", vp);
       if (vp.length > 0) fail(`${c.nickname} 의 night view 에 ${key} 키가 남아 있음: ${vp.join(",")}`);
     }
   }
-  info(`처형 1일차: 토론 끝내기 과반 → 찬반 찬성 ${trial1.yes} 반대 ${trial1.no} → 지목 ${trial1.lines.length}줄 → 유언 → 처형 seat ${trial1.victimSeat}`);
+  info(`처형 1일차: 토론 끝내기 → 동시 지목 ${trial1.lines.length}줄 → 변론 → 생사 투표 처형 ${trial1.yes} 살린다 ${trial1.no} → 처형 seat ${trial1.victimSeat}`);
   for (const c of clients) {
     const nv = firstState(c, "night").msg.view;
     if (nv.day?.n !== 1) fail(`${c.nickname} 의 night 의 day.n 이 1 이 아님: ${nv.day?.n}`);
@@ -1100,6 +1100,7 @@ async function stageFull(url, args) {
   const policeTarget = Math.min(...mafiaClients.map((c) => c.seat));
   const nightStartAt = (c) => firstState(c, "night").at;
   const hasPicked = (c, seat) => lastView(c)?.phase === "night" && lastView(c).me.pick === seat;
+  await phaseOpen(host, "night");
   for (const m of mafiaClients) m.ws.send(JSON.stringify({ t: "pick", target: targetX }));
   policeClient.ws.send(JSON.stringify({ t: "pick", target: policeTarget }));
   if (doctorClient) doctorClient.ws.send(JSON.stringify({ t: "pick", target: doctorClient.seat }));
@@ -1173,6 +1174,7 @@ async function stageFull(url, args) {
   const GHOST_TEXT = "구경하는 중 스모크";
   const ghostAt = performance.now();
   sendTyping(ghostClient, true);
+  await phaseOpen(ghostClient, "morning");
   sendChat(ghostClient, GHOST_TEXT);
   await waitUntil(() => hasLine(ghostClient, ghostAt, "ghost", ghostClient.seat, GHOST_TEXT), STATE_LIMIT_MS, "탈락자 chat 줄이 탈락자 자신에게 돌아오지 않음");
   await sleep(300);
@@ -1186,7 +1188,7 @@ async function stageFull(url, args) {
     // 마피아가 다시 붙으면 공개 줄에 더해 밤 마피아 줄도 돌아온다. 복원이 라이브보다 넓어지지 않는다(T-07-35).
     const townLines = await reconnectAndReplay(policeClient, "산 시민 편");
     if (townLines.some((l) => l.ch !== "all")) fail(`산 시민 편 재접속 chatLog 에 ch all 밖의 줄이 있음: ${[...new Set(townLines.map((l) => l.ch))].join(",")}`);
-    if (townLines.map((l) => l.text).join("|") !== [...DAY_TEXTS, WILL_TEXT].join("|")) fail("산 시민 편 재접속 chatLog 의 낮 줄 + 유언 카드 순서·본문이 받은 순서와 다름(찬반 기록 카드는 없다, D-14)");
+    if (townLines.map((l) => l.text).join("|") !== [...DAY_TEXTS, WILL_TEXT].join("|")) fail("산 시민 편 재접속 chatLog 의 낮 줄 + 유언 카드 순서·본문이 받은 순서와 다름");
     const mafiaLines = await reconnectAndReplay(talker, "마피아");
     if (!mafiaLines.some((l) => l.ch === "mafia" && l.text === NIGHT_TEXT && l.seat === talker.seat)) fail("마피아 재접속 chatLog 에 밤 마피아 줄이 없음");
     if (mafiaLines.some((l) => l.ch === "ghost")) fail("마피아 재접속 chatLog 에 ghost 줄이 있음");
@@ -1264,6 +1266,8 @@ async function stageFull(url, args) {
       const v = f.msg.view;
       for (const p of v.players) {
         if (!ALLOWED_PLAYER_KEYS.every((k) => k in p) || Object.keys(p).some((k) => !ALLOWED_PLAYER_KEYS.includes(k) && !OPTIONAL_PLAYER_KEYS.includes(k))) fail(`${c.nickname} 의 players 항목 키 집합이 다름: ${Object.keys(p).sort().join(",")}`);
+        // 정체는 처형이 끝난 사람 것만 나간다 — 산 사람·지금 처형 중인 사람에게 있으면 누설이다(결정 0130-5·6).
+        if (p.wasMafia !== undefined && (p.alive !== false || (v.phase === "execution" && v.day?.execution?.seat === p.seat))) fail(`${c.nickname} 의 ${v.phase} view 에 seat ${p.seat} 의 wasMafia 가 너무 일찍 있음`);
       }
       const rolePaths = [];
       collectKeyPaths(f.msg, "role", "", rolePaths);
@@ -1286,7 +1290,7 @@ async function stageFull(url, args) {
       if (!(PHASE_NEXT[seq[k - 1]] ?? []).includes(seq[k])) fail(`${c.nickname} 의 단계 순서가 이상함: ${seq.join(" → ")}`);
     }
     const iAnnounce = seq.indexOf("dayAnnounce");
-    const firstDay = ["dayAnnounce", "answerReveal", "discussion", "verdict", "nomination", "defense", "execution", "night", "morning"];
+    const firstDay = ["dayAnnounce", "answerReveal", "discussion", "nomination", "defense", "verdict", "execution", "night", "morning"];
     if (iAnnounce < 0 || seq.slice(iAnnounce, iAnnounce + firstDay.length).join(",") !== firstDay.join(",")) fail(`${c.nickname} 의 첫 낮 단계 순서가 ${firstDay.join(" → ")} 가 아님: ${seq.join(" → ")}`);
     if (seq.at(-1) !== "ended") fail(`${c.nickname} 의 마지막 단계가 ended 가 아님: ${seq.join(" → ")}`);
   }
@@ -1335,7 +1339,7 @@ async function stageFull(url, args) {
   if (discSpread >= DAY_SPREAD_LIMIT_MS) fail(`discussion 서버 시각 편차 ${discSpread}ms 가 ${DAY_SPREAD_LIMIT_MS}ms 이상`);
   info(`도착 편차(망 포함, 정보용) dayAnnounce ${arrivalSpread}ms · discussion ${arrivalDiscSpread}ms`);
 
-  // 서버 전용·삭제된 키는 어떤 프레임에도 없다(결정 0027-3). 옛 직업 주장 키(claim*·turn·claimLog)가 다시 나오면 회귀다(CHAT-06). turn 은 view.day.turn 만 공개이고 pickTurn 은 어디에도 없다.
+  // 서버 전용·삭제된 키는 어떤 프레임에도 없다(결정 0027-3). 옛 직업 주장 키(claim*·turn·claimLog)가 다시 나오면 회귀다(CHAT-06). 차례 지목의 turn·pickTurn 도 없다(결정 0130-2).
   // state 어디에도 messages·extendUsed 키가 없다(결정 0017-7): 채팅 줄은 state 가 아니라 chat 프레임으로만 온다.
   for (const c of clients) {
     for (const f of c.frames) {
@@ -1343,7 +1347,7 @@ async function stageFull(url, args) {
       for (const key of SERVER_ONLY_KEYS) {
         const kp = [];
         collectKeyPaths(f.msg, key, "", kp);
-        const bad = kp.filter((p) => !(PUBLIC_KEY_PATHS[key] ?? []).includes(p));
+        const bad = kp.filter((p) => !(PUBLIC_KEY_PATHS[key] ?? []).includes(p.replace(/\[\d+\]/g, "[]")));
         if (bad.length > 0) fail(`${c.nickname} 의 프레임에 서버 전용·삭제된 키 ${key} 가 있음: ${bad.join(",")}`);
       }
     }
@@ -1359,18 +1363,23 @@ async function stageFull(url, args) {
   // ---- 낮 처형 누설 단언 (DAY-03~07, 결정 0053·0060, T-08-02·T-08-03) ----
   // 참가자가 보낸 자기 동의와 선택을 확인하고, 공개 값에 동의자 목록이 들어가지 않는지 본다.
   for (const c of clients) {
+    if (c !== e1Client && c.frames.some((f) => f.raw.includes(EXECUTED_WILL_TEXT))) fail(`${c.nickname} 가 처형된 사람의 유언 본문을 받음`);
     const sentVerdicts = new Set(c.verdictSent ?? []);
     for (const f of states(c)) {
       const v = f.msg.view;
       const agreePaths = [];
       collectKeyPaths(f.msg, "agree", "", agreePaths);
-      if (agreePaths.length > 0) fail(`${c.nickname} 의 state 프레임에 agree 키가 있음: ${agreePaths.join(",")}`);
+      // 누가 어느 쪽에 던졌는지는 판이 끝난 뒤 사건 기록에만 있다(결정 0130-8).
+      const earlyAgree = agreePaths.filter((p) => v.phase !== "ended" || !/^view\.result\.summary\[\d+\]\.exec\.votes\[\d+\]\.agree$/.test(p));
+      if (earlyAgree.length > 0) fail(`${c.nickname} 의 state 프레임에 agree 키가 있음: ${earlyAgree.join(",")}`);
       if (v.day?.endCount !== undefined && v.phase !== "discussion") fail(`${c.nickname} 의 ${v.phase} 프레임에 day.endCount 가 있음`);
       if (v.day?.points !== undefined && v.phase !== "nomination") fail(`${c.nickname} 의 ${v.phase} 프레임에 day.points 가 있음`);
-      // 22페이즈(D-14·D-26): 던진 좌석(day.voted)·찬반 집계(day.verdict)·찬반 기록(day.ballots)·지목 기록(day.voteLog)은 어느 단계에도 없다. 찬반 숫자 day.verdictCount 는 찬반에만, 차례 day.turn 은 지목에만.
-      for (const key of ["voted", "verdict", "ballots", "voteLog"]) if (v.day?.[key] !== undefined && !(key === "voted" && v.phase === "showdown")) fail(`${c.nickname} 의 ${v.phase} 프레임에 day.${key} 가 있음(22페이즈에서 없어진 키)`);
-      if (v.day?.verdictCount !== undefined && v.phase !== "verdict") fail(`${c.nickname} 의 ${v.phase} 프레임에 day.verdictCount 가 있음`);
-      if (v.day?.turn !== undefined && v.phase !== "nomination") fail(`${c.nickname} 의 ${v.phase} 프레임에 day.turn 이 있음`);
+      // 결정 0130: 고른 수는 지목 고르기에만, 던진 좌석·표 수는 생사 투표에만, 후보는 변론·생사 투표·처형에만 있다. 판정·기록 키는 어느 단계에도 없다.
+      for (const key of ["verdict", "voteLog"]) if (v.day?.[key] !== undefined) fail(`${c.nickname} 의 ${v.phase} 프레임에 day.${key} 가 있음`);
+      if (v.day?.picked !== undefined && (v.phase !== "nomination" || v.day.points !== undefined)) fail(`${c.nickname} 의 ${v.phase} 프레임에 day.picked 가 있음`);
+      for (const key of ["voted", "verdictCount"]) if (v.day?.[key] !== undefined && v.phase !== "verdict") fail(`${c.nickname} 의 ${v.phase} 프레임에 day.${key} 가 있음`);
+      if (v.day?.candidate !== undefined && !["defense", "verdict", "execution"].includes(v.phase)) fail(`${c.nickname} 의 ${v.phase} 프레임에 day.candidate 가 있음`);
+      if (v.me.point !== undefined && (v.phase !== "nomination" || !(c.pointSent ?? []).includes(v.me.point))) fail(`${c.nickname} 의 ${v.phase} 프레임 me.point(${v.me.point})가 본인이 보낸 값이 아님`);
       if (v.day?.execution !== undefined && v.phase !== "execution") fail(`${c.nickname} 의 ${v.phase} 프레임에 day.execution 이 있음`);
       // 마지막 3인 결전(결정 0066-5): day.showdown 은 showdown 단계에만, points 는 공개(i 4)에만, voted 는 지목 창(i 3)에만 있다. me.ballot 은 본인이 보낸 값뿐이다.
       if (v.day?.showdown !== undefined && v.phase !== "showdown") fail(`${c.nickname} 의 ${v.phase} 프레임에 day.showdown 이 있음`);
@@ -1415,14 +1424,14 @@ async function stageFull(url, args) {
   }
   // (b) 공개 채널(CHAT-01): ch all 줄은 모든 클라이언트가 같은 {seat, seq, text, at} 로, seq 1 부터 틈 없이 보낸 순서대로 받는다.
   const allLinesWithCards = clients.map((c) => chatsOf(c).filter((f) => f.msg.ch === "all").map((f) => f.msg));
-  // 카드(k)는 일반 줄과 같은 seq 번호를 이어 받는다: 보낸 줄 4개 다음 5번이 아침 유언 카드(피해자 seat, 저장한 유언). 찬반 기록 카드는 없다(22-12 D-14).
+  // 카드(k)는 일반 줄과 같은 seq 번호를 이어 받는다: 보낸 줄 4개 다음 5번이 아침 유언 카드(피해자 seat, 저장한 유언). 
   // 그 뒤 마지막 3인 결전의 일반 줄(차례 아닌 사람의 글·한마디)이 보낸 순서대로 이어진다. 모든 클라이언트가 같은 줄을 같은 번호로 받는다.
   const cardSpec = [
     { k: "will", seat: targetX, text: WILL_TEXT, seq: DAY_TEXTS.length + 1 },
   ];
   allLinesWithCards.forEach((all, i) => {
     const allCards = all.filter((l) => l.k !== undefined);
-    // 처형 낮이 2일차 이후로 이어져도 카드는 아침 유언 카드(k will)뿐이다 — 찬반 기록 카드(k ballots)는 서버가 만들지 않는다. 첫 장은 1일차 아침 유언 카드로 고정한다
+    // 처형 낮이 2일차 이후로 이어져도 카드는 아침 유언 카드(k will)뿐이다. 첫 장은 1일차 아침 유언 카드로 고정한다
     const cards = allCards.slice(0, cardSpec.length);
     const laterCards = allCards.slice(cardSpec.length);
     if (laterCards.some((l, k) => l.k !== "will" || l.seq <= (k === 0 ? cardSpec[cardSpec.length - 1].seq : laterCards[k - 1].seq))) {

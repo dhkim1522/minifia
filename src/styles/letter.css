@@ -75,7 +75,7 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-:is(.mf-letter__paper, .mv-quote--will) { --lw-seal-size: clamp(32px, 10vw, 40px); }
+.mf-letter__paper { --lw-seal-size: clamp(32px, 10vw, 40px); }
 
 .mf-letter__seal {
   --letter-wax-1: #e0485c;
@@ -91,12 +91,6 @@
   height: var(--lw-seal-size);
   transform: rotate(-8deg);
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 32%));
-}
-/* 양쪽에 같은 여백을 두면 인장을 피해도 본문의 중심이 유지된다. */
-.mv-quote.mv-quote--will { padding-inline: calc(var(--lw-seal-size) + 14px); }
-.mv-quote--will .mf-letter__seal { inset-inline-end: 10px; }
-@media (max-width: 350px), (max-height: 600px) {
-  .mv-quote--will { --lw-seal-size: 28px; }
 }
 
 .mf-letter__seal[data-seal-at] { animation: mf-letter-seal var(--lw-seal-duration) ease-out var(--lw-delay) both; }

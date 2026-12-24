@@ -15,7 +15,7 @@ import "../styles/testtools.css";
 
 // 테스트 방 방장 도구(결정 0022, 시안 design/screens/night-v1 T1·T2): 점선 [테스트] 버튼과 '테스트 도구' 시트.
 // 화면은 요청만 보낸다 — 단계를 넘기거나 직업을 정하는 판단은 서버가 한다(결정 0002). 이 부품은 방장 + testMode 일 때만 마운트된다.
-// 결정 0060-13(8페이즈): 와이어 testBotVote {exec, pick} 는 그대로 두고 뜻만 바뀐다 — exec 칩 그룹은 "봇 찬반"(봇의 찬반 표), pick 칩 그룹은 "봇 지목"(봇의 지목 대상).
+// 결정 0060-13(8페이즈): 와이어 testBotVote {exec, pick} 는 그대로 두고 뜻만 바뀐다 — exec 칩 그룹은 "봇 생사 투표"(봇의 처형·살린다 표), pick 칩 그룹은 "봇 지목"(봇의 지목 대상).
 // 그룹 이름(aria-label)은 E2E 선택자 계약이다 — E2E 도우미(scripts/e2e/browser.mjs)는 08-23 이 새 이름에 맞춘다.
 
 /** 아랫줄 '지금: …' 의 단계 이름. PhaseId 를 모두 키로 두어 4페이즈가 단계를 더하면 타입 오류로 알게 한다. */
@@ -28,13 +28,13 @@ export const TEST_PHASE_LABEL: Readonly<Record<PhaseId, string>> = {
   discussion: "토론",
   night: PRIVATE_ACTION_TITLE,
   morning: RESULT_ANNOUNCEMENT_TITLE,
-  defense: "유언",
+  defense: "최후 변론",
   execution: "처형",
   answerReveal: "정답 공개",
   nomination: "지목",
   runoff: "동점 결선",
   showdown: "마지막 3인",
-  verdict: "찬반",
+  verdict: "생사 투표",
   ended: "판 종료",
 };
 
@@ -65,8 +65,8 @@ type Pick = RoleId | null;
 /** 봇 투표 선택 칩 — 그룹 이름(aria-label)과 칩 이름이 04-31 E2E 도우미의 선택자 계약이다. 두 그룹에 '무작위' 가 있어 그룹 이름으로 가린다. */
 const BOT_EXEC_CHIPS: ReadonlyArray<{ value: BotVoteExec; label: string }> = [
   { value: "random", label: "무작위" },
-  { value: "yes", label: "모두 찬성" },
-  { value: "no", label: "모두 반대" },
+  { value: "yes", label: "모두 처형" },
+  { value: "no", label: "모두 살린다" },
 ];
 const BOT_PICK_CHIPS: ReadonlyArray<{ value: BotVotePick; label: string }> = [
   { value: "random", label: "무작위" },
@@ -123,8 +123,8 @@ export function TestToolsSheet({ view, canSend, send, onClose }: TestToolsSheetP
           {isLobby ? (
             <>
               <section className="mf-tt-sheet__botvote">
-                <p className="mf-tt-sheet__label">봇 찬반</p>
-                <div className="mf-chips" role="group" aria-label="봇 찬반">
+                <p className="mf-tt-sheet__label">봇 생사 투표</p>
+                <div className="mf-chips" role="group" aria-label="봇 생사 투표">
                   {BOT_EXEC_CHIPS.map(({ value, label }) => (
                     <Chip key={value} selected={botVote.exec === value} disabled={!canSend} onPress={() => chooseBotVote(value, botVote.pick)}>
                       {label}

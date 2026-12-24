@@ -8,17 +8,17 @@
 //   참이면 TensionVignette 의 큐 신호(tensionCue)가 같은 규칙으로 같은 night.cue 를 낸다. 밤의 모든 닫힌 신호는 무음이다(LS-7).
 // 12-09 아침: 진입 morning.dawn(결과와 무관) + 공개 결과 분기(평화·구출·희생자). 암살음·유언 편지·경찰 카드는 숫자뿐인 개인 사건(directEvent)으로 받는다.
 //   kill.slash 는 view 만으로는 절대 나지 않는다 — killFx 가 선 본인의 입력이 있을 때만(LS-8).
-// 12-10 판결: 처형 진입에서 verdictScript 를 T0 = endsAt − EXECUTION_MS(서버 시각) 기준으로 예약한다. 6.6초 시간표(유언 카드 3.0초 → 3.0초 처형 발표)를 따른다. 켜짐 조건은 처형자 존재(hasExecution)다.
-//   도착이 늦은 view 는 GRACE_MS 안에 든 항목만 지금 내고 지난 항목은 버린다. 처형 중간 합류·epoch 변경은 침대만이다(LS-10, LS-11).
+// 낮의 긴장(결정 0130): 지목 고르기·공개, 생사 투표 던지기·공개, 정체 공개를 구간마다 한 대본으로 예약한다(beatRun).
+//   기준 시각은 구간 마감(endsAt)에서 역산한 서버 시각이고, 늦게 온 view 는 GRACE_MS 안에 든 항목만 지금 낸다. 중간 합류·epoch 변경은 침대만이다(LS-10, LS-11).
 // 12-10 결선·마지막 3인·핀: runoff.intro·runoff.reveal·showdown.reveal 과 pin.on 은 공개 view 차이(day.runoff.step·day.showdown.i)로만 정한다.
-//   pinOfAudio 는 src/world/pinPlan.ts pinOf 의 지목·결선·마지막 3인·처형 분기를 복제한 것이고 시험이 대표 view 열에서 전이를 대조한다.
+//   지목당한 사람에게 켜지는 pin.on 은 지목 공개 대본(pointedScript)이 낸다.
 // 12-10 동작: emote 신호는 받은 프레임에서만 온다. 감독은 게이트(emoteSoundGate, 초당 3·동시 4)와 mine 에 따른 gainDb 만 정한다.
-import { EXECUTION_MS, NIGHT_MS } from "../../shared/game/phases";
+import { EXECUTION_MS, NIGHT_MS, POINT_REVEAL_MS, VERDICT_REVEAL_MS, VERDICT_SPARED_MS } from "../../shared/game/phases";
 import type { PhaseId } from "../../shared/protocol";
 import { POLICE_CARD_AT } from "../game/dayView";
 import type { AudioView } from "./audioView";
 import { recipeDurationMs, type BedId, type SfxId } from "./recipes";
-import { EMOTE_OTHERS_DB, emoteSoundGate, flipCue, lightCues, MORNING_SLASH_AT, morningScript, nightCues, pickTickSchedule, tickSchedule, verdictScript, willScript, type DuckSpan, type EmoteGateState, type Rng, type ScriptItem } from "./script";
+import { castScript, EMOTE_OTHERS_DB, emoteSoundGate, flipCue, flipScript, lightCues, MORNING_SLASH_AT, morningScript, nightCues, pickScript, pointedScript, tickSchedule, verdictScript, willScript, type Script, type DuckSpan, type EmoteGateState, type Rng, type ScriptItem } from "./script";
 import type { EmoteSignal, LocalSignal, ResultSignal } from "./signals";
 
 /** 단계 → 침대 표: 16개 단계 전수(keyword·answerReveal 포함). null 은 침대 없음(assigning: 침대가 페이드아웃). 맵에 따라 바꾸지 않는다 (O-7) */
@@ -52,8 +52,8 @@ const ENTER_SOUND: Partial<Record<PhaseId, SfxId>> = {
   runoff: "runoff.intro",
 };
 
-/** 공개 카운트다운 틱을 쓰는 단계 (밤·아침·결과 제외) */
-export const TICK_PHASES: readonly PhaseId[] = ["discussion", "defense", "verdict"];
+/** 공개 카운트다운 틱을 쓰는 단계 (밤·아침·결과 제외). 생사 투표의 초침은 castScript 가 낸다 */
+export const TICK_PHASES: readonly PhaseId[] = ["discussion", "defense"];
 
 /** 로비 입장 소리의 최소 간격 */
 export const JOIN_GAP_MS = 1000;
@@ -89,6 +89,8 @@ export interface ScriptRun {
   key: string;
   items: ScriptItem[];
   duck: DuckSpan | null;
+  /** 완전한 정적 구간 */
+  hush?: DuckSpan;
 }
 
 export interface DirectOutput {
@@ -116,10 +118,8 @@ const killKey = (v: AudioView): string => `kill:${v.dayN ?? 0}`;
 const letterKey = (v: AudioView): string => `letter:${v.dayN ?? 0}`;
 const policeCardKey = (v: AudioView): string => `card:police:${v.dayN ?? 0}`;
 
-function inTurn(v: AudioView): boolean {
-  const t = v.turn;
-  return v.phase === "nomination" && t !== null && Number.isInteger(t.i) && t.i >= 0 && t.i < t.order.length;
-}
+/** 구간마다 대본 하나를 쓰는 단계 */
+const BEAT_PHASES: readonly PhaseId[] = ["nomination", "verdict", "execution"];
 
 /** 이 view 가 만들었을 수 있는 대본 키(취소 대상 계산용) */
 function scriptKeys(v: AudioView): string[] {
@@ -127,45 +127,21 @@ function scriptKeys(v: AudioView): string[] {
   if (TICK_PHASES.includes(v.phase)) keys.push(phaseKey(v));
   if (v.phase === "night") keys.push(nightKey(v));
   if (v.phase === "morning") keys.push(phaseKey(v), killKey(v), letterKey(v), policeCardKey(v));
-  if (v.phase === "execution") keys.push(phaseKey(v));
+  if (BEAT_PHASES.includes(v.phase)) keys.push(phaseKey(v));
   if (v.phase === "ended") keys.push(RESULT_LIGHT_KEY);
-  if (inTurn(v) && v.turn!.doneAt === undefined) keys.push(pickKey(v));
   return keys;
 }
 
 /** 결과 사건 대본 키: 박수 꼬리(80·160ms)가 로비로 넘어가면 취소되게 scriptKeys 가 ended 에서 이 키를 낸다 */
 const RESULT_LIGHT_KEY = "result:light";
-const pickKey = (v: AudioView): string => `pick:${v.dayN ?? 0}:${v.turn?.i ?? -1}`;
 
-// ───────────────────────── 지목 핀 (src/world/pinPlan.ts pinOf 의 nomination 부분 복제) ─────────────────────────
-// 소리 모듈은 pinPlan 을 import 하지 못한다(LS-6). test/unit/soundDirector.test.ts 가 대표 view 열에서 pinOf 전이와 대조한다.
+// ───────────────────────── 결선·마지막 3인 핀 ─────────────────────────
 
-type Pin = { mode: "turn"; seat: number } | { mode: "slide"; from: number; to: number; startAt: number } | { mode: "fixed"; seat: number } | { mode: "point" };
-
-function pinOfAudio(v: AudioView): Pin | null {
-  if (v.phase === "runoff") return { mode: "point" }; // 결선: 두 후보 가운데 한 점(위치는 소리에 필요 없다)
-  if (v.phase === "showdown") {
-    // 마지막 3인 한마디: 차례 중(i 0..2)에 말하는 사람
-    const sd = v.showdown;
-    if (sd === null || !Number.isInteger(sd.i) || sd.i < 0 || sd.i > 2) return null;
-    const seat = sd.order[sd.i];
-    return typeof seat === "number" ? { mode: "turn", seat } : null;
-  }
-  if (v.phase === "execution") {
-    // 처형 핀(pinPlan executionPin, 22-12 P22-14): 처형자 존재(hasExecution)와 마감이 있을 때 — 찬반 기록은 없다. 좌석은 소리에 필요 없다
-    if (!v.hasExecution || v.endsAt === null) return null;
-    return { mode: "fixed", seat: v.candidate ?? -1 };
-  }
-  if (v.phase !== "nomination" || v.turn === null) return null;
-  const { order, i } = v.turn;
-  if (!Number.isInteger(i) || i < 0 || i >= order.length) return null;
-  const seat = order[i];
-  if (typeof seat !== "number") return null;
-  if (v.turn.doneAt === undefined) return { mode: "turn", seat };
-  if (v.turn.skip === true) return null; // 기권: 이동 없이 꺼진다
-  const line = v.points.find((p) => p.seat === seat);
-  if (line === undefined) return null;
-  return { mode: "slide", from: seat, to: line.target, startAt: v.turn.doneAt };
+/** 마지막 3인 한마디에서 지금 말하는 사람. 없으면 null */
+function speakerOf(v: AudioView): number | null {
+  const sd = v.showdown;
+  if (v.phase !== "showdown" || sd === null || !Number.isInteger(sd.i) || sd.i < 0 || sd.i > 2) return null;
+  return sd.order[sd.i] ?? null;
 }
 
 // ───────────────────────── 감독 ─────────────────────────
@@ -200,33 +176,42 @@ function emitTimed(key: string, items: ScriptItem[], out: DirectOutput): void {
   if (later.length > 0) out.scripts.push({ key, items: later, duck: null });
 }
 
-/**
- * 처형 진입 판결 대본(C-3, D-13, 22-12 P22-14). T0 = endsAt − EXECUTION_MS(서버 시각, 6.6초). 항목의 지금 대비 지연 = T0 + at − serverNow.
- * 지연이 −GRACE_MS 이상 0 미만이면 지금(0), 그보다 지났으면 버린다. 덕킹은 남은 구간만 건다.
- * 대본 시작 조건은 처형자 존재(hasExecution)다 — 부결·동점·0표는 처형 단계가 없어 대본이 없다. 처형 진입에 핀 조명(pin.on)이 함께 켜진다 — pinOf 의 처형 핀과 같은 조건이다.
- */
-function verdictRun(cur: AudioView, local: LocalClock, out: DirectOutput): void {
-  const rest = remainingMs(cur.endsAt, local);
-  if (!cur.hasExecution || rest === null) return;
-  const elapsed = EXECUTION_MS - rest; // = serverNow − T0
-  const script = verdictScript();
-  const nominal: ScriptItem[] = [...script.items];
-  if (pinOfAudio(cur) !== null) nominal.unshift({ at: 0, id: "pin.on" });
-  const kept: ScriptItem[] = [];
-  for (const item of nominal) {
+/** 지금 구간의 대본과 그 기준 시각(서버 ms). 긴장 구간이 아니면 null */
+function beatOf(cur: AudioView): { script: Script; zero: number } | null {
+  if (cur.endsAt === null) return null;
+  if (cur.phase === "nomination") {
+    if (cur.picking) return { script: pickScript(), zero: cur.endsAt };
+    return cur.pointed === null ? null : { script: pointedScript(cur.pointed), zero: cur.endsAt - POINT_REVEAL_MS };
+  }
+  if (cur.phase === "verdict") {
+    const count = cur.verdictCount;
+    if (count === null) return { script: castScript(), zero: cur.endsAt };
+    return { script: flipScript(count), zero: cur.endsAt - (count.passed ? VERDICT_REVEAL_MS : VERDICT_SPARED_MS) };
+  }
+  if (cur.phase === "execution" && cur.fate !== null) return { script: verdictScript(cur.fate), zero: cur.endsAt - EXECUTION_MS };
+  return null;
+}
+
+/** 남은 구간만 남긴 덕킹. 다 지났으면 null */
+function shiftSpan(d: DuckSpan | null | undefined, elapsed: number): DuckSpan | null {
+  if (d === null || d === undefined || d.toMs - elapsed <= 0) return null;
+  return { ...d, fromMs: Math.max(0, d.fromMs - elapsed), toMs: d.toMs - elapsed };
+}
+
+/** 구간 대본 예약. 지연이 −GRACE_MS 이상 0 미만이면 지금(0), 그보다 지났으면 버린다. 같은 키는 앞 구간의 대본을 교체한다 */
+function beatRun(cur: AudioView, local: LocalClock, out: DirectOutput): void {
+  const beat = beatOf(cur);
+  if (beat === null) return;
+  const elapsed = local.now + local.offset - beat.zero;
+  const later: ScriptItem[] = [];
+  for (const item of beat.script.items) {
     const delay = item.at - elapsed;
     if (delay < -GRACE_MS) continue;
-    kept.push({ ...item, at: Math.max(0, delay) });
+    if (delay > 0) later.push({ ...item, at: delay });
+    else out.now.push({ id: item.id, ...(item.gainDb !== undefined ? { gainDb: item.gainDb } : {}), ...(item.cents !== undefined ? { cents: item.cents } : {}) });
   }
-  const later: ScriptItem[] = [];
-  for (const i of kept) {
-    if (i.at > 0) later.push(i);
-    else out.now.push({ id: i.id, ...(i.gainDb !== undefined ? { gainDb: i.gainDb } : {}), ...(i.cents !== undefined ? { cents: i.cents } : {}) });
-  }
-  const d = script.duck;
-  const duck: DuckSpan | null =
-    d !== null && d.toMs - elapsed > 0 ? { fromMs: Math.max(0, d.fromMs - elapsed), toMs: d.toMs - elapsed, db: d.db, returnMs: d.returnMs } : null;
-  if (later.length > 0 || duck !== null) out.scripts.push({ key: phaseKey(cur), items: later, duck });
+  const hush = shiftSpan(beat.script.hush, elapsed);
+  out.scripts.push({ key: phaseKey(cur), items: later, duck: shiftSpan(beat.script.duck, elapsed), ...(hush === null ? {} : { hush }) });
 }
 
 /** 아침 진입 대본(C-5): 시각은 아침 view 도착 기준 — 아침 길이가 가변이라 마감에서 역산하지 않는다. 암살음은 여기 없다(killFx 입력만) */
@@ -248,10 +233,7 @@ function onPhaseChange(prev: AudioView, cur: AudioView, local: LocalClock, out: 
     nightCueRun(cur, local, out);
   }
   if (cur.phase === "morning") morningEnter(cur, out);
-  if (cur.phase === "runoff" || cur.phase === "showdown") {
-    if (pinOfAudio(cur) !== null) out.now.push({ id: "pin.on" }); // 결선은 진입에 점 핀, 마지막 3인은 처음부터 차례가 서 있을 때만
-  }
-  if (cur.phase === "execution") verdictRun(cur, local, out);
+  if (cur.phase === "runoff" || speakerOf(cur) !== null) out.now.push({ id: "pin.on" }); // 결선은 진입에 점 핀, 마지막 3인은 처음부터 차례가 서 있을 때만
 }
 
 /** 같은 단계 안의 변화 */
@@ -267,36 +249,11 @@ function inPhase(prev: AudioView, cur: AudioView, local: LocalClock, out: Direct
     if (cur.runoff !== null && cur.runoff.step === 2 && !(prev.runoff !== null && prev.runoff.step === 2)) out.now.push({ id: "runoff.reveal" });
     return;
   }
-  if (cur.phase !== "nomination" && cur.phase !== "showdown") return;
-  const pPin = pinOfAudio(prev);
-  const cPin = pinOfAudio(cur);
-  // 핀 조명이 새 좌석에 켜짐 → 모두 pin.on, 지목에서 내 차례면 pick.turn 과 마지막 3초 틱
-  if (cPin !== null && cPin.mode === "turn" && !(pPin !== null && pPin.mode === "turn" && pPin.seat === cPin.seat)) {
-    out.now.push({ id: "pin.on" });
-    if (cur.phase === "nomination" && cPin.seat === cur.mySeat) {
-      out.now.push({ id: "pick.turn" });
-      const rest = remainingMs(cur.turn?.endsAt, local);
-      if (rest !== null) {
-        const items: ScriptItem[] = pickTickSchedule(rest).map((at) => ({ at, id: "pick.tick" }));
-        if (items.length > 0) out.scripts.push({ key: pickKey(cur), items, duck: null });
-      }
-    }
-  }
-  if (cur.phase === "showdown") {
-    // 동시 지목 공개(i 4): 화살표가 한꺼번에 드러나는 순간 한 번
-    if (cur.showdown !== null && cur.showdown.i === 4 && !(prev.showdown !== null && prev.showdown.i === 4)) out.now.push({ id: "showdown.reveal" });
-    return;
-  }
-  // 확정 → 가리킴(pick.point)과 핀 이동(pin.move)이 같은 순간
-  if (cPin !== null && cPin.mode === "slide" && !(pPin !== null && pPin.mode === "slide" && pPin.startAt === cPin.startAt)) {
-    out.now.push({ id: "pick.point" }, { id: "pin.move" });
-  }
-  // 기권(공개): 이번 차례의 doneAt 이 새로 섰고 skip
-  const pt = prev.turn;
-  const ct = cur.turn;
-  if (ct !== null && ct.skip === true && ct.doneAt !== undefined && !(pt !== null && pt.i === ct.i && pt.doneAt !== undefined)) {
-    out.now.push({ id: "pick.skip" });
-  }
+  if (cur.phase !== "showdown") return;
+  const speaker = speakerOf(cur);
+  if (speaker !== null && speaker !== speakerOf(prev)) out.now.push({ id: "pin.on" });
+  // 동시 지목 공개(i 4): 화살표가 한꺼번에 드러나는 순간 한 번
+  if (cur.showdown !== null && cur.showdown.i === 4 && !(prev.showdown !== null && prev.showdown.i === 4)) out.now.push({ id: "showdown.reveal" });
 }
 
 /** 단계 시작 또는 마감이 바뀐 때의 카운트다운 틱 대본 */
@@ -325,7 +282,10 @@ export function direct(prev: AudioView | null, cur: AudioView | null, local: Loc
   const phaseChanged = prev.phase !== cur.phase;
   if (phaseChanged) onPhaseChange(prev, cur, local, out);
   else inPhase(prev, cur, local, out);
-  if (phaseChanged || prev.endsAt !== cur.endsAt) tickRun(cur, local, out);
+  if (phaseChanged || prev.endsAt !== cur.endsAt) {
+    tickRun(cur, local, out);
+    beatRun(cur, local, out);
+  }
   // 이전 view 의 대본 가운데 지금도 유효한 키(같은 키는 runScript 가 교체한다)가 아니면 취소한다
   const live = scriptKeys(cur);
   out.cancel = scriptKeys(prev).filter((k) => !live.includes(k));

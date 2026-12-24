@@ -5,7 +5,6 @@ import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from "c
 import { describe, expect, it } from "vitest";
 import { BOT_CHAT_LINES, BOT_DEFENSE_LINES, BOT_WILL_LINES } from "../../shared/game/bots";
 import { LAST_WORD_CHIPS } from "../../shared/game/showdown";
-import { PHASE_DEFS, PICK_TURN_MS } from "../../shared/game/phases";
 import { RULES } from "../../shared/game/ruleset";
 import { openKeyword } from "../helpers/keyword";
 import { countGraphemes } from "../../shared/nickname";
@@ -30,7 +29,6 @@ import {
   storedRoom,
   toPhase,
   until,
-  votesIn,
   writeRoomEdit,
   worldFramesOf,
   worldOf,
@@ -114,58 +112,23 @@ async function skipUntil(r: Seated, phase: PhaseId): Promise<void> {
 }
 
 /**
- * 낮을 넘겨 밤으로 간다. 넘기기가 지목 단계에서 안 던진 봇을 대신 던지게 한 뒤(04-08) 봇 표가 무작위로 변론·처형까지 이어지면
- * 방장이 처형되거나 판이 끝나 밤에 닿지 못할 수 있다 — 그래서 지목을 모두 동률로 정해 둔 채 넘겨 밤으로 곧장 간다.
+ * 낮을 넘겨 밤으로 간다. 넘기기가 지목 단계에서 안 고른 봇을 대신 고르게 하므로(04-08) 봇 표가 무작위로 변론·처형까지 이어지면
+ * 방장이 처형되거나 판이 끝나 밤에 닿지 못할 수 있다 — 그래서 지목을 모두 동률로 정해 둔 채 넘겨 밤으로 곧장 간다(결정 0130-2).
  */
 async function skipDayToNight(r: Seated): Promise<void> {
-  await skipUntil(r, "verdict");
-  await writeRoomEdit(env.ROOM.getByName(r.code), (room) =>
-    mapPlayers(clearBotSteps(room), (p) => ({ ...p, verdictVote: true })),
-  );
   await skipUntil(r, "nomination");
   await editRoom(r.code, (room) => {
     // 모두가 다음 좌석을 가리킨다 → 모든 사람이 한 표씩 받는 동률 → 지목 마감 뒤 곧장 밤.
     const seats = (room.players as Array<{ seat: number }>).map((p) => p.seat).sort((a, b) => a - b);
-    return mapPlayers(room, (p) => ({ ...p, nominate: seats[(seats.indexOf(p.seat as number) + 1) % seats.length] }));
+    return mapPlayers(clearBotSteps(room), (p) => ({ ...p, nominate: seats[(seats.indexOf(p.seat as number) + 1) % seats.length] }));
   });
-  await skipUntil(r, "night");
+  await skipOnce(r);
+  expect((await stored(r.code)).phase).toBe("night");
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** reschedule 이 봇 계획을 세워 저장할 때까지 기다린다(단계 전환 방송이 저장보다 먼저 도착할 수 있다). */
-/**
- * 순차 지목(결정 0063-1)에서 지금 차례가 봇 차례가 될 때까지 마감을 당겨 한 걸음씩 넘기고(사람 차례는 기권), 그 봇의 point 가 저장될 때까지 알람 사슬을 돌린다.
- * 봇은 차례가 시작되면 계획을 세우고(reschedule) 알람이 그 계획을 실행한다 — 이미 걸린 알람은 자동으로 돌 수 있어 수동 실행은 거듭 확인만 한다.
- * 그 봇의 좌석을 돌려준다.
- */
-async function walkToBotPoint(code: string): Promise<number> {
-  for (let guard = 0; guard < 12; guard += 1) {
-    await closePhase(code); // 모이기·사람 차례(기권)·확정 뒤 사이를 한 걸음 넘긴다 — 시작 상태가 이미 끝난 봇 차례여도 다음 차례로 간다
-    const room = await stored(code);
-    const turn = room.pickTurn as { order: number[]; i: number; doneAt?: number } | undefined;
-    if (room.phase !== "nomination" || turn === undefined || turn.i >= turn.order.length) throw new Error(`walkToBotPoint: 지목 차례를 벗어났다 ${String(room.phase)} ${JSON.stringify(turn)}`);
-    const owner = turn.i >= 0 ? (await playersOf(code)).find((p) => p.seat === turn.order[turn.i]) : undefined;
-    // 봇 차례면 알람 사슬(계획 저장 → 계획 실행)이 point 를 저장할 때까지 기다린다. 알람은 자동으로 이미 돌았을 수 있다.
-    if (owner?.isBot === true) {
-      await chaseAlarms(code, "봇 지목", async () => ((await stored(code)).pickTurn as { doneAt?: number }).doneAt !== undefined);
-      return owner.seat;
-    }
-  }
-  throw new Error("walkToBotPoint: 봇 차례에 닿지 못했다");
-}
-
-/** 조건이 참이 될 때까지 알람을 거듭 돌린다(봇 차례 시작 → 계획 저장 → 계획 실행이 알람 사슬이다). 알람이 없으면 false 를 돌려줄 뿐이다. */
-async function chaseAlarms(code: string, label: string, ready: () => Promise<boolean>): Promise<void> {
-  const stub = env.ROOM.getByName(code);
-  for (let i = 0; i < 100; i += 1) {
-    if (await ready()) return;
-    await runDurableObjectAlarm(stub);
-    await sleep(25);
-  }
-  if (!(await ready())) throw new Error(`chaseAlarms: ${label} 이(가) 이뤄지지 않았다`);
-}
-
 describe("1명과 무작위 봇 7명의 첫날", () => {
   it("역할만 고른 테스트 방에서 봇 7명은 답을 따로 내고, 낮 공개 전에는 방장에게도 답을 보내지 않는다", async () => {
     const restore = openKeyword();
@@ -561,8 +524,6 @@ async function botRoomAt(phase: PhaseId, guests = 0): Promise<Seated> {
   const r = await seatQuiet(guests, { testMode: true });
   send(r.host, { t: "testBots", count: 3 });
   await nextFrame(r.host, lobbyOf(guests + 4));
-  // 찬반(verdict)을 지나 닿는 단계는 봇 찬반이 무작위면 부결로 밤에 가 버린다 — 찬성으로 고정해 통과시킨다(22-09).
-  if (["nomination", "defense", "execution"].includes(phase)) await sendAndSettle(r.host, { t: "testBotVote", exec: "yes", pick: "random" });
   await start(r);
   await skipThrough(r, phase);
   return r;
@@ -570,21 +531,22 @@ async function botRoomAt(phase: PhaseId, guests = 0): Promise<Seated> {
 const botSeatsOf = async (code: string): Promise<number[]> => (await botsOf(code)).map((b) => b.seat);
 
 describe("봇 투표·변론", () => {
-  // 22-09: 동시 투표 봇 표(옛 "nomination: 산 봇 셋이 한꺼번에 던져")는 지웠다 — 지목은 순차 지목뿐이라 봇 차례 시험이 아래 "봇 지목·찬반·토론 끝내기" 에 있다.
-  it("defense(유언 단계): 처형자가 봇이면 will(final)로 유언을 내 10초보다 일찍 처형 단계가 되고 유언 카드와 오류 없음을 방장이 받는다(22-11 D-18)", async () => {
+  it("defense: 지목당한 봇만 채팅으로 한마디 하고 단계는 그대로다. 유언 카드도 오류도 없다 (결정 0130-3·7)", async () => {
     const r = await botRoomAt("nomination");
     const [b1, b2, b3] = await botSeatsOf(r.code);
     const picks: Record<number, number> = { 0: b1!, [b1!]: b2!, [b2!]: b1!, [b3!]: b1! };
-    await editRoom(r.code, (room) => mapPlayers(room, (p) => ({ ...p, nominate: picks[p.seat as number] })));
-    await skipThrough(r, "defense");
-    expect(String((await storedRoom(r.code)).verdict?.candidate)).toBe(String(b1));
+    await editRoom(r.code, (room) => mapPlayers(clearBotSteps(room), (p) => ({ ...p, nominate: picks[p.seat as number] })));
+    await skipOnce(r);
+    expect(`${String((await stored(r.code)).phase)}/${String((await storedRoom(r.code)).verdict?.candidate)}`).toBe(`defense/${b1}`);
     const from = mark(r.host);
     await forceBotsDue(r.code);
-    const card = await nextFrame(r.host, (m) => m.t === "chat" && m.k === "will" && m.seat === b1);
-    expect(card.t).toBe("chat");
-    expect(BOT_DEFENSE_LINES.includes((card as { text: string }).text)).toBe(true);
-    expect(String((await storedRoom(r.code)).phase)).toBe("execution");
-    expect(summary((await settle(r.host, from)).filter((m) => m.t === "error"))).toBe("[]");
+    const line = (await nextFrame(r.host, (m) => m.t === "chat")) as Extract<ServerMessage, { t: "chat" }>;
+    expect(`${line.ch}/${line.seat}/${line.k ?? "-"}`).toBe(`all/${b1}/-`);
+    expect(BOT_DEFENSE_LINES.includes(line.text)).toBe(true);
+    const frames = await settle(r.host, from);
+    expect(frames.filter((m) => m.t === "chat").length).toBe(1);
+    expect(summary(frames.filter((m) => m.t === "error" || m.t === "chatReject"))).toBe("[]");
+    expect(String((await stored(r.code)).phase)).toBe("defense");
   }, 30_000);
 });
 
@@ -596,7 +558,7 @@ describe.skipIf(!GAME_RULES.runoff)("봇 결선 투표 (09.1.1-05, 결정 0066-4
     expect(botSeats.join(",")).toBe("1,2,3");
     // 방장과 봇 1 이 후보인 결선 앞머리를 세운다(지목 집계가 만드는 모양 그대로).
     await editRoom(r.code, (room) => {
-      const { pickTurn: _pickTurn, botPlan: _botPlan, ...rest } = room as Record<string, unknown>;
+      const { pointing: _pointing, botPlan: _botPlan, ...rest } = room as Record<string, unknown>;
       return { ...rest, phase: "runoff", runoff: { cand: [0, 1], step: 0 }, phaseEndsAt: Date.now() + 600_000 };
     });
     for (const sock of allSockets(r)) await settle(sock, mark(sock));
@@ -625,8 +587,6 @@ describe.skipIf(!GAME_RULES.runoff)("봇 결선 투표 (09.1.1-05, 결정 0066-4
   }, 60_000);
 });
 
-// ---- 20-03: 시각 당기기 도우미(forceBotsDue) 시험은 동시 투표 봇 표 셋(진입 + 2000ms + [0, 6000) 지연)에 기대 있어 22-09 에서 지웠다 — 순차 지목의 봇 차례는 차례가 시작된 시각에 한 번 지목한다. ----
-
 describe("누출 없음: 투표·변론·처형·종료", () => {
   it("봇이 던지는 투표와 종료까지 방장·손님 프레임 어디에도 isBot·botPlan·봇 id·token 이 없다", async () => {
     const r = await seatQuiet(1, { testMode: true });
@@ -635,10 +595,7 @@ describe("누출 없음: 투표·변론·처형·종료", () => {
     await sendAndSettle(r.host, { t: "testRole", role: "mafia" });
     await start(r);
     const botIds = (await botsOf(r.code)).map((b) => b.id);
-    await driveToEnded(r, async (stage) => {
-      if (stage === "nomination" && GAME_RULES.pickTurn) await walkToBotPoint(r.code); // 순차 지목(판 규칙의 pickTurn): 봇 차례가 와서 지목이 끝날 때까지(결정 0063-1)
-      else await forceBotsDue(r.code); // 기본판(결정 0072): 동시 투표 — 봇 표가 한꺼번에 저장된다
-    });
+    await driveToEnded(r, () => forceBotsDue(r.code)); // 지목·생사 투표에서 봇이 자기 계획대로 실제로 던진다
     for (const sock of allSockets(r)) await settle(sock, mark(sock));
     expect(String((await stored(r.code)).phase)).toBe("ended");
     expect(botIds.length).toBe(3);
@@ -652,7 +609,7 @@ describe("누출 없음: 투표·변론·처형·종료", () => {
   }, 60_000);
 });
 
-// ---- 8페이즈: 봇의 토론 끝내기·지목·찬반 (08-07, DAY-03·04·06, 결정 0024·0060-13) ----
+// ---- 봇의 토론 끝내기·지목·생사 투표 (DAY-03·04·06, 결정 0024·0060-13·0130) ----
 // 저장 상태를 toPhase 로 옮긴 뒤 알람 한 번으로 봇 계획을 세우고(reschedule), forceBotsDue 로 행동 시각을 당긴다.
 /** 알람을 한 번 돌려 지금 단계의 봇 계획을 세운다. */
 const armBots = async (code: string): Promise<void> => {
@@ -665,67 +622,52 @@ const planKinds = async (code: string): Promise<string> => {
 };
 const countWith = async (code: string, key: string): Promise<number> => ((await playersOf(code)) as unknown as Array<Record<string, unknown>>).filter((p) => p[key] !== undefined).length;
 
-describe("봇 지목·찬반·토론 끝내기", () => {
-  it("nomination: 봇 차례가 시작된 알람 사슬 안에서 그 봇의 point 가 저장되고(차례 시작 − 확정 < 1000ms), 계획 키는 차례마다 nomination:${마감} 으로 바뀌고, 방장의 day.points 에 봇 줄만 쌓인다", async () => {
-    const r = await seatQuiet(0, { testMode: true });
-    send(r.host, { t: "testBots", count: 3 });
-    await nextFrame(r.host, lobbyOf(4));
-    await sendAndSettle(r.host, { t: "testBotVote", exec: "yes", pick: "host" }); // 찬반을 봇 찬성으로 통과시키고 지목은 방장에게
-    await start(r);
-    await skipThrough(r, "verdict");
-    await skipOnce(r); // 찬반 → 지목(모이는 중)
-    expect((await storedRoom(r.code)).phase).toBe("nomination");
-    const [b1, b2] = await botsOf(r.code);
-    await closePhase(r.code); // 방장(좌석 0) 차례
-    await closePhase(r.code); // 방장 기권 → 사이
-    await closePhase(r.code); // 사이 끝 → 첫 봇(좌석 1) 차례 시작: 봇 계획이 선다
-    await chaseAlarms(r.code, "봇 지목", async () => ((await stored(r.code)).pickTurn as { doneAt?: number }).doneAt !== undefined);
-    const done = await stored(r.code);
-    const turn = done.pickTurn as { i: number; endsAt: number; doneAt: number };
-    expect(`${turn.i}/${turn.doneAt - (turn.endsAt - PICK_TURN_MS) < 1000}`).toBe("1/true");
-    expect(String(((await playersOf(r.code)).find((p) => p.seat === b1!.seat) as unknown as Record<string, unknown>).nominate)).toBe("0");
-    const key1 = (done.botPlan as { key: string }).key;
-    expect(key1).toBe(`nomination:${String(done.phaseEndsAt)}`); // 마감이 당겨져 키가 바뀌고 계획은 비었다
-    // 다음 봇 차례: 마감이 달라지니 계획 키도 새 마감으로 바뀐다(차례가 시작된 직후든 이미 지목한 뒤든 키 = nomination:지금 마감).
-    await closePhase(r.code);
-    await chaseAlarms(r.code, "다음 봇 지목", async () => ((await stored(r.code)).pickTurn as { i: number; doneAt?: number }).i === 2 && ((await stored(r.code)).pickTurn as { doneAt?: number }).doneAt !== undefined);
-    const next = await stored(r.code);
-    expect(`${(next.botPlan as { key: string }).key !== key1}/${(next.botPlan as { key: string }).key === `nomination:${String(next.phaseEndsAt)}`}`).toBe("true/true");
-    expect(JSON.stringify(lastView(r.host).day?.points)).toBe(JSON.stringify([{ seat: b1!.seat, target: 0 }, { seat: b2!.seat, target: 0 }]));
-    expect(JSON.stringify(collect(r.host)).includes("isBot")).toBe(false);
-  }, 60_000);
-
-  it("nomination(순차): 계획 키가 nomination:마감이고 모이는 중(i -1)에는 계획이 비어 있다 — 동시 point 행이 한꺼번에 서지 않는다 (22-09 D-12)", async () => {
+describe("봇 지목·생사 투표·토론 끝내기", () => {
+  it("nomination: 산 봇마다 한 번씩 고르고, 고르는 동안 방장은 고른 인원만 받으며, 공개 구간에는 계획이 없다 (결정 0130-2)", async () => {
     const r = await seatQuiet(0, { testMode: true });
     send(r.host, { t: "testBots", count: 3 });
     await nextFrame(r.host, lobbyOf(4));
     await sendAndSettle(r.host, { t: "testBotVote", exec: "yes", pick: "host" });
     await start(r);
-    await skipThrough(r, "verdict");
-    await skipOnce(r);
-    const plan = await waitForPlanKey(r.code);
+    await skipThrough(r, "nomination");
+    await waitForPlan(r.code);
     const room = await stored(r.code);
-    expect(plan.key).toBe(`nomination:${String(room.phaseEndsAt)}`);
-    expect(plan.steps.map((st) => st.act.t).join(",")).toBe("");
-    expect(JSON.stringify((room.pickTurn as { i: number }).i)).toBe("-1");
-    expect(await countWith(r.code, "nominate")).toBe(0);
-  }, 30_000);
-
-  it("verdict: 산 봇 모두가 던지고(후보 없음), 방장은 바뀔 때마다 state 를 받으며 day.verdictCount 만 있고 day.voted 는 없다 (22-09 D-11·D-26)", async () => {
-    const r = await botRoomAt("discussion");
-    await toPhase(r.code, "verdict");
-    await armBots(r.code);
-    expect(await planKinds(r.code)).toBe("verdict,verdict,verdict");
+    expect((room.botPlan as { key: string }).key).toBe(`nomination:${String(room.phaseEndsAt)}`);
+    expect(await planKinds(r.code)).toBe("point,point,point");
+    await settle(r.host, mark(r.host));
     const from = mark(r.host);
     await forceBotsDue(r.code);
-    await until("봇 찬반 3개", async () => (await countWith(r.code, "verdictVote")) === 3);
+    await until("봇 지목 3개", async () => (await countWith(r.code, "nominate")) === 3);
+    const picking = await settle(r.host, from);
+    const views = picking.filter((m): m is State => m.t === "state").map((m) => m.view);
+    expect(views.map((v) => `${v.day?.picked?.count}/${v.day?.picked?.total}`).join(",")).toBe("1/4,2/4,3/4");
+    expect(views.every((v) => v.day?.points === undefined && v.me.point === undefined)).toBe(true);
+    // 고르기 마감 → 공개: 세 봇의 줄이 한꺼번에 오고 봇이 할 일은 남지 않는다.
+    await closePhase(r.code);
+    await nextFrame(r.host, (m) => m.t === "state" && m.view.day?.points !== undefined);
+    expect(JSON.stringify(lastView(r.host).day?.points)).toBe(JSON.stringify([1, 2, 3].map((seat) => ({ seat, target: 0 }))));
+    expect(await planKinds(r.code)).toBe("");
+    expect(JSON.stringify(collect(r.host)).includes("isBot")).toBe(false);
+  }, 60_000);
+
+  it("verdict: 변론자를 뺀 산 봇이 한 번씩 던지고, 던지는 동안 방장은 던진 좌석만 받으며 무엇을 던졌는지는 받지 않는다 (결정 0130-4)", async () => {
+    const r = await botRoomAt("discussion");
+    const [b1, b2, b3] = await botSeatsOf(r.code);
+    await toPhase(r.code, "verdict", (room) => ({ ...room, verdict: { passed: false, candidate: b1 } }));
+    await armBots(r.code);
+    expect(await planKinds(r.code)).toBe("verdict,verdict");
+    const from = mark(r.host);
+    await forceBotsDue(r.code);
+    await until("봇 표 2개", async () => (await countWith(r.code, "verdictVote")) === 2);
     const frames = await settle(r.host, from);
-    expect(summary(frames)).toBe("[state:verdict,state:verdict,state:verdict]");
-    const last = frames.filter((m): m is State => m.t === "state").at(-1)!.view;
-    const count = last.day?.verdictCount;
-    expect(`${count !== undefined && count.yes + count.no === 3}/${Object.hasOwn(last.day ?? {}, "voted")}`).toBe("true/false");
-    expect(Object.hasOwn(last.me, "verdictVote")).toBe(false);
-    expect(frames.some((m) => JSON.stringify(m).includes('"agree"'))).toBe(false);
+    expect(summary(frames)).toBe("[state:verdict,state:verdict]");
+    const views = frames.filter((m): m is State => m.t === "state").map((m) => m.view);
+    expect(views.map((v) => v.day?.voted?.length).join(",")).toBe("1,2");
+    expect([...views.at(-1)!.day!.voted!].sort((x, y) => x - y).join(",")).toBe(`${b2},${b3}`);
+    expect(views.every((v) => v.day?.verdictCount === undefined && v.me.verdictVote === undefined)).toBe(true);
+    expect(JSON.stringify(frames).includes("agree")).toBe(false);
+    const voters = ((await stored(r.code)).players as Array<Raw>).filter((p) => p.verdictVote !== undefined).map((p) => p.seat);
+    expect(voters.join(",")).toBe(`${b2},${b3}`);
   }, 30_000);
 
   it("discussion: 봇이 네 명 게임의 건너뛰기를 막거나 먼저 끝내지 않는다", async () => {
@@ -737,58 +679,48 @@ describe("봇 지목·찬반·토론 끝내기", () => {
     const openedAt = startsAt + 3_000;
     send(r.host, { t: "phaseSkip", opensAt: openedAt, on: true });
     await settle(r.host, mark(r.host));
-    expect((await stored(r.code)).phase).toBe("verdict");
+    expect((await stored(r.code)).phase).toBe("nomination");
   }, 30_000);
 
-  it("봇 point·verdict 도 사람과 같은 apply 본체를 지난다: 자기 지목·범위 밖 대상·차례 밖 지목은 거절되고 규칙을 지키는 행동만 저장된다", async () => {
+  it("봇 point·verdict 도 사람과 같은 apply 본체를 지난다: 자기 지목·없는 좌석·공개 구간의 지목과 변론자의 표는 거절되고 규칙을 지키는 행동만 저장된다", async () => {
     const r = await botRoomAt("discussion");
-    const bots = await botsOf(r.code);
-    const [b1, b2, b3] = bots as [BotRaw, BotRaw, BotRaw];
+    const [b1, b2, b3] = (await botsOf(r.code)) as [BotRaw, BotRaw, BotRaw];
     const past = Date.now() - 1000;
-    // 순차 지목(결정 0063-1): 봇 point 도 사람과 같은 castTurnPoint 를 지난다 — 차례 주인의 올바른 지목만 저장된다.
-    const turnOf = (room: Record<string, unknown>, ownerSeat: number): Record<string, unknown> => {
-      const order = (room.players as Array<{ seat: number }>).map((p) => p.seat).sort((x, y) => x - y);
-      return { order, i: order.indexOf(ownerSeat), endsAt: Date.now() + PICK_TURN_MS };
-    };
-    const planOf = (room: Record<string, unknown>, steps: Array<{ at: number; botId: string; act: unknown }>): Record<string, unknown> => ({
+    const withPlan = (room: Raw, steps: Array<{ botId: string; act: unknown }>): Raw => ({
       ...room,
-      botPlan: { key: `nomination:${String(room.phaseEndsAt)}`, steps },
+      botPlan: { key: `${String(room.phase)}:${String(room.phaseEndsAt)}`, steps: steps.map((st, i) => ({ at: past + i, ...st })) },
     });
-    const nominated = async (): Promise<string> =>
-      ((await stored(r.code)).players as Array<Record<string, unknown>>)
+    const valuesOf = async (key: string): Promise<string> =>
+      ((await stored(r.code)).players as Array<Raw>)
         .filter((p) => p.isBot === true)
-        .map((p) => `${String(p.seat)}>${String(p.nominate)}`)
+        .map((p) => `${String(p.seat)}>${String(p[key])}`)
         .join(",");
-    // b1 차례에 자기 자신을 지목 → 거절(BAD_MESSAGE)
-    await toPhase(r.code, "nomination", (room) => planOf({ ...room, pickTurn: turnOf(room, b1.seat) }, [{ at: past, botId: b1.id, act: { t: "point", target: b1.seat } }]));
-    await armBots(r.code);
-    expect(await nominated()).toBe(`${b1.seat}>undefined,${b2.seat}>undefined,${b3.seat}>undefined`);
-    // b2 차례에 범위 밖 대상 → 거절(BAD_MESSAGE)
-    await toPhase(r.code, "nomination", (room) => planOf({ ...room, pickTurn: turnOf(room, b2.seat) }, [{ at: past, botId: b2.id, act: { t: "point", target: 99 } }]));
-    await armBots(r.code);
-    expect(await nominated()).toBe(`${b1.seat}>undefined,${b2.seat}>undefined,${b3.seat}>undefined`);
-    // b3 차례: 차례가 아닌 b1 의 지목은 거절(WRONG_PHASE), 차례 주인 b3 의 올바른 지목만 저장된다
+    // b1 은 자기 자신, b2 는 없는 좌석 → 거절. b3 의 올바른 지목만 저장된다.
     await toPhase(r.code, "nomination", (room) =>
-      planOf({ ...room, pickTurn: turnOf(room, b3.seat) }, [
-        { at: past, botId: b1.id, act: { t: "point", target: b3.seat } },
-        { at: past + 1, botId: b3.id, act: { t: "point", target: b1.seat } },
+      withPlan(room, [
+        { botId: b1.id, act: { t: "point", target: b1.seat } },
+        { botId: b2.id, act: { t: "point", target: 99 } },
+        { botId: b3.id, act: { t: "point", target: b1.seat } },
       ]),
     );
     await armBots(r.code);
-    expect(await nominated()).toBe(`${b1.seat}>undefined,${b2.seat}>undefined,${b3.seat}>${b1.seat}`);
-    await toPhase(r.code, "verdict", (stateRoom) => ({
-      ...stateRoom,
-      botPlan: {
-        key: `verdict:${String(stateRoom.phaseEndsAt)}`,
-        steps: [
-          { at: past, botId: b1.id, act: { t: "verdict", agree: true } },
-          { at: past + 1, botId: b2.id, act: { t: "verdict", agree: true } },
-        ],
-      },
-    }));
+    expect(await valuesOf("nominate")).toBe(`${b1.seat}>undefined,${b2.seat}>undefined,${b3.seat}>${b1.seat}`);
+    // 공개 구간에는 바꿀 수 없다.
+    await closePhase(r.code);
+    expect((await storedRoom(r.code)).pointing?.step).toBe("reveal");
+    await runInDurableObject(env.ROOM.getByName(r.code), async (instance) => {
+      await instance["actAsBot"]({ at: Date.now(), botId: b2.id, act: { t: "point", target: b1.seat } });
+    });
+    expect(JSON.stringify((await stored(r.code)).pointing)).toBe(JSON.stringify({ step: "reveal", lines: [{ seat: b3.seat, target: b1.seat }] }));
+    // 변론자 b1 의 표는 거절, b2 의 표만 저장된다.
+    await toPhase(r.code, "verdict", (room) =>
+      withPlan({ ...room, verdict: { passed: false, candidate: b1.seat } }, [
+        { botId: b1.id, act: { t: "verdict", agree: true } },
+        { botId: b2.id, act: { t: "verdict", agree: true } },
+      ]),
+    );
     await armBots(r.code);
-    const after = (await stored(r.code)).players as Array<Record<string, unknown>>;
-    expect(after.filter((p) => p.isBot === true).map((p) => `${String(p.seat)}:${String(p.verdictVote)}`).join(",")).toBe(`${b1.seat}:true,${b2.seat}:true,${b3.seat}:undefined`); // 후보가 없어 b1 의 찬반도 받아들여진다(22-09 D-11)
+    expect(await valuesOf("verdictVote")).toBe(`${b1.seat}>undefined,${b2.seat}>true,${b3.seat}>undefined`);
   }, 30_000);
 });
 
@@ -843,7 +775,7 @@ describe.skipIf(!GAME_RULES.showdown)("봇 마지막 3인 (09.1.1-07, 결정 006
   async function showdownRoom(i: number): Promise<Seated> {
     const r = await botRoomAt("nomination");
     await editRoom(r.code, (room) => {
-      const { pickTurn: _pickTurn, botPlan: _botPlan, ...rest } = room as Record<string, unknown>;
+      const { pointing: _pointing, botPlan: _botPlan, ...rest } = room as Record<string, unknown>;
       const ends = Date.now() + 600_000;
       return {
         ...mapPlayers(rest as never, (p) => (p.seat === 3 ? { ...p, alive: false } : p)),
@@ -936,7 +868,7 @@ describe("기본판 봇 방 자동 완주 (FLOW-05, 결정 0072)", () => {
       const day = (v.day ?? {}) as Record<string, unknown>;
       return "runoff" in day || "showdown" in day || v.players.some((p) => "badge" in (p as unknown as Record<string, unknown>));
     });
-    expect(fail("day.runoff·day.showdown·players[].badge 키") && String(withKeys.length)).toBe("0"); // day.turn 은 순차 지목이 기본 규칙이라 지목 단계에 늘 있다(22-09)
+    expect(fail("day.runoff·day.showdown·players[].badge 키") && String(withKeys.length)).toBe("0"); // day.turn 은 없앴다(결정 0130)
     const afterNomination = seen.filter((p, i) => i > 0 && seen[i - 1] === "nomination" && p !== "nomination");
     expect(fail("nomination 다음 단계") && afterNomination.filter((p) => p !== "defense" && p !== "night" && p !== "answerReveal").join(",")).toBe("");
     expect(fail("nomination 에 닿는다") && String(seen.includes("nomination"))).toBe("true");

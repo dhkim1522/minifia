@@ -385,7 +385,7 @@ describe("결과 화면: 3D 무대 위 한 장면의 최종 상태 (D-1, A-5)", 
     const before = makeView();
     before.phase = "execution";
     delete (before as { result?: unknown }).result;
-    before.day = { ...before.day!, execution: { seat: 2 } };
+    before.day = { ...before.day!, execution: { seat: 2, mafia: false } };
     before.me = { ...before.me, isHost: true, testMode: true };
     const r = renderRoom(before);
     fireEvent.click(screen.getByRole("button", { name: /테스트/ }));
@@ -574,7 +574,7 @@ describe("결과 시간표 연출 (A-1)", () => {
     const v = makeView();
     v.phase = "execution";
     delete (v as { result?: unknown }).result;
-    v.day = { ...v.day!, candidate: 3, execution: { seat: 3 } };
+    v.day = { ...v.day!, candidate: 3, execution: { seat: 3, mafia: false } };
     return v;
   };
   /** execution → ended 로 같은 접속에서 넘어온 마운트(= 처음 받은 결과). 넘기 전 스토어에 출발 위치를 심을 수 있다 */
@@ -896,7 +896,7 @@ describe("시상식 없는 결과 (18.1-16, 0083-7)", () => {
     const v = makeView();
     v.phase = "execution";
     delete (v as { result?: unknown }).result;
-    v.day = { ...v.day!, candidate: 3, execution: { seat: 3 } };
+    v.day = { ...v.day!, candidate: 3, execution: { seat: 3, mafia: false } };
     return v;
   };
   const arrive = (opts: Opts = {}) => {
@@ -1038,7 +1038,7 @@ describe("다시 하기 알약 (11-12)", () => {
     const v = makeView();
     v.phase = "execution";
     delete (v as { result?: unknown }).result;
-    v.day = { ...v.day!, candidate: 3, execution: { seat: 3 } };
+    v.day = { ...v.day!, candidate: 3, execution: { seat: 3, mafia: false } };
     return v;
   };
 
@@ -1218,7 +1218,7 @@ describe("결과 단계 꾸미기 (11-12, D-16)", () => {
     const v = makeView();
     v.phase = "execution";
     delete (v as { result?: unknown }).result;
-    v.day = { ...v.day!, candidate: 3, execution: { seat: 3 } };
+    v.day = { ...v.day!, candidate: 3, execution: { seat: 3, mafia: false } };
     return v;
   };
   const advance = (ms: number) => {
@@ -1361,7 +1361,7 @@ describe("결과 사건 신호 (12-11)", () => {
     const v = makeView({ count });
     v.phase = "execution";
     delete (v as { result?: unknown }).result;
-    v.day = { ...v.day!, candidate: 3, execution: { seat: 3 } };
+    v.day = { ...v.day!, candidate: 3, execution: { seat: 3, mafia: false } };
     return v;
   };
   const arrive = (opts: Opts = {}) => {

@@ -1,6 +1,7 @@
 // 유언 편지 상태 훅 시험 (09.1-10, 결정 0063-3, UI-SPEC C-1·C-4, L16). 실제 ChatStore 와 가짜 타이머.
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EXEC_REVEAL_AT } from "../../shared/game/phases";
 import type { ChatLineFrame, DayView, PhaseId, PublicPlayer, RoomView } from "../../shared/protocol";
 import { LETTER_CHAT_AT_MS } from "../../src/game/willLetter";
 import { ChatStore } from "../../src/net/chatStore";
@@ -166,11 +167,11 @@ describe("useWillLetter", () => {
     expect(reset.hook.result.current).toBeNull();
   });
 
-  it("처형 아침이 아닌 곳(처형 카드)은 유언 공개 카드 시간 3.0초 보류다(22-13)", () => {
+  it("처형 아침이 아닌 곳(처형 카드)은 정체가 열릴 때까지(EXEC_REVEAL_AT) 보류다(결정 0130-5)", () => {
     const s = setup();
     s.chat.setContext({ pk: "1:1:execution", channel: "all", epoch: 1 });
     s.give(card("will", 4, 1, "처형 유언"));
-    expect(s.chat.nextCardReveal(Date.now())).toBe(Date.now() + 3000);
+    expect(s.chat.nextCardReveal(Date.now())).toBe(Date.now() + EXEC_REVEAL_AT);
     expect(s.hook.result.current).toBeNull();
   });
 

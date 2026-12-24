@@ -163,7 +163,7 @@ describe("cameraModeOf (UI-SPEC 카메라 표)", () => {
     });
   }
 
-  for (const phase of ["nomination", "runoff", "showdown", "defense", "execution", "answerReveal"] as const) {
+  for (const phase of ["nomination", "runoff", "showdown", "defense", "verdict", "execution", "answerReveal"] as const) {
     it(`${phase} → 모이는 자리 가운데 고정, 확대 1`, () => {
       same(cameraModeOf(viewOf(phase), 500), { mode: "fixed", target: GATHER_CENTER, zoom: 1 });
     });
@@ -173,9 +173,8 @@ describe("cameraModeOf (UI-SPEC 카메라 표)", () => {
     same(GATHER_CENTER, { x: 0, z: 0 });
   });
 
-  // 09.1(M-4): 순차 지목(day.turn 있음)은 득표 배지 숫자만 — 과반이어도 카메라 확대가 없다. 확대 상수(ZOOM_MAJORITY)와 camera.ts 는 그대로다
-  const majority = viewOf("nomination", { day: { turn: { order: [0, 1, 2, 3, 4], i: 3, endsAt: 9000 }, points: points([0, 2], [1, 2], [3, 2]) } });
-  it("순차 지목(day.turn 있음) 과반이어도 스테이지가 커도 확대 1 (고정·가운데)", () => {
+  const majority = viewOf("nomination", { day: { points: points([0, 2], [1, 2], [3, 2]) } });
+  it("지목 공개에서 과반이어도 스테이지가 커도 확대 1 (고정·가운데)", () => {
     same(cameraModeOf(majority, 400), { mode: "fixed", target: GATHER_CENTER, zoom: 1 });
     same(cameraModeOf(majority, ZOOM_MIN_STAGE_H), { mode: "fixed", target: GATHER_CENTER, zoom: 1 });
     same(cameraModeOf(majority, 900), { mode: "fixed", target: GATHER_CENTER, zoom: 1 });
@@ -196,7 +195,7 @@ describe("cameraModeOf (UI-SPEC 카메라 표)", () => {
     it("배율을 주지 않으면 지금과 같고, 처형이 아닌 단계는 배율을 줘도 무시한다", () => {
       same(cameraModeOf(exec, 800), { mode: "fixed", target: GATHER_CENTER, zoom: 1 });
       same(cameraModeOf(viewOf("nomination"), 800, { verdictZoom: 1.1 }), { mode: "fixed", target: GATHER_CENTER, zoom: 1 });
-      same(cameraModeOf(viewOf("verdict"), 800, { verdictZoom: 1.1 }), { mode: "follow" }); // 찬반은 토론 장면 그대로(22-13, P22-3)
+      same(cameraModeOf(viewOf("verdict"), 800, { verdictZoom: 1.1 }), { mode: "fixed", target: GATHER_CENTER, zoom: 1 });
       same(cameraModeOf(viewOf("night"), 800, { verdictZoom: 1.1 }), { mode: "follow" });
     });
     it("역할에 따라 달라지지 않는다(유령·변론자·시민 같은 값)", () => {
@@ -209,9 +208,9 @@ describe("cameraModeOf (UI-SPEC 카메라 표)", () => {
       same(sceneLook(exec, { stageH: 500 }).camera, { mode: "fixed", target: GATHER_CENTER, zoom: 1 });
     });
   });
-  it("찬반은 후보가 없고 토론 장면 그대로라 따라가기 카메라다(확대 없음, 22-13 P22-3)", () => {
-    const verdict = viewOf("verdict", { day: { points: points([0, 2], [1, 2], [3, 2]), candidate: 2 } });
-    same(cameraModeOf(verdict, 600), { mode: "follow" });
+  it("생사 투표는 변론 장면에서 그대로 이어진다 — 재즈 바의 유령도 같은 자리를 본다", () => {
+    const at = (phase: PhaseId) => cameraModeOf({ ...viewOf(phase, { day: { candidate: 2 }, dead: [1], mySeat: 1 }), map: "bar" }, 600);
+    same(at("verdict"), at("defense"));
   });
 
 });
@@ -223,7 +222,7 @@ describe("lightingOf (UI-SPEC 단계 조명)", () => {
     ["nomination", "vote"],
     ["runoff", "vote"],
     ["showdown", "vote"],
-    ["verdict", "talk"], // 22-13(P22-3): 찬반은 토론 장면 그대로
+    ["verdict", "trial"], // 최후 변론 → 생사 투표 → 처형이 한 장면으로 이어진다
     ["defense", "trial"],
     ["execution", "trial"],
     ["answerReveal", "talk"], // 제시어 공개도 답안 발표와 같은 낮 조명을 쓴다.
@@ -238,21 +237,20 @@ describe("lightingOf (UI-SPEC 단계 조명)", () => {
   }
 });
 
-describe("tensionOf (UI-SPEC 단계 조명: 선두·과반·찬반)", () => {
-  // 09.1(M-4): 순차 지목(day.turn 있음)은 득표 배지 숫자만 — 선두·과반이어도 긴장 조명이 없다 (동시 투표는 아래 "기본판 투표")
-  it("순차 지목 3:1 (산 8명) 선두가 있어도 긴장 0·초점 없음", () => {
-    const v = viewOf("nomination", { count: 8, day: { turn: { order: [0, 1, 2, 3, 4], i: 3, endsAt: 9000 }, points: points([0, 2], [1, 2], [3, 2], [4, 5]) } });
+describe("tensionOf (UI-SPEC 단계 조명: 선두·과반·생사 투표)", () => {
+  it("지목 공개 3:1 (산 8명) 선두가 있어도 긴장 0·초점 없음", () => {
+    const v = viewOf("nomination", { count: 8, day: { points: points([0, 2], [1, 2], [3, 2], [4, 5]) } });
     same(tensionOf(v), { level: 0 });
   });
-  it("순차 지목 과반(산 5명 중 3표)이어도 긴장 0·초점 없음", () => {
-    const v = viewOf("nomination", { day: { turn: { order: [0, 1, 2, 3, 4], i: 3, endsAt: 9000 }, points: points([0, 2], [1, 2], [3, 2]) } });
+  it("지목 공개 과반(산 5명 중 3표)이어도 긴장 0·초점 없음", () => {
+    const v = viewOf("nomination", { day: { points: points([0, 2], [1, 2], [3, 2]) } });
     same(tensionOf(v), { level: 0 });
   });
   it("지목 동점·줄 없음 → 긴장 0", () => {
     same(tensionOf(viewOf("nomination", { day: { points: points([0, 2], [1, 3]) } })), { level: 0 });
     same(tensionOf(viewOf("nomination", { day: { points: [] } })), { level: 0 });
   });
-  it("찬반 → 긴장 0 (후보가 없어 초점이 없다 — 22-09 D-11, 옛 변론자 초점 분기는 지웠다)", () => {
+  it("생사 투표 → 긴장 0 (변론자는 핀 조명이 비춘다)", () => {
     same(tensionOf(viewOf("verdict")), { level: 0 });
     same(tensionOf(viewOf("verdict", { day: { candidate: 4 } })), { level: 0 });
   });
@@ -264,8 +262,8 @@ describe("tensionOf (UI-SPEC 단계 조명: 선두·과반·찬반)", () => {
 });
 
 describe("sceneLook (위를 묶는다)", () => {
-  it("순차 지목 과반에도 고정 카메라·vote 조명과 생존 좌석만 표시한다", () => {
-    const view = viewOf("nomination", { dead: [4], day: { turn: { order: [0, 1, 2, 3, 4], i: 3, endsAt: 9000 }, points: points([0, 2], [1, 2], [3, 2]) } });
+  it("지목 공개 과반에도 고정 카메라·vote 조명과 생존 좌석만 표시한다", () => {
+    const view = viewOf("nomination", { dead: [4], day: { points: points([0, 2], [1, 2], [3, 2]) } });
     const look = sceneLook(view, { stageH: 400 });
     same(look.camera, { mode: "fixed", target: GATHER_CENTER, zoom: 1 });
     same([look.lighting, look.tension, look.focusSeat], ["vote", 0, undefined]);
@@ -278,7 +276,7 @@ describe("sceneLook (위를 묶는다)", () => {
     same([look.lighting, look.tension, look.focusSeat], ["talk", 0, undefined]);
   });
   it("유령 viewer 의 처형 장면: 모든 좌석, 탈락 좌석 ghost", () => {
-    const view = viewOf("execution", { dead: [3], mySeat: 3, day: { execution: { seat: 3 } } });
+    const view = viewOf("execution", { dead: [3], mySeat: 3, day: { execution: { seat: 3, mafia: false } } });
     const look = sceneLook(view, { stageH: 300 });
     same(Object.keys(look.seats).map(Number), [0, 1, 2, 3, 4]);
     same(look.seats[3]?.ghost, true);
@@ -402,24 +400,20 @@ describe("sceneLook 의 pointAt (지목 방향)", () => {
   });
 });
 
-describe("sceneLook 의 pin (결정 0066-6, 09.1.1-11)", () => {
-  const turn = (i: number, extra: Record<string, unknown> = {}) => ({ order: [0, 1, 2, 3], i, ...extra });
-  it("지목 차례 중이면 차례 주인에게 turn 핀", () => {
-    const look = sceneLook(viewOf("nomination", { day: { turn: turn(1, { endsAt: 9000 }) } }), { stageH: 400 });
-    same(look.pin, { mode: "turn", seat: 1 });
+describe("sceneLook 의 pin (결정 0066-6, 0130)", () => {
+  const pin = (view: RoomView) => sceneLook(view, { stageH: 400 }).pin;
+  const reveal = { ...viewOf("nomination", { day: { points: points([0, 2], [1, 2]) } }), phaseEndsAt: 50_000 };
+  it("지목 공개는 지목당한 사람, 최후 변론·생사 투표는 변론자를 비춘다", () => {
+    expect(pin(reveal)).toMatchObject({ mode: "fixed", seat: 2 });
+    for (const phase of ["defense", "verdict"] as const) same(pin(viewOf(phase, { day: { candidate: 1 } })), { mode: "turn", seat: 1 });
   });
-  it("확정 뒤 사이면 지목받은 사람으로 slide 핀(시작 시각은 서버 doneAt)", () => {
-    const look = sceneLook(viewOf("nomination", { day: { turn: turn(0, { doneAt: 4000 }), points: points([0, 2]) } }), { stageH: 400 });
-    same(look.pin, { mode: "slide", from: 0, to: 2, startAt: 4000, durationMs: 900 });
-  });
-  it("모이는 중·끝 알림·다른 단계는 null, 선두·과반이어도 비추지 않는다", () => {
-    same(sceneLook(viewOf("nomination", { day: { turn: turn(-1) } }), { stageH: 400 }).pin, null);
-    same(sceneLook(viewOf("nomination", { day: { turn: turn(4), points: points([0, 2], [1, 2], [3, 2]) } }), { stageH: 400 }).pin, null);
-    same(sceneLook(viewOf("discussion"), { stageH: 400 }).pin, null);
+  it("고르는 동안·동률·토론은 null", () => {
+    same(pin(viewOf("nomination", { day: { picked: { count: 2, total: 5 } } })), null);
+    same(pin({ ...reveal, day: { ...reveal.day!, points: points([0, 2], [1, 3]) } }), null);
+    same(pin(viewOf("discussion")), null);
   });
   it("시각을 받지 않아 같은 view 면 같은 값이다 (타이머 틱으로 달라지지 않는다)", () => {
-    const v = viewOf("nomination", { day: { turn: turn(1, { endsAt: 9000 }) } });
-    same(sceneLook(v, { stageH: 400, now: 1 }).pin, sceneLook(v, { stageH: 400, now: 99999 }).pin);
+    same(sceneLook(reveal, { stageH: 400, now: 1 }).pin, sceneLook(reveal, { stageH: 400, now: 99999 }).pin);
   });
 });
 
@@ -460,7 +454,7 @@ describe("lightingFor (UI-SPEC 단계 조명: 밤은 보는 사람마다 다르�
     expect(lightingFor(viewOf("discussion"))).toBe("talk");
     expect(lightingFor(viewOf("nomination"))).toBe("vote");
     expect(lightingFor(viewOf("defense"))).toBe("trial");
-    expect(lightingFor(viewOf("verdict"))).toBe("talk");
+    expect(lightingFor(viewOf("verdict"))).toBe("trial");
   });
 });
 
@@ -707,10 +701,6 @@ describe("동시 투표 선두·과반 장치 삭제 (22-10, D-12)", () => {
     same(cameraModeOf(majority, ZOOM_MIN_STAGE_H), { mode: "fixed", target: GATHER_CENTER, zoom: 1 });
   });
 
-  it("cameraModeOf: day.turn 이 있어도 과반이어도 확대 1", () => {
-    const v = viewOf("nomination", { day: { turn: { order: [0, 1, 2, 3, 4], i: 3, endsAt: 9000 }, points: points([0, 2], [1, 2], [3, 2]) } });
-    same(cameraModeOf(v, 600), { mode: "fixed", target: GATHER_CENTER, zoom: 1 });
-  });
 });
 
 

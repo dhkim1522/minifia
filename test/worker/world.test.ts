@@ -440,7 +440,7 @@ async function settleAll(socks: TestSocket[], marks: number[], first: number): P
   return out;
 }
 
-/** 5명 판을 phase 단계로 옮긴다. 밤·아침은 실제 흐름으로, 지목·변론·찬반·처형은 저장 상태를 옮겨서(흐름 전환 전, 가정 A3) 들어간다. */
+/** 5명 판을 phase 단계로 옮긴다. 밤·아침은 실제 흐름으로, 지목·변론·생사 투표·처형은 저장 상태를 옮겨서 들어간다. */
 async function gameAt(phase: PhaseId): Promise<Game5> {
   if (phase === "night" || phase === "morning" || phase === "discussion") return startedGame(phase, 4);
   const g = await startedGame("discussion", 4);

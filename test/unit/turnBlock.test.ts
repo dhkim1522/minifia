@@ -1,9 +1,9 @@
-// 순차 지목 화면 순수 모델 시험 — 결정 0063-1, UI-SPEC A-2·A-3·A-5.
-// view 는 리터럴로 만든다(players·me·day.turn·day.points 만). 시각은 인자 serverNow 로만 들어간다.
+// 결선·마지막 3인의 차례 알약 순수 모델 시험 — UI-SPEC D·E.
+// view 는 리터럴로 만든다. 시각은 인자 serverNow 로만 들어간다.
 import { describe, expect, it } from "vitest";
-import { PICK_TURN_MS, RUNOFF_VOTE_MS, SHOWDOWN_POINT_MS, SHOWDOWN_TURN_MS } from "../../shared/game/phases";
-import type { PickTurnView, PointLine, PublicPlayer, RoomView, RunoffView, ShowdownView } from "../../shared/protocol";
-import { TURN_COPY, blockLook, blockModeOf, mapStageTop, turnCompact, turnLook, turnStageOf, turnTopLine } from "../../src/game/pickTurn";
+import { RUNOFF_VOTE_MS, SHOWDOWN_POINT_MS, SHOWDOWN_TURN_MS } from "../../shared/game/phases";
+import type { PublicPlayer, RoomView, RunoffView, ShowdownView } from "../../shared/protocol";
+import { TURN_COPY, blockLook, blockModeOf, mapStageTop, turnCompact, turnTopLine } from "../../src/game/turnBlock";
 
 const NAMES = ["서연", "민준", "도윤", "지호", "하윤"];
 const pl = (seat: number, alive = true): PublicPlayer => ({
@@ -15,13 +15,10 @@ const pl = (seat: number, alive = true): PublicPlayer => ({
 });
 
 interface Opts {
-  turn?: PickTurnView;
-  points?: PointLine[];
   mySeat?: number;
   dead?: number[];
   phase?: RoomView["phase"];
   role?: NonNullable<RoomView["me"]["role"]>;
-  spectate?: boolean;
 }
 
 function view(o: Opts = {}): RoomView {
@@ -35,145 +32,10 @@ function view(o: Opts = {}): RoomView {
     maxPlayers: 8,
     players: NAMES.map((_, seat) => pl(seat, !(o.dead ?? []).includes(seat))),
     me: { seat: o.mySeat ?? 0, isHost: false, ...(o.role !== undefined ? { role: o.role } : {}) },
-    day: { n: 1, roles: [], points: o.points ?? [], ...(o.turn !== undefined ? { turn: o.turn } : {}) },
+    day: { n: 1, roles: [], points: [] },
   };
-  if (o.spectate) (v as unknown as { spectate: unknown }).spectate = [];
   return v;
 }
-
-const ORDER = [0, 1, 2, 3];
-const T0 = 100_000;
-const during = (i: number, extra: Partial<PickTurnView> = {}): PickTurnView => ({ order: ORDER, i, endsAt: T0 + PICK_TURN_MS, ...extra });
-
-describe("turnLook — 단계", () => {
-  it("지목이 아니거나 day.turn 이 없으면 null", () => {
-    expect(turnLook(view({ phase: "discussion", turn: during(0) }), T0)).toBeNull();
-    expect(turnLook(view(), T0)).toBeNull();
-    expect(turnStageOf(view())).toBeNull();
-  });
-
-  it("모이는 중: gather, no 0, total N, seat 없음, 남은 시간 0, 내 차례 아님", () => {
-    const look = turnLook(view({ turn: { order: ORDER, i: -1 } }), T0)!;
-    expect(look.stage).toBe("gather");
-    expect(look.no).toBe(0);
-    expect(look.total).toBe(4);
-    expect(look.seat).toBeUndefined();
-    expect(look.remainingMs).toBe(0);
-    expect(look.myTurn).toBe(false);
-  });
-
-  it("차례 중: no = i + 1, seat·이름, 남은 시간·올림 초·비율", () => {
-    const look = turnLook(view({ turn: during(1) }), T0 + 2_500)!;
-    expect(look.stage).toBe("turn");
-    expect(look.no).toBe(2);
-    expect(look.seat).toBe(1);
-    expect(look.name).toBe("민준");
-    expect(look.remainingMs).toBe(5_500);
-    expect(look.seconds).toBe(6);
-    expect(look.ratio).toBeCloseTo(5_500 / 8_000, 6);
-  });
-
-  it("마감을 지나면 남은 시간 0 아래로 내려가지 않는다", () => {
-    const look = turnLook(view({ turn: during(0) }), T0 + 20_000)!;
-    expect(look.remainingMs).toBe(0);
-    expect(look.seconds).toBe(0);
-    expect(look.ratio).toBe(0);
-    expect(look.tone).toBe("calm");
-  });
-
-  it("확정(doneAt): done, 멈춘 값 = endsAt − doneAt 이고 serverNow 와 무관", () => {
-    const turn = during(1, { doneAt: T0 + 3_000 });
-    const a = turnLook(view({ turn }), T0 + 3_100)!;
-    const b = turnLook(view({ turn }), T0 + 7_000)!;
-    expect(a.stage).toBe("done");
-    expect(a.remainingMs).toBe(5_000);
-    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
-    expect(a.seconds).toBe(5);
-    expect(a.tone).toBe("urgent");
-    expect(a.myTurn).toBe(false);
-  });
-
-  it("기권(skip)은 0초·calm", () => {
-    const look = turnLook(view({ turn: during(1, { doneAt: T0 + 8_000, skip: true }) }), T0 + 8_100)!;
-    expect(look.stage).toBe("done");
-    expect(look.remainingMs).toBe(0);
-    expect(look.seconds).toBe(0);
-    expect(look.tone).toBe("calm");
-  });
-
-  it("끝 알림: i = order.length → end", () => {
-    const look = turnLook(view({ turn: { order: ORDER, i: 4 } }), T0)!;
-    expect(look.stage).toBe("end");
-    expect(look.total).toBe(4);
-    expect(look.myTurn).toBe(false);
-  });
-});
-
-describe("turnLook — 시간 색 (timerTone 한 호출, 놋쇠 없음)", () => {
-  const toneAt = (remaining: number) => turnLook(view({ turn: during(0) }), T0 + PICK_TURN_MS - remaining)!;
-  it.each([
-    [8_000, "calm"],
-    [7_000, "calm"],
-    [5_001, "calm"],
-    [5_000, "urgent"],
-    [4_999, "urgent"],
-    [1, "urgent"],
-    [0, "calm"],
-  ])("남은 %i ms → %s", (remaining, tone) => {
-    expect(toneAt(remaining).tone).toBe(tone);
-  });
-
-  it("올림한 남은 초 기준: 5001 → 6초 calm, 5000 → 5초 urgent", () => {
-    expect(toneAt(5_001).seconds).toBe(6);
-    expect(toneAt(5_000).seconds).toBe(5);
-  });
-
-  it("어떤 값에서도 warn 이 나오지 않는다", () => {
-    for (let r = 0; r <= PICK_TURN_MS; r += 137) expect(toneAt(r).tone).not.toBe("warn");
-  });
-});
-
-describe("turnLook — 내 차례", () => {
-  it("차례 중 order[i] 가 내 좌석이고 산 사람이면 true", () => {
-    expect(turnLook(view({ turn: during(2), mySeat: 2 }), T0)!.myTurn).toBe(true);
-    expect(turnLook(view({ turn: during(2), mySeat: 1 }), T0)!.myTurn).toBe(false);
-  });
-  it("확정된 뒤·유령 viewer 는 false", () => {
-    expect(turnLook(view({ turn: during(2, { doneAt: T0 + 1_000 }), mySeat: 2 }), T0)!.myTurn).toBe(false);
-    expect(turnLook(view({ turn: during(2), mySeat: 2, dead: [2] }), T0)!.myTurn).toBe(false);
-    expect(turnLook(view({ turn: during(2), mySeat: 4, dead: [4] }), T0)!.myTurn).toBe(false);
-  });
-});
-
-describe("turnTopLine — 위 한 줄 (UI-SPEC A-5)", () => {
-  it("turn 이 없으면 null, 차례 중에는 문장이 없다", () => {
-    expect(turnTopLine(view())).toBeNull();
-    expect(turnTopLine(view({ turn: during(0) }))).toBeNull();
-  });
-  it("지목 준비 중", () => {
-    expect(turnTopLine(view({ turn: { order: ORDER, i: -1 } }))).toBe("지목을 준비해요");
-  });
-  it("확정된 지목: 그 좌석의 가리킴 줄", () => {
-    const v = view({ turn: during(1, { doneAt: T0 + 1_000 }), points: [{ seat: 0, target: 2 }, { seat: 1, target: 3 }] });
-    expect(turnTopLine(v)).toBe("민준 님이 지호 님을 가리켜요");
-  });
-  it("확정된 기권", () => {
-    expect(turnTopLine(view({ turn: during(1, { doneAt: T0 + 8_000, skip: true }) }))).toBe("민준 님이 고르지 못했어요");
-  });
-  it("끝 알림: 단독 최다 → 이름·표 수", () => {
-    const points = [{ seat: 0, target: 2 }, { seat: 1, target: 2 }, { seat: 2, target: 0 }];
-    expect(turnTopLine(view({ turn: { order: ORDER, i: 4 }, points }))).toBe("모두 골랐어요 · 도윤 님 2표");
-  });
-  it("끝 알림: 최다가 동점(둘이든 셋 이상이든)이면 '동점이에요' — 결선 없이 처형 없음 (22-10, D-13)", () => {
-    expect(turnTopLine(view({ turn: { order: ORDER, i: 4 }, points: [{ seat: 0, target: 2 }, { seat: 1, target: 3 }] }))).toBe("동점이에요");
-    const three = [{ seat: 0, target: 1 }, { seat: 1, target: 2 }, { seat: 2, target: 3 }];
-    expect(turnTopLine(view({ turn: { order: ORDER, i: 4 }, points: three }))).toBe("동점이에요");
-  });
-  it("끝 알림: 아무도 고르지 않았으면(0표·모두 기권) '고른 사람이 없어요' (P22-5)", () => {
-    expect(turnTopLine(view({ turn: { order: ORDER, i: 4 }, points: [] }))).toBe("고른 사람이 없어요");
-    expect(TURN_COPY.noVotes).toBe("고른 사람이 없어요");
-  });
-});
 
 describe("TURN_COPY", () => {
   it("알약 문구: 마침표·느낌표 없음", () => {
@@ -181,26 +43,6 @@ describe("TURN_COPY", () => {
     expect(TURN_COPY.turnOf("민준")).toBe("민준 님 차례");
     expect(TURN_COPY.seconds(6)).toBe("6초");
     for (const s of [TURN_COPY.count(1, 2), TURN_COPY.turnOf("x"), TURN_COPY.seconds(1)]) expect(s).not.toMatch(/[.!]/);
-  });
-});
-
-describe("역할·spectate 를 읽지 않는다 (T-09.1-15)", () => {
-  it("role·spectate 만 바꿔도 모든 결과가 같다", () => {
-    const turns: PickTurnView[] = [
-      { order: ORDER, i: -1 },
-      during(1),
-      during(1, { doneAt: T0 + 2_000 }),
-      during(2, { doneAt: T0 + 8_000, skip: true }),
-      { order: ORDER, i: 4 },
-    ];
-    const points = [{ seat: 0, target: 2 }, { seat: 1, target: 2 }];
-    for (const turn of turns) {
-      const snap = (o: Opts) => JSON.stringify([turnLook(view({ turn, points, mySeat: 1, ...o }), T0 + 3_000), turnTopLine(view({ turn, points, mySeat: 1, ...o })), turnStageOf(view({ turn, ...o }))]);
-      const base = snap({});
-      expect(snap({ role: "mafia" })).toBe(base);
-      expect(snap({ role: "police" })).toBe(base);
-      expect(snap({ spectate: true })).toBe(base);
-    }
   });
 });
 
@@ -236,7 +78,7 @@ describe("turnCompact — 작은 폰은 압축형 (UI-SPEC A-1 표)", () => {
   });
 });
 
-// ---- 09.1.1-14: 결선(runoff) — 지목과 같은 부품(blockLook)에서 나오는 알약·막대·링·위 한 줄 ----
+// ---- 09.1.1-14: 결선(runoff) — blockLook 에서 나오는 알약·막대·링·위 한 줄 ----
 const RT = 200_000;
 function runoffView(step: 0 | 1 | 2, o: { endsIn?: number; cand?: [number, number]; tally?: [number, number]; mySeat?: number; dead?: number[]; voted?: number[] } = {}): RoomView {
   const v = view({ phase: "runoff", mySeat: o.mySeat ?? 0, ...(o.dead !== undefined ? { dead: o.dead } : {}) });
@@ -245,26 +87,18 @@ function runoffView(step: 0 | 1 | 2, o: { endsIn?: number; cand?: [number, numbe
 }
 
 describe("blockModeOf — 알약 부품이 그릴 모드", () => {
-  it("지목 + day.turn → pick, 결선 + day.runoff → runoff, 그 밖은 null", () => {
-    expect(blockModeOf(view({ turn: during(0) }))).toBe("pick");
-    expect(blockModeOf(view())).toBeNull();
+  it("결선 + day.runoff → runoff, 그 밖은 null", () => {
     expect(blockModeOf(runoffView(1))).toBe("runoff");
     const noRunoff = { ...runoffView(1), day: { n: 1, roles: [] } } as RoomView;
     expect(blockModeOf(noRunoff)).toBeNull();
     expect(blockModeOf(view({ phase: "discussion" }))).toBeNull();
   });
-});
-
-describe("blockLook — 지목은 값이 그대로, mode·totalMs 만 더한다", () => {
-  it("pick: 기존 turnLook 필드 + mode pick + totalMs PICK_TURN_MS", () => {
-    const v = view({ turn: during(1) });
-    const a = blockLook(v, T0 + 2_500)!;
-    expect(a).toMatchObject({ mode: "pick", totalMs: PICK_TURN_MS, stage: "turn", no: 2, seat: 1, seconds: 6 });
-    const { mode: _m, totalMs: _t, ...rest } = a;
-    expect(JSON.stringify(rest)).toBe(JSON.stringify(turnLook(v, T0 + 2_500)));
-  });
-  it("지목도 결선도 아니면 null", () => {
-    expect(blockLook(view({ phase: "discussion" }), T0)).toBeNull();
+  it("동시 지목·최후 변론·생사 투표에는 차례가 없어 알약도 위 한 줄도 없다", () => {
+    for (const phase of ["nomination", "defense", "verdict", "execution"] as const) {
+      expect(blockModeOf(view({ phase }))).toBeNull();
+      expect(blockLook(view({ phase }), RT)).toBeNull();
+      expect(turnTopLine(view({ phase }))).toBeNull();
+    }
   });
 });
 

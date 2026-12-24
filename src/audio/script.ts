@@ -2,7 +2,19 @@
 // 대본의 시각은 상수의 함수이고, 난수는 인자로만 받는다. 시계·서버 프레임·역할·밤 선택·채팅 본문은 입력에 없다.
 // 시각 상수는 화면 모듈에서 읽어 온다(복사하지 않는다). 11페이즈 모듈은 LS-6 때문에 import 하지 못해 RESULT_AT 에 모았다.
 // 시각은 모두 "그 단계 기준 시각 T0 부터 ms" 다. 시계(T0 와 현재 시각)는 부르는 쪽(감독)이 준다.
-import { PIN_OFF_EXEC_AT, WILL_REVEAL_MS } from "../../shared/game/phases";
+import {
+  CAST_HUSH_BEFORE,
+  FLIP_FROM_AT,
+  FLIP_LAST_AT,
+  FLIP_RESULT_AT,
+  flipTimes,
+  isOneVoteGame,
+  PICK_COUNT_BEFORE,
+  PICK_HUSH_BEFORE,
+  POINT_FOCUS_AT,
+  type VerdictCount,
+} from "../../shared/game/beats";
+import { EXEC_HUSH_AT, EXEC_REVEAL_AT, EXEC_VANISH_AT } from "../../shared/game/phases";
 import { ANNOUNCE_MORNING_AT, ANNOUNCE_VICTIM_AT } from "../game/dayView";
 import { LETTER_SEAL_AT_MS } from "../game/willLetter";
 import type { BedId, SfxId } from "./recipes";
@@ -28,15 +40,20 @@ export interface DuckSpan {
 export interface Script {
   items: ScriptItem[];
   duck: DuckSpan | null;
+  /** duck 이 끝난 자리에서 이어지는 완전한 정적 */
+  hush?: DuckSpan;
 }
 
 // ───────────────────────── 시각 상수 ─────────────────────────
 
-/** 유언 카드가 보이는 동안의 심장 박동(lub) 시각 — 박 간격 800·700·550·350 으로 빨라진다. dub 는 레시피 안(+160ms) */
-export const HEART_AT: readonly number[] = [0, 800, 1500, 2050, 2400];
+/** 정체 공개 전 심장 박동(lub) 시각 — 간격 850·750·650 으로 빨라지고 정적(EXEC_HUSH_AT) 전에 멎는다. dub 는 레시피 안(+160ms) */
+export const HEART_AT: readonly number[] = [500, 1350, 2100, 2750];
+/** 완전한 정적: 침대를 이만큼 내린다 */
+export const HUSH_DB = -60;
 /** 판결 앞머리 침대 덕킹 */
 export const VERDICT_DUCK_DB = -14;
-export const VERDICT_DUCK_RETURN_MS = 800;
+/** 정체가 열린 뒤 침대가 돌아오는 시간 */
+export const FATE_RETURN_MS = 3_000;
 
 /**
  * 결과 시각 — 11페이즈 시간표와 같은 값, 12-11 의 시험이 대조한다.
@@ -72,16 +89,54 @@ export const NIGHT_CUE = {
 // ───────────────────────── 판결 ─────────────────────────
 
 /**
- * 처형 진입(T0) 기준 판결 대본(22-12 P22-13). 0~3.0초는 유언 카드가 보이는 동안의 심장 박동(결과와 무관한 앞머리)이고,
- * WILL_REVEAL_MS(3000)에 처형 발표 gavel + rise 가 같이 난다. 찬반 소리(ballot.*)·카드음은 없다(D-14). 덕킹은 막·핀 창 끝(PIN_OFF_EXEC_AT)까지다.
- * 부결·동점·0표는 처형 단계가 없어 이 대본이 없다.
+ * 지목 고르기 구간(결정 0130-2). 시각은 고르기 마감 기준이라 음수다 — 일찍 마감되면 셋·둘·하나가 함께 당겨진다.
+ * 셋·둘·하나는 음이 높아지고, 마감 직전 PICK_HUSH_BEFORE 동안 정적이다.
  */
-export function verdictScript(): Script {
+export function pickScript(): Script {
+  const items: ScriptItem[] = [{ at: -PICK_COUNT_BEFORE[0], id: "tension.strings" }];
+  PICK_COUNT_BEFORE.forEach((before, i) => items.push({ at: -before, id: "pick.tick", cents: PICK_TICK_CENTS[i]! }));
+  return { items, duck: { fromMs: -PICK_HUSH_BEFORE, toMs: 0, db: HUSH_DB, returnMs: 900 } };
+}
+export const PICK_TICK_CENTS: readonly number[] = [0, 300, 700];
+
+/** 지목 공개 구간(시작 기준): 한꺼번에 가리키는 타격음 → 지목당한 사람에게 조명이 켜지고 심장이 뛴다. 단독 최다가 없으면 타격음만 */
+export function pointedScript(named: boolean): Script {
+  const items: ScriptItem[] = [{ at: 0, id: "pick.point" }];
+  if (named) {
+    items.push({ at: POINT_FOCUS_AT, id: "pin.on" });
+    for (const after of [300, 1_200, 2_000]) items.push({ at: POINT_FOCUS_AT + after, id: "verdict.heart" });
+  }
+  return { items, duck: null };
+}
+
+/** 생사 투표 던지기 구간(마감 기준): 남은 5초 초침과 마감 직전 정적 */
+export function castScript(): Script {
+  const items: ScriptItem[] = [5, 4, 3, 2, 1].map((s) => ({ at: -s * 1000, id: "timer.tick" }));
+  return { items, duck: { fromMs: -CAST_HUSH_BEFORE, toMs: FLIP_FROM_AT, db: HUSH_DB, returnMs: 600 } };
+}
+
+/** 표 한 장이 뒤집힐 때마다 올라가는 음높이 */
+export const FLIP_CENTS = 100;
+/** 생사 투표 공개 구간(시작 기준): 한 장씩 높아지는 음 → 갈렸으면 마지막 한 표 앞 정적 → 결과(가결 의사봉 / 부결 안도음) */
+export function flipScript(count: VerdictCount): Script {
+  const items: ScriptItem[] = flipTimes(count).map((at, i) => ({ at, id: "verdict.flip", cents: i * FLIP_CENTS }));
+  items.push({ at: FLIP_RESULT_AT, id: count.passed ? "execution.gavel" : "verdict.reject" });
+  const tight = count.yes + count.no > 0 && isOneVoteGame(count);
+  return { items, duck: tight ? { fromMs: FLIP_LAST_AT, toMs: FLIP_RESULT_AT, db: HUSH_DB, returnMs: 900 } : null };
+}
+
+/**
+ * 정체 공개(처형 진입 T0 기준, 결정 0130-5): 빨라지는 심장 네 번 → 완전한 정적 → EXEC_REVEAL_AT 에 정체 → EXEC_VANISH_AT 에 먼지.
+ * 정체가 열리기 전의 소리는 결과와 무관하게 같다. 부결·동점·0표는 처형 단계가 없어 이 대본이 없다.
+ */
+export function verdictScript(fate: "red" | "cold"): Script {
   const items: ScriptItem[] = HEART_AT.map((at) => ({ at, id: "verdict.heart" }));
-  items.push({ at: WILL_REVEAL_MS, id: "execution.gavel" });
-  items.push({ at: WILL_REVEAL_MS, id: "execution.rise" });
-  items.sort((a, b) => a.at - b.at);
-  return { items, duck: { fromMs: 0, toMs: PIN_OFF_EXEC_AT, db: VERDICT_DUCK_DB, returnMs: VERDICT_DUCK_RETURN_MS } };
+  items.push({ at: EXEC_REVEAL_AT, id: fate === "red" ? "fate.red" : "fate.cold" }, { at: EXEC_VANISH_AT, id: "execution.rise" });
+  return {
+    items,
+    duck: { fromMs: 0, toMs: EXEC_HUSH_AT, db: VERDICT_DUCK_DB, returnMs: 0 },
+    hush: { fromMs: EXEC_HUSH_AT, toMs: EXEC_REVEAL_AT, db: HUSH_DB, returnMs: FATE_RETURN_MS },
+  };
 }
 
 // ───────────────────────── 밤 ─────────────────────────
@@ -252,9 +307,4 @@ function boundaryDelays(remainingMs: number, seconds: readonly number[]): number
 /** 공개 카운트다운 timer.tick: 남은 5·4·3·2·1초 경계까지 남은 ms(이미 지난 경계는 뺀다). 밤·아침·결과 제외는 감독 몫 */
 export function tickSchedule(remainingMs: number): number[] {
   return boundaryDelays(remainingMs, [5, 4, 3, 2, 1]);
-}
-
-/** 내 차례 pick.tick: 남은 3·2·1초 경계까지 남은 ms */
-export function pickTickSchedule(remainingMs: number): number[] {
-  return boundaryDelays(remainingMs, [3, 2, 1]);
 }

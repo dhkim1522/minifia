@@ -1,12 +1,11 @@
-// 낮 처형 화면 연출 순수 모듈 시험 — DAY-04·05·06, 결정 0049·0053·0060, 08-UI-SPEC.
+// 낮 처형 화면 연출 순수 모듈 시험 — DAY-04·05·06, 결정 0060·0130, 08-UI-SPEC.
 // 서버 view 두 개의 공개 정보 차이에서만 채팅 줄·위 알림·결과 알림·연출 이벤트가 나온다.
 // 실패 출력은 한 줄이어야 해서(TAP) 비교는 가능한 한 JSON 문자열로 한다.
 import { describe, expect, it } from "vitest";
-import type { DayView, PhaseId, PickTurnView, PublicPlayer, RoomView, ShowdownView } from "../../shared/protocol";
-import { ANSWER_REVEAL_MS, EXEC_ANNOUNCE_MS, EXEC_TAIL_MS, EXECUTION_MS, NO_EXECUTION_MS, WILL_REVEAL_MS } from "../../shared/game/phases";
+import type { DayView, PhaseId, PublicPlayer, RoomView, ShowdownView } from "../../shared/protocol";
+import { ANSWER_REVEAL_MS, EXEC_HUSH_AT, EXEC_REVEAL_AT, EXEC_TAIL_MS, EXEC_VANISH_AT, EXECUTION_MS, NO_EXECUTION_MS, PIN_OFF_EXEC_AT } from "../../shared/game/phases";
 import {
   ANNOUNCE_DAY_MS,
-  ANNOUNCE_EXEC_MS,
   ANNOUNCE_MORNING_AT,
   ANNOUNCE_MORNING_MS,
   ANNOUNCE_NIGHT_MS,
@@ -21,7 +20,6 @@ import {
   EXECUTION_DUST_MS,
   EXECUTION_COLLAPSE_MS,
   headerFor,
-  willCardOf,
   POLICE_CARD_AT,
   pointsTally,
   policeResultOf,
@@ -93,57 +91,21 @@ describe("pointsTally — 지목 집계(공개 정보만)", () => {
   });
 });
 
-describe("dayEvents — 지목 차이 (DAY-04, 22-10: 지목 줄은 채팅에 쌓이지 않는다)", () => {
-  it("순차 지목의 새 지목은 채팅 줄도 위 알림도 만들지 않는다 — 누가 누구를 골랐는지 흔적이 남지 않는다 (UI-SPEC C '끝')", () => {
-    const withTurn = (pairs: [number, number][]) => nominationOf(pairs, { day: { turn: { order: [0, 1, 2, 3, 4], i: 1, endsAt: 8_000 } } });
-    const events = dayEvents(withTurn([]), withTurn([[1, 2]]));
-    same(events.lines, []);
-    expect("toasts" in events).toBe(false);
-    same(events.announces, []);
-    same(events.fx, []);
+describe("dayEvents — 동시 지목 (결정 0130-2)", () => {
+  it("고르기 → 공개: 누가 누구를 가리켰는지 채팅 줄·큰 글·연출로 남지 않는다", () => {
+    const events = dayEvents(pickingOf(4), nominationOf([[0, 3], [1, 3], [2, 1]]));
+    same([events.lines, events.announces, events.fx], [[], [], []]);
   });
 
-  it("day.turn 이 없는 지목 view 쌍·여러 표·바뀐 표도 줄이 없다", () => {
-    same(dayEvents(nominationOf([]), nominationOf([[3, 2], [1, 2]])).lines, []);
-    same(dayEvents(nominationOf([[1, 2]]), nominationOf([[1, 3]])).lines, []);
-    same(dayEvents(nominationOf([[1, 2]]), nominationOf([[1, 2]])).lines, []);
+  it("고른 사람 수가 늘어도, 토론에서 지목으로 들어와도 줄이 없다", () => {
+    same(dayEvents(pickingOf(1), pickingOf(2)).lines, []);
+    same(dayEvents(viewOf("discussion"), pickingOf(0)).lines, []);
   });
 
   it("이전 view 가 없으면(첫 스냅샷·재접속)·reset 이면 이벤트가 없다", () => {
     const events = dayEvents(null, nominationOf([[1, 2]]));
     same([events.lines, events.announces, events.fx], [[], [], []]);
-    same(dayEvents(nominationOf([]), nominationOf([[1, 2], [3, 2]]), { reset: true }).lines, []);
-  });
-});
-
-describe("순차 지목에는 채팅 시스템 줄이 없다 (0063-1 → 22-10)", () => {
-  const ORDER = [0, 1, 2, 3, 4];
-  const turnView = (turn: PickTurnView, pairs: [number, number][] = [], opts: ViewOpts = {}): RoomView =>
-    nominationOf(pairs, { ...opts, day: { turn, ...opts.day } });
-  const running = (i: number, extra: Partial<PickTurnView> = {}): PickTurnView => ({ order: ORDER, i, endsAt: 8_000, ...extra });
-
-  it("선두·과반이 생겨도 줄이 없다", () => {
-    same(dayEvents(turnView(running(1, { doneAt: 1 }), []), turnView(running(1, { doneAt: 1 }), [[1, 2]])).lines, []);
-    same(dayEvents(turnView(running(4), [[1, 2], [3, 2]]), turnView(running(4, { doneAt: 2 }), [[1, 2], [3, 2], [4, 2]])).lines, []);
-  });
-
-  it("차례가 새로 기권이 되어도 '{이름} · 기권' 줄이 없다(위 한 줄이 말한다)", () => {
-    same(dayEvents(turnView(running(2)), turnView(running(2, { doneAt: 8_000, skip: true }))).lines, []);
-  });
-
-  it("차례 확정(지목)에도 줄이 없다", () => {
-    same(dayEvents(turnView(running(2)), turnView(running(2, { doneAt: 3_000 }), [[2, 3]])).lines, []);
-  });
-
-  it("토론 → 지목은 시스템 줄 '투표 시작' 도 없다", () => {
-    same(dayEvents(viewOf("discussion"), turnView({ order: ORDER, i: -1 })).lines, []);
-  });
-
-  it("role·spectate 를 넣어도 줄이 같다", () => {
-    const a = turnView(running(2));
-    const b = turnView(running(2, { doneAt: 8_000, skip: true }));
-    const priv = (v: RoomView) => ({ ...v, me: { ...v.me, role: "mafia" }, spectate: { seats: [] } }) as unknown as RoomView;
-    expect(JSON.stringify(dayEvents(priv(a), priv(b)).lines)).toBe(JSON.stringify(dayEvents(a, b).lines));
+    same(dayEvents(pickingOf(2), nominationOf([[1, 2], [3, 2]]), { reset: true }).lines, []);
   });
 });
 
@@ -155,32 +117,23 @@ const defenseView = (extra: ViewOpts = {}) =>
   viewOf("defense", { ...extra, day: { candidate: 3, ...extra.day } });
 const verdictView = (extra: ViewOpts = {}) =>
   viewOf("verdict", { ...extra, day: { candidate: 3, ...extra.day } });
-/** 처형 단계: 처형자 seat 3 이 있을 때만 day.execution. will 이 없으면 빈 유언. */
-const executionView = (will?: string, extra: ViewOpts = {}) =>
-  viewOf("execution", { ...extra, day: { candidate: 3, execution: { seat: 3, ...(will !== undefined ? { will } : {}) }, ...extra.day } });
+/** 처형 단계: 처형자 seat 3 과 마피아였는지. */
+const executionView = (mafia = false, extra: ViewOpts = {}) =>
+  viewOf("execution", { ...extra, day: { candidate: 3, execution: { seat: 3, mafia }, ...extra.day } });
+/** 고르는 중인 지목 view: 몇 명이 골랐는지만 있다 */
+const pickingOf = (count: number, opts: ViewOpts = {}) => viewOf("nomination", { ...opts, day: { picked: { count, total: 5 }, ...opts.day } });
 
 describe("dayEvents — 단계 진입 줄 (DAY-05·06)", () => {
-  it("낮 토론 → 찬반(22-10): 시작 줄·알림 없음", () => {
-    const events = dayEvents(viewOf("discussion"), verdictView());
-    same(events.lines, []);
-    same(events.announces, []);
-  });
-
-  it("찬반 → 지목(통과): 줄도 알림도 없다 — 띠 문구가 바뀌고 모이기가 시작될 뿐이다 (P22-4)", () => {
-    const events = dayEvents(verdictView(), nominationOf([]));
-    same(events.lines, []);
-    same(events.announces, []);
-    same(events.fx, []);
-  });
-
-  it("지목 → 유언 단계(22-11 D-14·D-23): 득표 줄도 알림도 없다 — 처형자 한 명이 스포트라이트를 받을 뿐이다", () => {
-    for (const prev of [nominationOf([]), nominationOf([[0, 3], [1, 3], [2, 3]])]) {
-      const events = dayEvents(prev, defenseView());
-      same(events.lines, []);
-      same(events.announces, []);
+  it("지목 → 최후 변론 → 생사 투표: 시작 줄도 알림도 없다 — 장면과 띠가 말한다", () => {
+    for (const [a, b] of [[nominationOf([[0, 3], [1, 3]]), defenseView()], [defenseView(), verdictView()]] as const) {
+      const events = dayEvents(a, b);
+      same([events.lines, events.announces, events.fx], [[], [], []]);
     }
-    same(dayEvents(nominationOf([]), viewOf("defense", { day: { candidate: 3 } })).lines, []);
-    same(dayEvents(nominationOf([]), viewOf("defense")).lines, []);
+  });
+
+  it("던지기 → 표 공개: 결과 큰 글은 화면 박자가 말하므로 줄도 알림도 없다", () => {
+    const events = dayEvents(verdictView({ day: { voted: [0, 1] } }), verdictView({ day: { verdictCount: { yes: 3, no: 1, passed: true } } }));
+    same([events.lines, events.announces, events.fx], [[], [], []]);
   });
 
   it("낮 시작(U-5 띠가 대신 말한다): 채팅에 '{N}라운드' 구분선이 있고 별도 결과 알림은 없다", () => {
@@ -196,29 +149,18 @@ describe("dayEvents — 단계 진입 줄 (DAY-05·06)", () => {
 });
 
 describe("dayEvents — 처형·처형 없음 (DAY-06, 22-12 P22-13)", () => {
-  it("찬반 → 처형: 득표 알림 없이 3.0초에 '{이름} 님이 처형됐어요' 알림과 먼지 연출 (유언 카드가 0~3.0초)", () => {
-    const events = dayEvents(verdictView(), executionView("잘 있어"));
-    same(events.lines, [{ kind: "hot", text: "지호 님 처형", at: 3000 }]);
-    same(events.announces, [{ text: "지호 님이 처형됐어요", at: 3000, ms: 3000 }]);
-    same(events.fx, [{ kind: "executionDust", seat: 3, at: 3000 }]);
-  });
-
-  it("빈 유언이어도 처형 알림 시각표는 같다 — 길이로 구별되지 않는다", () => {
-    same(dayEvents(verdictView(), executionView()), dayEvents(verdictView(), executionView("잘 있어")));
+  it("생사 투표 → 처형: 정체가 열리는 순간에 채팅 한 줄, 사라지는 순간에 먼지. 큰 글은 화면 박자의 몫이다", () => {
+    for (const [mafia, text] of [[true, "지호 님 처형 · 마피아였다"], [false, "지호 님 처형 · 마피아가 아니었다"]] as const) {
+      const events = dayEvents(verdictView(), executionView(mafia));
+      same(events.lines, [{ kind: "hot", text, at: EXEC_REVEAL_AT }]);
+      same(events.announces, []);
+      same(events.fx, [{ kind: "executionDust", seat: 3, at: EXEC_VANISH_AT }]);
+    }
   });
 
   it("처형자(day.execution)가 없는 처형 view 는 이벤트가 없다", () => {
     const events = dayEvents(verdictView(), viewOf("execution", { day: { candidate: 3 } }));
     same([events.lines, events.announces, events.fx], [[], [], []]);
-  });
-
-  it("유언 카드 계획: 입력 여부를 구분하고 처형 단계에서만 3초 표시한다", () => {
-    same(willCardOf(executionView("잘 있어")), { text: "잘 있어", empty: false, ms: 3000 });
-    same(willCardOf(executionView()), { text: "남긴 유언이 없어요", empty: true, ms: 3000 });
-    expect(willCardOf(executionView(DAY_COPY.willEmpty))?.empty).toBe(false);
-    expect(willCardOf(viewOf("defense", { day: { candidate: 3 } }))).toBeNull();
-    expect(willCardOf(viewOf("execution", { day: { candidate: 3 } }))).toBeNull();
-    expect(willCardOf(viewOf("night"))).toBeNull();
   });
 
   it("지목 → 밤(동률·0표, U-5): 즉시 system '처형 없음' 줄과 1.4초 알림 하나만 — 뒤이은 '밤이 되었습니다' 는 없다", () => {
@@ -231,7 +173,7 @@ describe("dayEvents — 처형·처형 없음 (DAY-06, 22-12 P22-13)", () => {
   });
 
   it("처형 → 밤(U-5): 처형이 이미 알렸으므로 줄도 알림도 없다(띠가 '밤이 되었습니다' 를 말한다)", () => {
-    const events = dayEvents(executionView("잘 있어"), viewOf("night", { day: { candidate: 3 } }));
+    const events = dayEvents(executionView(), viewOf("night", { day: { candidate: 3 } }));
     same(events.lines, []);
     same(events.announces, []);
     expect(ANNOUNCE_NIGHT_MS).toBe(1600); // 상수는 지우지 않는다
@@ -239,16 +181,16 @@ describe("dayEvents — 처형·처형 없음 (DAY-06, 22-12 P22-13)", () => {
 
   it("첫 스냅샷·reset 인 밤은 알림이 없다", () => {
     same(dayEvents(null, viewOf("night")).announces, []);
-    same(dayEvents(executionView("잘 있어"), viewOf("night"), { reset: true }).announces, []);
+    same(dayEvents(executionView(), viewOf("night"), { reset: true }).announces, []);
   });
 
   it("첫 스냅샷이 처형 단계면 줄·알림·연출이 없다", () => {
-    const events = dayEvents(null, executionView("잘 있어"));
+    const events = dayEvents(null, executionView());
     same([events.lines, events.announces, events.fx], [[], [], []]);
   });
 
   it("reset 인 처형 스냅샷도 이벤트가 없다", () => {
-    const events = dayEvents(verdictView(), executionView("잘 있어"), { reset: true });
+    const events = dayEvents(verdictView(), executionView(), { reset: true });
     same([events.lines, events.announces, events.fx], [[], [], []]);
   });
 });
@@ -267,7 +209,7 @@ describe("dayEvents — 공개 정보만 (T-08-22)", () => {
       [nominationOf([[1, 2]]), nominationOf([[1, 2], [3, 2], [4, 2]])],
       [nominationOf([]), defenseView()],
       [defenseView(), verdictView()],
-      [verdictView(), executionView("잘 있어")],
+      [verdictView(), executionView()],
     ];
     for (const [a, b] of pairs) {
       const plain = dayEvents(a, b);
@@ -276,21 +218,24 @@ describe("dayEvents — 공개 정보만 (T-08-22)", () => {
     }
   });
 
-  it("줄·알림·연출 어디에도 역할 단어가 없다", () => {
+  it("처형 전에는 역할 단어가 없고, 처형 줄도 마피아였는지만 말한다", () => {
     const pairs: [RoomView | null, RoomView][] = [
       [viewOf("morning"), viewOf("dayAnnounce")],
       [viewOf("dayAnnounce"), viewOf("discussion")],
-      [viewOf("discussion"), nominationOf([])],
-      [nominationOf([]), nominationOf([[1, 2], [3, 2], [4, 2]])],
-      [nominationOf([[1, 2]]), nominationOf([[1, 3]])],
-      [nominationOf([]), defenseView()],
+      [viewOf("discussion"), pickingOf(0)],
+      [pickingOf(5), nominationOf([[1, 2], [3, 2], [4, 2]])],
+      [nominationOf([[1, 3]]), defenseView()],
       [defenseView(), verdictView()],
-      [verdictView(), executionView("잘 있어")],
+      [verdictView(), viewOf("night", { day: { noExecution: { reason: "rejected" } } })],
       [nominationOf([]), viewOf("night", { day: { noExecution: { reason: "tie" } } })],
     ];
     for (const [a, b] of pairs) {
       const out = text(dayEvents(a, b));
       for (const word of ROLE_WORDS) expect(out.includes(word)).toBe(false);
+    }
+    for (const mafia of [true, false]) {
+      const out = text(dayEvents(verdictView(), executionView(mafia)));
+      for (const word of ["시민", "경찰", "의사"]) expect(out.includes(word)).toBe(false);
     }
   });
 });
@@ -326,30 +271,20 @@ describe("dayEvents — 마피아 확정 hot 줄 (NIGHT-08, E2 #16)", () => {
   });
 });
 
-describe("알림 시간표 (UI-SPEC 남은 위험 8, 22-12 P22-13)", () => {
-  it("상수 값: 처형 알림 3초, 처형 없음 1.4초, 낮 2초, 몸이 걷히는 1.45초·먼지가 끝나는 2.4초", () => {
-    same(
-      [ANNOUNCE_EXEC_MS, ANNOUNCE_NOEXEC_MS, ANNOUNCE_DAY_MS, EXECUTION_COLLAPSE_MS, EXECUTION_DUST_MS],
-      [3000, 1400, 2000, 1450, 2400],
-    );
+describe("처형 시간표 (결정 0130-5)", () => {
+  it("상수 값: 처형 없음 1.4초, 낮 2초, 몸이 걷히는 1.45초·먼지가 끝나는 2.4초", () => {
+    same([ANNOUNCE_NOEXEC_MS, ANNOUNCE_DAY_MS, EXECUTION_COLLAPSE_MS, EXECUTION_DUST_MS], [1400, 2000, 1450, 2400]);
   });
 
-  it("처형 시간표 한 표: 유언 카드 3.0 + 처형 3.0 + 꼬리 0.6 = 6.6초, 알림은 꼬리(핀 끔) 앞에서 끝난다", () => {
-    same([WILL_REVEAL_MS, EXEC_ANNOUNCE_MS, EXEC_TAIL_MS, EXECUTION_MS], [3000, 3000, 600, 6600]);
-    expect(ANNOUNCE_EXEC_MS).toBe(EXEC_ANNOUNCE_MS);
-    expect(WILL_REVEAL_MS + ANNOUNCE_EXEC_MS + EXEC_TAIL_MS).toBe(EXECUTION_MS);
+  it("정적 → 정체 공개 → 사라짐 → 핀 끔 → 단계 끝 순서다", () => {
+    const order = [EXEC_HUSH_AT, EXEC_REVEAL_AT, EXEC_VANISH_AT, PIN_OFF_EXEC_AT, EXECUTION_MS];
+    same(order, [...order].sort((a, b) => a - b));
+    expect(EXECUTION_MS - PIN_OFF_EXEC_AT).toBe(EXEC_TAIL_MS);
   });
 
-  it("몸과 먼지가 모두 처형 알림 시간 안에 사라진다", () => {
-    expect(EXECUTION_COLLAPSE_MS).toBeLessThanOrEqual(ANNOUNCE_EXEC_MS);
-    expect(EXECUTION_DUST_MS).toBeLessThanOrEqual(ANNOUNCE_EXEC_MS);
+  it("몸은 단계 안에서 다 걷히고, 먼지보다 먼저 사라진다", () => {
+    expect(EXEC_VANISH_AT + EXECUTION_COLLAPSE_MS).toBeLessThanOrEqual(EXECUTION_MS);
     expect(EXECUTION_COLLAPSE_MS).toBeLessThan(EXECUTION_DUST_MS);
-  });
-
-  it("처형 단계 이벤트의 알림은 모두 EXECUTION_MS 안에서 끝난다", () => {
-    const events = dayEvents(verdictView(), executionView("잘 있어"));
-    for (const a of events.announces) expect(a.at + a.ms).toBeLessThanOrEqual(EXECUTION_MS - EXEC_TAIL_MS);
-    expect(willCardOf(executionView())!.ms).toBeLessThanOrEqual(EXECUTION_MS);
   });
 });
 
@@ -362,47 +297,30 @@ describe("headerFor — 단계표의 제목·안내 (UI-SPEC)", () => {
     same(hdr(viewOf("discussion")), { title: "토론", hint: "이야기하며 마피아를 찾아요" });
   });
 
-  it("지목: 제목 '지목'뿐 — 안내 줄이 없다(띠가 '차례대로 한 명을 골라요' 를 말한다, P22-1)", () => {
-    const withTurn = (turn: PickTurnView, opts: ViewOpts = {}) => nominationOf([], { ...opts, day: { turn } });
-    const order = [0, 1, 2, 3, 4];
-    same(hdr(withTurn({ order, i: -1 })), { title: "지목" });
-    same(hdr(withTurn({ order, i: 0, endsAt: 8_000 })), { title: "지목" });
-    same(hdr(withTurn({ order, i: 1, endsAt: 8_000 })), { title: "지목" });
-    same(hdr(withTurn({ order, i: 0, endsAt: 8_000, doneAt: 3_000 })), { title: "지목" });
-    same(hdr(withTurn({ order, i: 5 })), { title: "지목" });
-    same(hdr(nominationOf([])), { title: "지목" });
+  it("지목: 고르는 동안도 공개도 제목 '지목'뿐이다", () => {
+    same(hdr(pickingOf(2)), { title: "지목" });
+    same(hdr(nominationOf([[0, 1]])), { title: "지목" });
   });
 
   it("지목 안내는 역할·spectate 를 읽지 않는다", () => {
-    const base = nominationOf([], { day: { turn: { order: [0, 1], i: 0, endsAt: 8_000 } } });
+    const base = pickingOf(1);
     const priv = { ...base, me: { ...base.me, role: "mafia" }, spectate: { seats: [] } } as unknown as RoomView;
     same(hdr(priv), hdr(base));
   });
 
-  it("유언(22-11 P22-1·D-23): 제목 '유언'뿐 — 안내 줄이 없고 처형자 시점이든 남의 시점이든 같다", () => {
-    same(hdr(defenseView()), { title: "유언" });
-    same(hdr(defenseView({ mySeat: 3 })), { title: "유언" });
-    same(hdr(viewOf("defense")), { title: "유언" });
+  it("최후 변론: 제목뿐이고 변론자 시점이든 남의 시점이든 같다", () => {
+    same(hdr(defenseView()), { title: "최후 변론" });
+    same(hdr(defenseView({ mySeat: 3 })), { title: "최후 변론" });
+    same(hdr(viewOf("defense")), { title: "최후 변론" });
   });
 
-  it("DAY_COPY 어디에도 '최후 변론'·'변론'·'해명' 글이 없다(함수 문구는 예시 인자로 만들어 본다)", () => {
-    const strings: string[] = [];
-    const walk = (v: unknown): void => {
-      if (typeof v === "string") strings.push(v);
-      else if (typeof v === "function") strings.push(String((v as (...a: unknown[]) => unknown)("지호", 3, 2)));
-      else if (v !== null && typeof v === "object") Object.values(v as Record<string, unknown>).forEach(walk);
-    };
-    walk(DAY_COPY);
-    expect(strings.filter((t) => /최후 변론|변론|해명/.test(t))).toEqual([]);
-  });
-
-  it("찬반: 제목 '찬반'뿐 — 후보가 없어 이름이 든 안내 줄이 없고 누구 시점이든 같다 (P22-1, D-23)", () => {
-    same(hdr(verdictView()), { title: "찬반" });
-    same(hdr(verdictView({ mySeat: 3 })), { title: "찬반" });
+  it("생사 투표: 제목뿐이고 변론자 시점이든 남의 시점이든 같다", () => {
+    same(hdr(verdictView()), { title: "생사 투표" });
+    same(hdr(verdictView({ mySeat: 3 })), { title: "생사 투표" });
   });
 
   it("처형·아침은 제목만, 역할이 없는 산 사람의 밤은 시민 안내", () => {
-    same(hdr(executionView("잘 있어")), { title: "처형" });
+    same(hdr(executionView()), { title: "처형" });
     same(hdr(viewOf("morning")), { title: "결과 발표" });
     same(hdr(viewOf("night")), { title: "비공개 행동", hint: "준비 완료를 눌러요" });
   });
@@ -411,9 +329,9 @@ describe("headerFor — 단계표의 제목·안내 (UI-SPEC)", () => {
     const g = { players: ghostPlayers, mySeat: 0 };
     same(hdr(viewOf("discussion", g)), { title: "토론", hint: "모두의 직업이 보여요" });
     same(hdr(nominationOf([], g)), { title: "지목", hint: "모두의 직업이 보여요" });
-    same(hdr(defenseView(g)), { title: "유언", hint: "모두의 직업이 보여요" });
-    same(hdr(verdictView(g)), { title: "찬반", hint: "모두의 직업이 보여요" });
-    same(hdr(executionView("잘 있어", g)), { title: "처형", hint: "모두의 직업이 보여요" });
+    same(hdr(defenseView(g)), { title: "최후 변론", hint: "모두의 직업이 보여요" });
+    same(hdr(verdictView(g)), { title: "생사 투표", hint: "모두의 직업이 보여요" });
+    same(hdr(executionView(false, g)), { title: "처형", hint: "모두의 직업이 보여요" });
     same(hdr(viewOf("morning", g)), { title: "결과 발표", hint: "모두의 직업이 보여요" });
     same(hdr(viewOf("night", g)), { title: "비공개 행동", hint: "모두의 직업과 비공개 행동이 보여요" });
   });
@@ -436,7 +354,7 @@ describe("headerFor — 단계표의 제목·안내 (UI-SPEC)", () => {
     const g = { players: ghostPlayers, mySeat: 0 };
     const views = [
       viewOf("dayAnnounce"), viewOf("discussion"), nominationOf([]), defenseView(), defenseView({ mySeat: 3 }),
-      verdictView(), verdictView({ mySeat: 3 }), executionView("잘 있어"), viewOf("morning"), viewOf("night"),
+      verdictView(), verdictView({ mySeat: 3 }), executionView(), viewOf("morning"), viewOf("night"),
       viewOf("discussion", g), viewOf("night", g), defenseView(g), verdictView(g),
     ];
     for (const v of views) {
@@ -700,8 +618,7 @@ describe("dayEvents — 마지막 3인 진입 (09.1.1-15)", () => {
   });
 });
 
-describe("기본판 투표 (결정 0072, U-1·U-4·U-5)", () => {
-  // 산 다섯 명, day.turn 없음 = 동시 투표
+describe("지목 화면 (산 다섯 명)", () => {
   it("제목은 '지목', 안내 줄·시작 줄은 없다", () => {
     same(headerFor(nominationOf([])), { title: "지목" });
     const events = dayEvents(viewOf("discussion"), nominationOf([]));
@@ -711,11 +628,6 @@ describe("기본판 투표 (결정 0072, U-1·U-4·U-5)", () => {
   it("유령은 같은 제목에 기존 유령 안내", () => {
     const players = NAMES.map((name, seat) => pl(seat, name, seat !== 0));
     same(headerFor(nominationOf([], { players })), { title: "지목", hint: "모두의 직업이 보여요" });
-  });
-
-  it("day.turn 이 있어도 제목만 '지목'", () => {
-    const withTurn = nominationOf([], { day: { turn: { order: [0, 1, 2, 3, 4], i: 1, endsAt: 8_000 } } });
-    same(headerFor(withTurn), { title: "지목" });
   });
 
   it("집계: 선두·과반·majority (산 5명 → 과반 3)", () => {
@@ -728,24 +640,6 @@ describe("기본판 투표 (결정 0072, U-1·U-4·U-5)", () => {
   it("집계: 동점이면 leader 없음", () => {
     const tie = pointsTally(nominationOf([[1, 2], [3, 2], [4, 0], [2, 0]]));
     expect(tie.leader).toBeUndefined();
-  });
-
-  it("새 표가 와도 채팅 줄·위 알림 재료가 없다 (22-10, D-12)", () => {
-    const first = dayEvents(nominationOf([]), nominationOf([[1, 2]]));
-    same(first.lines, []);
-    expect("toasts" in first).toBe(false);
-  });
-
-  it("선두·과반이 새로 서도 hot 줄('앞서요'·'과반')이 없다 — day.turn 이 없어도 같다 (동시 투표 화면 삭제)", () => {
-    same(dayEvents(nominationOf([]), nominationOf([[1, 2]])).lines, []);
-    same(dayEvents(nominationOf([[1, 2], [3, 2]]), nominationOf([[1, 2], [3, 2], [4, 2]])).lines, []);
-  });
-
-  it("turn 이 있는 view 쌍에서는 선두·과반 hot 줄이 없다 (순차 M-4)", () => {
-    const turn = { order: [0, 1, 2, 3, 4], i: 3, endsAt: 8_000 };
-    const withTurn = (pairs: [number, number][]) => nominationOf(pairs, { day: { turn } });
-    const events = dayEvents(withTurn([]), withTurn([[1, 2], [3, 2], [4, 2]]));
-    same(events.lines.filter((l) => l.kind === "hot"), []);
   });
 
   it("동점·0표로 밤에 들어오면 '처형 없음' 줄과 알림 1400ms", () => {
@@ -769,30 +663,22 @@ describe("headerFor — 단계 제목 (22-04: 원인 흐름 제목을 지웠다,
   });
 });
 
-describe("처형 없음 알림 한 가지 — 찬반 부결·지목 동점·0표 (P22-4, 22-10)", () => {
+describe("처형 없이 밤이 될 때 (부결·동점·0표)", () => {
   const night = (reason: "rejected" | "tie" | "noVotes") => viewOf("night", { day: { noExecution: { reason } } });
   const ONE = [{ text: "처형 없음", at: 0, ms: 1400 }];
 
-  it("찬반 → 밤(부결, reason rejected): 큰 글 '처형 없음' 1.4초 한 가지", () => {
+  it("생사 투표 → 밤(부결): 공개 화면이 이미 '살았다'를 보였으므로 '{이름} 님 생존' 줄만 남는다", () => {
     const events = dayEvents(verdictView(), night("rejected"));
-    same(events.announces, ONE);
-    same(events.lines, [{ kind: "system", text: "처형 없음" }]);
-    same(events.fx, []);
+    same(events.lines, [{ kind: "system", text: "지호 님 생존" }]);
+    same([events.announces, events.fx], [[], []]);
   });
 
-  it("지목 → 밤(동점·0표)도 같은 알림 한 가지 — 이유별로 다른 문구가 없다", () => {
+  it("지목 → 밤(동점·0표): 이유와 무관하게 같은 알림 한 가지", () => {
     for (const reason of ["tie", "noVotes"] as const) {
       const events = dayEvents(nominationOf([[0, 1], [1, 0]]), night(reason));
       same(events.announces, ONE);
       same(events.lines, [{ kind: "system", text: "처형 없음" }]);
     }
-    const a = dayEvents(verdictView(), night("rejected"));
-    const b = dayEvents(nominationOf([]), night("tie"));
-    same(a.announces, b.announces);
-  });
-
-  it("찬반 → 지목(통과)에는 알림이 없다", () => {
-    same(dayEvents(verdictView(), nominationOf([])).announces, []);
   });
 
   it("이유가 없는 밤(다른 경로)에는 알림이 없다", () => {
@@ -800,17 +686,9 @@ describe("처형 없음 알림 한 가지 — 찬반 부결·지목 동점·0표
   });
 });
 
-describe("지목 기록 없음 (22-12 D-14)", () => {
-  it("지목 중 표가 늘어도 채팅 줄·알림이 만들어지지 않는다 — 'A → B' 줄이 없다", () => {
-    const events = dayEvents(nominationOf([[1, 2]]), nominationOf([[1, 2], [3, 2], [4, 2]]));
-    same([events.lines, events.announces, events.fx], [[], [], []]);
-    same(dayEvents(nominationOf([]), nominationOf([[1, 2]])).lines, []);
-  });
-});
-
 describe("정답 공개 알림 시간표 (23-07, D-22, P23-20)", () => {
   const reveal = (day: Partial<DayView> = {}) => viewOf("answerReveal", { day: { keyword: { genre: "영화", answer: "해리포터" }, ...day } });
-  const exec = () => viewOf("execution", { day: { execution: { seat: 1 } } });
+  const exec = () => viewOf("execution", { day: { execution: { seat: 1, mafia: false } } });
   const ANSWER = { text: "해리포터", label: "제시어" };
 
   it("ANNOUNCE_NOEXEC_MS 는 서버 상수 NO_EXECUTION_MS 와 같은 값이다", () => {
@@ -855,9 +733,16 @@ describe("정답 공개 알림 시간표 (23-07, D-22, P23-20)", () => {
     same(events.lines, []);
   });
 
-  it("둘째 날 찬반 → 밤은 지금처럼 '처형 없음' 한 가지", () => {
+  it("둘째 날 부결 → 밤도 '{이름} 님 생존' 줄뿐이다", () => {
     const night = viewOf("night", { day: { n: 2, noExecution: { reason: "rejected" } } });
-    same(dayEvents(verdictView(), night).announces, [{ text: "처형 없음", at: 0, ms: 1400 }]);
+    const events = dayEvents(verdictView(), night);
+    same([events.lines, events.announces], [[{ kind: "system", text: "지호 님 생존" }], []]);
+  });
+
+  it("판을 떠난 사람은 정체 없이 떠났다는 줄 하나만 남는다 (결정 0130-10)", () => {
+    const left = viewOf("discussion", { players: NAMES.map((name, seat) => (seat === 2 ? { ...pl(seat, name, false), gone: true as const } : pl(seat, name))) });
+    same(dayEvents(viewOf("discussion"), left).lines, [{ kind: "system", text: "도윤 · 판을 떠났어요" }]);
+    same(dayEvents(left, left).lines, []);
   });
 
   it("정답 큰 글의 글자는 view.day.keyword.answer 하나뿐이다 — 정답이 없으면 알림이 없다(T-23-25)", () => {

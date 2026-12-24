@@ -21,13 +21,17 @@ const phases = Object.keys(PHASE_DEFS) as PhaseId[];
 
 describe("채팅 단계별 채널 행렬 (모든 단계 전수)", () => {
   it.each(phases)("%s: 시민 생존자의 채널은 서버 채팅 단계에서만 all, 밤은 채널 없음", (phase) => {
-    const expected = !CHAT_PHASES.has(phase) || phase === "night" ? "null" : "all";
+    const expected = !CHAT_PHASES.has(phase) || phase === "night" || phase === "defense" ? "null" : "all"; // defense 는 지목당한 2번만 말한다(결정 0130-3)
     expect(String(channelOf(room(phase), "p3"))).toBe(expected);
   });
 
   it.each(phases)("%s: 마피아 생존자의 채널은 밤에 mafia, 그 밖의 서버 채팅 단계에서 all", (phase) => {
-    const expected = !CHAT_PHASES.has(phase) ? "null" : phase === "night" ? "mafia" : "all";
+    const expected = !CHAT_PHASES.has(phase) ? "null" : phase === "night" ? "mafia" : phase === "defense" ? "null" : "all";
     expect(String(channelOf(room(phase), "p1"))).toBe(expected);
+  });
+
+  it("defense: 지목당한 사람의 채널만 all 이다 (결정 0130-3)", () => {
+    expect([0, 1, 2, 3, 4].map((seat) => String(channelOf(room("defense"), `p${seat}`))).join(",")).toBe("null,null,all,null,null");
   });
 
   it.each(phases)("%s: 탈락자의 채널은 서버 채팅 단계에서 ghost", (phase) => {

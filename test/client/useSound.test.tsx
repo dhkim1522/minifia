@@ -3,7 +3,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { StrictMode, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EXECUTION_MS } from "../../shared/game/phases";
+import { EXEC_REVEAL_AT, EXEC_VANISH_AT, EXECUTION_MS, POINT_PICK_MS, POINT_REVEAL_MS, VERDICT_CAST_MS, VERDICT_REVEAL_MS } from "../../shared/game/phases";
 import type { PhaseId, PublicPlayer, RoomView } from "../../shared/protocol";
 import { emitSignal } from "../../src/audio/signals";
 import { SOUND_PREF_KEY } from "../../src/audio/prefs";
@@ -326,7 +326,7 @@ describe("useSound: 방 view 의 차이가 감독을 거쳐 엔진 요청이 된
     rerender({ view: roomView("discussion", { phaseEndsAt: t0 + 10_000 }), epoch: 1 });
     act(() => rig.fake.clock.advance(5_100));
     expect(logIds(rig).filter((id) => id === "timer.tick")).toHaveLength(1);
-    rerender({ view: roomView("nomination", { phaseEndsAt: t0 + 13_000, day: { n: 1, roles: [], turn: { order: [0, 1], i: -1 } } }), epoch: 1 });
+    rerender({ view: roomView("nomination", { phaseEndsAt: t0 + 13_000, day: { n: 1, roles: [], picked: { count: 0, total: 5 } } }), epoch: 1 });
     act(() => rig.fake.clock.advance(20_000));
     expect(logIds(rig).filter((id) => id === "timer.tick")).toHaveLength(1);
   });
@@ -535,27 +535,57 @@ describe("useSound: 방 view 의 차이가 감독을 거쳐 엔진 요청이 된
   });
 
   describe("판결 순간 (12-10, D-13, LS-10, LS-11)", () => {
-    const execView = (t0: number): RoomView =>
+    const execView = (t0: number, mafia = true): RoomView =>
       roomView("execution", {
         phaseEndsAt: t0 + EXECUTION_MS,
-        day: { n: 1, roles: [], candidate: 2, execution: { seat: 2 } },
+        day: { n: 1, roles: [], candidate: 2, execution: { seat: 2, mafia } },
       });
     const verdictView = (t0: number): RoomView => roomView("verdict", { phaseEndsAt: t0, day: { n: 1, roles: [], candidate: 2 } });
     const timeline = (rig: ReturnType<typeof makeRig>, t0: number): [string, number][] =>
       rig.engine.log().filter((e) => e.id !== "bed.vote" && e.id !== "timer.tick").map((e) => [e.id, Math.round(e.at - t0)] as [string, number]);
 
-    it("처형: 처형 진입 즉시 심장 박동·핀, 3000 에 gavel+rise (22-12 6.6초 표), 찬반 둔탁음·카드음은 없다", () => {
+    it.each([[true, "fate.red", "fate.cold"], [false, "fate.cold", "fate.red"]] as const)("처형(마피아 %s): 심장 넷 → 정적 → 4000 에 %s → 9200 먼지. 의사봉·핀은 다시 나지 않는다", (mafia, fate, other) => {
       const rig = makeRig();
       const t0 = rig.fake.clock.now();
       const { rerender } = mount(rig, { view: verdictView(t0), epoch: 1 });
-      rerender({ view: execView(t0), epoch: 1 });
-      act(() => rig.fake.clock.advance(EXECUTION_MS));
+      rerender({ view: execView(t0, mafia), epoch: 1 });
+      act(() => rig.fake.clock.advance(EXEC_REVEAL_AT - 1));
+      expect(timeline(rig, t0)).toEqual([500, 1350, 2100, 2750].map((at) => ["verdict.heart", at]));
+      act(() => rig.fake.clock.advance(EXECUTION_MS - EXEC_REVEAL_AT + 1));
       const tl = timeline(rig, t0);
-      expect(tl.filter(([id]) => id === "verdict.heart").map(([, at]) => at)).toEqual([0, 800, 1500, 2050, 2400]);
-      expect(tl).toContainEqual(["pin.on", 0]);
-      expect(tl).toContainEqual(["execution.gavel", 3000]);
-      expect(tl).toContainEqual(["execution.rise", 3000]);
-      for (const id of ["ballot.yes", "ballot.no", "ui.card", "verdict.reject"]) expect(tl.some(([x]) => x === id)).toBe(false);
+      expect(tl).toContainEqual([fate, EXEC_REVEAL_AT]);
+      expect(tl).toContainEqual(["execution.rise", EXEC_VANISH_AT]);
+      for (const id of [other, "execution.gavel", "pin.on", "ui.card", "verdict.reject"]) expect(tl.some(([x]) => x === id), id).toBe(false);
+    });
+
+    it("동시 지목 → 공개: 셋·둘·하나가 마감에 맞고, 공개 순간 pick.point, 1.7초 뒤 핀", () => {
+      const rig = makeRig();
+      const t0 = rig.fake.clock.now();
+      const end = t0 + POINT_PICK_MS;
+      const { rerender } = mount(rig, { view: roomView("discussion", { phaseEndsAt: t0 }), epoch: 1 });
+      rerender({ view: roomView("nomination", { phaseEndsAt: end, day: { n: 1, roles: [], picked: { count: 0, total: 3 } } }), epoch: 1 });
+      act(() => rig.fake.clock.advance(POINT_PICK_MS));
+      expect(timeline(rig, end).filter(([id]) => id === "pick.tick").map(([, at]) => at)).toEqual([-2500, -1700, -900]);
+      expect(logIds(rig)).not.toContain("pick.point");
+      rerender({ view: roomView("nomination", { phaseEndsAt: end + POINT_REVEAL_MS, day: { n: 1, roles: [], points: [{ seat: 0, target: 2 }] } }), epoch: 1 });
+      act(() => rig.fake.clock.advance(POINT_REVEAL_MS));
+      expect(timeline(rig, end)).toContainEqual(["pick.point", 0]);
+      expect(timeline(rig, end)).toContainEqual(["pin.on", 1700]);
+    });
+
+    it("생사 투표 공개: 던지는 동안 결과 소리가 없고, 표를 뒤집은 뒤 5700 에 가결 의사봉", () => {
+      const rig = makeRig();
+      const t0 = rig.fake.clock.now();
+      const { rerender } = mount(rig, { view: roomView("defense", { phaseEndsAt: t0 }), epoch: 1 });
+      rerender({ view: verdictView(t0 + VERDICT_CAST_MS), epoch: 1 });
+      act(() => rig.fake.clock.advance(VERDICT_CAST_MS));
+      expect(timeline(rig, t0)).toEqual([]);
+      const t1 = rig.fake.clock.now();
+      rerender({ view: roomView("verdict", { phaseEndsAt: t1 + VERDICT_REVEAL_MS, day: { n: 1, roles: [], candidate: 2, verdictCount: { yes: 3, no: 1, passed: true } } }), epoch: 1 });
+      act(() => rig.fake.clock.advance(VERDICT_REVEAL_MS));
+      const tl = timeline(rig, t1);
+      expect(tl.filter(([id]) => id === "verdict.flip")).toHaveLength(4);
+      expect(tl.at(-1)).toEqual(["execution.gavel", 5700]);
     });
 
     it("부결(처형 단계 없음): 찬반 → 밤에는 처형 소리·핀이 없다", () => {
@@ -565,18 +595,17 @@ describe("useSound: 방 view 의 차이가 감독을 거쳐 엔진 요청이 된
       rerender({ view: roomView("night", { phaseEndsAt: t0 + 30_000 }), epoch: 1 });
       act(() => rig.fake.clock.advance(EXECUTION_MS));
       const ids = timeline(rig, t0).map(([id]) => id);
-      for (const id of ["execution.gavel", "execution.rise", "pin.on", "verdict.heart", "verdict.reject"]) expect(ids).not.toContain(id);
+      for (const id of ["execution.gavel", "execution.rise", "fate.red", "fate.cold", "pin.on", "verdict.heart", "verdict.reject"]) expect(ids).not.toContain(id);
     });
 
-    it("마지막 3인 득표자 처형도 같은 시간표다(처형자 존재가 켠다)", () => {
+    it("마지막 3인 득표자 처형도 같은 시간표다(공개된 정체가 켠다)", () => {
       const rig = makeRig();
       const t0 = rig.fake.clock.now();
       const { rerender } = mount(rig, { view: roomView("showdown", { phaseEndsAt: t0 }), epoch: 1 });
       rerender({ view: execView(t0), epoch: 1 });
       act(() => rig.fake.clock.advance(EXECUTION_MS));
       const tl = timeline(rig, t0);
-      expect(tl).toContainEqual(["execution.gavel", 3000]);
-      expect(tl).toContainEqual(["pin.on", 0]);
+      expect(tl).toContainEqual(["fate.red", EXEC_REVEAL_AT]);
     });
 
     it("처형 중간에 처음 받은 view(새로고침)는 침대뿐이고 예약도 없다", () => {
@@ -596,11 +625,11 @@ describe("useSound: 방 view 의 차이가 감독을 거쳐 엔진 요청이 된
       act(() => rig.fake.clock.advance(1000));
       rerender({ view: execView(t0), epoch: 1 });
       const before = logIds(rig).filter((id) => id === "verdict.heart").length;
-      expect(before).toBe(2);
+      expect(before).toBe(1);
       rerender({ view: roomView("night", { phaseEndsAt: t0 + 60_000 }), epoch: 1 });
       act(() => rig.fake.clock.advance(6000));
-      expect(logIds(rig)).not.toContain("execution.gavel");
-      expect(logIds(rig).filter((id) => id === "verdict.heart")).toHaveLength(2);
+      expect(logIds(rig)).not.toContain("fate.red");
+      expect(logIds(rig).filter((id) => id === "verdict.heart")).toHaveLength(1);
     });
   });
 

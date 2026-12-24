@@ -521,27 +521,8 @@ export function makeTableDockFlow({ recorder, openGame, closeGame, writeSheet, g
         ht.last().me.will === "제 유언을 전해 주세요" && await input.inputValue() === draft);
 
       const voteScenario = `${id}/nomination`;
-      await skipTo(hp, ht, "verdict");
-      await chooseVerdict(hp, true);
-      await ht.waitFor((view) => view.phase === "verdict" && view.me.verdictVote === true, 4000, "방장 찬반 서버 반영");
-      await skipTo(hp, ht, "nomination");
-      await ht.waitFor(({ day, me }) => day?.turn?.order[day.turn.i] === me.seat && day.turn.doneAt === undefined, 12_000, "방장 지목 차례");
-      await dockMode(hp, "people").waitFor({ timeout: 3000 });
-      const voteTab = hp.locator('[data-dock-tab="people"]');
-      const choices = roster.locator("[data-pick]");
-      rec(voteScenario, "TD10", "자기 차례에 얼굴판이 열리고 비활성 내 카드와 후보를 표시한다",
-        await voteTab.getAttribute("data-dock-vote") !== null && await choices.count() === 3
-        && await roster.locator(`[data-table-seat="${game.hostSeat}"][data-table-self]:disabled`).count() === 1
-        && await roster.locator(`[data-pick="${game.hostSeat}"]`).count() === 0
-        && await first.page.locator("[data-pick]").count() === 0);
-
-      const preview = first.page.locator("[data-dock-peek]").filter({ hasText: messages[1] });
-      await preview.waitFor({ timeout: 3500 });
-      rec(voteScenario, "TD10b", "남의 지목 차례 대기 중에는 최신 상대 메시지 한 줄만 보여 준다",
-        await preview.count() === 1 && await first.page.locator("[data-chat-log]").count() === 0
-        && await nicknameColor(preview, second.seat) === peopleColors[1]);
-      await preview.click();
-      await dockMode(first.page, "chat").waitFor({ timeout: 3500 });
+      // 지목은 모두 함께 고른다(결정 0130-2). 참가자 1 은 채팅을 쓰던 중, 참가자 2 는 얼굴판을 보던 중에 지목이 열린다
+      await openTableDockPane(first.page, "chat");
       const guestInput = first.page.locator("[data-chat-input]");
       await guestInput.fill(draft);
       if (ctx.size.mobile !== false) {
@@ -549,46 +530,43 @@ export function makeTableDockFlow({ recorder, openGame, closeGame, writeSheet, g
         await first.page.locator('[data-kb-open="true"]').waitFor({ timeout: 3000 });
         await checkRoomWidth(ctx, `${id}/keyboard`, first.page, GAME_RAILS, ['[data-dock-pane="chat"]']);
       }
-      await tapTurnPick(hp, first.seat);
-      await ht.waitFor((view) => view.day?.points?.some((point) => point.seat === game.hostSeat && point.target === first.seat),
-        4000, "방장 지목 서버 반영");
-      await hp.locator('[data-dock-tab="people"][aria-expanded="true"]:not([data-dock-vote])').waitFor({ timeout: 3000 });
-      rec(voteScenario, "TD11", "지목이 기록된 뒤 참가자 판은 열린 채 바라보기로 돌아간다",
-        await dockMode(hp, "people").count() === 1 && await hp.locator("[data-pick]").count() === 0);
-      if (mobile) await voteTab.tap();
-      else await voteTab.click();
-      await dockMode(hp, "closed").waitFor({ timeout: 3000 });
-      rec(voteScenario, "TD11b", "사용자가 참가자 탭을 다시 누르면 판이 닫힌다",
-        await voteTab.getAttribute("aria-expanded") === "false");
-
-      await first.tracker.waitFor(({ day, me }) => day?.turn?.order[day.turn.i] === me.seat && day.turn.doneAt === undefined,
-        5000, "다음 사람 지목 차례");
-      await first.page.locator('[data-dock-tab="people"][data-dock-vote]').waitFor({ timeout: 3500 });
-      const typing = await guestInput.evaluate((el) => document.activeElement === el && el.value === "쓰던 채팅은 남아요");
-      rec(voteScenario, "TD12", "입력 중 차례가 와도 채팅 초점과 초안을 유지하고 지목 탭을 알린다",
-        typing && await dockMode(first.page, "chat").count() === 1);
+      await openTableDockPane(second.page, "people");
+      await guestInput.focus();
+      await skipTo(hp, ht, "nomination");
       const guestVote = first.page.locator('[data-dock-tab="people"][data-dock-vote]');
+      const secondVote = second.page.locator('[data-dock-tab="people"][data-dock-pending]');
+      await Promise.all([dockMode(hp, "people").waitFor({ timeout: 3500 }), guestVote.waitFor({ timeout: 3500 }), secondVote.waitFor({ timeout: 3500 })]);
+      const voteTab = hp.locator('[data-dock-tab="people"]');
+      const choices = roster.locator("[data-pick]");
+      const typing = await guestInput.evaluate((el, want) => document.activeElement === el && el.value === want, draft);
+      rec(voteScenario, "TD12", "입력 중 지목이 열려도 채팅 초점과 초안을 유지하고 지목 탭을 알린다",
+        typing && await dockMode(first.page, "chat").count() === 1);
+      const viewed = second.page.locator(`[data-table-seat="${first.seat}"]`);
+      await viewed.click({ timeout: 2500 });
+      rec(voteScenario, "TD14", "얼굴판을 보는 중 지목이 열려도 바라보기 터치가 지목으로 제출되지 않는다",
+        await viewed.getAttribute("aria-pressed") === "true"
+        && await second.page.locator("[data-pick]").count() === 0
+        && second.tracker.last().me.point === undefined);
+      rec(voteScenario, "TD10", "지목이 열리면 얼굴판이 열리고 비활성 내 카드와 후보를 표시한다",
+        await voteTab.getAttribute("data-dock-vote") !== null && await choices.count() === 3
+        && await roster.locator(`[data-table-seat="${game.hostSeat}"][data-table-self]:disabled`).count() === 1
+        && await roster.locator(`[data-pick="${game.hostSeat}"]`).count() === 0);
+
+      await tapTurnPick(second.page, game.hostSeat);
+      await second.tracker.waitFor((view) => view.me.point === game.hostSeat, 4000, "바라보기 뒤 내 지목 반영");
+      rec(voteScenario, "TD15", "열려 있는 참가자 탭의 지목을 누른 뒤 얼굴을 골라 가리킨다", true);
       if (ctx.size.mobile === false) await guestVote.click();
       else await guestVote.tap();
       await dockMode(first.page, "people").waitFor({ timeout: 3000 });
-      await openTableDockPane(second.page, "people");
       await tapTurnPick(first.page, game.hostSeat);
-      await first.tracker.waitFor((view) => view.day?.points?.some((point) => point.seat === first.seat && point.target === game.hostSeat),
-        4000, "다음 사람 지목 서버 반영");
+      await first.tracker.waitFor((view) => view.me.point === game.hostSeat, 4000, "입력하던 사람의 지목 반영");
       rec(voteScenario, "TD13", "입력 중 지목 탭을 한 번 누르면 얼굴판이 열려 대상을 고를 수 있다", true);
+      await tapTurnPick(hp, first.seat);
+      await ht.waitFor((view) => view.me.point === first.seat, 4000, "방장 지목 서버 반영");
 
-      const secondVote = second.page.locator('[data-dock-tab="people"][data-dock-pending]');
-      await secondVote.waitFor({ timeout: 4000 });
-      const viewed = second.page.locator(`[data-table-seat="${first.seat}"]`);
-      await viewed.click({ timeout: 2500 });
-      rec(voteScenario, "TD14", "얼굴판을 보는 중 내 차례가 와도 바라보기 터치가 표로 제출되지 않는다",
-        await viewed.getAttribute("aria-pressed") === "true"
-        && await second.page.locator("[data-pick]").count() === 0
-        && !second.tracker.last().day?.points?.some((point) => point.seat === second.seat));
-      await tapTurnPick(second.page, game.hostSeat);
-      await second.tracker.waitFor((view) => view.day?.points?.some((point) => point.seat === second.seat && point.target === game.hostSeat),
-        4000, "바라보기 뒤 내 표 반영");
-      rec(voteScenario, "TD15", "열려 있는 참가자 탭의 지목을 누른 뒤 얼굴을 골라 표를 보낸다", true);
+      await ht.waitFor((view) => view.day?.points !== undefined, 9000, "지목 공개");
+      await hp.locator('[data-dock-tab="people"]:not([data-dock-vote])').waitFor({ timeout: 3000 });
+      rec(voteScenario, "TD11", "지목이 공개되면 고르는 단추가 사라진다", await hp.locator("[data-pick]").count() === 0);
     } finally {
       await closeGame(game);
     }

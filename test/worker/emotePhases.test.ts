@@ -1,5 +1,5 @@
 // 10-08 Task 1: 이동이 막힌 실제 단계에서 동작이 도착한다 (D-12·D-14, AVTR-05). 채팅과 같이 이동 차단과 무관하게 서버가 받는다.
-// 워커로 본 단계: nomination · defense · verdict · execution · morning(한 판을 이어서) / runoff(앞머리) / showdown(모이기) / night(마피아→시민 0프레임).
+// 워커로 본 단계: nomination · defense(변론자만) · verdict · execution · morning(한 판을 이어서) / runoff(앞머리) / showdown(모이기) / night(마피아→시민 0프레임).
 // 걷는 중에는 서버가 버리므로(D-10) 보내기 전에 모든 구간이 끝나길 기다린다. 간격 기록은 resetEmoteRates 로 비운다.
 import { env, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
@@ -10,6 +10,7 @@ import {
   closePhase,
   emoteSend,
   emotesOf,
+  everyoneAt,
   killSeats,
   mark,
   observe,
@@ -20,7 +21,6 @@ import {
   startedGame,
   storedRoom,
   threeAliveGame,
-  verdictAll,
   withRole,
 } from "./helpers";
 import type { Actor, Game } from "./helpers";
@@ -65,38 +65,33 @@ const row = (m: Map<number, number>): string => [...m.entries()].sort((a, b) => 
 const want = (g: Game, seats: number[]): string => g.actors.map((a) => a.seat).sort((a, b) => a - b).map((s) => `${s}:${seats.includes(s) ? 1 : 0}`).join(",");
 
 describe("동작 — 이동이 막힌 단계에서도 도착한다 (10-08, AVTR-05)", () => {
-  it("찬반 → 지목 → 변론 → 처형 → 밤 → 아침: 산 사람의 동작은 산 사람 모두와 탈락자에게, 탈락자의 동작은 탈락자에게만 간다", async () => {
-    const g = await startedGame("verdict");
-    const citizens = withRole(g, "citizen");
-    const target = citizens[0]!; // 처형될 시민
+  it("지목 → 최후 변론 → 생사 투표 → 처형: 산 사람의 동작은 모두에게 가고, 최후 변론에서만 변론자의 동작만 간다 (결정 0130-3)", async () => {
+    const g = await startedGame("nomination");
+    const target = withRole(g, "citizen")[0]!; // 처형될 시민
     const lively = g.actors.filter((a) => a !== target);
     const allSeats = g.actors.map((a) => a.seat);
-    const sender = lively.find((a) => a.role === "police")!;
 
-    // 찬반(이동 막힘): 산 사람(탈락자 없음) 보냄 → 여섯 모두
-    await at(g, "verdict");
-    expect(row(await sendAndCount(g, sender, "clap"))).toBe(want(g, allSeats));
-    const agree: Record<number, boolean> = {};
-    for (const a of g.actors) agree[a.seat] = true;
-    await verdictAll(g.code, g.actors, agree);
-
-    // 지목(이동 막힘)
+    // 지목(이동 막힘): 산 사람(탈락자 없음) 보냄 → 여섯 모두
     await at(g, "nomination");
     expect(row(await sendAndCount(g, lively[1]!, "clap"))).toBe(want(g, allSeats));
+    await pointAll(g.code, g.actors, everyoneAt(g.actors, target.seat));
 
-    // 지목으로 target 을 몰아 변론으로
-    const points: Record<number, number> = {};
-    for (const a of lively) points[a.seat] = target.seat;
-    await pointAll(g.code, g.actors, points);
+    // 최후 변론: 변론자의 동작만 여섯 모두에게, 다른 산 사람의 동작은 아무에게도 가지 않는다
     await at(g, "defense");
-    expect(row(await sendAndCount(g, lively[0]!, "dance"))).toBe(want(g, [])); // 유언 단계(22-11 D-16)는 조용하다 — 동작도 버려진다
-    expect(row(await sendAndCount(g, target, "cry"))).toBe(want(g, [])); // 처형자도 같다
+    expect(row(await sendAndCount(g, lively[0]!, "dance"))).toBe(want(g, []));
+    expect(row(await sendAndCount(g, target, "cry"))).toBe(want(g, allSeats));
+
+    // 생사 투표: 다시 모두
+    await advanceTo(g.code, g.socks, "verdict");
+    await at(g, "verdict");
+    for (const s of g.socks) await settle(s, mark(s));
+    expect(row(await sendAndCount(g, lively[2]!, "clap"))).toBe(want(g, allSeats));
 
     // 처형
-    await closePhase(g.code);
-    for (const a of g.actors) await settle(a.sock, mark(a.sock));
+    await advanceTo(g.code, g.socks, "execution");
     await at(g, "execution");
-    expect(row(await sendAndCount(g, lively[2]!, "dance"))).toBe(want(g, allSeats)); // 처형 단계(target 은 아직 탈락 직전/직후 상관없이 산 사람 채널)
+    for (const s of g.socks) await settle(s, mark(s));
+    expect(row(await sendAndCount(g, lively[2]!, "dance"))).toBe(want(g, allSeats));
   }, 120_000);
 
   it("밤: 마피아의 동작은 산 시민·경찰·의사 0프레임, 마피아 둘과 탈락자만 받는다 / 탈락자의 동작은 탈락자만 받는다 / 아침: 산 사람 → 모두", async () => {

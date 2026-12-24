@@ -11,7 +11,7 @@ import type { PhaseId } from "../../shared/protocol";
 import { lobbyOf } from "../helpers/voteState";
 
 /** A-6 의 단계 묶음. Record<PhaseId,…> 라 PhaseId 가 늘면 이 줄이 컴파일 오류가 된다. */
-type Kind = "lobby" | "day" | "night" | "silent";
+type Kind = "lobby" | "day" | "defense" | "night" | "silent";
 const KIND: Record<PhaseId, Kind> = {
   lobby: "lobby",
   assigning: "silent",
@@ -23,13 +23,16 @@ const KIND: Record<PhaseId, Kind> = {
   nomination: "day",
   runoff: "day",
   showdown: "day",
-  defense: "silent", // 유언 단계(22-11 D-16): 서버가 채팅·동작·입력 중을 받지 않는다 — 조용히 지켜본다
+  defense: "defense", // 최후 변론(결정 0130-3): 지목당한 사람만 말하고 움직인다. 탈락자끼리는 그대로다
   verdict: "day",
   execution: "day",
   night: "night",
   morning: "day",
   ended: "silent",
 };
+
+/** 최후 변론에 선 좌석(산 시민 0번). */
+const ACCUSED = 0;
 
 /** 6명 판의 역할: 마피아 seat 1·4, 경찰 3, 의사 5, 시민 0·2. */
 const ROLES: Record<number, RoleId> = { 0: "citizen", 1: "mafia", 2: "citizen", 3: "police", 4: "mafia", 5: "doctor" };
@@ -41,6 +44,7 @@ function sixAt(phase: PhaseId, deadSeats: readonly number[]): RoomState {
   return {
     ...base,
     phase,
+    ...(phase === "defense" ? { verdict: { passed: false, candidate: ACCUSED } } : {}),
     day: phase === "lobby" ? undefined : 1,
     players: base.players.map((p): Player => ({ ...p, role: ROLES[p.seat], alive: dead.has(p.seat) ? false : undefined })),
   };
@@ -70,6 +74,9 @@ function expectedEmoteRecipients(phase: PhaseId, sender: { seat: number }, playe
       return pick(() => true); // 로비 누구나 → 방 모두
     case "day":
       return me.alive ? pick(() => true) : pick((p) => !p.alive); // 산 사람 → 산 사람 + 탈락자, 탈락자 → 탈락자
+    case "defense":
+      if (!me.alive) return pick((p) => !p.alive);
+      return sender.seat === ACCUSED ? pick(() => true) : ""; // 지목당한 사람 → 방 모두, 나머지 산 사람 → 버림
     case "night":
       if (!me.alive) return pick((p) => !p.alive); // 탈락자 → 탈락자
       return me.role === "mafia" ? pick((p) => !p.alive || p.role === "mafia") : ""; // 산 마피아 → 산 마피아 + 탈락자, 나머지 → 버림
@@ -96,7 +103,7 @@ describe("동작 수신자 표 — 단계 × 신분 (UI-SPEC A-6, D-12·D-14)", 
     expect(Object.keys(KIND).sort().join(",")).toBe(Object.keys(PHASE_DEFS).sort().join(","));
   });
 
-  it("A-6 의 낮 단계는 정확히 여덟이다(dayAnnounce discussion nomination runoff showdown verdict execution morning — defense 는 22-11 유언 단계라 조용하다)", () => {
+  it("A-6 의 낮 단계는 정확히 여덟이다(dayAnnounce discussion nomination runoff showdown verdict execution morning — defense 는 지목당한 사람만이라 따로 본다)", () => {
     const day = (Object.keys(KIND) as PhaseId[]).filter((k) => KIND[k] === "day");
     expect(day.sort().join(",")).toBe(["dayAnnounce", "discussion", "execution", "morning", "nomination", "runoff", "showdown", "verdict"].join(","));
   });
@@ -131,9 +138,9 @@ describe("동작 수신자 표 — 단계 × 신분 (UI-SPEC A-6, D-12·D-14)", 
 
 describe("동작은 이동 차단과 무관하다 (AVTR-05, movement.ts 머리 주석)", () => {
   const blockedDay = [...MAP_PHASES].filter((p) => p !== "night" && !canMoveIn(p, true));
-  const blockedTalking = blockedDay.filter((p) => p !== "defense" && p !== "answerReveal"); // 유언 단계(22-11 D-16)·첫날 정답 공개(23-05)는 조용하다
+  const blockedTalking = blockedDay.filter((p) => p !== "defense" && p !== "answerReveal"); // 최후 변론은 지목당한 사람만(결정 0130-3), 첫날 정답 공개(23-05)는 조용하다
 
-  it("이동이 막힌 낮 지도 단계가 지목·결선·마지막 3인·변론·찬반·처형·첫날 정답 공개·아침을 포함한다", () => {
+  it("이동이 막힌 낮 지도 단계가 지목·결선·마지막 3인·변론·생사 투표·처형·첫날 정답 공개·아침을 포함한다", () => {
     expect(blockedDay.sort().join(",")).toBe(["answerReveal", "defense", "execution", "morning", "nomination", "runoff", "showdown", "verdict"].join(","));
   });
 

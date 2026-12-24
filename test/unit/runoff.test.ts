@@ -36,7 +36,7 @@ describe.skipIf(!GAME_RULES.runoff)("지목 집계 분기 (결정 0066-4)", () =
     expect(s.phase).toBe("runoff");
     expect(s.runoff).toEqual({ cand: [0, 1], step: 0 });
     expect(s.phaseEndsAt).toBe(deadline + RUNOFF_INTRO_MS);
-    expect(s.pickTurn).toBeUndefined();
+    expect(s.pointing).toBeUndefined();
     const line = s.voteLog!.at(-1)!;
     expect(line.cand?.candidate).toBeUndefined();
     expect(line.cand).toEqual({}); // 개인 선택(votes)은 저장하지 않는다(22-12 D-25)

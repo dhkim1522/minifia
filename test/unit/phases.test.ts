@@ -1,4 +1,4 @@
-// 단계 길이와 기본 다음 단계 표(DAY-07, 결정 0060-1). 낮은 토론 → 찬반 → 지목 → 유언(변론 자리) → 처형 → 밤으로 돈다(결정 0089-18, D-10).
+// 단계 길이와 기본 다음 단계 표(DAY-07, 결정 0060-1). 낮은 토론 → 동시 지목 → 최후 변론 → 생사 투표 → 처형 → 밤으로 돈다(결정 0130-1).
 import { describe, expect, it } from "vitest";
 import {
   DEFENSE_MS,
@@ -12,16 +12,16 @@ import {
 } from "../../shared/game/phases";
 
 describe("단계 표 (DAY-07, 결정 0060-1)", () => {
-  it("낮 단계 길이: 토론 90000·찬반 10000·지목 자리 값 15000(순차 지목은 진입 훅 뒤 phaseDurationOf 가 모이기 3000 으로 다시 구한다)·유언 10000(결정 0089-19, 22-11)·처형 6600(유언 카드 3000 + 처형 3000 + 꼬리 600, 22-12), 밤 30000", () => {
+  it("낮 단계 진입 길이: 토론 90000·지목 고르기 7300·변론 15000·생사 투표 던지기 6300·처형 11500, 밤 30000", () => {
     expect(DISCUSSION_MS).toBe(90_000);
-    expect(DEFENSE_MS).toBe(10_000);
-    const ms = (["discussion", "verdict", "nomination", "defense", "execution", "night"] as const).map(
+    expect(DEFENSE_MS).toBe(15_000);
+    const ms = (["discussion", "nomination", "defense", "verdict", "execution", "night"] as const).map(
       (id) => PHASE_DEFS[id].durationMs,
     );
-    expect(ms.join(",")).toBe("90000,10000,15000,10000,6600,30000");
+    expect(ms.join(",")).toBe("90000,7300,15000,6300,11500,30000");
   });
 
-  it("기본 다음 단계 사슬: discussion → verdict → nomination → defense → execution → night → morning → dayAnnounce", () => {
+  it("기본 다음 단계 사슬: discussion → nomination → defense → verdict → execution → night → morning → dayAnnounce", () => {
     const chain: string[] = ["discussion"];
     let at = PHASE_DEFS.discussion.next;
     while (at !== null && at !== "discussion" && chain.length < 12) {
@@ -29,7 +29,7 @@ describe("단계 표 (DAY-07, 결정 0060-1)", () => {
       if (at === "dayAnnounce") break;
       at = PHASE_DEFS[at].next;
     }
-    expect(chain.join(" > ")).toBe("discussion > verdict > nomination > defense > execution > night > morning > dayAnnounce");
+    expect(chain.join(" > ")).toBe("discussion > nomination > defense > verdict > execution > night > morning > dayAnnounce");
   });
 
   it("옛 처형 여부·후보 선택·후보 공개 단계로는 기본 경로로도 가지 않는다", () => {

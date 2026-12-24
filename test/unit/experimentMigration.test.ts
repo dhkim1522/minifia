@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { phaseDurationOf } from "../../shared/game/discussion";
-import { DEFENSE_MS, NIGHT_MS, PHASE_INTRO_MS, PHASE_INTRO_SWITCH, ROLE_REVEAL_MS, VERDICT_MS } from "../../shared/game/phases";
+import { DEFENSE_MS, NIGHT_MS, PHASE_INTRO_MS, PHASE_INTRO_SWITCH, POINT_PICK_MS, ROLE_REVEAL_MS } from "../../shared/game/phases";
 import { allRolesReady, confirmRole } from "../../shared/game/roleReadiness";
 import { createRoomState, normalizeStoredRoom, type RoomState } from "../../shared/game/room";
-import { castVerdict } from "../../shared/game/verdict";
+import { castPoint } from "../../shared/game/nomination";
 import { buildView } from "../../shared/game/view";
 
 const NOW = 80_000;
@@ -44,7 +44,7 @@ describe("저장된 실험 방의 일반 규칙 전환", () => {
     expect(ready.ok && allRolesReady(ready.state)).toBe(true);
   });
 
-  it("미공개 실험 표와 봇 계획을 버리고 모든 생존자가 일반 찬반을 처음부터 고른다", () => {
+  it("미공개 실험 표와 봇 계획을 버리고 모든 생존자가 지목부터 다시 고른다 — 후보 없는 표는 생사 투표가 될 수 없다", () => {
     const old = {
       ...room("verdict"), playtest: true, phaseSkipVotes: ["p0"],
       players: room("verdict").players.map((player) => ({ ...player, verdictVote: true, firstBallot: player.seat === 0 ? 1 : null })),
@@ -53,13 +53,15 @@ describe("저장된 실험 방의 일반 규칙 전환", () => {
       ...old,
       botPlan: { key: "verdict:105000", steps: [{ at: NOW + 10, botId: "bot", act: { t: "firstBallot", target: 1 } }] },
     } as unknown as RoomState, NOW);
-    expect(normalized.phase).toBe("verdict");
-    expect(normalized.phaseEndsAt).toBe(startedAt() + VERDICT_MS);
+    expect(normalized.phase).toBe("nomination");
+    expect(normalized.phaseEndsAt).toBe(startedAt() + POINT_PICK_MS);
+    expect(normalized.verdict).toBeUndefined();
+    expect(normalized.players.every((p) => p.verdictVote === undefined)).toBe(true);
     expect(normalized.botPlan).toBeUndefined();
     expect(normalized.phaseSkipVotes).toBeUndefined();
     expect(normalized.players.every((p) => !Object.hasOwn(p, "firstBallot"))).toBe(true);
-    expect(buildView(normalized, "p0", NOW).day?.verdictCount).toEqual({ yes: 0, no: 0 });
-    expect(castVerdict(normalized, "p0", true).ok).toBe(true);
+    expect(buildView(normalized, "p0", NOW).day?.picked).toEqual({ count: 0, total: 2 });
+    expect(castPoint(normalized, "p0", 1).ok).toBe(true);
   });
 
   it.each([1, null])("공개된 후보 %s와 투표 기록으로 정상 다음 단계에서 이어 간다", (target) => {
@@ -68,7 +70,7 @@ describe("저장된 실험 방의 일반 규칙 전환", () => {
     const normalized = normalizeStoredRoom(old, NOW);
     expect(normalized.phase).toBe(target === null ? "night" : "defense");
     expect(normalized.phaseEndsAt).toBe(startedAt() + (target === null ? NIGHT_MS : DEFENSE_MS));
-    expect(normalized.verdict?.candidate).toBe(target ?? undefined);
+    expect(normalized.verdict).toEqual(target === null ? undefined : { passed: false, candidate: target });
     expect(normalized.voteLog).toEqual(voteLog);
     expect(normalized).not.toHaveProperty("firstBallotOutcome");
     expect(normalizeStoredRoom(normalized, NOW + 1)).toBe(normalized);

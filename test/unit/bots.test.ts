@@ -56,8 +56,8 @@ import { buildPreview, buildView } from "../../shared/game/view";
 import { MAX_PLAYERS, MAX_TEST_BOTS, OUTFIT_IDS } from "../../shared/protocol";
 import type { PhaseId } from "../../shared/protocol";
 import { seededRandInt } from "../helpers/seededRandom";
-import { castPoints, startedFrom, stateWithVerdict } from "../helpers/voteState";
-import { castTurnPoint, enterNomination, nominationStepMs, stepNomination } from "../../shared/game/nomination";
+import { castPoints, revealVerdict, startedFrom, stateWithVerdict, unanimous } from "../helpers/voteState";
+import { castPoint } from "../../shared/game/nomination";
 import { RULES } from "../../shared/game/ruleset";
 import { castVerdict } from "../../shared/game/verdict";
 import { castRunoffVote, runoffStepMs, stepRunoff } from "../../shared/game/runoff";
@@ -114,10 +114,6 @@ function stateAt(humans: number, bots: number, seed: number, phase: PhaseId): Ro
   for (let guard = 0; state.phase !== phase; guard += 1) {
     // 21-13: 닿을 수 없는 단계(예: 원인 흐름의 dayAnnounce)를 청하면 상태가 끝없이 자라지 않고 바로 실패한다.
     if (state.phaseEndsAt === null || guard > 60) throw new Error(`cannot reach ${phase}`);
-    // 낮 순서가 토론 → 찬반 → 지목이라 찬반이 부결(0표)이면 지목에 닿지 못한다 — 목표가 지목이면 산 사람 전원 찬성으로 통과시킨다(22-09).
-    if (state.phase === "verdict" && phase === "nomination") {
-      state = { ...state, players: state.players.map((p) => (p.alive === false ? p : { ...p, verdictVote: true })) };
-    }
     state = tick(state, state.phaseEndsAt!, seededRandInt(seed + 1));
   }
   return state;
@@ -786,12 +782,12 @@ describe("botPlanKey·syncBotPlan·planBotSteps", () => {
     const discussion = syncBotPlan(discussion0, nowOf(discussion0), seededRandInt(1));
     expect(Object.hasOwn(discussion, "botPlan")).toBe(true);
     expect(syncBotPlan(discussion, nowOf(discussion) + 5, THROWING) === discussion).toBe(true);
-    const verdict = tick(discussion, discussion.phaseEndsAt!, seededRandInt(2));
-    expect(verdict.phase).toBe("verdict");
-    const next = syncBotPlan(verdict, nowOf(verdict), seededRandInt(5));
-    expect(String(next.botPlan?.key)).toBe(`verdict:${verdict.phaseEndsAt}`);
-    // 찬반(22-09 D-11)은 후보가 없어 진입 직후 산 봇(4명) 모두에게 verdict 한 행이 선다 — 순차 차례 계획은 "봇 차례 지목" describe 가 본다.
-    expect(stepsOf(next).map((s) => s.act.t).join(",")).toBe("verdict,verdict,verdict,verdict");
+    const nomination = tick(discussion, discussion.phaseEndsAt!, seededRandInt(2));
+    expect(nomination.phase).toBe("nomination");
+    const next = syncBotPlan(nomination, nowOf(nomination), seededRandInt(5));
+    expect(String(next.botPlan?.key)).toBe(`nomination:${nomination.phaseEndsAt}`);
+    // 동시 지목(결정 0130-2)이라 산 봇(4명) 모두에게 point 한 행이 선다.
+    expect(stepsOf(next).map((s) => s.act.t).join(",")).toBe("point,point,point,point");
   });
 
   it("행동은 at 오름차순이다", () => {
@@ -985,7 +981,7 @@ describe("takeDueBotSteps·botWakeAt", () => {
 });
 
 // ---- 후보 봇 변론과 지목 대상 고르기 (결정 0024, 0036) — 옛 처형 여부·후보 선택 봇 계획 시험은 08-28 이 지웠다 ----
-/** 사람 1 + 봇 4 테스트 방의 후보가 정해진 뒤 단계(지목 마감 직후의 변론 — 새 흐름, 08-11). 모두 산 채로 있다. */
+/** 사람 1 + 봇 4 테스트 방의 후보가 정해진 뒤 단계(변론 또는 생사 투표). 모두 산 채로 있다. */
 const verdictAt = (
   seed: number,
   phase: "defense" | "verdict",
@@ -1046,20 +1042,18 @@ describe("봇 투표·변론 계획: 지목 대상 고르기 (botPointTarget)", 
 });
 
 describe("봇 투표·변론 계획: defense", () => {
-  it("처형자가 봇이면 그 봇만 will(final) 한 행(BOT_DEFENSE_LINES 안)이고 유언 단계에서 사람과 같은 저장 규칙을 통과한다(22-11 D-18)", () => {
+  it("지목당한 사람이 봇이면 그 봇만 변론 한 줄(BOT_DEFENSE_LINES 안)을 말하고, 사람과 같은 채널 규칙으로 모두에게 간다 (결정 0130-3)", () => {
     for (let seed = 1; seed <= 20; seed += 1) {
       const state = verdictAt(seed, "defense", 3);
       expect(`${seed}:${state.verdict?.candidate}`).toBe(`${seed}:3`);
       const steps = planBotSteps(state, nowOf(state), seededRandInt(seed));
-      expect(`${seed}:${steps.map((s) => s.act.t).join(",")}`).toBe(`${seed}:will`);
-      const step = steps[0]!;
+      expect(`${seed}:${steps.map((s) => s.act.t).join(",")}`).toBe(`${seed}:typing,chat`);
+      const step = steps[1]!;
       const bot = state.players.find((p) => p.seat === 3)!;
-      expect(`${seed}:${step.botId === bot.id}`).toBe(`${seed}:true`);
+      expect(`${seed}:${steps.every((s) => s.botId === bot.id)}`).toBe(`${seed}:true`);
       expect(step.at >= nowOf(state) + 1000 && step.at < state.phaseEndsAt! - 500).toBe(true);
-      if (step.act.t !== "will") throw new Error(`expected will, got ${step.act.t}`);
-      expect(`${seed}:${step.act.final}`).toBe(`${seed}:true`);
-      expect(`${seed}:${BOT_DEFENSE_LINES.includes(step.act.text)}`).toBe(`${seed}:true`);
-      expect(`${seed}:${saveWill(state, step.botId, step.act.text).ok}`).toBe(`${seed}:true`);
+      expect(`${seed}:${step.act.t === "chat" && BOT_DEFENSE_LINES.includes(step.act.text)}`).toBe(`${seed}:true`);
+      expect(`${seed}:${channelOf(state, step.botId)}`).toBe(`${seed}:all`);
       expect(phaseKey(state)).toBe(`1:${state.day ?? 0}:defense`);
     }
   });
@@ -1071,8 +1065,8 @@ describe("봇 투표·변론 계획: defense", () => {
     expect(rec.calls.join(",")).toBe("3,4000");
     for (const [i, name] of BOT_DEFENSE_LINES.entries()) {
       const steps = planBotSteps(state, nowOf(state), (n) => (n === 3 ? i : 0));
-      const will = steps.find((s) => s.act.t === "will")!;
-      expect(will.act.t === "will" && will.act.text).toBe(name);
+      const say = steps.find((s) => s.act.t === "chat")!;
+      expect(say.act.t === "chat" && say.act.text).toBe(name);
     }
   });
 
@@ -1102,9 +1096,9 @@ describe("봇 투표·변론 계획: 회귀", () => {
       const state = { ...stateAt(1, 5, 8, phase), testBotVote: { exec: "yes" as const } };
       // 09-12: will(09-24: typing 도)는 난수 없는 덧붙임 행동이다 — 걸러내면 기존 시드 고정 값이 그대로여야 한다(난수 호출 순서 불변 증명).
       const steps = planBotSteps(state, nowOf(state), seededRandInt(42)).filter((st) => st.act.t !== "will" && st.act.t !== "typing");
-      return digest(canon(steps));
+      return digest(canon(steps.map((st) => ({ ...st, at: st.at - nowOf(state) })))); // 단계 길이가 바뀌어도 계획은 같다 — 시각은 단계 시작부터 잰다
     });
-    expect(got.join(",")).toBe("131523613,909380351");
+    expect(got.join(",")).toBe("574888080,123783525");
   });
 
   it("discussion 계획은 발언 두 줄의 지연과 문구를 고른다", () => {
@@ -1211,116 +1205,68 @@ describe("봇 계획: 토론 끝내기 (DAY-03)", () => {
   });
 });
 
-describe("봇 차례 지목 (결정 0063-1)", () => {
-  const T0 = 100_000;
-  /** 사람(방장 seat 0) 1 + 봇 4 의 순차 지목 진입 직후(모이는 중). 마감은 호출한 쪽이 건다(09.1-01). */
-  const gathering = (seed: number): RoomState => {
-    const base = startedFrom(withBots(lobbyOf(1), 4), seed, "discussion");
-    const entered = enterNomination({ ...base, phase: "nomination" });
-    return { ...entered, phaseEndsAt: T0 + nominationStepMs(entered) };
-  };
-  /** 마감 한 걸음: 지난 마감 시각을 at 으로 stepNomination 을 걸고 다음 마감을 건다. */
-  const advance = (s: RoomState): RoomState => {
-    const at = s.phaseEndsAt!;
-    const r = stepNomination(s, at);
-    return { ...r.state, phaseEndsAt: at + nominationStepMs(r.state) };
-  };
-  /** 방장(사람) 차례를 기권으로 넘겨 봇 seat1 차례(i 1)까지. */
-  const botOneTurn = (seed: number): RoomState => advance(advance(advance(gathering(seed))));
-  const pointsOf = (steps: BotStep[]): BotStep[] => steps.filter((x) => x.act.t === "point");
+describe("봇 동시 지목 (결정 0130-2)", () => {
+  const voteAt = (seed: number): RoomState => stateAt(1, 4, seed, "nomination");
+  const targetsOf = (steps: BotStep[]): string => steps.map((x) => (x.act.t === "point" ? x.act.target : -1)).join(",");
 
-  it("모이는 중·방장 차례에는 point 가 없고 난수를 부르지 않는다", () => {
-    const g = gathering(3);
-    const first = recording(7);
-    const a = planBotSteps(g, T0, first.randInt);
-    const host = advance(g);
-    const second = recording(7);
-    const b = planBotSteps(host, host.phaseEndsAt! - 8000, second.randInt);
-    expect(`${g.pickTurn?.i}:${host.pickTurn?.i}`).toBe("-1:0");
-    expect(`${a.length}|${first.calls.length}|${b.length}|${second.calls.length}`).toBe("0|0|0|0");
-  });
-
-  it("봇 seat1 차례의 지목이 0.6~1.8초 뒤에 실행되고 대상 난수는 한 번뿐이다", () => {
-    for (let seed = 1; seed <= 10; seed += 1) {
-      const state = botOneTurn(seed);
-      const now = state.phaseEndsAt! - 8000;
-      const rec = recording(seed);
-      const steps = planBotSteps(state, now, rec.randInt);
-      const points = pointsOf(steps);
-      const bot = state.players.find((p) => p.seat === 1)!;
-      expect(`${seed}:${state.pickTurn?.i}:${points.length}:${steps.length}`).toBe(`${seed}:1:1:1`);
-      const step = points[0]!;
-      expect(step.botId).toBe(bot.id);
-      expect(step.at - now).toBeGreaterThanOrEqual(600);
-      expect(step.at - now).toBeLessThan(1800);
-      expect(rec.calls.join(",")).toBe("4");
-      const target = step.act.t === "point" ? step.act.target : -1;
-      expect(`${target !== 1 && state.players.find((p) => p.seat === target)?.alive !== false}`).toBe("true");
-      const r = castTurnPoint(state, step.botId, target, step.at);
-      expect(`${seed}:${r.ok ? "ok" : r.error}`).toBe(`${seed}:ok`);
-      expect(r.ok ? r.state.pickTurn?.doneAt : undefined).toBe(step.at);
+  it("고르기에 들어가면 산 봇마다 한 번씩 자기 아닌 산 사람을 지목하고 사람과 같은 규칙을 통과한다", () => {
+    for (let seed = 1; seed <= 20; seed += 1) {
+      const state = voteAt(seed);
+      const now = nowOf(state);
+      const steps = planBotSteps(state, now, seededRandInt(seed));
+      expect(`${seed}:${steps.map((s) => s.act.t).join(",")}`).toBe(`${seed}:point,point,point,point`);
+      expect(new Set(steps.map((s) => s.botId)).size).toBe(4);
+      for (const s of steps) {
+        expect(s.at >= now && s.at < state.phaseEndsAt! - 500).toBe(true);
+        const r = s.act.t === "point" ? castPoint(state, s.botId, s.act.target) : null;
+        expect(`${seed}:${r?.ok === true ? "ok" : String(r?.error)}`).toBe(`${seed}:ok`);
+      }
     }
   });
 
-  it("고정 pick host 면 대상은 방장이고 난수를 부르지 않으며, other 면 방장도 자기도 아닌 가장 낮은 seat 이다", () => {
-    const state = botOneTurn(4);
-    const now = state.phaseEndsAt! - 8000;
-    const host = recording(7);
-    const hostSteps = planBotSteps({ ...state, testBotVote: { pick: "host" } }, now, host.randInt);
-    expect(hostSteps[0]?.at).toBe(now);
-    expect(`${hostSteps.map((x) => (x.act.t === "point" ? x.act.target : -1)).join(",")}|${host.calls.length}`).toBe("0|0");
-    const other = recording(7);
-    const otherSteps = planBotSteps({ ...state, testBotVote: { pick: "other" } }, now, other.randInt);
-    expect(`${otherSteps.map((x) => (x.act.t === "point" ? x.act.target : -1)).join(",")}|${other.calls.length}`).toBe("2|0");
+  it("공개 중에는 봇 행동이 없고 난수를 부르지 않는다", () => {
+    const shown = castPoints(voteAt(3), { 0: 1 });
+    expect(shown.pointing?.step).toBe("reveal");
+    expect(botPlanKey(shown)).toBeNull();
+    expect(Object.hasOwn(syncBotPlan(shown, nowOf(shown), THROWING), "botPlan")).toBe(false);
   });
 
-  it("같은 시드는 같은 대상이다(값 고정)", () => {
-    const state = botOneTurn(4);
-    const now = state.phaseEndsAt! - 8000;
-    const run = (seed: number): string => planBotSteps(state, now, seededRandInt(seed)).map((x) => (x.act.t === "point" ? x.act.target : -1)).join(",");
-    expect(`${run(11)}|${run(11)}`).toBe("3|3");
+  it("고정 pick host 면 모두 방장을, other 면 방장도 자기도 아닌 가장 낮은 seat 을 고르고 대상 난수를 부르지 않는다", () => {
+    const state = voteAt(4);
+    const plan = (pick: "host" | "other"): string => targetsOf(planBotSteps({ ...state, testBotVote: { pick } }, nowOf(state), () => 0));
+    expect(`${plan("host")}|${plan("other")}`).toBe("0,0,0,0|2,1,1,1");
   });
 
-  it("확정 뒤 사이·끝 알림·탈락한 봇 차례에는 point 가 없다", () => {
-    const state = botOneTurn(5);
-    const now = state.phaseEndsAt! - 8000;
-    const bot = state.players.find((p) => p.seat === 1)!;
-    const cast = castTurnPoint(state, bot.id, 0, now);
-    if (!cast.ok) throw new Error(cast.error);
-    const gap = planBotSteps(cast.state, now, seededRandInt(1));
-    let end = cast.state;
-    for (let guard = 0; guard < 20 && (end.pickTurn?.i ?? 0) < end.pickTurn!.order.length; guard += 1) end = advance(end);
-    const endSteps = planBotSteps(end, end.phaseEndsAt! - 2000, seededRandInt(1));
+  it("같은 시드는 같은 계획이고, 탈락한 봇은 지목하지 않는다", () => {
+    const state = voteAt(4);
+    const run = (s: RoomState): string => canon(planBotSteps(s, nowOf(s), seededRandInt(11)));
+    expect(run(state)).toBe(run(state));
     const dead = markDead(state, 1);
-    const deadSteps = planBotSteps(dead, now, seededRandInt(1));
-    expect(`${pointsOf(gap).length}|${end.pickTurn?.i}|${endSteps.length}|${pointsOf(deadSteps).length}`).toBe("0|5|0|0");
-  });
-
-  it("차례 있는 계획은 차례마다 키가 달라진다", () => {
-    const a = botOneTurn(2);
-    const b = advance(advance(a));
-    expect(`${planKeyOf(a) === planKeyOf(b)}`).toBe("false");
+    const gone = dead.players.find((p) => p.seat === 1)!;
+    expect(rowsOf(planBotSteps(dead, nowOf(dead), seededRandInt(1)), gone.id).length).toBe(0);
   });
 });
 
-describe("봇 계획: 찬반 (DAY-06, 결정 0060-13)", () => {
-  /** 사람 1 + 봇 4 의 찬반 단계(후보가 없다, 22-09 D-11). 두 번째 인자는 옛 변론자 자리라 쓰지 않는다. */
-  const verdictState = (seed: number, _legacyCandidate = 0): RoomState => startedFrom(withBots(lobbyOf(1), 4), seed, "verdict");
+describe("봇 계획: 생사 투표 (결정 0130-4)", () => {
+  /** 사람 1 + 봇 4 의 생사 투표 던지기 단계. */
+  const verdictState = (seed: number, candidate = 0): RoomState => verdictAt(seed, "verdict", candidate);
 
-  it("계획 키는 `${phase}:${phaseEndsAt}` 이다", () => {
-    const state = verdictState(3, 0);
+  it("계획 키는 `${phase}:${phaseEndsAt}` 이고 표를 뒤집는 동안에는 계획이 없다", () => {
+    const state = verdictState(3);
     expect(String(botPlanKey(state))).toBe(`verdict:${state.phaseEndsAt}`);
+    const shown = revealVerdict(state, unanimous(state, false));
+    expect(botPlanKey(shown)).toBeNull();
   });
 
-  it("산 봇 모두에게 verdict 한 번이 now + 1000 이상 now + 6000 미만에 서고 castVerdict 에 통과한다 (후보 제외 없음, D-11)", () => {
+  it("지목당한 봇을 뺀 산 봇마다 한 번씩 마감 전에 던지고 castVerdict 에 통과한다", () => {
     for (let seed = 1; seed <= 20; seed += 1) {
       const state = verdictState(seed, 2);
       const steps = planBotSteps(state, nowOf(state), seededRandInt(seed));
       for (const bot of botsOf(state)) {
         const mine = rowsOf(steps, bot.id);
-        expect(`${seed}:${bot.seat}:${mine.length}`).toBe(`${seed}:${bot.seat}:1`);
+        expect(`${seed}:${bot.seat}:${mine.length}`).toBe(`${seed}:${bot.seat}:${bot.seat === 2 ? 0 : 1}`);
         for (const s of mine) {
-          expect(`${seed}:${s.at >= nowOf(state) + 1000 && s.at < nowOf(state) + 6000}`).toBe(`${seed}:true`);
+          expect(`${seed}:${s.at >= nowOf(state) + 1000 && s.at < state.phaseEndsAt! - 500}`).toBe(`${seed}:true`);
           const r = s.act.t === "verdict" ? castVerdict(state, s.botId, s.act.agree) : null;
           expect(`${seed}:${r?.ok === true ? "ok" : String(r)}`).toBe(`${seed}:ok`);
         }
@@ -1328,11 +1274,11 @@ describe("봇 계획: 찬반 (DAY-06, 결정 0060-13)", () => {
     }
   });
 
-  it("난수 호출 순서는 봇마다 [100, 5000] 이고 찬성은 randInt(100) < EXEC_YES_PERCENT 이다", () => {
-    const state = verdictState(5, 0);
+  it("난수 호출 순서는 봇마다 [100, 4000] 이고 처형은 randInt(100) < EXEC_YES_PERCENT 이다", () => {
+    const state = verdictState(5);
     const rec = recording(7);
     planBotSteps(state, nowOf(state), rec.randInt);
-    expect(rec.calls.join(",")).toBe([100, 5000, 100, 5000, 100, 5000, 100, 5000].join(","));
+    expect(rec.calls.join(",")).toBe([100, 4000, 100, 4000, 100, 4000, 100, 4000].join(","));
     const yes = planBotSteps(state, nowOf(state), (n) => (n === 100 ? EXEC_YES_PERCENT - 1 : 0));
     const no = planBotSteps(state, nowOf(state), (n) => (n === 100 ? EXEC_YES_PERCENT : 0));
     const agrees = (steps: BotStep[]): string => steps.map((s) => (s.act.t === "verdict" ? String(s.act.agree) : "?")).join(",");
@@ -1340,11 +1286,11 @@ describe("봇 계획: 찬반 (DAY-06, 결정 0060-13)", () => {
   });
 
   it("고정 yes·no 면 randInt(100) 을 부르지 않고 지연 난수만 부른다", () => {
-    const state = verdictState(5, 0);
+    const state = verdictState(5);
     for (const [exec, want] of [["yes", "true"], ["no", "false"]] as const) {
       const rec = recording(7);
       const steps = planBotSteps({ ...state, testBotVote: { exec } }, nowOf(state), rec.randInt);
-      expect(`${exec}:${rec.calls.join(",")}`).toBe(`${exec}:5000,5000,5000,5000`);
+      expect(`${exec}:${rec.calls.join(",")}`).toBe(`${exec}:4000,4000,4000,4000`);
       expect(`${exec}:${steps.map((s) => (s.act.t === "verdict" ? String(s.act.agree) : "?")).join(",")}`).toBe(`${exec}:${Array(4).fill(want).join(",")}`);
     }
   });
@@ -1429,14 +1375,14 @@ describe("봇 채팅 앞 입력 중 단계 (09-24)", () => {
     }
   });
 
-  it("night 마피아 채팅에도 같은 규칙이 서고, defense(유언 단계)의 will 에는 typing 이 붙지 않는다", () => {
+  it("night 마피아 채팅과 defense 변론 한 줄에도 같은 규칙이 선다", () => {
     for (let seed = 1; seed <= 20; seed += 1) {
       const night = stateAt(1, 5, seed, "night");
       const nSteps = planBotSteps(night, nowOf(night), seededRandInt(seed));
       expect(`${seed}:${pairing(nSteps, nowOf(night))}`).toBe(`${seed}:ok:${nSteps.filter((s) => s.act.t === "chat").length}`);
       const defense = verdictAt(seed, "defense", 3);
       const dSteps = planBotSteps(defense, nowOf(defense), seededRandInt(seed));
-      expect(`${seed}:${dSteps.map((s) => s.act.t).join(",")}`).toBe(`${seed}:will`);
+      expect(`${seed}:${pairing(dSteps, nowOf(defense))}`).toBe(`${seed}:ok:1`);
     }
   });
 
@@ -1696,26 +1642,3 @@ describe.skipIf(!GAME_RULES.showdown)("봇 마지막 3인 계획 (09.1.1-07)", (
     expect(planBotSteps(oneDead, pointNow(s), seededRandInt(1)).map((st) => st.botId).join(",")).toBe(idAt(s, 1));
   });
 });
-
-// ---- 22-09: 동시 투표 봇 계획은 지웠다 — 지목은 순차 지목뿐이다(D-12). 지목 진입(모이기 중)에는 봇 계획이 없다. ----
-describe("지목 진입 봇 계획 (22-09, 순차 지목)", () => {
-  /** 사람 1(방장) + 봇 3 이 tick 으로 지목(nomination)에 닿은 상태 — 순차 지목이라 pickTurn 이 있고 모이는 중(i -1)이다. */
-  const voteAt = (seed: number): RoomState => stateAt(1, 3, seed, "nomination");
-
-  it("지목 진입에는 pickTurn(i -1)이 있고 모이는 중에는 봇의 계획·난수가 없다 (동시 point 행 없음)", () => {
-    for (let seed = 1; seed <= 10; seed += 1) {
-      const state = voteAt(seed);
-      expect(`${state.pickTurn?.i}`).toBe("-1");
-      expect(planBotSteps(state, nowOf(state), THROWING).length).toBe(0);
-    }
-  });
-
-  it("계획 키는 'nomination:{마감}' 이고 모이는 중 계획의 행은 없다", () => {
-    const state = voteAt(8);
-    expect(String(botPlanKey(state))).toBe(`nomination:${state.phaseEndsAt}`);
-    const synced = syncBotPlan(state, nowOf(state), seededRandInt(2));
-    expect(synced.botPlan?.key).toBe(`nomination:${state.phaseEndsAt}`);
-    expect(synced.botPlan?.steps.length).toBe(0);
-  });
-});
-

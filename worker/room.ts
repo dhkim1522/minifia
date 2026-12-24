@@ -52,7 +52,7 @@ import { nextWakeAt, tick } from "../shared/game/tick";
 import { phaseIntroActive } from "../shared/game/phases";
 import { allRolesReady, confirmRole } from "../shared/game/roleReadiness";
 import { testFeaturesEnabled } from "../shared/testMode";
-import { castTurnPoint, turnStartOf } from "../shared/game/nomination";
+import { castPoint } from "../shared/game/nomination";
 import { castRunoffVote } from "../shared/game/runoff";
 import { acceptLastWord, castShowdownPoint } from "../shared/game/showdown";
 import { castVerdict } from "../shared/game/verdict";
@@ -450,7 +450,7 @@ export class Room extends DurableObject<Env> {
         await this.handleWhisper(ws, msg.to, msg.text);
         return;
       case "will":
-        await this.handleWill(ws, msg.text, msg.final === true);
+        await this.handleWill(ws, msg.text);
         return;
       case "note":
         await this.handleNote(ws, msg.text);
@@ -893,34 +893,21 @@ export class Room extends DurableObject<Env> {
   }
 
   // 유언(9페이즈, WILL-01, 결정 0061-10): 신원은 소켓 첨부의 playerId 뿐이다 — 메시지에 seat·id 가 없다(T-09-28).
-  private async handleWill(ws: WebSocket, text: string, final: boolean): Promise<void> {
+  private async handleWill(ws: WebSocket, text: string): Promise<void> {
     const att = this.attachmentOf(ws);
     if (!att || !this.room) {
       this.sendTo(ws, { t: "error", code: "BAD_MESSAGE" });
       return;
     }
-    const error = await this.applyWill(att.playerId, text, Date.now(), final);
+    const error = await this.applyWill(att.playerId, text, Date.now());
     if (error !== null) this.sendRejection(ws, att.playerId, error);
   }
 
   // 마감이 바뀌지 않으니 reschedule 은 필요 없다. 검사는 규칙 함수(saveWill)가 하고, 받아들이면 저장한 본인 소켓에만 state 를 보낸다 —
   // persistAndBroadcast 를 부르지 않는다(L7): 전원 방송이나 '누군가 썼다' 는 타이밍이 다른 폰에 새면 안 된다. 같은 값은 같은 객체라 저장·전송이 없다.
   // 간격(WILL_MIN_GAP_MS) 안의 요청은 상태를 바꾸지 않고 오류 없이 버린다(T-09-27). 봇도 같은 본체를 지난다(특권 없음).
-  // 유언 단계 [남기기](22-11 D-15, T-22-21): final 이고 지금이 defense 이며 보낸 사람이 처형자(verdict.candidate)일 때만 간격 검사 없이(자동 저장 직후여도 버려지지 않게) 저장하고,
-  // 마감을 지금으로 당겨 tick → afterTransition 경로로 처형 단계에 들어간다 — 처형 진입·사망 카드(유언)·방송·알람이 정상 마감과 같다.
-  // 처형자가 아니면 final 은 무시하고 일반 저장 경로를 탄다(응답이 일반 저장 거절과 같아 처형자가 누구인지 알려 주는 신호가 없다).
-  private async applyWill(playerId: string, text: string, now: number, final = false): Promise<WsErrorCode | null> {
+  private async applyWill(playerId: string, text: string, now: number): Promise<WsErrorCode | null> {
     if (!this.room) return "BAD_MESSAGE";
-    const before = this.room;
-    const actor = before.players.find((p) => p.id === playerId);
-    if (final && before.phase === "defense" && actor !== undefined && isAlive(actor) && actor.seat === before.verdict?.candidate) {
-      const saved = saveWill(before, playerId, text);
-      if (!saved.ok) return saved.error;
-      this.writeAt.set(`will:${playerId}`, now);
-      this.room = tick({ ...saved.state, phaseEndsAt: now }, now, cryptoRandInt);
-      await this.afterTransition(before, now);
-      return null;
-    }
     const key = `will:${playerId}`;
     const last = this.writeAt.get(key);
     if (last !== undefined && now - last < WILL_MIN_GAP_MS) return null;
@@ -1032,18 +1019,25 @@ export class Room extends DurableObject<Env> {
     if (error !== null) this.sendRejection(ws, att.playerId, error);
   }
 
-  // 지목은 순차 지목뿐이다(결정 0063-1, 22-09 D-12 — 동시 투표 분기는 지웠다): 차례 주인만, 받아들이면 마감 = 지금 + 사이(0.9초). 검사는 규칙 함수(castTurnPoint)가 먼저다 —
-  // 차례가 아닌 사람·확정 뒤 재전송은 WRONG_PHASE, 거절은 보낸 소켓에만 간다(sendRejection). 받아들이면 지목 줄은 모두에게 공개라 모든 소켓이 각자 view 를 받는다.
-  // 마감이 앞당겨지므로 알람과 봇 계획을 옮긴다(reschedule).
+  // 동시 지목(결정 0130-2): 메시지는 기존 point 를 단계별로 분기한다. 방송 규율은 아래 applyRunoffVote 와 같다 —
+  // 첫 선택은 고른 사람 수(day.picked)가 모두에게 바뀌므로 전원이 각자 view 를 받고, 바꾼 선택은 본인(me.point)에게만 보낸다.
+  // 전원이 고르면 마감이 앞당겨진다(maybeAdvanceEarly). 바꿔도 연장하지 않는다.
   private async applyPoint(playerId: string, target: number, now: number): Promise<WsErrorCode | null> {
     if (!this.room) return "BAD_MESSAGE";
     if (this.room.phase === "runoff") return this.applyRunoffVote(playerId, target, now);
     if (this.room.phase === "showdown") return this.applyShowdownPoint(playerId, target, now);
-    const result = castTurnPoint(this.room, playerId, target, now);
+    const pickedBefore = this.room.players.find((p) => p.id === playerId)?.nominate !== undefined;
+    const result = castPoint(this.room, playerId, target);
     if (!result.ok) return result.error;
+    if (result.state === this.room) return null;
     this.room = result.state;
-    await this.persistAndBroadcast();
-    await this.reschedule();
+    if (await this.maybeAdvanceEarly(now, { extend: false })) return null;
+    if (!pickedBefore) {
+      await this.persistAndBroadcast();
+      return null;
+    }
+    await this.ctx.storage.put("room", this.room);
+    this.sendViewTo([playerId]);
     return null;
   }
 
@@ -1098,26 +1092,29 @@ export class Room extends DurableObject<Env> {
     if (error !== null) this.sendRejection(ws, att.playerId, error);
   }
 
-  // 산 사람 전원이 던지면 마감이 마지막 표 뒤 1.5초로 줄고, 유예 안 번복은 다시 지금 + 1.5초로(원래 마감 이내) 늘어난다(0089-26·D-11·D-25, maybeAdvanceEarly).
-  // 순수 castVerdict 는 마감을 건드리지 않는다 — 줄이는 것은 이 본체다. 같은 값을 다시 보내면 같은 객체라 저장·전송이 없다.
-  // 방송 규율(22-09 D-11·D-26, T-22-15·T-22-16): 집계 수(day.verdictCount)가 모두에게 실시간 공개라 값이 바뀌는 모든 투표 — 첫 투표든 번복이든 —
-  // 가 전원에게 persistAndBroadcast 된다(사람당 값이 둘(찬·반)뿐이라 별도 간격 제한이 없다). 번복도 yes·no 둘이 함께 바뀌므로 한 번의 방송으로 둘 다 간다.
-  // 던진 좌석(옛 day.voted)은 싣지 않으므로 방송 타이밍으로 새는 추가 정보가 없다 — 개인 값(me.verdictVote)만 본인 view 에 있다.
+  // 생사 투표(결정 0130-4): 첫 표는 던진 좌석(day.voted)이 모두에게 바뀌므로 전원이 받고, 바꾼 표는 본인에게만 보낸다 —
+  // 전원에게 보내면 '누군가 마음을 바꿨다' 는 타이밍이 샌다. 전원이 던지면 마감이 1.5초 뒤로 당겨지고, 바꿔도 연장하지 않는다.
   private async applyVerdict(playerId: string, agree: boolean): Promise<WsErrorCode | null> {
     if (!this.room) return "BAD_MESSAGE";
+    const castBefore = this.room.players.find((p) => p.id === playerId)?.verdictVote !== undefined;
     const result = castVerdict(this.room, playerId, agree);
     if (!result.ok) return result.error;
     if (result.state === this.room) return null;
     this.room = result.state;
-    if (await this.maybeAdvanceEarly(Date.now(), { extend: true })) return null;
-    await this.persistAndBroadcast();
+    if (await this.maybeAdvanceEarly(Date.now(), { extend: false })) return null;
+    if (!castBefore) {
+      await this.persistAndBroadcast();
+      return null;
+    }
+    await this.ctx.storage.put("room", this.room);
+    this.sendViewTo([playerId]);
     return null;
   }
 
   /**
    * 일찍 넘어가기(0089-26, D-11): 순수 shrinkDeadline 이 마감을 줄였으면 저장·전원 방송·알람 이동을 한 번에 하고 true. 줄지 않았으면 아무것도 하지 않고 false —
    * 부른 쪽이 예전 저장·전송을 이어 한다. 줄어드는 순간에만 방송하고 값(phaseEndsAt)은 역할과 무관해 모든 사람에게 같다(T-23-28).
-   * extend 는 찬반(번복 연장)만 true 다 — 밤 선택·키워드 답은 본인에게만 가는 정보라 연장 방송이 새 신호가 된다(D-25).
+   * extend 는 항상 false 로 부른다 — 바꾼 선택은 본인에게만 가는 정보라 연장 방송이 새 신호가 된다(D-25, 결정 0130-4).
    * 봇도 같은 apply* 본체를 지나므로 봇의 마지막 표·pick 이 조건을 채우는 경우도 여기서 처리된다. 봇 계획 키는 shrinkDeadline 이 새 마감으로 같이 갈아 끼운다(Pitfall 5).
    */
   private async maybeAdvanceEarly(now: number, opts: { extend: boolean }): Promise<boolean> {
@@ -1227,7 +1224,7 @@ export class Room extends DurableObject<Env> {
         return;
       // 9페이즈(결정 0061-18): 유언 한 줄은 사람과 같은 applyWill 본체를 지난다(500ms 간격·단계·생존 검사, 특권 없음). 거부는 버린다.
       case "will":
-        await this.applyWill(step.botId, act.text, Date.now(), act.final === true);
+        await this.applyWill(step.botId, act.text, Date.now());
         return;
       case "point":
         await this.applyPoint(step.botId, act.target, Date.now());
@@ -1565,19 +1562,16 @@ export class Room extends DurableObject<Env> {
     this.room = { ...room, chalk: { x: end[0], z: end[1] } };
   }
 
-  // 사망 카드(WILL-01·NIGHT-12·MORN-02, 결정 0061-11): 이번 전환에서 탈락한 사람마다 유언이 있으면 will 카드, 그 밤 피해자의 쪽지가 있으면 맨 끝에 note 카드.
-  // 그 밤 피해자의 유언은 다른 사망(앞선 처형)보다 뒤에 둔다. 카드는 서버가 한 번만 만들고 작성자 정보는 없다(seat = 피해자).
+  // 사망 카드(결정 0130-6): 밤에 습격당한 사람의 유언(will)과 그 사람에게 남긴 쪽지(note)만 아침에 올린다.
+  // 처형된 사람은 최후 변론이 마지막 말이라 카드가 없고, 자리를 비워 나간 사람도 없다. 카드는 서버가 한 번만 만들고 작성자 정보는 없다(seat = 피해자).
   private async emitDeathCards(prev: RoomState, now: number): Promise<void> {
     const room = this.room;
     if (!room) return;
     const night = this.nightVictimNow(prev);
-    const died = this.diedSeats(prev);
-    const order = [...died.filter((s) => s !== night), ...(night === undefined ? [] : [night])];
-    for (const seat of order) {
-      const will = room.players.find((p) => p.seat === seat)?.will;
-      if (will !== undefined && will !== "") await this.appendCard(seat, will, "will", now);
-    }
-    if (night !== undefined && room.nightNote !== undefined && room.nightNote !== "") await this.appendCard(night, room.nightNote, "note", now);
+    if (night === undefined) return;
+    const will = room.players.find((p) => p.seat === night)?.will;
+    if (will !== undefined && will !== "") await this.appendCard(night, will, "will", now);
+    if (room.nightNote !== undefined && room.nightNote !== "") await this.appendCard(night, room.nightNote, "note", now);
   }
 
   // 카드 한 줄: applyChat 본체와 같은 모양(받는 사람·마스크 한 번 → 보관 → 저장 → 전송)이되 도배·문장 검사는 부르지 않는다(사람이 보낸 줄이 아니다).
@@ -1688,8 +1682,7 @@ export class Room extends DurableObject<Env> {
   // 봇이 없는 방은 syncBotPlan 이 같은 객체를 돌려주고 botWakeAt 이 null 이라 알람이 예전과 같다.
   private async reschedule(): Promise<void> {
     if (!this.room) return;
-    // 지목 차례의 봇 지연 시간은 서버의 차례 시작 시각에서 잰다.
-    const synced = syncBotPlan(this.room, turnStartOf(this.room) ?? Date.now(), cryptoRandInt);
+    const synced = syncBotPlan(this.room, Date.now(), cryptoRandInt);
     if (synced !== this.room) {
       this.room = synced;
       await this.ctx.storage.put("room", this.room);

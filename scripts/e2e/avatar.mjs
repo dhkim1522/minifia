@@ -306,11 +306,12 @@ export function makeAvatarFlows(helpers) {
       await gp.evaluate(() => window.__mfVv.set(window.innerHeight - 260, 0));
       await gp.waitForSelector('.mf-lobby[data-kb-open="true"]', { timeout: 1500 });
       await openTray(gp);
+      // 실제 폰은 입력칸 초점이 빠지면 키보드가 내려가며 화면 높이가 돌아온다 — 앱은 그 높이를 보고 닫힘으로 친다(useKeyboardLift)
+      await gp.evaluate(() => window.__mfVv.set(window.innerHeight, 0));
       await gp.waitForSelector('.mf-lobby[data-kb-open="true"]', { state: "detached", timeout: 1500 });
       const first = await readEmoteUi(gp, gSeat);
       rec(sc5, "AE5a", "키보드가 열렸을 때 한 번 누르면 판이 열리고 입력칸 포커스가 빠짐", first.tray !== null && !first.focusIsInput, `판 ${first.tray ? "열림" : "닫힘"} · 입력칸 포커스 ${first.focusIsInput}`);
       rec(sc5, "AE5b", "판이 열려 있는 동안 입력칸 값이 유지되고 키보드는 닫힘", first.inputValue === "그대로" && !first.kbOpen, `값 길이 ${first.inputValue?.length} · 키보드 ${first.kbOpen}`);
-      await gp.evaluate(() => window.__mfVv.set(window.innerHeight, 0));
       await closeTray(gp);
       await gp.locator(BUTTON).focus();
       await gp.keyboard.press("Enter");
@@ -538,8 +539,8 @@ export function makeAvatarFlows(helpers) {
   }
 
   /**
-   * avatar-phases (D-18, 390x844 한 크기): 한 판(방장 시민 + 손님 + 봇 4)으로 AP1 낮 토론(도착 + 떠 있는 버튼 숨김·복귀) · AP3b 찬반 · AP2 지목(이동이 막힌 단계에서도 동작과 채팅이 같이 도착) ·
-   * AP3a 유언(동작 막힘, 0건) · 처형 뒤 AP4 아침(산 사람 동작이 유령에게 도착) · AP6 유령 방장의 동작이 산 손님 페이지에 0건이고 유령 자기 페이지에는 있음 · AP7 모든 시점의 이름표 층에 [data-emote] 0개.
+   * avatar-phases (D-18, 390x844 한 크기): 한 판(방장 시민 + 손님 + 봇 4)으로 AP1 낮 토론(도착 + 떠 있는 버튼 숨김·복귀) · AP2 지목(이동이 막힌 단계에서도 동작과 채팅이 같이 도착) ·
+   * AP3a 최후 변론(지목당한 방장만 동작) · AP3b 생사 투표 · 처형 뒤 AP4 아침(산 사람 동작이 유령에게 도착) · AP6 유령 방장의 동작이 산 손님 페이지에 0건이고 유령 자기 페이지에는 있음 · AP7 모든 시점의 이름표 층에 [data-emote] 0개.
    * AP5(밤 마피아→시민 편 0건)는 방장이 마피아여야 해서 avatar-phases-night 가 맡는다.
    */
   async function avatarPhasesFlow(ctx) {
@@ -575,18 +576,6 @@ export function makeAvatarFlows(helpers) {
         await deliver(rec, sc, "AP1", { sender: G, receivers: [H], emoteId: "clap", mode: "arrive", tagSamples: tags });
       }
 
-      // AP3b 찬반(22페이즈 D-10: 토론 바로 뒤): 토론 장면 그대로라 동작이 도착한다
-      {
-        const sc = `${id}/verdict`;
-        await skipTo(hp, ht, "verdict");
-        await reach([hp, gp], "verdict");
-        await settle(hp);
-        await deliver(rec, sc, "AP3b", { sender: G, receivers: [H], emoteId: "clap", mode: "arrive", tagSamples: tags });
-        // 찬성을 누른다(봇도 넘길 때 찬성을 던진다)
-        await untilGame(gp, (x) => x.phase === "verdict" && x.verdictBtns.length === 2, 6000, "찬반 도착");
-        await chooseVerdict(gp, true).catch(() => {});
-      }
-
       // AP2 지목: 이동이 막힌 단계 — 동작과 채팅 한 줄이 같이 도착
       {
         const sc = `${id}/nomination`;
@@ -602,18 +591,29 @@ export function makeAvatarFlows(helpers) {
         rec(sc, "AP2-chat", "같은 지목 단계에서 손님의 채팅 한 줄도 방장에게 도착(이동 차단과 무관)", chat.ok, chat.detail);
       }
 
-      // AP3a 유언: UI는 동작을 제공하지 않는다. 조작 없이 보낸 프레임의 서버 차단은 emotePhases.test.ts에서 검사한다.
+      // AP3a 최후 변론: 지목당한 방장만 몸으로 말한다(결정 0130-3). 다른 사람이 보낸 프레임의 서버 차단은 emotePhases.test.ts에서 검사한다.
       {
-        const sc = `${id}/will`;
+        const sc = `${id}/defense`;
         await skipTo(hp, ht, "defense");
         await reach([hp, gp], "defense");
-        for (const who of [H, G]) {
-          const tab = who.page.locator('[data-dock-tab="tools"]');
-          if (await tab.count() > 0 && await tab.isEnabled()) await openTableDockPane(who.page, "tools");
-          const controls = await who.page.locator(`${BUTTON}, ${TRAY}`).count();
-          rec(sc, `AP3a-${who.name}`, `${who.name}: 유언 단계에서 동작 조작이 없음`, controls === 0, `동작 조작 ${controls}개`);
-          tags.push({ where: `${sc}/AP3a/${who.name}`, mark: await readTagEmoteMarks(who.page) });
-        }
+        await settle(hp);
+        const tab = gp.locator('[data-dock-tab="tools"]');
+        if (await tab.count() > 0 && await tab.isEnabled()) await openTableDockPane(gp, "tools");
+        const controls = await gp.locator(`${BUTTON}, ${TRAY}`).count();
+        rec(sc, "AP3a-G", "참가자: 남의 최후 변론에서는 동작 조작이 없음", controls === 0, `동작 조작 ${controls}개`);
+        tags.push({ where: `${sc}/AP3a/${G.name}`, mark: await readTagEmoteMarks(gp) });
+        await deliver(rec, sc, "AP3a-H", { sender: H, receivers: [G], emoteId: "surprise", mode: "arrive", tagSamples: tags });
+      }
+
+      // AP3b 생사 투표: 핀이 후보를 비춰도 참가자의 동작은 도착한다
+      {
+        const sc = `${id}/verdict`;
+        await skipTo(hp, ht, "verdict");
+        await reach([hp, gp], "verdict");
+        await settle(hp);
+        await untilGame(gp, (x) => x.phase === "verdict" && x.verdictBtns.length === 2, 6000, "투표 단추");
+        await chooseVerdict(gp, true);
+        await deliver(rec, sc, "AP3b", { sender: G, receivers: [H], emoteId: "clap", mode: "arrive", tagSamples: tags });
       }
 
       // 처형 → 밤 → 아침. 방장은 유령이 된다

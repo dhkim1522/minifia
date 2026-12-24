@@ -380,7 +380,7 @@ describe("단계 안내 aria-live · 단계 전환 (UI-SPEC 접근성·Motion)",
     expect(liveRegion(first.container).textContent).toBe("토론");
   });
 
-  // CR-01: 서버는 찬반이 통과한 판에만 day.execution 을 싣는다. 부결이면 candidate 만 남는다.
+  // CR-01: 서버는 생사 투표가 통과한 판에만 day.execution 을 싣는다. 부결이면 candidate 만 남는다.
   const executionView = (day: NonNullable<RoomView["day"]>): RoomView => {
     const base = makeView({ phase: "execution", endsIn: 6_000, durationMs: 6_000, role: "citizen", day: 1 });
     return { ...base, day: { ...base.day!, ...day } };
@@ -388,7 +388,7 @@ describe("단계 안내 aria-live · 단계 전환 (UI-SPEC 접근성·Motion)",
 
   it("처형 단계: 처형자가 있으면 '{이름} 님 처형' 을 읽는다", () => {
     const r = renderRoom(
-      executionView({ n: 1, roles: ["mafia", "police", "citizen"], candidate: 1, execution: { seat: 1 } }),
+      executionView({ n: 1, roles: ["mafia", "police", "citizen"], candidate: 1, execution: { seat: 1, mafia: false } }),
     );
     expect(liveRegion(r.container).textContent).toBe("하윤 님 처형");
   });

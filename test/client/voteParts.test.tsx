@@ -9,7 +9,7 @@ import { VoteBadge } from "../../src/components/v2/VoteBadge";
 
 afterEach(cleanup);
 
-// 08-03: 승인 v2.0 부품(design/v2.0/design-system/components/bundle.js)을 React 19 로 옮긴 득표·도장·직업 칩·찬반 부품.
+// 08-03: 승인 v2.0 부품(design/v2.0/design-system/components/bundle.js)을 React 19 로 옮긴 득표·도장·직업 칩·생사 투표 부품.
 // happy-dom 은 글자 폭·애니메이션을 재지 못한다. 여기서는 마크업과 v2.css 스타일 계약을 고정한다.
 
 const V2_CSS = readFileSync("src/styles/v2.css", "utf8");
@@ -153,14 +153,14 @@ describe("v2.css 도장 스타일 계약 (DAY-04)", () => {
 
 });
 
-// 찬반 버튼이 쓰는 아이콘 — 경로 d 는 bundle.js ICONS 에서 그대로 옮긴다(승인 2026-10-31).
+// 생사 투표 버튼이 쓰는 아이콘 — 경로 d 는 bundle.js ICONS 에서 그대로 옮긴다(승인 2026-10-31).
 const VERDICT_ICON_PATHS: Readonly<Record<"skip" | "thumbUp" | "thumbDown", readonly string[]>> = {
   skip: ["M4 6.5l7 5.5-7 5.5z", "M13 6.5l7 5.5-7 5.5z"],
   thumbUp: ["M7 10.5V20H4v-9.5z", "M7 10.5l4-7a2 2 0 0 1 3.4 1.9L13.5 9h5.2a2 2 0 0 1 2 2.4l-1.3 6.9a2 2 0 0 1-2 1.7H7"],
   thumbDown: ["M7 13.5V4H4v9.5z", "M7 13.5l4 7a2 2 0 0 0 3.4-1.9L13.5 15h5.2a2 2 0 0 0 2-2.4l-1.3-6.9A2 2 0 0 0 17.4 4H7"],
 };
 
-describe("V2Icon — 찬반·건너뛰기 아이콘 skip·thumbUp·thumbDown (DAY-06, DAY-03)", () => {
+describe("V2Icon — 생사 투표·건너뛰기 아이콘 skip·thumbUp·thumbDown (DAY-06, DAY-03)", () => {
   it.each(["skip", "thumbUp", "thumbDown"] as const)("%s 경로 d 가 bundle.js 와 같다", (name) => {
     for (const d of VERDICT_ICON_PATHS[name]) expect(BUNDLE_JS.includes(d), `bundle.js 에 ${name} 경로`).toBe(true);
     const iconName: V2IconName = name;
@@ -175,7 +175,7 @@ describe("V2Icon — 찬반·건너뛰기 아이콘 skip·thumbUp·thumbDown (DA
 });
 
 describe("VerdictPicker 소리 신호 (12-10, LS-7)", () => {
-  it("찬성·반대·같은 쪽 다시 누르기가 모두 값 없는 같은 vote 신호 하나를 보낸다", () => {
+  it("살린다·처형·같은 쪽 다시 누르기가 모두 값 없는 같은 vote 신호 하나를 보낸다", () => {
     const seen: unknown[] = [];
     const unbind = bindSignals((s) => seen.push(s));
     const picks: string[] = [];
@@ -205,24 +205,25 @@ describe("VerdictPicker (DAY-06, 결정 0053)", () => {
     return { yes, no };
   }
 
-  it("div.mv-verdict(role=group, 이름 찬반) 안에 찬성·반대 버튼 두 개를 그린다", () => {
+  it("div.mv-verdict(role=group, 이름 생사 투표) 안에 [살린다]·[처형] 버튼을 이 순서로 그린다", () => {
     const { container } = render(<VerdictPicker onChange={() => {}} />);
     const group = container.querySelector("div.mv-verdict");
     expect(group?.getAttribute("role")).toBe("group");
-    expect(group?.getAttribute("aria-label")).toBe("찬반");
+    expect(group?.getAttribute("aria-label")).toBe("생사 투표");
+    expect([...container.querySelectorAll("[data-verdict]")].map((b) => b.getAttribute("data-verdict"))).toEqual(["no", "yes"]);
     const { yes, no } = buttons(container);
     expect(yes?.type).toBe("button");
     expect(no?.type).toBe("button");
     expect(yes?.classList.contains("mv-verdict__btn")).toBe(true);
-    expect(yes?.textContent).toBe("찬성");
-    expect(no?.textContent).toBe("반대");
+    expect(yes?.textContent).toBe("처형");
+    expect(no?.textContent).toBe("살린다");
   });
 
-  it("버튼 아이콘은 thumbUp·thumbDown 32 크기다", () => {
+  it("버튼 아이콘은 살린다 thumbUp·처형 thumbDown, 32 크기다", () => {
     const { container } = render(<VerdictPicker onChange={() => {}} />);
     const { yes, no } = buttons(container);
-    const up = yes?.querySelector("svg");
-    const down = no?.querySelector("svg");
+    const up = no?.querySelector("svg");
+    const down = yes?.querySelector("svg");
     expect(up?.getAttribute("width")).toBe("32");
     expect(down?.getAttribute("width")).toBe("32");
     expect([...(up?.querySelectorAll("path") ?? [])].map((p) => p.getAttribute("d")).join("|")).toBe(VERDICT_ICON_PATHS.thumbUp.join("|"));
@@ -238,7 +239,7 @@ describe("VerdictPicker (DAY-06, 결정 0053)", () => {
     expect(no?.getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("value yes 면 찬성만, no 면 반대만 is-on·aria-pressed true 다", () => {
+  it("value yes 면 처형만, no 면 살린다만 is-on·aria-pressed true 다", () => {
     const a = render(<VerdictPicker value="yes" onChange={() => {}} />);
     const ay = buttons(a.container);
     expect(ay.yes?.classList.contains("is-on")).toBe(true);
@@ -285,7 +286,7 @@ describe("VerdictPicker (DAY-06, 결정 0053)", () => {
   });
 });
 
-describe("v2.css 찬반 스타일 계약 (DAY-06, UI Considerations E4)", () => {
+describe("v2.css 생사 투표 스타일 계약 (DAY-06, UI Considerations E4)", () => {
   const verdictBody = () => [...bodyOf(rulesFor(V2_CSS, ".mv-verdict"), ".mv-verdict"), bodyOf(rulesFor(V2_CSS, ".mv-verdict__btn"), ".mv-verdict__btn")].join(" ");
 
   it("최소 높이 84px의 투표 버튼은 선택하면 밝은 윤곽과 청회색 면로 바뀐다", () => {
@@ -302,7 +303,7 @@ describe("v2.css 찬반 스타일 계약 (DAY-06, UI Considerations E4)", () => 
     expect(V2_CSS).toMatch(/\.mv-verdict__btn:focus-visible/);
   });
 
-  it("찬반 규칙 어디에도 진홍·놋쇠·hex 색이 없다(역할마다 같은 화면)", () => {
+  it("생사 투표 규칙 어디에도 진홍·놋쇠·hex 색이 없다(역할마다 같은 화면)", () => {
     const body = verdictBody();
     expect(body).not.toMatch(/crimson|brass/);
     expect(body).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);

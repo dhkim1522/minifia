@@ -2,7 +2,6 @@ import { ANSWER_MAX_GRAPHEMES } from "./answerRules";
 import { isAlive } from "./alive";
 import { BOT_KEYWORD_CLUES, guessedBotClue, specificBotClue } from "./botClues";
 import { answerOpenOf, knowsKeyword, keywordAnswerBlocked } from "./keywordAnswer";
-import { pointLinesOf } from "./nomination";
 import { activeNotes } from "./postit";
 import type { Player, RoomState } from "./room";
 import type { RandInt } from "./tick";
@@ -39,9 +38,10 @@ export function soloBotClue(state: RoomState, bot: Player, index: number, fallba
 interface PublicEvidence {
   answer?: string | null;
   marks: number;
-  points: number;
   accusedMe: boolean;
   vague: boolean;
+  /** 정체가 밝혀진 사람에게 붙였던 의심 표시: 마피아를 의심했으면 −1, 시민을 의심했으면 +1 의 합. */
+  exposed: number;
 }
 
 function publicEvidence(state: RoomState, bot: Player, target: number): PublicEvidence {
@@ -49,12 +49,17 @@ function publicEvidence(state: RoomState, bot: Player, target: number): PublicEv
   const marks = activeNotes(state);
   const broadClues = BOT_KEYWORD_CLUES[state.keyword?.genre ?? ""] ?? [];
   const vague = answer != null && (answer.length <= 4 || broadClues.includes(answer));
+  // 처형으로 정체가 밝혀진 사람(결정 0130-5)은 모두가 아는 사실이다. 그 사람을 의심했던 표시로 표시한 사람을 다시 본다.
+  const exposed = (state.notes ?? []).filter((row) => row.from === target).reduce((sum, row) => {
+    const known = state.players.find((p) => p.seat === row.to)?.wasMafia;
+    return known === undefined ? sum : sum + (known ? -1 : 1);
+  }, 0);
   return {
     ...(answer === undefined ? {} : { answer }),
     marks: marks.filter((row) => row.from !== bot.seat && row.to === target).length,
-    points: state.phase === "nomination" ? pointLinesOf(state).filter((line) => line.target === target).length : 0,
     accusedMe: marks.some((row) => row.from === target && row.to === bot.seat),
     vague,
+    exposed,
   };
 }
 
@@ -63,7 +68,7 @@ function suspicion(evidence: PublicEvidence, style: Temperament, day: number): n
   const clueScore = clue * (day === 1 && style === "evidence" ? 2 : 1);
   const marks = Math.min(evidence.marks, 2);
   return clueScore + marks * (style === "consensus" ? 4 : 2)
-    + (style === "consensus" && evidence.points > 0 ? 1 : 0)
+    + evidence.exposed * 3
     + (evidence.accusedMe && style === "bold" ? 3 : 0);
 }
 

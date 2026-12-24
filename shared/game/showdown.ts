@@ -7,9 +7,12 @@ import type { ShowdownView, PointLine } from "../protocol";
 import { isAlive } from "./alive";
 import type { VoteError } from "./discussion";
 import { enterDiscussion } from "./discussion";
-import { afterDayOf, PICK_GAP_MS, SHOWDOWN_GATHER_MS, SHOWDOWN_POINT_MS, SHOWDOWN_REVEAL_MS, SHOWDOWN_TURN_MS } from "./phases";
+import { afterDayOf, SHOWDOWN_GATHER_MS, SHOWDOWN_POINT_MS, SHOWDOWN_REVEAL_MS, SHOWDOWN_TURN_MS } from "./phases";
 import type { RoomState, ShowdownState } from "./room";
 import type { DeadlineResult } from "./tick";
+
+/** 한마디를 확정한 뒤 다음 차례까지의 사이(ms). */
+export const WORD_GAP_MS = 900;
 
 /** 빠른 문구(O-11) — 한마디 입력 곁 칩. 상수 한 곳이다(봇과 화면이 같이 쓴다). 모두 30자소 이하. */
 export const LAST_WORD_CHIPS: readonly string[] = Object.freeze(["저는 아니에요", "쟤가 수상해요", "저를 믿어 주세요", "끝까지 지켜봐요"]);
@@ -24,7 +27,7 @@ const SHOWDOWN_ALIVE = 3;
 export function showdownStepMs(state: RoomState): number {
   const sd = state.showdown;
   if (sd === undefined || sd.i < 0) return SHOWDOWN_GATHER_MS;
-  if (sd.i <= 2) return sd.doneAt === undefined ? SHOWDOWN_TURN_MS : PICK_GAP_MS;
+  if (sd.i <= 2) return sd.doneAt === undefined ? SHOWDOWN_TURN_MS : WORD_GAP_MS;
   return sd.i === 3 ? SHOWDOWN_POINT_MS : SHOWDOWN_REVEAL_MS;
 }
 
@@ -108,7 +111,7 @@ export function castShowdownPoint(
  * 한마디 확정(채팅 재사용): 차례 주인이 자기 미확정 차례 창 안에서 보낸 정리된 글이 그 차례의 한마디가 된다.
  *   none     — 차례 주인의 미확정 창이 아니다(차례 아닌 사람·모이기·확정 뒤·창 밖·다른 단계): 호출부는 그냥 채팅으로 둔다.
  *   tooLong  — 30자소를 넘는다: 호출부는 chatReject length 로 거절하고 차례는 유지된다.
- *   ok       — word·doneAt = now 기록, 마감 = now + PICK_GAP_MS.
+ *   ok       — word·doneAt = now 기록, 마감 = now + WORD_GAP_MS.
  */
 export function acceptLastWord(
   state: RoomState,
@@ -124,7 +127,7 @@ export function acceptLastWord(
   if (cleanText.length > LAST_WORD_MAX_GRAPHEMES && countGraphemes(cleanText) > LAST_WORD_MAX_GRAPHEMES) return { kind: "tooLong" };
   return {
     kind: "ok",
-    state: { ...state, showdown: { ...sd, word: cleanText, doneAt: now }, phaseEndsAt: now + PICK_GAP_MS },
+    state: { ...state, showdown: { ...sd, word: cleanText, doneAt: now }, phaseEndsAt: now + WORD_GAP_MS },
   };
 }
 

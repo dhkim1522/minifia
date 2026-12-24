@@ -1,16 +1,16 @@
 // 테스트 방 방장 도구 규칙(quick 261025-f09, 결정 0022): testSkip·testReset·testRole 의 순수 규칙을 확인한다.
 // 실패 출력은 한 줄이어야 해서(TAP) 상태 비교는 키 순서를 맞춘 문자열로, 목록 비교는 요약 문자열로 한다.
 import { describe, expect, it } from "vitest";
-import { EXECUTION_MS, NOMINATION_GATHER_MS, PHASE_DEFS } from "../../shared/game/phases";
+import { EXECUTION_MS, PHASE_DEFS, VERDICT_CAST_MS } from "../../shared/game/phases";
 import { ROLE_IDS, ROLE_TABLE, assignRoles, giveRoleTo, rolesInPlay, testRoleOptions } from "../../shared/game/roles";
 import type { RoleId } from "../../shared/game/roles";
 import { attachConnection, createRoomState, joinRoom, startGame } from "../../shared/game/room";
 import type { RoomState } from "../../shared/game/room";
 import { pickTarget } from "../../shared/game/night";
 import { isAlive } from "../../shared/game/alive";
-import { castTurnPoint, enterNomination, nominationStepMs, stepNomination } from "../../shared/game/nomination";
+import { castPoint } from "../../shared/game/nomination";
 import { castVerdict } from "../../shared/game/verdict";
-import { finishNomination, finishRunoff, finishShowdown, resetToLobby, setBotCount, setBotVote, setTestRole, skipPhase } from "../../shared/game/testTools";
+import { finishNomination, finishRunoff, finishShowdown, finishVerdict, resetToLobby, setBotCount, setBotVote, setTestRole, skipPhase } from "../../shared/game/testTools";
 import { tick } from "../../shared/game/tick";
 import { RULES } from "../../shared/game/ruleset";
 import { runoffStepMs, stepRunoff } from "../../shared/game/runoff";
@@ -18,7 +18,7 @@ import { acceptLastWord, castShowdownPoint, showdownStepMs, stepShowdown } from 
 import { buildPreview, buildView } from "../../shared/game/view";
 import type { PhaseId } from "../../shared/protocol";
 import { seededRandInt } from "../helpers/seededRandom";
-import { castPoints, castVerdicts, startedFrom, stateWithVerdict } from "../helpers/voteState";
+import { castPoints, startedFrom, stateWithVerdict } from "../helpers/voteState";
 
 const GAME_RULES = RULES;
 
@@ -640,37 +640,30 @@ const setting = (lobby: RoomState, exec: "random" | "yes" | "no", pick: "random"
 };
 const botsIn = (state: RoomState) => state.players.filter((p) => p.isBot === true).sort((a, b) => a.seat - b.seat);
 
-/** 산 사람 전원이 찬성한 찬반 상태로 만든다(skipPhase 가 봇 찬반을 무작위로 던지지 않게 — 통과를 고정). 후보가 없다(22-09 D-11). */
-const verdictAllAgree = (state: RoomState): RoomState => {
-  const agree = Object.fromEntries(state.players.filter(isAlive).map((p) => [p.seat, true]));
-  return castVerdicts(state, agree);
-};
-/** 봇 4명 방의 처형 단계(통과, 변론자 탈락). 새 흐름의 변론 → 찬반 → 처형을 걸어 만든다. */
+/** 봇 4명 방의 처형 단계(통과, 변론자 탈락). 변론 → 생사 투표 → 처형을 걸어 만든다. */
 const executionOf = (candidate: "citizen" | "mafia"): RoomState => stateWithVerdict(5, 6, "execution", { lobby: botLobby(), candidate });
 
 describe("skipPhase: 분기 단계를 따라 끝까지 넘어간다", () => {
-  it("defense → execution(now + EXECUTION_MS, 처형자 탈락), execution → 승패가 안 났으면 밤, 났으면 결과 공개", () => {
-    const defense = stateWithVerdict(5, 6, "defense", { lobby: botLobby(), candidate: "citizen" });
+  it("defense → verdict(now + VERDICT_CAST_MS) → 봇 처형표면 execution(now + EXECUTION_MS, 변론자 탈락) → 승패가 안 났으면 밤, 났으면 결과 공개", () => {
+    const defense = stateWithVerdict(5, 6, "defense", { lobby: setting(botLobby(), "yes", "random"), candidate: "citizen" });
     const now = defense.phaseEndsAt! - 500;
-    const execution = skipOk(defense, now, seededRandInt(9));
+    const verdict = skipOk(defense, now, seededRandInt(9));
+    expect(`${verdict.phase}/${verdict.phaseEndsAt}`).toBe(`verdict/${now + VERDICT_CAST_MS}`);
+    const execution = skipOk(verdict, now, seededRandInt(9));
     expect(`${execution.phase}/${execution.phaseEndsAt}`).toBe(`execution/${now + EXECUTION_MS}`);
-    expect(execution.players.filter((p) => p.alive === false).length).toBe(1);
+    expect(execution.players.filter((p) => p.alive === false).map((p) => p.seat)).toEqual([defense.verdict!.candidate]);
     const night = skipOk(execution, now, seededRandInt(9));
     expect(night.phase).toBe("night");
 
-    const mafiaDefense = stateWithVerdict(5, 6, "defense", { lobby: botLobby(), candidate: "mafia" });
-    const mafiaExecution = skipOk(mafiaDefense, now, seededRandInt(9));
+    const mafiaVerdict = stateWithVerdict(5, 6, "verdict", { lobby: setting(botLobby(), "yes", "random"), candidate: "mafia" });
+    const mafiaExecution = skipOk(mafiaVerdict, now, seededRandInt(9));
     const ended = skipOk(mafiaExecution, now, seededRandInt(9));
-    expect(`${ended.phase}/${ended.winner}/${ended.phaseEndsAt}`).toBe(`ended/citizenWin/${now + 9300}`);
+    expect(`${ended.phase}/${ended.winner}`).toBe("ended/citizenWin");
   });
 
-  it("verdict(봇 찬성) → nomination(now + 모이기 3000), 부결(봇 반대)이면 처형·지목 없이 night 이고 아무도 탈락하지 않는다 (D-10·D-11)", () => {
-    const yes = stateWithVerdict(5, 6, "verdict", { lobby: setting(botLobby(), "yes", "random") });
-    const now = yes.phaseEndsAt! - 500;
-    const nomination = skipOk(yes, now, seededRandInt(9));
-    expect(`${nomination.phase}/${nomination.phaseEndsAt}/${nomination.pickTurn?.i}`).toBe(`nomination/${now + NOMINATION_GATHER_MS}/-1`);
+  it("verdict 에서 봇이 모두 살리면 처형 없이 night 이고 아무도 탈락하지 않는다", () => {
     const no = stateWithVerdict(5, 6, "verdict", { lobby: setting(botLobby(), "no", "random") });
-    const night = skipOk(no, now, seededRandInt(9));
+    const night = skipOk(no, no.phaseEndsAt! - 500, seededRandInt(9));
     expect(night.phase).toBe("night");
     expect(night.players.every((p) => p.alive !== false)).toBe(true);
     expect(night.voteLog?.[0]?.reason).toBe("rejected");
@@ -796,140 +789,89 @@ describe("setBotVote", () => {
 });
 
 // ---- 09.1: 순차 지목(차례 있음)에서 넘기기는 남은 차례를 한 번에 마무리한다 (결정 0063-1) ----
-describe("넘기기 지목 마무리 (결정 0063-1)", () => {
-  const T0 = 100_000;
-  /** 방장(seat 0, 사람) + 봇 4 의 순차 지목 진입 직후(모이는 중). 마감 사슬은 09.1-01 엔진을 직접 걸어 만든다. */
-  const gathering = (): RoomState => {
-    const base = startedFrom(botLobby(), 3, "discussion");
-    const entered = enterNomination({ ...base, phase: "nomination" });
-    return { ...entered, phaseEndsAt: T0 + nominationStepMs(entered) };
-  };
-  const advance = (s: RoomState): RoomState => {
-    const at = s.phaseEndsAt!;
-    const r = stepNomination(s, at);
-    return { ...r.state, phaseEndsAt: at + nominationStepMs(r.state) };
-  };
-  /** seat1(봇)이 자기 차례에 seat4 를 지목해 확정한 뒤 seat2(봇) 차례(i 2). */
-  const atSeatTwo = (): RoomState => {
-    const s1 = advance(advance(advance(gathering())));
-    const bot1 = s1.players.find((p) => p.seat === 1)!;
-    const cast = castTurnPoint(s1, bot1.id, 4, s1.phaseEndsAt! - 8000);
-    if (!cast.ok) throw new Error(cast.error);
-    return advance(cast.state);
-  };
+describe("넘기기 지목 마무리 (결정 0130-2)", () => {
+  /** 방장(seat 0, 사람) + 봇 4 의 지목 고르기 시작. */
+  const picking = (lobby: RoomState = botLobby()): RoomState => startedFrom(lobby, 3, "nomination");
   const nominateOf = (s: RoomState): string => s.players.map((p) => `${p.seat}>${p.nominate === undefined ? "-" : p.nominate}`).join(",");
-  const calls = (): { calls: number[]; randInt: (n: number) => number } => {
-    const c: number[] = [];
-    return { calls: c, randInt: (n) => (c.push(n), 0) };
+  const botPoints = (s: RoomState, seat: number, target: number): RoomState => {
+    const cast = castPoint(s, s.players.find((p) => p.seat === seat)!.id, target);
+    if (!cast.ok) throw new Error(cast.error);
+    return cast.state;
   };
 
-  it("seat2 차례부터 남은 봇이 공개 지목을 반영하고, 방장은 기권하며 끝 알림 자리로 간다", () => {
-    const state = atSeatTwo();
+  it("안 고른 산 봇이 좌석 순으로 한 번씩 고르고 공개로 간다; 이미 고른 값과 사람의 빈칸은 그대로다", () => {
+    const state = botPoints(picking(), 1, 4);
     const before = JSON.stringify(state);
-    const rec = calls();
-    const after = finishNomination(state, rec.randInt);
-    expect(`${state.pickTurn?.i}|${nominateOf(state)}`).toBe("2|0>-,1>4,2>-,3>-,4>-");
-    expect(nominateOf(after)).toBe("0>-,1>4,2>0,3>0,4>0");
-    expect(rec.calls.join(",")).toBe("4,2,4");
-    expect(JSON.stringify(after.pickTurn)).toBe(JSON.stringify({ order: state.pickTurn!.order, i: state.pickTurn!.order.length }));
+    const after = finishNomination(state, () => 0);
+    expect(nominateOf(state)).toBe("0>-,1>4,2>-,3>-,4>-");
+    expect(after.pointing?.step).toBe("reveal");
+    const lines = after.pointing?.step === "reveal" ? after.pointing.lines : [];
+    expect(lines.map((l) => l.seat).join(",")).toBe("1,2,3,4");
+    expect(lines[0]).toEqual({ seat: 1, target: 4 });
+    expect(lines.every((l) => l.seat !== l.target)).toBe(true);
     expect(JSON.stringify(state)).toBe(before);
   });
 
-  it("지금 차례 주인이 이미 확정했으면 다시 고르지 않고 다음 차례부터 채운다", () => {
-    const state = atSeatTwo();
-    const bot2 = state.players.find((p) => p.seat === 2)!;
-    const cast = castTurnPoint(state, bot2.id, 3, state.phaseEndsAt! - 8000);
-    if (!cast.ok) throw new Error(cast.error);
-    const rec = calls();
-    const after = finishNomination(cast.state, rec.randInt);
-    expect(nominateOf(after)).toBe("0>-,1>4,2>3,3>4,4>0");
-    expect(rec.calls.join(",")).toBe("1,4");
-  });
-
-  it("모이는 중이면 산 봇 모두가 좌석 순으로 한 번씩 지목한다", () => {
-    const rec = calls();
-    const after = finishNomination(gathering(), rec.randInt);
-    expect(nominateOf(after)).toBe("0>-,1>0,2>0,3>0,4>0");
-    expect(rec.calls.join(",")).toBe("4,4,1,4");
-    expect(String(after.pickTurn?.i)).toBe("5");
-  });
-
-  it("탈락한 봇은 지목하지 않고, 차례가 없는 상태·지목이 아닌 단계는 입력 그대로다", () => {
-    const g = gathering();
+  it("탈락한 봇은 지목하지 않고, 공개 중이거나 지목이 아닌 단계는 입력 그대로다", () => {
+    const g = picking();
     const dead: RoomState = { ...g, players: g.players.map((p) => (p.seat === 3 ? { ...p, alive: false } : p)) };
-    const rec = calls();
-    const after = finishNomination(dead, rec.randInt);
-    expect(nominateOf(after)).toBe("0>-,1>0,2>0,3>-,4>0");
-    const { pickTurn: _drop, ...noTurn } = g;
-    expect(finishNomination(noTurn, calls().randInt) === noTurn).toBe(true);
-    const discussion = startedFrom(botLobby(), 3, "discussion");
-    expect(finishNomination(discussion, calls().randInt) === discussion).toBe(true);
-  });
-
-  it("skipPhase: 차례 있는 지목은 지목에 머물지 않고 그날 voteLog 줄이 봇 지목과 같다", () => {
-    const state = atSeatTwo();
-    const after = skipOk(state, state.phaseEndsAt!, () => 0);
-    expect(["defense", "night"]).toContain(after.phase);
-    expect(after.pickTurn === undefined).toBe(true);
-    // 봇 지목은 1>4, 2>0, 3>0, 4>0 — 누가 누구를 골랐는지는 저장하지 않고(22-12 D-25) 그날 처형자(0)만 남는다
-    expect(after.voteLog?.[0]?.cand).toEqual({ candidate: 0 });
-    expect(JSON.stringify(after.voteLog)).not.toContain("votes");
-  });
-
-  it("skipPhase: 고정 pick host 면 방장이 변론자이고 지목 결정에 난수를 부르지 않는다", () => {
-    const base = startedFrom(setting(botLobby(), "random", "host"), 3, "discussion");
-    const entered = enterNomination({ ...base, phase: "nomination" });
-    const gather: RoomState = { ...entered, phaseEndsAt: T0 + nominationStepMs(entered) };
-    const after = skipOk(gather, gather.phaseEndsAt!, () => {
+    const after = finishNomination(dead, () => 0);
+    expect(after.pointing?.step === "reveal" && after.pointing.lines.map((l) => l.seat).join(",")).toBe("1,2,4");
+    const throwing = (): number => {
       throw new Error("randInt must not be called");
-    });
-    expect(`${after.phase}:${after.verdict?.candidate}`).toBe("defense:0");
+    };
+    expect(finishNomination(after, throwing) === after).toBe(true);
+    const discussion = startedFrom(botLobby(), 3, "discussion");
+    expect(finishNomination(discussion, throwing) === discussion).toBe(true);
+  });
+
+  it("skipPhase: 고르기에서도 공개에서도 한 번이면 지목을 벗어나고, 고른 사람과 대상은 서버 기록(voteLog)에만 남는다", () => {
+    for (const state of [picking(setting(botLobby(), "random", "host")), castPoints(picking(), { 1: 0, 2: 0 })]) {
+      const after = skipOk(state, state.phaseEndsAt! - 100, () => 0);
+      expect(`${after.phase}:${after.verdict?.candidate}:${after.pointing === undefined}`).toBe("defense:0:true");
+      expect(after.voteLog?.[0]?.cand).toEqual({ candidate: 0 });
+      expect(after.voteLog?.[0]?.points?.every((l) => l.target === 0)).toBe(true);
+      expect(after.players.every((p) => p.nominate === undefined)).toBe(true);
+    }
   });
 });
 
-// ---- 8페이즈: 지목·찬반 단계를 넘길 때 안 던진 봇이 먼저 던진다 (08-07, 결정 0024·0060-13) ----
-// 두 단계의 마감 훅(resolveNomination·resolveVerdict)이 tick 에 걸려 있어 넘긴 뒤 개인 값(nominate·verdictVote)은 키째 지워진다 —
-// 08-11: 단언은 그날 voteLog 줄(찬반 exec)로 옮겼다.
-describe("skipPhase: 지목·찬반에서 안 던진 봇이 먼저 던진다", () => {
-  const trial = (phase: "nomination" | "verdict", over: Partial<RoomState> = {}, lobby: RoomState = botLobby()): RoomState => {
-    const base = startedFrom(lobby, 3, "discussion");
-    // 찬반이 그날 voteLog 줄을 만든다(22-09) — 줄을 따로 세우지 않는다.
-    return { ...base, phase, phaseEndsAt: 100_000 + PHASE_DEFS[phase].durationMs!, ...over };
-  };
-  const THROWING = (): number => {
-    throw new Error("randInt must not be called");
-  };
-  /** 그날 voteLog 줄의 찬반 집계. */
+describe("넘기기 생사 투표 마무리 (결정 0130-4)", () => {
+  const trial = (lobby: RoomState = botLobby(), candidate = 2): RoomState => stateWithVerdict(5, 3, "verdict", { lobby, candidate });
+  /** 그날 voteLog 줄의 집계. */
   const tally = (s: RoomState): string => JSON.stringify(s.voteLog?.[0]?.exec);
 
-  // 22-09: 동시 투표(차례 없는 지목)는 지웠다 — 지목을 넘기는 시험은 위 "skipPhase: 순차 지목" 이 본다. 이 describe 는 찬반만 본다.
-  it("verdict: 안 던진 산 봇 모두가 먼저 던지고(봇마다 randInt(100) 한 번, 후보 제외 없음) 이미 던진 봇은 그대로다", () => {
-    const state = trial("verdict");
+  it("지목당한 봇을 뺀 안 던진 산 봇이 먼저 던지고(봇마다 randInt(100) 한 번) 이미 던진 표는 그대로다", () => {
+    const state = trial();
     const first = botsIn(state)[0]!; // seat 1
     const cast = castVerdict(state, first.id, false);
     if (!cast.ok) throw new Error(cast.error);
     const calls: number[] = [];
-    const after = skipOk(cast.state, 100_000, (n) => {
+    const after = finishVerdict(cast.state, (n) => {
       calls.push(n);
-      return 0; // randInt(100) = 0 < 70 → 찬성
+      return 0; // randInt(100) = 0 → 처형
     });
-    // 봇 1 은 먼저 반대, 봇 2·3·4 는 찬성(70% 미만). 방장은 사람이라 던지지 않는다 → 찬성 3 · 반대 1 — 던진 표의 과반이 찬성이라 통과.
-    expect(tally(after)).toBe('{"yes":3,"no":1,"passed":true}');
-    expect(after.players.every((p) => p.verdictVote === undefined)).toBe(true);
-    expect(calls.filter((n) => n === 100).join(",")).toBe("100,100,100"); // 봇 찬반 결정 난수만 센다(그 뒤 tick 이 단계 진입에서 부르는 난수는 제외)
+    expect(calls.join(",")).toBe("100,100"); // 봇 3·4 — 봇 1 은 이미 던졌고 봇 2 는 지목당했다
+    expect(after.verdict?.count).toEqual({ yes: 2, no: 2, passed: false }); // 방장은 안 눌러 살린다, 2 : 2 는 과반이 아니다
   });
 
-  it("verdict: 고정 yes·no 면 봇이 모두 그 값으로 던지고 찬반 결정 난수를 부르지 않는다", () => {
+  it("사람이 던진 표도 그대로 세고, 산 사람(지목당한 사람 제외)의 과반이 처형이면 처형된다", () => {
+    const base = trial(setting(botLobby(), "yes", "random"));
+    const cast = castVerdict(base, base.hostId, false);
+    if (!cast.ok) throw new Error(cast.error);
+    const after = skipOk(cast.state, base.phaseEndsAt! - 500, seededRandInt(2));
+    expect(tally(after)).toBe('{"yes":3,"no":1,"passed":true}');
+    expect(after.phase).toBe("execution");
+    expect(after.players.every((p) => p.verdictVote === undefined)).toBe(true);
+  });
+
+  it("고정 yes·no 면 봇이 모두 그 값으로 던지고 결정 난수를 부르지 않는다", () => {
     for (const exec of ["yes", "no"] as const) {
-      const state = trial("verdict", {}, setting(botLobby(), exec, "random"));
-      const calls: number[] = [];
-      const after = skipOk(state, 100_000, (n) => {
-        calls.push(n);
-        return 0;
+      const state = trial(setting(botLobby(), exec, "random"));
+      const after = finishVerdict(state, () => {
+        throw new Error("randInt must not be called");
       });
-      // 봇 4명이 모두 같은 값으로 던졌다(방장은 사람이라 안 던진다). 찬성 4 면 통과·반대 4 면 부결.
-      expect(`${exec}:${tally(after)}`).toBe(`${exec}:${exec === "yes" ? '{"yes":4,"no":0,"passed":true}' : '{"yes":0,"no":4,"passed":false}'}`);
-      expect(`${exec}:${calls.includes(100)}`).toBe(`${exec}:false`); // 봇 찬반 결정 난수(randInt(100))는 부르지 않는다(처형 단계 문구 추첨은 tick 이 부른다)
+      expect(`${exec}:${JSON.stringify(after.verdict?.count)}`).toBe(`${exec}:${exec === "yes" ? '{"yes":3,"no":1,"passed":true}' : '{"yes":0,"no":4,"passed":false}'}`);
     }
   });
 });
@@ -1166,16 +1108,5 @@ describe("resetToLobby — 의상 유지 (10-02, 결정 D-6)", () => {
     if (!r.ok) throw new Error(r.error);
     expect(sortedKeys(r.state.players[3]!)).toBe("animal,connId,connected,id,isBot,joinSeq,look,nickname,nicknameKey,seat,token");
     expect(sortedKeys(r.state.players[0]!)).toBe("animal,connId,connected,id,joinSeq,nickname,nicknameKey,seat,token");
-  });
-});
-
-// ---- 22-09: 동시 투표 봇 표(13-02)는 지웠다 — 찬반 단계의 봇 표 채우기는 위 "skipPhase: 지목·찬반에서 안 던진 봇이 먼저 던진다" 가 본다. ----
-describe("넘기기: 찬반 사람 표 (22-09)", () => {
-  it("사람이 던진 찬반 표는 그대로 센다 — 사람 반대 + 봇 4 찬성 = 통과(던진 표의 과반)", () => {
-    const base = stateWithVerdict(5, 3, "verdict", { lobby: setting(botLobby(), "yes", "random") });
-    const cast = castVerdict(base, base.hostId, false);
-    if (!cast.ok) throw new Error(cast.error);
-    const after = skipOk(cast.state, base.phaseEndsAt! - 500, seededRandInt(2));
-    expect(JSON.stringify(after.voteLog?.[0]?.exec)).toBe('{"yes":4,"no":1,"passed":true}');
   });
 });

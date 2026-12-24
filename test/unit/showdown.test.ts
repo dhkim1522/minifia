@@ -12,12 +12,16 @@ import {
   showdownViewOf,
   stepShowdown,
 } from "../../shared/game/showdown";
-import { DAY_ANNOUNCE_MS, PHASE_DEFS, PICK_GAP_MS, SHOWDOWN_GATHER_MS, SHOWDOWN_POINT_MS, SHOWDOWN_REVEAL_MS, SHOWDOWN_TURN_MS } from "../../shared/game/phases";
+import { DAY_ANNOUNCE_MS, PHASE_DEFS, SHOWDOWN_GATHER_MS, SHOWDOWN_POINT_MS, SHOWDOWN_REVEAL_MS, SHOWDOWN_TURN_MS } from "../../shared/game/phases";
 import { isAlive } from "../../shared/game/alive";
+
 import type { RoomState } from "../../shared/game/room";
 import { tick } from "../../shared/game/tick";
 import { startedAt } from "../helpers/voteState";
 import { seededRandInt } from "../helpers/seededRandom";
+
+/** 결전 한마디 사이 간격(showdown.ts 의 WORD_GAP_MS 와 같은 값). */
+const PICK_GAP_MS = 900;
 import { RULES } from "../../shared/game/ruleset";
 
 const GAME_RULES = RULES;

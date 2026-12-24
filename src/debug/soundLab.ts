@@ -20,7 +20,8 @@ import {
   type SfxId,
   type SoundId,
 } from "../audio/recipes";
-import { morningScript, nightScript, resultScript, verdictScript, willScript, type MorningOutcome, type Script } from "../audio/script";
+import { POINT_PICK_MS, VERDICT_CAST_MS } from "../../shared/game/phases";
+import { castScript, flipScript, morningScript, nightScript, pickScript, pointedScript, resultScript, verdictScript, willScript, type MorningOutcome, type Script } from "../audio/script";
 import { buildMixGraph, buildVoice, noiseBufferFor } from "../audio/synth";
 import { installSoundHook } from "../audio/testHook";
 import { AUDIBLE_LENGTH_REFERENCE_MS, LAB_GROUPS, SOUND_LIMITS, SOUND_NAMES } from "./soundLabTable";
@@ -305,14 +306,25 @@ export function mount(root: HTMLElement, _params: URLSearchParams, deps: LabDeps
   const play = (key: string, script: Script, bed?: BedId): void =>
     press(() => {
       if (bed !== undefined) engine.setBed(bed);
-      engine.runScript(`lab:${key}`, script.items, script.duck);
+      engine.runScript(`lab:${key}`, script.items, script.duck, script.hush);
     });
   const scriptBtn = (label: string, id: string, run: () => void): HTMLButtonElement => button(label, { "data-lab-script": id }, run);
 
+  /** 마감에서 거꾸로 적힌 대본(음수 시각)을 구간 시작 기준으로 옮긴다 */
+  const untilEnd = (script: Script, ms: number): Script => ({
+    items: script.items.map((item) => ({ ...item, at: item.at + ms })),
+    duck: script.duck === null ? null : { ...script.duck, fromMs: script.duck.fromMs + ms, toMs: script.duck.toMs + ms },
+  });
   const verdictLine = line();
   verdictLine.append(
-    el("span", {}, "처형 6.6초 (유언 카드 3.0초 + 처형 3.0초)", "flex:1 0 100%;"),
-    scriptBtn("처형", "verdict:pass", () => play("verdict", verdictScript(), "bed.vote")),
+    el("span", {}, "지목 · 생사 투표 · 정체 공개", "flex:1 0 100%;"),
+    scriptBtn("셋 둘 하나", "point:pick", () => play("day", untilEnd(pickScript(), POINT_PICK_MS), "bed.vote")),
+    scriptBtn("동시에 가리킴", "point:reveal", () => play("day", pointedScript(true), "bed.vote")),
+    scriptBtn("투표 마감", "verdict:cast", () => play("day", untilEnd(castScript(), VERDICT_CAST_MS), "bed.vote")),
+    scriptBtn("표 공개 · 처형", "verdict:pass", () => play("day", flipScript({ yes: 3, no: 2, passed: true }), "bed.vote")),
+    scriptBtn("표 공개 · 살았다", "verdict:reject", () => play("day", flipScript({ yes: 2, no: 3, passed: false }), "bed.vote")),
+    scriptBtn("마피아였다", "fate:red", () => play("day", verdictScript("red"), "bed.vote")),
+    scriptBtn("마피아가 아니었다", "fate:cold", () => play("day", verdictScript("cold"), "bed.vote")),
   );
   let seed = 1;
   const seedEl = el("span", { "data-lab-seed": "1" }, `시드 ${seed}`, `color:${MUTED};`);

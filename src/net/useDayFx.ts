@@ -1,7 +1,7 @@
 // 서버 view 두 개의 공개 정보 차이(dayEvents)를 화면 연출로 적용하는 훅 (08-13, DAY-04·05·06).
 // - 채팅 시스템 줄: chat.addSystem(text, { scope: "all", kind }) — 지연(at)이 있는 줄은 타이머로 나중에 더한다.
 // - 결과 알림: 한 번에 하나, 새 알림이 이전 것을 바꾼다. 지연(at) 뒤에 뜨고 ms 뒤에 사라진다. 상태 `announce` 로 돌려준다.
-// - 09.1: 순차 지목 위 알림 대기열은 없다(차례 위 한 줄이 대신, UI-SPEC A-7). 거절 알림(TopToast)은 GameMap 이 따로 띄운다.
+// - 09.1: 지목 위 알림 대기열은 없다. 거절 알림(TopToast)은 GameMap 이 따로 띄운다.
 // - 손사래(08-15): 지목 선두가 새 사람으로 바뀌면(leaderShift) `deny` {seat, nonce} 를 갱신한다. WorldStage 가 nonce 가 바뀔 때만 한 번 손사래를 한다.
 // - 처형 먼지: `fading` 표에 (좌석 → 연출 시작 시각)을 둔다. 이미 탈락한 좌석의 공개 모습을 연출 끝까지 유지한다.
 //   표가 렌더 한가운데에서 바뀌어야 진입 순간 한 프레임도 사라졌다 돌아오지 않으므로 이 상태는 렌더 중에 view 차이로 정하고(React 의 "이전 값 기억" 방식), 타이머는 정리만 맡는다.
@@ -37,7 +37,7 @@ export interface DayFx {
   announce: AnnounceShow | null;
   /** 지목 선두가 새 사람으로 바뀌었을 때 손사래를 할 좌석. nonce 가 바뀔 때마다 한 번 */
   deny: { seat: number; nonce: number } | undefined;
-  /** 처형 떠오름 연출 중인 좌석 → 연출 시작 시각(ms, Date.now 기준). 연출이 끝나면 비워진다. sceneLook 의 fading 으로 그대로 넘긴다 */
+  /** 처형 떠오름 연출 중인 좌석 → 연출 시작 시각(ms, Date.now 기준). 다음 처형이 시작되면 그 좌석으로 바뀐다. sceneLook 의 fading 으로 그대로 넘긴다 */
   fading: ReadonlyMap<number, number>;
   /**
    * 암살당한 본인의 아침 연출 신호(NIGHT-11, 09-20): 같은 연결에서 밤(산 사람) → 아침(탈락)으로 올 때만 nonce 가 늘고 at(Date.now)이 정해진다.
@@ -76,7 +76,8 @@ export function useDayFx({ view, epoch, chat }: { view: RoomView | null; epoch: 
     }
     const effects = view === null ? [] : dayEvents(reset ? null : seen.view, view, reset ? { reset: true } : {}).fx;
     if (reset || effects.length > 0) {
-      const next = new Map(reset ? NO_FADING : fading);
+      // 이번 처형만 담는다 — 앞서 처형된 좌석이 남아 있으면 다음 처형 장면에서 그 사람이 다시 서 있게 된다.
+      const next = new Map<number, number>();
       const now = Date.now();
       for (const f of effects) next.set(f.seat, now + f.at);
       setFading(next);

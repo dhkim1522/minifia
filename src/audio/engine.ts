@@ -67,8 +67,8 @@ export interface SoundEngine {
   duckBed(db: number, holdMs: number, releaseMs?: number): void;
   /** 침대를 바꾼다(같은 침대면 아무 일 없음, null 이면 페이드아웃 뒤 멈춤) */
   setBed(id: BedId | null): void;
-  /** 대본 항목을 at ms 뒤 play 로 예약한다. 같은 key 는 이전 것을 취소한다. duck 이 있으면 구간 덕킹도 예약한다 */
-  runScript(key: string, items: readonly ScriptItem[], duck?: DuckSpan | null): void;
+  /** 대본 항목을 at ms 뒤 play 로 예약한다. 같은 key 는 이전 것을 취소한다. duck·hush 가 있으면 구간 덕킹과 정적도 예약한다 */
+  runScript(key: string, items: readonly ScriptItem[], duck?: DuckSpan | null, hush?: DuckSpan): void;
   cancelScript(key: string): void;
   /** 예약된 대본·보이스·침대를 모두 멈추고 침대를 비운다 */
   stopAll(): void;
@@ -505,13 +505,14 @@ export function createEngine(deps: EngineDeps = {}): SoundEngine {
     for (const key of [...scripts.keys()]) cancelScript(key);
   };
 
-  const runScript = (key: string, items: readonly ScriptItem[], duckSpan: DuckSpan | null = null): void => {
+  const runScript = (key: string, items: readonly ScriptItem[], duckSpan: DuckSpan | null = null, hush?: DuckSpan): void => {
     cancelScript(key);
     const handles: unknown[] = items.map((item) =>
       setTimer(() => play(item.id, { gainDb: item.gainDb, cents: item.cents }), Math.max(0, item.at)),
     );
-    if (duckSpan !== null) {
-      handles.push(setTimer(() => duckBed(duckSpan.db, Math.max(0, duckSpan.toMs - duckSpan.fromMs), duckSpan.returnMs), Math.max(0, duckSpan.fromMs)));
+    for (const span of [duckSpan, hush]) {
+      if (span === null || span === undefined) continue;
+      handles.push(setTimer(() => duckBed(span.db, Math.max(0, span.toMs - span.fromMs), span.returnMs), Math.max(0, span.fromMs)));
     }
     scripts.set(key, handles);
   };

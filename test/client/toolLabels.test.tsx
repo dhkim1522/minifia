@@ -417,14 +417,14 @@ describe("방 화면 전수 — 이름표 0건·접근성 이름 (TOOL-04)", () 
     }
   });
 
-  it("낮 시작·토론·지목·변론(본인·남)·찬반·처형 — 역할 넷 + 유령", () => {
+  it("낮 시작·토론·지목·변론(본인·남)·생사 투표·처형 — 역할 넷 + 유령", () => {
     const phases: readonly PhaseId[] = ["dayAnnounce", "discussion", "nomination", "defense", "verdict", "execution"];
     for (const phase of phases) {
       for (const vp of VIEWPOINTS) {
         for (const candidate of phase === "defense" || phase === "verdict" || phase === "execution" ? [0, 2] : [undefined]) {
           const endsIn = phase === "dayAnnounce" ? null : 15_000;
           const view = makeView({ phase, viewpoint: vp, endsIn, ...(candidate !== undefined ? { candidate } : {}) });
-          if (phase === "nomination") view.day!.turn = { order: [0, 1, 2, 3], i: -1 };
+          if (phase === "nomination") view.day!.picked = { count: 0, total: view.players.filter((p) => p.alive !== false).length };
           const { unmount } = renderRoom(view);
           expect(violations(`${phase}/${vp}${candidate === undefined ? "" : `/변론자 ${candidate === 0 ? "본인" : "남"}`}`)).toEqual([]);
           unmount();

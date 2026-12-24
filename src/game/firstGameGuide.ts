@@ -33,14 +33,14 @@ const HOLD_SUSPECT_TAB: FirstGameGuideStep = {
   cardBoundary: "[data-table-dock]",
 };
 const VERDICT: FirstGameGuideStep = {
-  id: "verdict", title: "찬반 투표", text: "지목 투표를 진행할지 골라 주세요.",
+  id: "verdict", title: "생사 투표", text: "살릴지 처형할지 골라요. 누르지 않으면 살린다로 세요.",
   target: ".mv-verdict:has([data-verdict]:enabled)", preferBelow: true, group: true,
 };
 const VOTE: FirstGameGuideStep = {
-  id: "nomination", title: "지목 투표", text: "내 차례예요. 표를 줄 사람의 카드를 누르세요.",
+  id: "nomination", title: "지목 투표", text: "모두 동시에 골라요. 의심되는 사람의 카드를 누르세요.",
   target: "[data-dock-pane='people'] [data-table-controls]:has(button[data-pick]:enabled)", cardBoundary: "[data-dock-pane='people']", group: true,
 };
-const VOTE_TAB: FirstGameGuideStep = { ...VOTE, target: "[data-dock-tab='people'][data-dock-vote]", text: "지목을 열어 표를 줄 사람을 골라요." };
+const VOTE_TAB: FirstGameGuideStep = { ...VOTE, target: "[data-dock-tab='people'][data-dock-vote]", text: "지목을 열어 의심되는 사람을 골라요." };
 const NIGHT_TARGET: FirstGameGuideStep = {
   id: "night", title: PRIVATE_ACTION_TITLE, text: "행동할 대상을 골라요.",
   target: "[data-night-targets] [data-table-controls]:has(button[data-pick]:enabled), [data-face-list]:has(button[data-face]:enabled)",
@@ -80,7 +80,7 @@ export function firstGameGuideSteps(view: RoomView, options: {
     steps.push(CLUE_SEND, view.me.keyword === undefined ? LIAR_CLUE : CLUE_INPUT);
   }
   if (options.answerSuspect) steps.push(ANSWER_SUSPECT);
-  if (view.phase === "verdict" && view.me.verdictVote === undefined) steps.push(VERDICT);
+  if (view.phase === "verdict" && view.day?.verdictCount === undefined && view.day?.candidate !== view.me.seat && view.me.verdictVote === undefined) steps.push(VERDICT);
   if (options.canVote) steps.push(VOTE, VOTE_TAB);
   if (options.nightAvailable && view.me.pick === undefined && view.me.nightDone !== true) {
     switch (view.me.role) {

@@ -13,7 +13,7 @@ const ALLOWED_IMPORTS: readonly { spec: RegExp; typeOnly?: boolean }[] = [
   { spec: /^\.\/[A-Za-z][\w-]*$/ }, // 자기 폴더
   { spec: /^react$/ },
   { spec: /^\.\.\/\.\.\/shared\/protocol$/, typeOnly: true },
-  { spec: /^\.\.\/\.\.\/shared\/game\/phases$/ },
+  { spec: /^\.\.\/\.\.\/shared\/game\/(phases|beats)$/ },
   { spec: /^\.\.\/game\/(dayView|verdictMoment|willLetter)$/ },
 ];
 
@@ -99,10 +99,10 @@ function disallowedImports(src: string): string[] {
 
 /**
  * RoomView 를 읽는 유일한 파일(12-08, D-3): 공개 view 에서 허용 필드만 고르는 audioView.ts.
- * 이 파일만 RoomView 타입과 phaseEndsAt 필드 이름을 쓸 수 있고, 나머지 금지 이름은 그대로 걸린다.
+ * 이 파일만 RoomView 타입과 phaseEndsAt, 모두에게 공개된 처형 정체(day.execution.mafia, 결정 0130-5)를 쓸 수 있고, 나머지 금지 이름은 그대로 걸린다.
  */
 const VIEW_READER = "audioView.ts";
-const VIEW_READER_ALLOWED = /\b(RoomView|phaseEndsAt)\b/g;
+const VIEW_READER_ALLOWED = /\b(RoomView|phaseEndsAt|execution\.mafia)\b/g;
 
 function forbiddenIn(src: string, file = ""): string[] {
   let code = stripComments(src);
@@ -128,8 +128,9 @@ const ALLOWED_VIEW_PATHS: readonly string[] = [
   "view.phase",
   "view.phaseEndsAt",
   "view.day.n",
-  "view.day.turn",
+  "view.day.picked",
   "view.day.points",
+  "view.day.verdictCount",
   "view.day.candidate",
   "view.day.morning",
   "view.day.execution",

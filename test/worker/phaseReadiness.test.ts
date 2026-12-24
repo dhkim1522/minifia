@@ -1,6 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { DISCUSSION_MS, ROLE_REVEAL_MS, VERDICT_MS } from "../../shared/game/phases";
+import { DISCUSSION_MS, POINT_PICK_MS, ROLE_REVEAL_MS } from "../../shared/game/phases";
 import type { CreateRoomResponse } from "../../shared/protocol";
 import { alarmOf, connect, editRoom, hello, lastViewOf, mark, nextFrame, seat, send, settle, storedRoom, writeRoomEdit } from "./helpers";
 import type { TestSocket } from "./helpers";
@@ -32,7 +32,7 @@ describe("일반 방의 역할 확인과 조기 진행", () => {
     await nextFrame(host, (frame) => frame.t === "error" && frame.code === "BAD_MESSAGE");
   });
 
-  it("저장된 실험 표결을 복원하면 일반 찬반 상태를 방송하고 마감을 다시 건다", async () => {
+  it("결과가 나오지 않은 옛 실험 표결로 저장된 방은 후보가 없으므로 동시 지목부터 다시 하고 마감을 다시 건다 (결정 0130-1)", async () => {
     const { code, host } = await seatFour();
     const before = mark(host);
     await editRoom(code, (state) => ({
@@ -49,7 +49,7 @@ describe("일반 방의 역할 확인과 조기 진행", () => {
     }));
     await settle(host, before);
     const view = lastViewOf(host);
-    expect(view).toMatchObject({ phase: "verdict", phaseDurationMs: VERDICT_MS, day: { verdictCount: { yes: 0, no: 0 } } });
+    expect(view).toMatchObject({ phase: "nomination", phaseDurationMs: POINT_PICK_MS, day: { picked: { count: 0, total: 4 } } });
     expect(view).not.toHaveProperty("playtest");
     expect(view.day).not.toHaveProperty("firstBallot");
     const stored = await storedRoom(code);
@@ -88,8 +88,9 @@ describe("일반 방의 역할 확인과 조기 진행", () => {
       send(socket, { t: "phaseSkip", opensAt: openedAt, on: true });
       await settle(socket, mark(socket));
     }
-    expect(lastViewOf(host).phase).toBe("verdict");
-    expect(lastViewOf(host).phaseSkip?.count).toBe(0);
+    expect(lastViewOf(host).phase).toBe("nomination");
+    // 지목은 전원이 고르면 스스로 넘어가므로 건너뛰기 동의 창이 없다 — 지난 토론의 동의도 이어지지 않는다.
+    expect(lastViewOf(host).phaseSkip).toBeUndefined();
     const stored = await storedRoom(code);
     expect(await alarmOf(code)).toBe(stored.phaseEndsAt);
   });

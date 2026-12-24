@@ -57,7 +57,7 @@ function makeView(o: Opts = {}): RoomView {
     day: {
       n: 1,
       roles: [],
-      ...(o.execution === true ? { execution: { seat: 1 } } : {}),
+      ...(o.execution === true ? { execution: { seat: 1, mafia: false } } : {}),
       ...(o.noExecution !== undefined ? { noExecution: { reason: o.noExecution } } : {}),
       keyword: { genre: "영화", ...(o.answer === false ? {} : { answer: ANSWER }) },
     },

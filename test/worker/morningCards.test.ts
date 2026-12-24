@@ -1,10 +1,10 @@
 // 아침 공개의 서버 층 DO 시험(09-14, MORN-01·MORN-02, WILL-01, NIGHT-12, 결정 0061-11·14).
-// 사망 전환(처형·암살)에서 서버가 유언·쪽지 카드를 한 번만 만든다. 카드는 all 채널 줄이고 k 가 will/note 다.
+// 밤 습격 전환에서만 서버가 유언·쪽지 카드를 한 번 만든다(처형은 최후 변론이 마지막 말이라 카드가 없다, 결정 0130-7). 카드는 all 채널 줄이고 k 가 will/note 다.
 import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import type { ServerMessage } from "../../shared/protocol";
-import { advanceTo, chatRecordsOf, chatsOf, closePhase, connect, editRoom, homeBySeat, lastViewOf, mapPlayers, mark, nextFrame, pickAs, pointAll, send, settle, startedGame, storedRoom, withRole } from "./helpers";
+import { advanceTo, chatRecordsOf, chatsOf, connect, editRoom, executeSeat, homeBySeat, lastViewOf, mapPlayers, mark, nextFrame, pickAs, send, settle, startedGame, storedRoom, withRole } from "./helpers";
 import type { Game } from "./helpers";
 
 type Card = Extract<ServerMessage, { t: "chat" }>;
@@ -18,45 +18,22 @@ async function chatsSince(g: Game, marks: number[]): Promise<Card[][]> {
 
 const cardText = (c: Card): string => `${c.ch}/${c.k ?? "-"}/${c.seat}/${c.text}`;
 
-/** 처형으로 끝나는 낮: defender 에게 will(있으면)을 저장해 두고 (찬반은 advanceTo 가 통과시킨다) 지목 → 변론 → 처형 진입까지 끌고 간다. 처형 진입 전 mark 를 돌려준다. */
-async function execute(will: string | undefined): Promise<{ g: Game; defender: Game["actors"][number]; marks: number[] }> {
-  const g = await startedGame("nomination");
-  const defender = withRole(g, "citizen")[0]!;
-  if (will !== undefined) {
-    await editRoom(g.code, (room) => mapPlayers(room, (p) => (p.seat === defender.seat ? { ...p, will } : p)));
-  }
-  const others = g.actors.filter((a) => a.seat !== defender.seat);
-  const bySeat: Record<number, number> = { [defender.seat]: others[0]!.seat };
-  for (const o of others) bySeat[o.seat] = defender.seat;
-  await pointAll(g.code, g.actors, bySeat); // → 변론
-  for (const sock of g.socks) await settle(sock, mark(sock));
-  const marks = g.socks.map((s) => mark(s));
-  await closePhase(g.code); // 변론 → 처형(유언 카드)
-  for (const sock of g.socks) await nextFrame(sock, (m) => m.t === "state" && m.view.phase === "execution");
-  return { g, defender, marks };
-}
-
-describe("처형된 사람의 유언 카드 (WILL-01, MORN-02)", () => {
-  it("유언 '억울해요' 를 남긴 사람이 처형되면 여섯 소켓 모두 all 채널 will 카드 한 장을 받고 저장소에도 k will 줄이 있다", async () => {
-    const { g, defender, marks } = await execute("억울해요");
-    const got = await chatsSince(g, marks);
-    expect(got.map((c) => c.map(cardText).join("|")).join(" ; ")).toBe(g.socks.map(() => `all/will/${defender.seat}/억울해요`).join(" ; "));
-    const stored = Object.values(await chatRecordsOf(g.code)).filter((r) => r.k === "will");
-    expect(stored.map((r) => `${r.ch}/${r.seat}/${r.text}`).join("|")).toBe(`all/${defender.seat}/억울해요`);
-  }, 40_000);
-
-  it("유언이 없는 사람이 처형되면 chat 프레임이 0개다", async () => {
-    const { g, marks } = await execute(undefined);
+describe("처형된 사람은 유언 카드가 없다 (결정 0130-7)", () => {
+  it("유언을 적어 둔 사람이 처형돼도 처형 단계와 그 밤 내내 카드·저장된 줄·분필이 없고 유언 글이 어느 소켓에도 가지 않는다", async () => {
+    const g = await startedGame("nomination");
+    const defender = withRole(g, "citizen")[0]!;
+    await editRoom(g.code, (room) => mapPlayers(room, (p) => (p.seat === defender.seat ? { ...p, will: "억울해요" } : p)));
+    for (const sock of g.socks) await settle(sock, mark(sock));
+    const marks = g.socks.map((s) => mark(s));
+    await executeSeat(g.code, g.actors, defender.seat);
+    await advanceTo(g.code, g.socks, "night");
     const got = await chatsSince(g, marks);
     expect(got.map((c) => c.length).join(",")).toBe(g.socks.map(() => 0).join(","));
-    expect(Object.values(await chatRecordsOf(g.code)).filter((r) => r.k !== undefined && r.k !== "ballots").length).toBe(0);
-  }, 40_000);
-
-  it("처형에는 분필이 없다: 처형 직후 모든 소켓의 day.chalk 가 없다", async () => {
-    const { g } = await execute("억울해요");
-    for (const sock of g.socks) {
-      const last = sock.frames.map((f) => JSON.parse(f) as ServerMessage).filter((m): m is Extract<ServerMessage, { t: "state" }> => m.t === "state").at(-1)!;
-      expect(last.view.day?.chalk === undefined).toBe(true);
+    expect(Object.values(await chatRecordsOf(g.code)).filter((r) => r.k !== undefined).length).toBe(0);
+    for (const [i, sock] of g.socks.entries()) {
+      expect(lastViewOf(sock).day?.chalk).toBeUndefined();
+      // 자기 유언은 본인 화면(me)에만 남을 수 있다.
+      if (g.actors[i]!.seat !== defender.seat) expect(sock.frames.slice(marks[i]!).join("\n").includes("억울해요")).toBe(false);
     }
   }, 40_000);
 });
@@ -175,7 +152,7 @@ describe("분필 좌표 (MORN-01, 결정 0061-14)", () => {
     expect(JSON.stringify(state.view.day?.chalk)).toBe(homeOf(home, v.seat));
   }, 40_000);
 
-  it("알람 따라잡기로 처형과 암살이 한 번에 지나간 전환은 사망마다 카드를 한 번씩, 그 밤 피해자의 분필과 함께 낸다", async () => {
+  it("알람 따라잡기로 처형과 습격이 한 번에 지나간 전환에서도 카드는 습격 피해자 것만, 그 피해자의 분필과 함께 낸다", async () => {
     const g = await startedGame("night");
     const [x, v] = withRole(g, "citizen") as [Actor, Actor];
     const home = await homeBySeat(g.code);
@@ -196,7 +173,7 @@ describe("분필 좌표 (MORN-01, 결정 0061-14)", () => {
       await (instance as unknown as { afterTransition: (p: unknown, n: number) => Promise<void> }).afterTransition(prev, Date.now());
     });
     const got = await chatsSince(g, marks);
-    const want = [`all/will/${x.seat}/처형 유언`, `all/will/${v.seat}/암살 유언`, `all/note/${v.seat}/다음은 너`].join("|");
+    const want = [`all/will/${v.seat}/암살 유언`, `all/note/${v.seat}/다음은 너`].join("|");
     expect(got.map((c) => c.map(cardText).join("|")).join(" ; ")).toBe(g.socks.map(() => want).join(" ; "));
     expect(JSON.stringify(((await storedRoom(g.code)) as unknown as { chalk?: { x: number; z: number } }).chalk)).toBe(homeOf(home, v.seat));
   }, 40_000);

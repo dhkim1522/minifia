@@ -6,23 +6,24 @@ import { isAlive } from "../../shared/game/alive";
 import { phaseKey } from "../../shared/game/audience";
 import { CHAT_MAX_GRAPHEMES } from "../../shared/game/chatRules";
 import { canMoveIn } from "../../shared/game/movement";
-import { PICK_TURN_MS } from "../../shared/game/phases";
+import { POINT_FOCUS_AT } from "../../shared/game/beats";
+import { EXEC_VANISH_AT } from "../../shared/game/phases";
 import { RULES } from "../../shared/game/ruleset";
 import { WILL_MAX_GRAPHEMES } from "../../shared/game/will";
 import type { ClientMessage, RoomView } from "../../shared/protocol";
 import { emitSignal } from "../audio/signals";
 import { AnswerPresentation } from "../components/AnswerPresentation";
+import { DayMoment } from "../components/DayMoment";
 import { FirstGameGuide } from "../components/FirstGameGuide";
 import { KillFx } from "../components/KillFx";
 import { PhaseIntro } from "../components/PhaseIntro";
 import { PhaseEvent } from "../components/PhaseEvent";
 import { PoliceResultCard } from "../components/PoliceResultCard";
 import { ResultAnnounce } from "../components/ResultAnnounce";
-import { QuoteCard } from "../components/v2/QuoteCard";
 import { WillLetter } from "../components/v2/WillLetter";
 import type { WillLetter as WillLetterState } from "../net/useWillLetter";
 import { SceneCurtain } from "../components/SceneCurtain";
-import { PickTurnBlock } from "../components/v2/PickTurnBlock";
+import { TurnBlock as TurnBlockView } from "../components/v2/TurnBlock";
 import { RoleCardButton } from "../components/RoleCardButton";
 import { GamePhaseHeader, PhaseGauge } from "../components/v2/GamePhaseHeader";
 import { PhaseSkip } from "../components/v2/PhaseSkip";
@@ -34,7 +35,6 @@ import { FloatAction, FloatActions } from "../components/v2/FloatAction";
 import { LineSheet } from "../components/v2/LineSheet";
 import { SpeakSheet } from "../components/v2/SpeakSheet";
 import { WillSheet } from "../components/v2/WillSheet";
-import type { WillSheetProps } from "../components/v2/WillSheet";
 import { TensionVignette } from "../components/TensionVignette";
 import { TableControls } from "../components/TableControls";
 import type { TableControlsProps } from "../components/TableControls";
@@ -50,12 +50,14 @@ import { WHISPER_TEXT } from "../game/whisperView";
 import { SUSPECT_TEXT, suspectStacks } from "../game/suspectView";
 import { DAY_COPY, headerFor } from "../game/dayView";
 import { callTargetsOf } from "../game/hostLine";
-import { blockModeOf, isMyTurn, turnStageOf, turnTopLine } from "../game/pickTurn";
+import { sceneStartOf } from "../game/dayScene";
+import { blockModeOf, turnTopLine } from "../game/turnBlock";
 import { isMySpeakTurn, pointSeatsOf, quoteOf, revealCounts, SHOWDOWN_COPY, showdownStageOf, speakerOf } from "../game/showdownView";
 import type { ChatStore } from "../net/chatStore";
 import type { DayFx } from "../net/useDayFx";
 import type { FirstGameGuideSession } from "../net/useFirstGameGuide";
 import { useBadge, useBadgeFx } from "../net/useBadge";
+import { useDayScene } from "../net/useDayScene";
 import { useChat } from "../net/useChat";
 import { usePendingServerTime } from "../net/usePendingServerTime";
 import { useMyMotion } from "../net/useMyMotion";
@@ -179,8 +181,7 @@ function MapHeader({ view, offset, extra, epoch, timeless }: { view: RoomView; o
   const presenting = keywordPresentationOf(view) !== undefined;
   const title = presenting ? "답안 공개" : headerFor(view).title;
   const showTurnGauge = !timeless && turn !== null && (turn.stage === "turn" || turn.stage === "done");
-  const turnEndsAt = turn?.mode === "pick" ? view.day?.turn?.endsAt
-    : turn?.mode === "runoff" ? view.phaseEndsAt : view.day?.showdown?.endsAt ?? view.phaseEndsAt;
+  const turnEndsAt = turn?.mode === "runoff" ? view.phaseEndsAt : view.day?.showdown?.endsAt ?? view.phaseEndsAt;
   return (
     <GamePhaseHeader
       title={title}
@@ -197,19 +198,15 @@ function MapHeader({ view, offset, extra, epoch, timeless }: { view: RoomView; o
   );
 }
 
-function DefenseAwareWillSheet({ final, ...sheet }: WillSheetProps & { final: boolean }) {
-  return final ? <WillSheet {...sheet} title="마지막 유언" saveLabel="남기기" savedLabel="남김" /> : <WillSheet {...sheet} />;
-}
-
 /** 차례 알약·막대·위 한 줄. 초 경계마다 다시 그리는 시계(useTurnLook)를 이 부품 안에 가둔다 */
 function TurnBlock({ view, offset, line, compact, reducedMotion }: { view: RoomView; offset: number; line: string | null; compact: boolean; reducedMotion: boolean }) {
   const look = useTurnLook(view, offset);
   const quote = quoteOf(view);
-  return <PickTurnBlock look={look} line={line} quote={quote === null ? null : { text: quote.text }} compact={compact} showClock={false} reducedMotion={reducedMotion} />;
+  return <TurnBlockView look={look} line={line} quote={quote === null ? null : { text: quote.text }} compact={compact} showClock={false} reducedMotion={reducedMotion} />;
 }
 
 // 8페이즈 게임 맵 화면 틀(08-13, UI-SPEC "게임 화면 틀"): 지하 재즈 바 맵(WorldStage) 위에 위쪽 가림막, 헤더(단계 이름 + 접히는 안내 + 시간 링 + [역할 카드]), [테스트], 결과 알림, 아래 패널을 얹는다.
-// 낮 시작·낮 토론·찬반·지목·유언·처형이 이 화면 하나를 같은 장면 키로 그려 단계가 바뀌어도 맵이 다시 만들어지지 않는다.
+// 낮 시작·토론·지목·최후 변론·생사 투표·처형이 이 화면 하나를 같은 장면 키로 그려 단계가 바뀌어도 맵이 다시 만들어지지 않는다.
 // 화면은 서버가 보낸 view 만으로 다시 그린다. 닉네임(이름표)·알림 글자는 React 텍스트 노드로만 그린다.
 export function GameMap({ view, store, chat, send, canSend: connected = true, offset = 0, roleCard, headerAction, opening, firstGameGuide, pauseGuide = false, introAt, ending, panelless, camera, testButton, announce = null, deny, fading, killFx = null, policeResult = null, letter = null, onEvent, epoch = 0, onLeave, bottomExtra = 0, timeless = false }: GameMapProps) {
   const introActive = introAt !== undefined;
@@ -260,9 +257,8 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const motion = useMyMotion(store, view.me.seat, () => Date.now() + offset);
   const { typingSeats, liveWhisperIn, ...binding } = useChat({ store: chat, connection: { send, canSend }, view, motion });
 
-  const myTurnNo = isMyTurn(view) ? view.day?.turn?.i : undefined;
-  const turnDeadline = tableDock && myTurnNo !== undefined ? view.day?.turn?.endsAt : undefined;
-  const pendingTurn = usePendingServerTime(turnDeadline, offset);
+  // 낮의 긴장 박자(결정 0130): 동시 지목·최후 변론·생사 투표·정체 공개의 화면·카메라가 모두 이 값 하나를 본다
+  const dayScene = useDayScene(view, offset);
   const showdownStage = showdownStageOf(view);
 
   // 암살당한 본인: 번호가 바뀐 뒤 0.7초에 내 캐릭터가 놀란 표정을 짓는다(모션 줄이기면 표정 연출도 없이 바로 유령 상태). 처음 마운트 때의 번호는 지난 일이라 하지 않는다.
@@ -422,19 +418,15 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const showdownPointing = showdownStage === "point" && (canSend || tableDock) && pointSeatsOf(view).length > 0;
   const tableBallot = tableOn && (nominating || runoff !== undefined || showdownStage === "point" || showdownStage === "reveal");
   const serverMine = nominating
-    ? view.day?.points?.find((l) => l.seat === view.me.seat)?.target
+    ? view.me.point ?? view.day?.points?.find((l) => l.seat === view.me.seat)?.target
     : nighting
     ? view.me.pick
     : runoff !== undefined || showdownStage === "point"
     ? view.me.ballot
     : undefined;
   const [mine, chooseMine] = useViewChoice<number | undefined>(view, serverMine);
-  // 순차 지목(결정 0063-1): 이름표는 내 차례에만 버튼이다. 누르면 그 차례는 끝난다 — 깜빡임·버튼이 사라지고 취소·바꾸기는 없다.
-  // 다음 날에 차례 번호가 같아도 다시 고를 수 있도록 단계 키와 함께 기억한다.
-  const [pickedTurn, setPickedTurn] = useState<{ phase: string; i: number }>();
-  const pickedThisTurn = pickedTurn?.phase === phase && pickedTurn.i === myTurnNo;
-  const canPick = nominating && meAlive && myTurnNo !== undefined && !pickedThisTurn && mine === undefined
-    && (turnDeadline === undefined || pendingTurn !== undefined);
+  // 동시 지목(결정 0130): 산 사람 모두가 마감까지 고르고 바꿀 수 있다. 공개 구간에는 day.picked 가 없어 버튼이 사라진다.
+  const canPick = nominating && meAlive && view.day?.picked !== undefined;
   // 빛남(14-04, HOST-03·04, U-7): 13 의 투표 처음 3초 깜빡임을 대체한다. 대상은 callTargetsOf(view)(공개 정보·내 역할만) 하나가 정하고,
   // 같은 단계 안에서 내가 그 도구를 쓰면 즉시 꺼져 되살아나지 않는다(서버가 거절해도 다시 켜지 않는다). "썼음" 은 단계 키(단계·일차·변론자) 하나로 쥐어 키가 바뀌면 자동으로 풀린다.
   // 내 행동만으로 끄는 로컬 상태이고 남의 행동·서버 값을 미리 그리지 않는다(T-14-13). 빛은 소리를 내지 않는다.
@@ -451,7 +443,6 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
     if (seenRejects.current === rejects) return;
     seenRejects.current = rejects;
     chooseMine(serverMine);
-    setPickedTurn(undefined);
     // chooseMine 은 렌더마다 새 함수지만 setState 만 부른다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rejects]);
@@ -527,7 +518,6 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
           if (send({ t: "point", target: seat }) === false) return; // 소켓이 닫혀 못 보냈으면 표시도 바꾸지 않는다
           pointSent.current = { target: seat, at: Date.now() };
           chooseMine(seat);
-          if (nominating && myTurnNo !== undefined) setPickedTurn({ phase, i: myTurnNo });
         },
         group: runoffVoting ? "결선" : showdownPointing ? SHOWDOWN_COPY.pointGroup : "지목",
       }
@@ -537,9 +527,9 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const verdicting = view.phase === "verdict";
   const defending = view.phase === "defense";
   const baseTagProps = useMemo<WorldTagProps | undefined>(() => {
-    // 찬반(22-10, D-26): 이름표에 아무것도 붙이지 않는다 — 누가 던졌는지는 서버도 보내지 않고 집계 수는 아래 패널 숫자 줄이 보인다
+    // 생사 투표: 이름표에 아무것도 붙이지 않는다 — 던진 수와 뒤집히는 표는 DayMoment 가 이름 없이 보여 준다
     if (verdicting) return undefined;
-    // 유언 단계(22-11 P22-10, UI-SPEC D): 이름표에 아무것도 붙이지 않는다 — 득표 배지·유력 도장·손가락 없이 처형자 스포트라이트(핀·콘 조명)만 비춘다
+    // 최후 변론: 이름표에 아무것도 붙이지 않는다 — 득표 배지·손가락 없이 변론자에게 핀 조명만 비춘다
     if (defending) return undefined;
     // 밤 발밑 고리(A2 임시 예외): 유령만 — 서버가 유령에게만 보낸 spectate.picks(한 좌석에 여럿이면 마피아 → 경찰 → 의사 하나).
     // 산 사람 화면(마피아 포함)에는 고리·배지가 없다(D-05) — 선택은 아래 얼굴 목록이 보인다.
@@ -582,24 +572,17 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
       });
     }
     if (!nominating) return undefined;
-    // 순차 지목(22-10): 득표 배지·선두·도장은 없다(D-12) — 누가 누구를 골랐는지는 위 한 줄·핀·손가락이 보이고 집계는 끝 줄이 말한다.
-    // 차례인 사람은 발밑 흰 고리와 맨 앞 이름표(모이는 중·끝 알림에는 없다).
-    const stage = turnStageOf(view);
-    const turn = view.day?.turn;
-    const turnSeat = (stage === "turn" || stage === "done") && turn !== undefined ? turn.order[turn.i] : undefined;
+    // 동시 지목(결정 0130): 공개 전에는 내 선택만 보인다. 누가 누구를 골랐는지는 공개 순간의 손가락과 빛 선이 말한다.
     return (seat) => {
       return {
         ...(!tableBallot && canPick && pickSeats?.has(seat) ? { blink: true } : {}),
-        ...(!tableBallot && mine === seat ? { mine: true } : {}),
-        ...(turnSeat === seat ? { ring: "turn" as const, turn: true } : {}),
+        ...(!tableBallot && canPick && mine === seat ? { mine: true } : {}),
       };
     };
   }, [nominating, nighting, mine, spectate, verdicting, defending, view, canPick, pickSeats, runoff, runoffVoting, showdownPointing, showdownStage, tableBallot]);
 
   // 유언·쪽지 시트(WILL-01·NIGHT-12): 상태와 저장 흐름은 useWill 이 쥔다. 실패 알림은 위 알림 한 문구다.
-  const will = useWill({ view, send, canSend, offset, rejected: rejects, onFail: () => show(SEND_FAIL_TEXT), busyRef: willBusy });
-  // 유언 단계의 처형자 시트는 아래 패널을 대신한다(22-11 P22-6): 패널이 가려지고 시트가 패널 자리(키보드 위 또는 화면 아래)에 앉는다.
-  const sheetReplacesPanel = will.open === "will" && will.condemned;
+  const will = useWill({ view, send, canSend, rejected: rejects, onFail: () => show(SEND_FAIL_TEXT), busyRef: willBusy });
 
   // 마지막 3인 한마디(09.1.1-15, UI-SPEC E-2): 내 미확정 차례에 채팅 패널 자리를 칩 시트가 덮는다. 칩·직접 쓰기 모두 기존 채팅 전송(binding.onSend)이고 서버가 차례 주인의 글을 한마디로 확정한다.
   // 한 차례에 한 번뿐이다: 보낸 차례 번호(spokenTurn)를 기억해 서버가 확정하기 전에도 시트를 다시 열지 않는다. 보낸 뒤 서버가 채팅을 거절하면(새 chatReject) 다시 연다.
@@ -641,7 +624,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   // 시트 층 하나를 유언·배지·귓속말 한 줄 시트가 번갈아 쓴다 — 한 번에 시트 하나만(귓속말은 열려 있는 다른 시트를 닫고 열린다)
   const layerKind: "will" | "claim" | "line" | "speak" | null =
     will.open !== null ? "will" : badge.open && badge.allowed ? "claim" : whisper.target !== null && whisper.allowed ? "line" : speakOpen && speakWriting ? "speak" : null;
-  const centeredSheet = sheetReplacesPanel || layerKind === "speak";
+  const centeredSheet = layerKind === "speak";
   const writingSheet = layerKind !== null && layerKind !== "claim";
   const writingKeyboard = kbLifted && kbInSheet && writingSheet;
   const sheetKind = layerKind === "will" ? will.open : layerKind;
@@ -694,8 +677,8 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
     [recordCue, suspectStack],
   );
 
-  // 아래 패널 높이(--mf-panel-h)는 DOM 에서 재서 루트에 한 번 정한다(패널이 자라도 따라간다). 떠 있는 버튼 묶음(아래 끝 = 키보드 올림 + 패널 높이 + 8)과
-  // 찬반 기록 묶음(09.1.1-13)이 CSS 상속으로 같은 값을 읽는다
+  // 아래 패널 높이(--mf-panel-h)는 DOM 에서 재서 루트에 한 번 정한다(패널이 자라도 따라간다). 떠 있는 버튼 묶음(아래 끝 = 키보드 올림 + 패널 높이 + 8)이
+  // CSS 상속으로 같은 값을 읽는다
   const floatRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     rootRef.current?.style.setProperty("--mf-panel-h", `${panelRef.current?.offsetHeight ?? 0}px`);
@@ -708,31 +691,24 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
       ? `runoff:${view.day?.runoff?.step}`
       : showdownStage !== null
       ? `showdown:${showdownStage}:${view.day?.showdown?.i}`
-      : turnStageOf(view) === null
-      ? null
-      : `${turnStageOf(view)}:${view.day?.turn?.i}`;
+      : null;
   const firstTurnKey = useRef<string | null | undefined>(undefined);
   if (firstTurnKey.current === undefined) firstTurnKey.current = turnKey;
-  const turnStage = turnStageOf(view);
-  const finalTurn = turnStage === "end" || runoff?.step === 2 || showdownStage === "reveal";
+  const finalTurn = runoff?.step === 2 || showdownStage === "reveal";
   const topLine = finalTurn || (turnKey !== null && turnKey === firstTurnKey.current) ? null : turnTopLine(view);
-  const anchorTurnTags = tableOn && blockMode === "pick" && !introActive;
-  const turnTagLayout = useTurnTagLayout(rootRef, anchorTurnTags, turnKey, topLine, compactTurn);
+  const anchorTurnTags = tableOn && nominating && !introActive;
+  const turnTagLayout = useTurnTagLayout(rootRef, anchorTurnTags, dayScene?.stage ?? "");
   const showdownResult = showdownStage === "reveal" ? Object.entries(revealCounts(view)) : [];
   const turnResult = finalTurn ? turnTopLine(view) ?? (showdownResult.length === 0 ? DAY_COPY.noExecution : null) : null;
   // 결선은 전 구간 어둡게(UI-SPEC D-1: 실내등 0.6배)
   // 마지막 3인(09.1.1-15)은 모이기·한마디·동시 지목에 어둡게, 공개에는 걷는다
-  const dimOn = turnStage === "gather" || turnStage === "turn" || turnStage === "done" || blockMode === "runoff" || showdownStage === "gather" || showdownStage === "speak" || showdownStage === "point";
+  const dimOn = dayScene?.stage === "pick" || dayScene?.stage === "cast" || blockMode === "runoff" || showdownStage === "gather" || showdownStage === "speak" || showdownStage === "point";
 
-  // 판결 순간(UI-SPEC C-1, 22-12 P22-13·P22-14): 처형자 존재 기준 처형 진입 시각의 어둡게 막·카메라 줌·유언 공개 카드(0~3.0초). 모션 줄이기는 줌 없이 막·핀·카드만 쓴다
+  // 판결 순간(UI-SPEC C-1, 22-12 P22-13·P22-14): 처형자 존재 기준 처형 진입 시각의 어둡게 막·카메라 줌. 모션 줄이기는 줌 없이 막·핀만 쓴다
   const moment = useVerdictMoment(view, offset);
   const verdictZoom = !tableCameraOn && moment.active && !reducedMotion ? moment.zoom : undefined;
   const investigated = morningPolice === null ? undefined : view.players.find((player) => player.seat === morningPolice.seat);
-  const willReveal = moment.will?.visible === true ? moment.will : null;
   const executed = view.players.find((player) => player.seat === view.day?.execution?.seat);
-  const executionResult = moment.active && willReveal === null && executed !== undefined && shownAnnounce?.text === DAY_COPY.executedAnnouncement(executed.nickname)
-    ? shownAnnounce
-    : null;
   const whisperPeer = whisper.target === null ? undefined : view.players.find((player) => player.seat === whisper.target);
   const tableVoice = tableOn && liveTableVoice?.phase === phase && liveTableVoice.epoch === epoch
     && view.players.some((p) => p.seat === liveTableVoice.seat && isAlive(p)) ? liveTableVoice : undefined;
@@ -741,12 +717,15 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
     : undefined;
   // 기존 중앙 공개 연출도 화면을 시작할 때 같은 의자에서 탁자 중앙을 본다.
   const centerTable = introActive || view.phase === "assigning" || view.phase === "answerReveal" ||
-    (view.phase === "execution" && executionSeat === undefined) || view.phase === "morning" || (view.phase === "dayAnnounce" && presentation === undefined);
-  const nomination = view.phase === "nomination" && (turnStage === "turn" || turnStage === "done") ? view.day?.turn : undefined;
-  const phaseSeat = presentation?.seat ?? nomination?.order[nomination.i] ?? (view.phase === "defense" ? view.day?.candidate : undefined);
+    (view.phase === "execution" && executionSeat === undefined) || view.phase === "morning" || (view.phase === "dayAnnounce" && presentation === undefined) ||
+    (dayScene?.stage === "pointed" && !dayScene.focus);
+  // 동시에 가리킨 순간에는 탁자 전체를 보고, 1.7초 뒤 가장 많이 지목된 사람에게 다가간다. 지목당한 본인은 자기 자리에서 자신을 가리키는 손가락들을 본다.
+  const pointedSeat = dayScene?.stage === "pointed" && dayScene.focus ? dayScene.seat : undefined;
+  const phaseSeat = presentation?.seat ?? pointedSeat ?? (view.phase === "defense" || view.phase === "verdict" ? view.day?.candidate : undefined);
+  const pointedAt = pointedSeat === undefined ? null : sceneStartOf(view);
   const phaseFocusAt = presentation !== undefined && view.phaseEndsAt !== null && view.phaseDurationMs !== null
     ? view.phaseEndsAt - view.phaseDurationMs
-    : nomination?.endsAt !== undefined ? nomination.endsAt - PICK_TURN_MS : view.phaseStartsAt;
+    : pointedAt !== null ? pointedAt + POINT_FOCUS_AT : view.phaseStartsAt;
   const chooseManually = tableFocusAt !== undefined && (phaseSeat === undefined || (phaseFocusAt !== undefined && tableFocusAt >= phaseFocusAt));
   const preferredSeat = executionSeat ?? (chooseManually ? tableFocus : phaseSeat);
   const cameraFocus = centerTable || preferredSeat === view.me.seat ? undefined : preferredSeat;
@@ -829,8 +808,16 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
     if (nighting && (view.me.pick !== undefined || view.me.nightDone)) firstGameGuide.markSeen("night");
   }, [firstGameGuide, view.me, nominating, serverMine, nighting]);
 
+  // 처형된 사람은 정체가 공개되고 사라지는 순간(EXEC_VANISH_AT)까지 서 있다. 처형 중에 새로고침해 이벤트를 못 받은 화면도 서버 시각으로 같은 순간을 안다.
+  const executedSeat = view.phase === "execution" ? view.day?.execution?.seat : undefined;
+  const executionAt = executedSeat === undefined ? null : sceneStartOf(view);
+  const executionFading = useMemo(() => {
+    if (executedSeat === undefined || executionAt === null || fading?.has(executedSeat)) return fading;
+    return new Map([[executedSeat, executionAt - offset + EXEC_VANISH_AT]]);
+  }, [fading, executedSeat, executionAt, offset]);
+
   const scene = useMemo(() => {
-    const look = sceneLook(view, { stageH, ...(view.phase === "execution" && fading ? { fading } : {}), ...(mine !== undefined ? { mine } : {}), ...(verdictZoom !== undefined ? { verdictZoom } : {}) });
+    const look = sceneLook(view, { stageH, ...(view.phase === "execution" && executionFading ? { fading: executionFading } : {}), ...(mine !== undefined ? { mine } : {}), ...(verdictZoom !== undefined ? { verdictZoom } : {}) });
     if (camera) look.camera = camera;
     if (tableCameraOn) look.table = {
       mode: "eye",
@@ -840,17 +827,9 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
       ...(cameraFocusAt !== undefined ? { focusAt: cameraFocusAt } : {}),
       ...(tableVoice ? { voice: { seat: tableVoice.seat, at: tableVoice.at } } : {}),
     };
-    if (tableOn && view.phase === "nomination") {
-      const turn = view.day?.turn;
-      const pointing = turn?.doneAt === undefined ? undefined : turn.order[turn.i];
-      if (look.pin?.mode === "slide") look.pin = { mode: "turn", seat: look.pin.from };
-      for (const [seat, appearance] of Object.entries(look.seats)) {
-        if (Number(seat) !== pointing) delete appearance.pointAt;
-      }
-    }
     if (tableBallot && view.phase === "runoff") look.pin = null;
     return look;
-  }, [view, stageH, fading, mine, verdictZoom, camera, tableCameraOn, tableOn, tableBallot, centerTable, cameraFocus, executionFocus, cameraFocusAt, tableVoice]);
+  }, [view, stageH, executionFading, mine, verdictZoom, camera, tableCameraOn, tableBallot, centerTable, cameraFocus, executionFocus, cameraFocusAt, tableVoice]);
 
   return (
     <main ref={rootRef} className={inOpening ? "mf-root mf-pregame mf-pregame--seated" : "mf-root mf-game"} data-game-stage={inOpening || inEnding ? undefined : ""} data-phase={view.phase} data-night-dark={nightDark ? "true" : undefined} data-ghost-view={ghost ? "true" : undefined} data-kb-open={kbLifted ? "true" : undefined} data-suspect-mode={inOpening || inEnding ? undefined : suspect.mode ? "on" : "off"} data-suspects={suspectsMirror}>
@@ -891,7 +870,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
           inOpening || inEnding ? null : nightDark ? (
             <TensionVignette reducedMotion={reducedMotion} onCue={onTensionCue} />
           ) : (
-            // 지목 동안 화면을 살짝 어둡게(UI-SPEC A-1): 모이기·차례·확정에 켜고 끝 알림에 걷는다. 캔버스 위·이름표 층 아래라서 WorldStage 의 underlay 자리에 둔다
+            // 고르고 던지는 동안 화면을 살짝 어둡게 하고 공개 순간 걷는다. 캔버스 위·이름표 층 아래라서 WorldStage 의 underlay 자리에 둔다
             <div className="mf-game__dim" aria-hidden="true" data-dim={moment.darken ? "verdict" : dimOn ? "on" : "off"} />
           )
         }
@@ -927,10 +906,10 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
           {badgeFx.said}
         </div>
       ) : null}
-      {/* 알약·막대·위 한 줄은 순차 지목·결선·마지막 3인에만 있다. 기본판 동시 투표(day.turn 없음)는 DOM 이 없다([data-turn-block] 0) */}
+      {/* 알약·막대·위 한 줄은 결선·마지막 3인에만 있다. 동시 지목에는 DOM 이 없다([data-turn-block] 0) */}
       {!introActive && blockMode !== null ? <TurnBlock view={view} offset={offset} line={topLine} compact={compactTurn} reducedMotion={reducedMotion} /> : null}
       {!introActive && finalTurn ? (
-        <PhaseEvent kind="nomination-result" title={runoff !== undefined ? "결선 결과" : "지목 결과"} interactive={false}>
+        <PhaseEvent kind="nomination-result" title={runoff !== undefined ? "결선 결과" : SHOWDOWN_COPY.pointGroup} interactive={false}>
           {turnResult !== null ? <p className="mf-story__summary">{turnResult}</p> : null}
           {showdownResult.length > 0 ? (
             <ul className="mf-story__tally">
@@ -938,6 +917,10 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
             </ul>
           ) : null}
         </PhaseEvent>
+      ) : null}
+      {!introActive && !kbOpen && layerKind === null ? (
+        <DayMoment view={view} scene={dayScene} send={send} canSend={canSend} rejected={rejects}
+          call={callTool === "verdict" && view.me.verdictVote === undefined} onCallUsed={markCallUsed} />
       ) : null}
       {/* 장면 전환 막(09-20): 결과 알림보다 앞(DOM 순서)에 두어 막을 붙잡는 동안 알림이 막 위로 올라올 수 있게 한다. 덮기는 공개 마감만의 함수다 */}
       <SceneCurtain view={view} offset={offset} reducedMotion={reducedMotion} {...(killFx !== null ? { holdUntil: killFx.at + KILL_HOLD_MS } : {})} />
@@ -953,19 +936,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
             },
           },
         } : {})} />
-      ) : moment.active ? (
-        willReveal !== null || executionResult !== null ? (
-          <PhaseEvent kind="execution" {...(willReveal === null
-            ? { className: "mf-execution-result" }
-            : { title: executed === undefined ? "마지막 유언" : DAY_COPY.willTitle(executed.nickname) })} interactive={false}>
-            {willReveal === null
-              ? <ResultAnnounce text={executionResult?.text ?? null} still={executionResult?.still === true} embedded />
-              : willReveal.empty
-                ? <p className="mf-execution-empty" data-will-reveal="">{willReveal.text}</p>
-                : <QuoteCard text={willReveal.text} visible still={willReveal.still} will announce={false} />}
-          </PhaseEvent>
-        ) : null
-      ) : !introActive ? (
+      ) : moment.active ? null : !introActive ? (
         <ResultAnnounce text={shownAnnounce?.text || null} {...(shownAnnounce?.icon !== undefined ? { icon: shownAnnounce.icon } : {})} {...(shownAnnounce?.label !== undefined ? { label: shownAnnounce.label } : {})} still={shownAnnounce?.still === true}
           withLetter={showLetterAnnounce} bodyRef={showLetterAnnounce ? letterAnnounceRef : undefined} />
       ) : null}
@@ -1011,8 +982,6 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
           pauseNightEvent={nightWithoutExecution && nightIntroSummary === undefined}
           call={{
             ...(callTool === "chat" ? { chat: true } : {}),
-            ...(callTool === "will" ? { will: true } : {}),
-            ...(callTool === "verdict" && view.me.verdictVote === undefined ? { verdict: true } : {}),
             ...(callFaceSeats !== undefined ? { faces: callFaceSeats } : {}),
           }}
           onCallUsed={markCallUsed}
@@ -1085,17 +1054,11 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
           <SpeakSheet chips={SHOWDOWN_COPY.chips} onPick={sendWord} onWrite={() => setSpeakWriting(true)} {...(canSend ? {} : { disabled: true })} />
         </PhaseEvent>
       ) : null}
-      {!introActive && will.condemned && will.open === null ? (
-        <PhaseEvent kind="final-will" title="마지막 유언">
-          <button type="button" className={callTool === "will" ? "mf-btn mf-btn--primary is-call" : "mf-btn mf-btn--primary"} data-will-button="" data-call={callTool === "will" ? "" : undefined} disabled={!canSend} onClick={(event) => will.openSheet("will", event.currentTarget)}>유언 쓰기</button>
-        </PhaseEvent>
-      ) : null}
       {!introActive && layerKind !== null ? (
-        <div ref={layerRef} className={centeredSheet ? "mf-will-layer mf-will-layer--centered" : "mf-will-layer"} data-sheet-layer={layerKind} data-phase-event={sheetReplacesPanel ? "final-will" : layerKind === "speak" ? "showdown-word" : undefined} data-writing-sheet={writingSheet ? "" : undefined} data-writing-keyboard={writingKeyboard ? "true" : undefined} {...(veiled ? { "data-panel-hidden": "true" } : {})}>
+        <div ref={layerRef} className={centeredSheet ? "mf-will-layer mf-will-layer--centered" : "mf-will-layer"} data-sheet-layer={layerKind} data-phase-event={layerKind === "speak" ? "showdown-word" : undefined} data-writing-sheet={writingSheet ? "" : undefined} data-writing-keyboard={writingKeyboard ? "true" : undefined} {...(veiled ? { "data-panel-hidden": "true" } : {})}>
           {layerKind === "will" && will.open !== null ? (
-            <DefenseAwareWillSheet
+            <WillSheet
               key={will.open}
-              final={sheetReplacesPanel}
               {...(will.open === "note" ? { title: "쪽지", icon: "note" as const, tone: "mafia" as const, placeholder: NOTE_PLACEHOLDER, max: CHAT_MAX_GRAPHEMES } : { max: WILL_MAX_GRAPHEMES })}
               value={will.draft}
               onChange={will.setDraft}

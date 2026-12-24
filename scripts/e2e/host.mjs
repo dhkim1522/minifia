@@ -39,9 +39,9 @@ const MAX_STEPS = 90;
 /** 시간이 있는 단계의 최소 길이(ms) — src/game/hostLine.ts hostTimeOf 와 같은 값 */
 const HOST_TIME_MIN_MS = 3000;
 /** 공통 헤더와 화면 읽기 안내를 확인할 첫날 단계. */
-const BAND_REQUIRED = ["lobby", "roleReveal", "keyword", "dayAnnounce", "answerReveal", "discussion", "verdict", "nomination", "defense", "execution", "night", "morning", "ended"];
+const BAND_REQUIRED = ["lobby", "roleReveal", "keyword", "dayAnnounce", "answerReveal", "discussion", "nomination", "defense", "verdict", "execution", "night", "morning", "ended"];
 const GH_PHASES = ["discussion", "nomination", "night", "morning"];
-const GUIDED_PHASES = ["roleReveal", "keyword", "discussion", "verdict", "nomination", "defense", "night"];
+const GUIDED_PHASES = ["roleReveal", "keyword", "discussion", "nomination", "defense", "verdict", "night"];
 /** 알림음: 낮 시작 직후 훅 로그가 쌓이도록 기다리는 시간(ms) */
 const CHIME_SETTLE_MS = 900;
 
@@ -170,9 +170,7 @@ export function makeHostFlows({ recorder, attempt, startHost, openGuest, closeGa
       const header = await readCommonHeader(hp);
       const expectHeader = !TIMELESS_PHASES.includes(phase);
       const presenting = view.day?.keyword?.presentation !== undefined;
-      const expectTimers = phase === "nomination"
-        ? view.day?.turn?.endsAt ? [1] : [0, 1]
-        : [presenting || (phase !== "dayAnnounce" && timedOf(view)) ? 1 : 0];
+      const expectTimers = [presenting || (phase !== "dayAnnounce" && timedOf(view)) ? 1 : 0];
       const correctTimer = expectTimers.includes(header.timers.length) &&
         header.timers.every((gauge) => gauge.role === "timer" && gauge.inHeader && gauge.visual && /^남은 시간 \d+초$/.test(gauge.label));
       const round = view.day?.n ?? 1;
@@ -186,9 +184,9 @@ export function makeHostFlows({ recorder, attempt, startHost, openGuest, closeGa
       rec(sc, "HB", `헤더와 화면 읽기 안내가 현재 단계에 맞는다 (${phase})`,
         header.headers === Number(expectHeader) && (!expectHeader || header.title !== "") &&
         correctTimer && correctAnnouncement && correctGuide && header.obsolete === 0,
-        `헤더 ${header.headers} · 게이지 ${header.timers.length}/${expectTimers.join(" 또는 ")} · 타이머 ${correctTimer} · 단계 안내 ${correctAnnouncement} · 사회자 줄 ${correctGuide} · 구형 요소 ${header.obsolete}`);
+        `헤더 ${header.headers} · 게이지 ${header.timers.length}/${expectTimers[0]} · 타이머 ${correctTimer} · 단계 안내 ${correctAnnouncement} · 사회자 줄 ${correctGuide} · 구형 요소 ${header.obsolete}`);
       announcements.set(phase, header.announcement);
-      const titleText = presenting ? "답안 공개" : phase === "verdict" && view.day?.firstBallot !== undefined ? "투표" : undefined;
+      const titleText = presenting ? "답안 공개" : undefined;
       await recordPhaseHeader(hp, rec, sc, phase, titleText);
       if (GH_PHASES.includes(phase)) await gameGH(ctx, id, phase, host);
     };
@@ -214,24 +212,18 @@ export function makeHostFlows({ recorder, attempt, startHost, openGuest, closeGa
           presentationOrders.add(current);
         }
 
-        if (phase === "verdict" && !yesCast) {
-          await chooseVerdict(hp, true);
-          await chooseVerdict(guest.page, true);
-          yesCast = true;
-          rec(`${id}/verdict`, "EB1", "방장과 손님이 찬성 투표를 누른다", true);
-        }
         if (phase === "nomination" && !nominated) {
-          // 테스트 건너뛰기는 지목을 끝까지 집계한다. 실제 사람의 차례가 올 때까지 기다린다.
-          await ht.waitFor((v) => {
-            const turn = v.day?.turn;
-            return v.phase === "nomination" && turn?.order[turn.i] === v.me.seat && turn.doneAt === undefined;
-          }, 35_000, "방장 지목 차례");
-          await hp.locator('[data-phase-header] [data-phase-gauge][role="timer"]').waitFor({ timeout: 3000 });
           await tapTurnPick(hp, guest.seat);
-          await ht.waitFor((v) => v.day?.points?.some((point) => point.seat === view.me.seat && point.target === guest.seat),
+          await ht.waitFor((v) => v.me.point === guest.seat || v.day?.points?.some((point) => point.seat === view.me.seat && point.target === guest.seat),
             4000, "방장 지목 서버 반영");
           nominated = true;
-          rec(`${id}/nomination`, "EB2", "방장이 지목 차례에서 참가자 카드를 누른다", true);
+          rec(`${id}/nomination`, "EB2", "방장이 참가자 이름표를 눌러 가리킨다", true);
+        }
+        if (phase === "verdict" && !yesCast) {
+          await chooseVerdict(hp, true);
+          await ht.waitFor((v) => v.me.verdictVote === true || v.phase !== "verdict", 4000, "방장 투표 서버 반영");
+          yesCast = true;
+          rec(`${id}/verdict`, "EB1", "방장이 [처형]에 던진다", true);
         }
         if (phase === "night" && !nightSelected) {
           const target = ht.last().players.find((p) => p.alive !== false && p.seat !== view.me.seat)?.seat;
@@ -254,8 +246,8 @@ export function makeHostFlows({ recorder, attempt, startHost, openGuest, closeGa
         missing.length === 0 && announced.length === BAND_REQUIRED.length - 1 && new Set(announced).size === announced.length,
         `미확인 단계 ${missing.join(", ") || "없음"} · 고유 안내 ${new Set(announced).size}/${BAND_REQUIRED.length - 1}`);
       rec(`${id}/coverage`, "EB0b", "답안 발표 카드가 8인 차례를 모두 표시한다", presentationOrders.size === 8, `발표 차례 ${presentationOrders.size}/8`);
-      rec(`${id}/coverage`, "EB0c", "찬반·지목·밤 조사 조작을 모두 확인했다", yesCast && nominated && nightSelected,
-        `찬반 ${yesCast} · 지목 ${nominated} · 밤 조사 ${nightSelected}`);
+      rec(`${id}/coverage`, "EB0c", "지목·생사 투표·밤 조사 조작을 모두 확인했다", yesCast && nominated && nightSelected,
+        `지목 ${nominated} · 투표 ${yesCast} · 밤 조사 ${nightSelected}`);
     } finally {
       await closeGame(asGame(host));
     }
@@ -402,8 +394,8 @@ export function makeHostFlows({ recorder, attempt, startHost, openGuest, closeGa
           throw e;
         });
         await capture(phase, phase, IDLE_PHASES.includes(phase) || (phase === "night" && nightRoleIdle));
-        if (phase === "defense" || phase === "execution") {
-          // 22페이즈 P22-11: 유언·처형 단계 view 의 day 키 이름과 유언 시트 DOM 수(처형자에게만 있어야 한다)
+        if (phase === "defense" || phase === "verdict" || phase === "execution") {
+          // 변론·생사 투표·처형 단계 view 의 day 키 이름과 유언 시트 DOM 수(저절로 열리지 않아야 한다, 결정 0130-7)
           const v = ht.last();
           await waitForPhaseStart(hp, v);
           const sheets = await hp.locator("[data-will-sheet]").count().catch(() => -1);

@@ -104,10 +104,10 @@ async function act(c, msg) {
 }
 
 // 허용 전이 표 — scripts/smoke.mjs 의 PHASE_NEXT 와 같다(대조는 test/unit/e2eContract.test.ts).
-// 이전 방의 늦은 제시어 공개 분기도 허용한다. 이 시험의 새 방은 찬반이 0표로 끝나므로 처형 없이 밤으로 간다.
+// 이전 방의 늦은 제시어 공개 분기도 허용한다. 이 시험의 새 방은 지목이 0표로 끝나므로 처형 없이 밤으로 간다.
 const PHASE_NEXT = {
-  roleReveal: ["keyword"], keyword: ["dayAnnounce"], dayAnnounce: ["discussion", "answerReveal"], discussion: ["verdict"],
-  verdict: ["nomination", "night", "answerReveal"], nomination: ["defense", "night", "answerReveal"], defense: ["execution"],
+  roleReveal: ["keyword"], keyword: ["dayAnnounce"], dayAnnounce: ["discussion", "answerReveal"], discussion: ["nomination"],
+  nomination: ["defense", "night", "answerReveal"], defense: ["verdict"], verdict: ["execution", "night", "answerReveal"],
   execution: ["night", "ended", "answerReveal"], answerReveal: ["night", "discussion"], night: ["morning"], morning: ["dayAnnounce", "ended"],
 };
 
@@ -246,10 +246,10 @@ async function main() {
   check("e", "첫 토론에는 현재 발표가 닫히고 답안 기록과 의심딱지가 남음", clients.every(c => lastView(c).day?.keyword?.presentation === undefined
     && lastView(c).day?.keyword?.answers?.length === clients.length
     && lastView(c).day?.suspects?.some(note => note.to === guests[0].seat)), "");
-  await skipTo("verdict");
-  check("e", "discussion 다음은 verdict (찬반 단계, 낮 순서 토론 → 찬반)", clients.every((c) => lastView(c).phase === "verdict"), clients.map((c) => lastView(c).phase).join(","));
+  await skipTo("nomination");
+  check("e", "discussion 다음은 nomination (동시 지목)", clients.every((c) => lastView(c).phase === "nomination"), clients.map((c) => lastView(c).phase).join(","));
   await skipTo("night");
-  check("e", "찬반 0표 뒤 밤: 모든 소켓의 day.noExecution 이 같은 값", clients.every(c => lastView(c).day?.noExecution !== undefined
+  check("e", "지목 0표 뒤 밤: 모든 소켓의 day.noExecution 이 같은 값", clients.every(c => lastView(c).day?.noExecution !== undefined
     && same(lastView(c).day.noExecution,lastView(host).day.noExecution)), JSON.stringify(lastView(host).day?.noExecution ?? null));
   await act(host, { t: "pick", target: victim.seat });
   check("e", "밤에 마피아(방장)의 pick 이 me.pick 으로 돌아옴", lastView(host).me.pick === victim.seat, String(lastView(host).me.pick));
@@ -258,7 +258,7 @@ async function main() {
   check("e", "넘긴 밤도 정상 판정: 모든 소켓의 day.morning 이 같고 지목한 사람이 탈락",
     mornings.every((m) => same(m, mornings[0])) && mornings[0]?.eliminated === victim.seat, JSON.stringify(mornings[0]));
   await skipTo("dayAnnounce");
-  check("e", "roleReveal → keyword → dayAnnounce → answerReveal → discussion → verdict → night → morning → dayAnnounce 를 넘기기 한 번에 하나씩 네 소켓 모두 3초 안에 받음",
+  check("e", "roleReveal → keyword → dayAnnounce → answerReveal → discussion → nomination → night → morning → dayAnnounce 를 넘기기 한 번에 하나씩 네 소켓 모두 3초 안에 받음",
     orderOk && clients.every((c) => lastView(c).day?.n === 2), `${order.join(" → ")} (${Math.round(performance.now() - t0)}ms, 토론 90초·밤 30초를 기다리지 않음)`);
   const afterMorning = "dayAnnounce"; // 아침을 넘긴 뒤의 단계
   const guestMid = summary(await act(guests[1], { t: "testSkip" }));

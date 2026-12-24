@@ -30,7 +30,7 @@ test("사본 상수: 단서 쓰기 35초·조기 진행 유예 1.5초", () => {
 });
 
 // ---- KW1 ----
-const DAY1 = ["lobby", "assigning", "roleReveal", "keyword", "dayAnnounce", "answerReveal", "discussion", "verdict", "nomination", "defense", "execution", "night", "morning", "dayAnnounce", "discussion", "verdict"];
+const DAY1 = ["lobby", "assigning", "roleReveal", "keyword", "dayAnnounce", "answerReveal", "discussion", "nomination", "defense", "verdict", "execution", "night", "morning", "dayAnnounce", "discussion", "nomination"];
 test("KW1: 답안 발표 직후 제시어 공개와 토론, 둘째 날에 중복이 없으면 통과", () => {
   const r = kw1PhaseColumns({ seq: DAY1, endedDayOne: false });
   assert.equal(r.id, "KW1");
@@ -45,7 +45,7 @@ test("KW1: 키워드가 없거나 순서가 어긋나거나 둘째 날에 다시
   assert.equal(kw1PhaseColumns({ seq: ["lobby", "roleReveal", "dayAnnounce", "keyword", "discussion", "night"], endedDayOne: false }).ok, false);
 });
 test("KW1: 첫날 처형으로 끝난 판도 토론 전에만 제시어를 공개한다", () => {
-  const ended = ["lobby", "roleReveal", "keyword", "dayAnnounce", "answerReveal", "discussion", "verdict", "nomination", "defense", "execution", "ended"];
+  const ended = ["lobby", "roleReveal", "keyword", "dayAnnounce", "answerReveal", "discussion", "nomination", "defense", "verdict", "execution", "ended"];
   assert.equal(kw1PhaseColumns({ seq: ended, endedDayOne: true }).ok, true);
   assert.equal(kw1PhaseColumns({ seq: [...ended.slice(0, -1), "answerReveal", "ended"], endedDayOne: true }).ok, false);
 });
@@ -183,16 +183,16 @@ test("KW11: 처형 뒤 결과로 가고 제시어를 다시 발표하지 않는�
 // ---- KW12 ----
 const early = [
   { stage: "keyword", advanceMs: 1550, early: true, tone: "calm" },
-  { stage: "verdict", advanceMs: 1580, early: true, tone: "calm", extendedMs: 300 },
+  { stage: "verdict", advanceMs: 1580, early: true, tone: "calm", extendedMs: 0 },
   { stage: "night", advanceMs: 1520, early: true, parity: true },
 ];
-test("KW12: 키워드·찬반·밤 마감이 1.5초(±)로 줄고 data-early·calm 이며 번복이 늘리고 밤 표식이 같으면 통과", () => {
+test("KW12: 키워드·생사 투표·밤 마감이 1.5초(±)로 줄고 data-early·calm 이며 바꿔도 늘지 않고 밤 표식이 같으면 통과", () => {
   assert.equal(kw12Early(early).ok, true);
   assert.equal(kw12Early([{ ...early[0], advanceMs: 5200 }, early[1], early[2]]).ok, false);
   assert.equal(kw12Early([{ ...early[0], early: false }, early[1], early[2]]).ok, false);
   assert.equal(kw12Early([{ ...early[0], tone: undefined }, early[1], early[2]]).ok, false);
   assert.equal(kw12Early([{ ...early[0], tone: "warn" }, early[1], early[2]]).ok, false);
-  assert.equal(kw12Early([early[0], { ...early[1], extendedMs: 0 }, early[2]]).ok, false);
+  assert.equal(kw12Early([early[0], { ...early[1], extendedMs: 300 }, early[2]]).ok, false);
   assert.equal(kw12Early([early[0], early[1], { ...early[2], parity: false }]).ok, false);
   assert.ok(noMeasure(kw12Early([early[0]])));
 });

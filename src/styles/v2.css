@@ -1,5 +1,5 @@
 /* design/v2.0/design-system/components/bundle.css 에서 옮겼다(승인 2026-10-31). 이 페이즈 부품만.
- * 값은 tokens.css 의 변수만 쓴다(hex 없음). 진홍·놋쇠는 7페이즈 UI 에 없었고, 8페이즈 부품(득표 배지·유력 도장=놋쇠, 직업 칩 마피아=진홍 테두리)만 쓴다. 찬반(.mv-verdict)은 쓰지 않는다(08-UI-SPEC Color).
+ * 값은 tokens.css 의 변수만 쓴다(hex 없음). 진홍·놋쇠는 7페이즈 UI 에 없었고, 8페이즈 부품(득표 배지·유력 도장=놋쇠, 직업 칩 마피아=진홍 테두리)만 쓴다. 생사 투표(.mv-verdict)는 쓰지 않는다(08-UI-SPEC Color).
  * 8·10페이즈가 쓰는 부품(득표 배지·도장 등)은 그 페이즈가 같은 파일에 더한다. 이름표 mine·blink·ghost·done 은 8페이즈(08-05)가 더했다. 채팅·입력 중은 7페이즈(07-03)가 더했다. */
 .mv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .mv-icon { display: block; flex: none; }
@@ -220,7 +220,7 @@ body:has([data-emote-tray]) .mf-float { visibility: hidden; }
 @keyframes mv-stamp { 0% { transform: rotate(-10deg) scale(2.2); opacity: 0; } 70% { transform: rotate(-10deg) scale(0.92); opacity: 1; } 100% { transform: rotate(-10deg) scale(1); } }
 
 
-/* 찬반(승인 .mv-verdict, bundle.css 158-163). 면 대비만 쓴다 — 역할 색 없음 */
+/* 생사 투표(승인 .mv-verdict, bundle.css 158-163). 면 대비만 쓴다 — 역할 색 없음 */
 .mv-verdict { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm); }
 .mv-verdict__btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 84px; border-radius: var(--noir-control-radius); border: 1px solid var(--noir-control-line); background: var(--noir-control); color: var(--noir-paper); font: var(--type-body-strong); cursor: pointer; }
 .mv-verdict__btn.is-on { background: var(--noir-control-on); border-color: var(--noir-paper); color: var(--noir-paper); box-shadow: inset 0 0 0 1px var(--noir-paper); }
@@ -234,7 +234,7 @@ body:has([data-emote-tray]) .mf-float { visibility: hidden; }
 .is-call::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 1.5px solid var(--light-lamp); box-shadow: var(--glow-ring); pointer-events: none; }
 .is-call::before { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--glow-ring-peak); opacity: 0; pointer-events: none; animation: mv-call-pulse var(--dur-pulse) ease-in-out 5; }
 @keyframes mv-call-pulse { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
-/* 찬반 글씨는 이름표·대상 닉네임과 달리 행동을 안내하는 색을 사용한다. */
+/* 생사 투표 글씨는 이름표·대상 닉네임과 달리 행동을 안내하는 색을 사용한다. */
 .is-call.mv-verdict__btn:not(.is-on) { color: var(--brass-200); font-weight: 700; }
 .mv-chat__field.is-call::after { border-radius: var(--radius-md); }
 .mv-chat__field.is-call::before { border-radius: var(--radius-md); }
@@ -291,9 +291,6 @@ body:has([data-emote-tray]) .mf-float { visibility: hidden; }
 .mv-will__text::placeholder { font: var(--type-body); color: var(--noir-ink); opacity: 0.74; }
 .mv-will__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
 .mv-will__count { font: var(--type-label); color: var(--gray-300); font-variant-numeric: tabular-nums; }
-/* 유언 단계 남은 초(22-11 P22-8): 글자 수 오른쪽·[남기기] 왼쪽. 5초 이하는 timerTone 의 urgent(crimson-400) */
-.mv-will__secs { margin-left: auto; font-size: 14px; color: var(--gray-300); font-variant-numeric: tabular-nums; }
-.mv-will__secs[data-tone="urgent"] { color: var(--crimson-400); }
 .mv-will__save { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control-input); padding: 0 var(--space-md); border-radius: var(--noir-control-radius); border: 0; background: var(--noir-paper); color: var(--noir-ink); font: var(--type-body-strong); cursor: pointer; box-shadow: inset 0 0 0 1px var(--noir-paper-line), inset 0 0 0 3px var(--noir-paper); }
 .mv-will__save[disabled] { background: var(--noir-raised); color: var(--gray-300); cursor: default; box-shadow: inset 0 0 0 1px var(--noir-line); }
 .mv-will__save[aria-disabled="true"] { opacity: 0.6; cursor: default; }
@@ -375,11 +372,6 @@ body:has([data-emote-tray]) .mf-float { visibility: hidden; }
 .mv-quote { margin: 0; width: 100%; box-sizing: border-box; padding: var(--space-sm) var(--space-md); border-radius: var(--noir-control-radius); background: color-mix(in srgb, var(--noir-inset) 96%, transparent); border: 1.5px solid var(--gray-100); font: var(--type-body); color: var(--gray-50); text-align: center; word-break: keep-all; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; opacity: 0; transition: opacity var(--dur-med) var(--ease-out); pointer-events: none; border-color: var(--noir-silver); }
 .mv-quote.is-on { opacity: 1; }
 .mv-quote.is-still { transition: none; }
-/* 공개 유언은 큰 손글씨와 규격 높이를 유지하고, 과거의 긴 유언도 읽을 수 있다. */
-.mv-quote--will { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); block-size: clamp(132px, 24vh, 176px); -webkit-line-clamp: unset; line-clamp: none; background: var(--stationery-paper, none) center / cover no-repeat, var(--noir-paper); color: var(--noir-ink); box-shadow: inset 0 0 0 1px var(--noir-paper-line), inset 0 0 0 3px var(--noir-paper); border-color: var(--noir-paper-line); font: 400 clamp(30px, 8.3vw, 32px)/1.25 var(--font-hand); }
-.mv-quote__will-text { align-content: safe center; overflow: auto; overscroll-behavior: contain; }
-.mv-quote__will-text > span { display: block; }
-.mv-quote__will-text[data-will-scroll] { pointer-events: auto; }
 /* 카드 자리: 독 아랫변 + 8(위 알림 .mv-toast--top 과 같은 윗변), 폭 = 화면 − 32. 누를 수 없다 */
 @media (prefers-reduced-motion: reduce) { .mv-quote { transition: none; } }
 

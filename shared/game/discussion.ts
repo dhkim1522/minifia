@@ -9,6 +9,7 @@ import { runoffStepMs } from "./runoff";
 import { showdownStepMs } from "./showdown";
 import { ANSWER_REVEAL_MS, FIRST_ANSWER_TURN_MS, MORNING_MAX_MS, MORNING_MS, MORNING_NOTE_MS, MORNING_VICTIM_MS, MORNING_WILL_MS, NO_EXECUTION_MS, PHASE_DEFS } from "./phases";
 import type { RoomState } from "./room";
+import { verdictStepMs } from "./verdict";
 
 /** 낮 투표의 거부 코드. 단계가 아니면 WRONG_PHASE, 그 밖의 잘못된 입력은 BAD_MESSAGE. */
 export type VoteError = "WRONG_PHASE" | "BAD_MESSAGE";
@@ -42,7 +43,8 @@ export function phaseDurationOf(state: RoomState): number | null {
   if (state.phase === "answerReveal" && noExecutionOf(state) !== undefined) {
     return ANSWER_REVEAL_MS + NO_EXECUTION_MS;
   }
-  if (state.phase === "nomination" && state.pickTurn !== undefined) return nominationStepMs(state);
+  if (state.phase === "nomination") return nominationStepMs(state);
+  if (state.phase === "verdict") return verdictStepMs(state);
   if (state.phase === "runoff" && state.runoff !== undefined) return runoffStepMs(state);
   if (state.phase === "showdown" && state.showdown !== undefined) return showdownStepMs(state);
   return PHASE_DEFS[state.phase].durationMs;
@@ -54,7 +56,7 @@ export function phaseDurationOf(state: RoomState): number | null {
  */
 export function enterDiscussion(state: RoomState): RoomState {
   const {
-    verdict: _verdict, execution: _execution, pickTurn: _pickTurn, runoff: _runoff,
+    verdict: _verdict, execution: _execution, pointing: _pointing, runoff: _runoff,
     showdown: _showdown, keywordPresentationIndex: _presentation, ...rest
   } = state;
   return {

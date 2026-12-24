@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { phaseSkipOpensAt, votePhaseSkip } from "../../shared/game/phaseSkip";
-import { PHASE_DEFS, PICK_GAP_MS, PICK_TURN_MS } from "../../shared/game/phases";
+import { PHASE_DEFS } from "../../shared/game/phases";
 import { createRoomState, type RoomState } from "../../shared/game/room";
-import { tick } from "../../shared/game/tick";
 import { buildView } from "../../shared/game/view";
 
 const START = 20_000;
@@ -60,28 +59,15 @@ describe("서버 단계 건너뛰기", () => {
     expect(votePhaseSkip(two.state, "p2", OPEN, true, state.phaseEndsAt!)).toEqual({ ok: false, error: "WRONG_PHASE" });
   });
 
-  it("지목 차례 기권 시 정상 사이와 다음 차례를 밟고 이전 동의가 따라오지 않는다", () => {
-    const phaseEndsAt = START + PICK_TURN_MS;
-    const state = room("nomination", {
-      phaseEndsAt,
-      pickTurn: { order: [0, 1, 2, 4], i: 0, endsAt: phaseEndsAt },
-      phaseSkipVotes: ["p0", "p1"],
-    });
-    const all = votePhaseSkip(state, "p2", OPEN, true, OPEN);
-    if (!all.ok) throw new Error(all.error);
-    expect(all.unanimous).toBe(true);
-    const gap = tick({ ...all.state, phaseEndsAt: OPEN }, OPEN);
-    expect(gap.pickTurn).toMatchObject({ i: 0, doneAt: OPEN, skip: true });
-    expect(phaseSkipOpensAt(gap)).toBeUndefined();
-    const nextAt = OPEN + PICK_GAP_MS;
-    const next = tick(gap, nextAt);
-    expect(next.pickTurn?.i).toBe(1);
-    expect(next.phaseSkipVotes).toBeUndefined();
-    expect(phaseSkipOpensAt(next)).toBe(nextAt + 3_000);
+  it("짧고 마감이 이어지는 지목·생사 투표는 건너뛰지 못한다 — 전원이 고르면 스스로 일찍 끝난다", () => {
+    expect(phaseSkipOpensAt(room("nomination", { pointing: { step: "pick" } }))).toBeUndefined();
+    expect(phaseSkipOpensAt(room("nomination", { pointing: { step: "reveal", lines: [] } }))).toBeUndefined();
+    expect(phaseSkipOpensAt(room("verdict", { verdict: { passed: false, candidate: 1 } }))).toBeUndefined();
+    expect(phaseSkipOpensAt(room("defense", { verdict: { passed: false, candidate: 1 } }))).toBe(START + 3_000);
   });
 
   it("처형과 아침 결과의 읽는 시간, 짧은 정답·일반 낮 발표를 보호한다", () => {
-    expect(phaseSkipOpensAt(room("execution"))).toBe(START + 5_000);
+    expect(phaseSkipOpensAt(room("execution"))).toBe(START + 6_000); // 정체 공개(4.0초) 뒤 2초
     expect(phaseSkipOpensAt(room("morning"))).toBeUndefined();
     const morning = room("morning", { phaseStartsAt: START, phaseEndsAt: START + 9_000, morning: { eliminated: 1 } });
     morning.players[1] = { ...morning.players[1]!, will: "남겨 둔 말" };

@@ -6,7 +6,6 @@
 // 3페이즈 밤·아침 계약도 이 파일이다 — 밤 행동 메시지·아침 결과·수사 기록·탈락자 관전 타입을 03-01 에서 한 번에 정한다(채우는 일은 03-03·03-05).
 // 4페이즈 처형·승패 계약(결정 0034·0036): 새 단계 여섯·투표 메시지·투표 기록·처형 발표·판 결과 타입을 04-01 에서 한 번에 정한다(채우는 일은 뒤 계획).
 // 8페이즈 낮 처형 계약(결정 0060): 단계 nomination(지목)·verdict(찬반), 지목 줄·토론 끝내기 수·찬반 마친 좌석·결과 수·본인 찬반 타입을 08-02 에서 정한다(채우는 일은 08-07 이후).
-// 09.1 순차 지목 계약(결정 0063-1): DayView.turn·PickTurnView 를 09.1-01 에서 정한다. 새 메시지 종류는 없다(point 그대로).
 // 9페이즈 밤·아침 계약(결정 0061): MorningView.saved·DayView.chalk·MyInfo.nightTally/nightSure/will/note·ChatLineWire.k 를 09-07 에서 한 번에 정한다(채우는 일은 09-07 view, 09-12 유언·쪽지, 09-14 분필).
 
 // 타입 import·재수출이라 값 import 가 아니다 — 클라이언트 번들에는 아무것도 들어가지 않는다.
@@ -26,7 +25,7 @@ export const MAX_FRAME_BYTES = 1024; // WebSocket 프레임 상한
 export const MAX_BODY_BYTES = 1024; // HTTP 본문 상한
 
 // 낮 두 단계(dayAnnounce·discussion)와 밤·아침(night·morning)은 단계 표(shared/game/phases.ts)의 한 줄씩이다.
-// discussion 다음에 지목(nomination) → 최후 변론(defense) → 찬반(verdict) → 처형(execution)이 이어지고(결정 0060),
+// discussion 다음에 지목(nomination) → 최후 변론(defense) → 생사 투표(verdict) → 처형(execution)이 이어지고(결정 0130),
 // 지목이 동률·0표면 바로 night 로 가고, 최다가 정확히 둘 동점이면 동점 결선 runoff 를 거친다(결정 0066-4, 분기는 shared/game/tick.ts). 종료 단계 ended 는 마감이 없다.
 // 키워드(keyword)는 첫날 역할 확인(roleReveal)과 낮 시작 발표(dayAnnounce) 사이의 35초 단계다. 키워드 기능이 켜진 판에서 거친다.
 // 제시어 공개(answerReveal)는 첫날 마지막 답안 발표가 끝난 뒤 토론 전의 3초 단계다.
@@ -34,7 +33,7 @@ export const MAX_BODY_BYTES = 1024; // HTTP 본문 상한
 export type PhaseId =
   | "lobby" | "assigning" | "roleReveal" | "keyword" | "dayAnnounce" | "discussion"
   | "nomination" | "runoff" | "showdown" | "defense" | "verdict" | "execution"
-  | "answerReveal" | "night" | "morning" | "ended"; // 8페이즈(결정 0060): 지목 15초 → 변론 20초 → 찬반 10초 → 처형 5.6초(결정 0066-7). 옛 처형 여부·후보 선택·후보 공개 단계는 08-22 에 지웠다
+  | "answerReveal" | "night" | "morning" | "ended"; // 옛 처형 여부·후보 선택·후보 공개 단계는 08-22 에 지웠다
 
 // ---- 밤·아침 계약(3페이즈) ----
 /** 경찰 본인에게만 보이는 수사 기록 한 줄: 그 밤의 일차·대상 seat·마피아인지 불리언 하나. 직업 이름은 싣지 않는다. */
@@ -79,36 +78,46 @@ export interface SpectateView {
 
 // ---- 처형·승패 계약(4페이즈) ----
 /**
- * 날짜별 서버 저장 투표 기록 한 줄(D-08, 22-12 D-25). exec 에는 집계 수뿐이다 — 개인 선택(누가 누구를 골랐는지·누가 찬성했는지)은 저장도 공개도 하지 않는다.
- * cand 는 지목을 마친 날에만: candidate 가 처형자이고, 없으면 동률·0표다. view 에는 이 기록이 없다(day.voteLog 삭제) — 판정·종료 요약·처형 없음 이유 파생에만 쓴다.
+ * 날짜별 투표 기록 한 줄(결정 0130-8). 지목 마감이 줄을 만들고 생사 투표 마감이 exec·votes 를 채운다.
+ * 서버 전용이다 — 판이 끝난 뒤 결과 요약(SummaryRow)으로만 나간다. cand.candidate 는 변론한 사람이고 처형됐는지는 exec.passed 가 정한다.
  */
 export interface VoteLogEntry {
   n: number;
   exec: { yes: number; no: number; passed: boolean };
   cand?: { candidate?: number };
-  /** 서버 저장용 새 선택 필드(22-09): 처형 없이 밤으로 간 날의 이유. 찬반 부결이면 rejected(찬반 마감이), 지목 동점·0표면 tie·noVotes(지목 마감이) 쓴다. noExecutionOf 가 밤 단계에서 읽는다. view 의 voteLog 줄은 이 키를 옮기지 않는다 — 공개 경로는 day.noExecution 하나다. */
+  /** 처형 없이 밤으로 간 이유. 부결은 rejected, 지목 동률·0표는 tie·noVotes. 공개 경로는 day.noExecution 하나다. */
   reason?: NoExecutionReason;
+  /** 누가 누구를 가리켰는지(좌석 오름차순). */
+  points?: PointLine[];
+  /** 누가 무엇을 던졌는지(좌석 오름차순, agree true 는 처형). 던지지 않은 사람은 줄이 없다. */
+  votes?: VerdictBallot[];
 }
-/** 지목 한 줄(결정 0060-3): 누가 누구를 가리키는지. 지목 단계 동안 모두에게 공개된다(마감까지 바꿀 수 있다). */
+/** 지목 한 줄: 누가 누구를 가리키는지. 지목의 공개 구간과 결과 요약에만 실린다(결정 0130-2). */
 export interface PointLine {
   seat: number;
   target: number;
 }
-/**
- * 처형 발표: 탈락한 seat 와 그 사람의 유언 글(will, 22-12 Pattern 6)이다(결정 0060-5 — 문구 번호 없음). 직업은 싣지 않는다(D-09).
- * will 은 처형 단계에서만, 비어 있지 않을 때만 있고 모두에게 같은 공개 값이다(유언 공개 카드, P22-11). 빈 유언이면 키가 없다 — 화면이 "말없이 떠났어요" 를 그린다.
- */
+/** 생사 투표 한 표. 결과 요약에만 실린다(결정 0130-4·8). */
+export interface VerdictBallot {
+  seat: number;
+  agree: boolean;
+}
+/** 처형 발표: 처형된 좌석과 마피아였는지 여부 하나(결정 0130-5). 직업 이름은 싣지 않는다. */
 export interface ExecutionView {
   seat: number;
-  will?: string;
+  mafia: boolean;
 }
-/** 처형이 성립하지 않아 밤으로 온 이유 코드(D-34, 22-09 D-11·D-13): 찬반 부결(던진 표 0 포함) · 지목 동률 · 지목 0표. */
+/** 처형이 성립하지 않아 밤으로 온 이유 코드(D-34, 22-09 D-11·D-13): 생사 투표 부결(던진 표 0 포함) · 지목 동률 · 지목 0표. */
 export type NoExecutionReason = "rejected" | "tie" | "noVotes";
-/** 판 요약 한 줄(종료 뒤에만 모두에게, D-17·D-27). died false 는 지목했으나 죽지 않은 밤(의사가 지킴)이다. */
+/**
+ * 판 요약 한 줄(결정 0130-8, 결과 화면에서만 모두에게).
+ * points 지목 · exec 생사 투표와 처형(candidate 는 변론한 사람) · night 습격(died false 는 의사가 지킨 밤)·보호·조사.
+ */
 export interface SummaryRow {
   n: number;
-  exec?: { yes: number; no: number; passed: boolean; candidate?: number };
-  night?: { target?: number; died: boolean };
+  points?: PointLine[];
+  exec?: { yes: number; no: number; passed: boolean; candidate?: number; votes?: VerdictBallot[] };
+  night?: { target?: number; died: boolean; guards?: PointLine[]; checks?: { seat: number; target: number; isMafia: boolean }[] };
 }
 /** 승리 팀 — 역할 이름(mafia·citizen)과 겹치지 않는 단어를 쓴다(누출 검사의 직업 단어 목록, Pitfall 10). */
 export type GameWinner = "citizenWin" | "mafiaWin";
@@ -151,14 +160,15 @@ export interface DayView {
   chalk?: { x: number; z: number }; // 암살 현장 분필 자국 위치(고정소수점, 결정 0061-14). 채우는 일은 09-14
   // ---- 4페이즈 처형 필드 ----
   // 서버는 낮 단계마다(빈 배열 포함) 항상 싣는다. 타입을 optional 로 둔 이유: 필수로 하면 화면 테스트의 DayView 리터럴이 서버 웨이브에서 한꺼번에 바뀐다(화면 계획이 필요하면 필수로 올린다).
-  candidate?: number; // defense·execution 에서, 변론자(처형자)가 있을 때만 — 찬반(verdict)에는 후보가 없다(D-11)
+  candidate?: number; // defense·verdict·execution 에서, 지목당해 변론하는 사람
   execution?: ExecutionView; // execution 단계에서만
   noExecution?: { reason: NoExecutionReason }; // 처형이 성립하지 않아 밤으로 온 그 밤 단계에서만(D-34)
   // ---- 8페이즈 낮 처형 필드(결정 0060). 서버가 채우는 일은 08-07 이후 — 지금은 타입만이다. ----
-  points?: PointLine[]; // nomination 단계 동안만, 지금 지목 줄(공개 차례 연출용). 단계가 끝나면 키가 없다 — 기록으로 남기지 않는다(D-14)
+  picked?: { count: number; total: number }; // 지목 고르기 구간에서만, 고른 사람 수와 자리에 있는 산 사람 수(누가 골랐는지는 없다, 결정 0130-2)
+  points?: PointLine[]; // 지목 공개 구간에서만, 누가 누구를 가리켰는지(좌석 오름차순)
   endCount?: number; // discussion 단계에서, 토론 끝내기를 누른 산 사람 수(누가 눌렀는지는 싣지 않는다)
-  verdictCount?: { yes: number; no: number }; // verdict 단계에서만, 모두에게 같은 찬반 집계 수(번복도 바로 반영, D-11). 던진 좌석(옛 voted)은 싣지 않는다(D-26) — 내 표는 me.verdictVote
-  turn?: PickTurnView; // nomination 단계에서만, 모두에게 같은 차례 정보(결정 0063-1, L14)
+  voted?: number[]; // 생사 투표 단계에서, 던진 좌석(오름차순). 무엇을 던졌는지는 없다(결정 0130-4)
+  verdictCount?: { yes: number; no: number; passed: boolean }; // 생사 투표 공개 구간에서만. yes 처형 · no 살린다(누르지 않은 사람 포함)
   runoff?: RunoffView; // runoff 단계에서만, 모두에게 같은 동점 결선 정보(결정 0066-4, L20)
   showdown?: ShowdownView; // showdown 단계에서만, 모두에게 같은 마지막 3인 결전 정보(결정 0066-5, L21)
   // ---- 24페이즈 의심 포스트잇(결정 0089-10, D-06·D-07). 모두에게 같은 공개 값이고 서버 전용 RoomState.notes 에서 필드별로 복사한다. ----
@@ -190,15 +200,6 @@ export interface RunoffView {
   step: 0 | 1 | 2;
   voted?: number[]; // step 1 에서만, 던진 유권자 좌석(오름차순, 값 없음)
   tally?: [number, number]; // step 2 에서만, 후보 순서 득표 수
-}
-
-/** 공개 지목 차례(결정 0063-1). 서버 전용 PickTurn 과 같은 모양이지만 view 가 필드별로 복사한 값이고 역할·연결과 무관하다. */
-export interface PickTurnView {
-  order: number[]; // 차례 순서 — 지목 시작 때 산 사람 좌석 오름차순
-  i: number; // -1 모이는 중 · 0..order.length-1 차례 · order.length 끝 알림
-  endsAt?: number; // 이번 차례 마감(차례 중에만)
-  doneAt?: number; // 이번 차례가 확정된 시각
-  skip?: true; // 시간 안에 못 골라 기권으로 확정됨
 }
 
 // ---- HTTP ----
@@ -310,6 +311,7 @@ export interface PublicPlayer {
   badgeSwapped?: true; // 직업을 건 뒤 다른 값으로 바꾼 적이 있다(결정 0066-1). 이전 값은 어디에도 없다
   ready?: true; // 다시 하기 준비(결정 D-12). 결과 단계의 연결돼 있고 나가지 않은 사람이 준비했을 때만 — 방장·봇은 늘 준비로 센다. 값은 true 뿐이고 역할의 함수가 아니다
   sat?: true; // 쉬었다가 결과에 합류한 사람(결정 D-13). 역할이 없고 결과 명단·칭호에서 빠진다. 값은 true 뿐
+  wasMafia?: boolean; // 처형된 사람만, 처형 단계가 지난 뒤부터. 마피아였는지 여부 하나다(결정 0130-5)
   gone?: true; // 판을 떠나 탈락한 사람(결정 0130). 떠났다는 사실만 알리고 역할은 싣지 않는다
 }
 export interface MyInfo {
@@ -337,8 +339,9 @@ export interface MyInfo {
   nightSure?: number; // 밤, 산 마피아 본인에게만: 전원 일치로 확정된 대상 seat(결정 0061-7). 채우는 일은 09-07 view
   will?: string; // 산 본인에게만: 본인이 남긴 유언(결정 0061-10). 지도 단계에서 저장된 값이 있을 때만(09-12)
   note?: string; // 밤, 산 마피아에게만: 남긴 쪽지(결정 0061-9). 산 마피아끼리 같은 글(09-12)
+  point?: number; // 지목 고르기 구간에서 본인이 고른 좌석(본인에게만)
   ballot?: number; // runoff step 1·2 또는 showdown i 3·4 에서 산 본인이 고른 좌석(본인에게만, 결정 0066-4·0066-5). 후보·유령·미투표자에는 키가 없다
-  verdictVote?: boolean; // verdict 단계에서 본인이 던진 찬반(본인에게만, 남의 값은 어떤 키로도 싣지 않는다, 8페이즈 결정 0060)
+  verdictVote?: boolean; // verdict 단계에서 본인이 던진 생사 투표(본인에게만, 남의 값은 어떤 키로도 싣지 않는다, 8페이즈 결정 0060)
 }
 export interface RoomView {
   code: string;
@@ -436,8 +439,6 @@ export interface ChatRejectFrame {
 export interface WillSendMessage {
   t: "will";
   text: string;
-  /** [남기기](22-11 D-15) — 처형자가 유언 단계에서 보내면 글을 저장하고 단계를 곧바로 끝낸다. 처형자가 아니면 서버가 무시한다. */
-  final?: true;
 }
 /** 키워드 답(keyword 단계의 산 사람, D-07). final:false 는 초안 저장(금지어 검사 없음), final:true 는 확정 제출(금지어면 BAD_MESSAGE). 정리·20자소·금지어는 서버(submitAnswer)가 정한다. */
 export interface AnswerSendMessage {

@@ -59,7 +59,7 @@ function apply(engine: SoundEngine, out: DirectOutput): void {
   for (const key of out.cancel) engine.cancelScript(key);
   if ("bed" in out) engine.setBed(out.bed ?? null);
   for (const call of out.now) engine.play(call.id, { gainDb: call.gainDb, cents: call.cents });
-  for (const run of out.scripts) engine.runScript(run.key, run.items, run.duck);
+  for (const run of out.scripts) engine.runScript(run.key, run.items, run.duck, run.hush);
   if (out.duck !== null) engine.duckBed(out.duck.db, Math.max(0, out.duck.toMs - out.duck.fromMs), out.duck.returnMs);
 }
 

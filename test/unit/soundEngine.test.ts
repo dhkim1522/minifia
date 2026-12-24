@@ -214,7 +214,7 @@ function unlocked(over: Partial<EngineDeps> = {}): ReturnType<typeof makeRig> {
 }
 
 describe("보이스 한도 — 우선순위 낮은 것 → 오래된 것을 끊는다 (D-16)", () => {
-  const MIXED: SfxId[] = ["pin.move", "day.start", "morning.dawn", "chalk.draw", "runoff.intro", "pick.turn", "phase.vote", "morning.saved"];
+  const MIXED: SfxId[] = ["pick.tick", "day.start", "morning.dawn", "chalk.draw", "runoff.intro", "pin.on", "phase.vote", "morning.saved"];
 
   it("아홉 번째 요청은 우선순위 숫자가 가장 큰 보이스를 끊고 난다", () => {
     const rig = unlocked();
@@ -224,13 +224,13 @@ describe("보이스 한도 — 우선순위 낮은 것 → 오래된 것을 끊�
     expect(nine.length).toBeGreaterThan(0);
     expect(rig.engine.log().at(-1)).toMatchObject({ id: "verdict.reject", played: true });
     expect(rig.engine.voiceCount()).toBe(SFX_VOICE_MAX);
-    expect(made[0]!.every((s) => isCut(rig, s))).toBe(true); // pin.move 는 우선 2
+    expect(made[0]!.every((s) => isCut(rig, s))).toBe(true); // pick.tick 은 우선 2
     for (const m of made.slice(1)) expect(m.some((s) => isCut(rig, s))).toBe(false);
   });
 
   it("우선순위가 같으면 가장 오래된 것을 끊는다", () => {
     const rig = unlocked();
-    const prio1: SfxId[] = ["day.start", "morning.dawn", "chalk.draw", "runoff.intro", "pick.turn", "phase.vote", "morning.saved", "game.start"];
+    const prio1: SfxId[] = ["day.start", "morning.dawn", "chalk.draw", "runoff.intro", "pin.on", "phase.vote", "morning.saved", "game.start"];
     const made = prio1.map((id) => fire(rig, id));
     fire(rig, "verdict.reject");
     expect(made[0]!.every((s) => isCut(rig, s))).toBe(true);
@@ -281,8 +281,8 @@ describe("보이스 한도 — 우선순위 낮은 것 → 오래된 것을 끊�
 
   it("끊긴 보이스는 20ms 페이드로 멈춘다(클릭 방지)", () => {
     const rig = unlocked();
-    const first = fire(rig, "pin.move");
-    ["day.start", "morning.dawn", "chalk.draw", "runoff.intro", "pick.turn", "phase.vote", "morning.saved"].forEach((id) => fire(rig, id as SfxId));
+    const first = fire(rig, "pick.tick");
+    ["day.start", "morning.dawn", "chalk.draw", "runoff.intro", "pin.on", "phase.vote", "morning.saved"].forEach((id) => fire(rig, id as SfxId));
     fire(rig, "verdict.reject");
     const ctx = rig.fake.ctx();
     const fades = ctx.ofKind("gain").filter((g) => (g as FakeGain).gain.of("linear").some((c) => c.value === 0 && Math.abs(c.time - (ctx.currentTime + 0.02)) < 1e-9));
@@ -894,6 +894,34 @@ describe("대본 예약·취소", () => {
     const t = bgm.gain.of("target");
     expect(t).toHaveLength(2);
     expect(t[1]!.tc).toBeCloseTo(0.8, 6);
+  });
+
+  it("덕킹에 이어지는 정적: 심장 구간이 끝나는 순간 침대가 튀지 않고 바로 −60dB 로, 끝나면 returnMs 로 복귀한다 (결정 0130-5)", () => {
+    const rig = unlocked();
+    const bgm = graphOf(rig.fake.ctx()).bgm;
+    rig.engine.runScript("v", [], { fromMs: 0, toMs: 3050, db: -14, returnMs: 0 }, { fromMs: 3050, toMs: 4000, db: -60, returnMs: 3000 });
+    rig.fake.clock.advance(3100);
+    const t = bgm.gain.of("target");
+    const [duck, hush] = [10 ** (-14 / 20), 10 ** (-60 / 20)];
+    expect(t[0]!.value / BUS_GAIN.bgm).toBeCloseTo(duck, 6);
+    expect(t.at(-1)!.value / BUS_GAIN.bgm).toBeCloseTo(hush, 6);
+    expect(t.every((c) => c.value < BUS_GAIN.bgm * 0.5)).toBe(true); // 사이에 원래 크기로 돌아오는 명령이 없다
+    rig.fake.clock.advance(800);
+    expect(bgm.gain.of("target").at(-1)!.value / BUS_GAIN.bgm).toBeCloseTo(hush, 6);
+    rig.fake.clock.advance(200);
+    const back = bgm.gain.of("target").at(-1)!;
+    expect(back.value).toBeCloseTo(BUS_GAIN.bgm, 6);
+    expect(back.tc).toBeCloseTo(3, 6);
+  });
+
+  it("정적이 오기 전에 대본을 취소하면 정적도 예약에서 빠진다", () => {
+    const rig = unlocked();
+    const bgm = graphOf(rig.fake.ctx()).bgm;
+    rig.engine.runScript("v", [], null, { fromMs: 1000, toMs: 2000, db: -60, returnMs: 900 });
+    rig.fake.clock.advance(500);
+    rig.engine.cancelScript("v");
+    rig.fake.clock.advance(3000);
+    expect(bgm.gain.of("target")).toHaveLength(0);
   });
 
   it("stopAll 은 침대와 보이스도 멈추고 침대를 비운다", () => {

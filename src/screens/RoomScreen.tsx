@@ -26,7 +26,7 @@ import { MORNING_TEXT, morningText } from "../game/eliminationText";
 import { PRIVATE_ACTION_TITLE, RESULT_ANNOUNCEMENT_TITLE, roundLabel } from "../game/phaseText";
 import { READY_TEXT } from "../game/resultText";
 import { keywordPresentationOf } from "../game/keywordView";
-import { isMyTurn } from "../game/pickTurn";
+import { voteOpenOf } from "../game/dayScene";
 import { noExecutionPrefix, winnerText } from "../game/verdict";
 import { preloadDuskAssets, preloadRoleAssets } from "../net/assets";
 import { ownAnimalOf } from "../game/playerIdentity";
@@ -76,13 +76,13 @@ const PHASE_ANNOUNCE: Record<PhaseId, (view: RoomView) => string> = {
   discussion: () => "토론",
   night: nightAnnounce,
   morning: morningAnnounce,
-  defense: () => "유언", // 22-11 P22-1: 처형자의 10초 유언 단계(이름을 읽지 않는다)
+  defense: () => "최후 변론",
   execution: executionAnnounceOf,
   answerReveal: () => "제시어 공개",
   nomination: () => "지목",
   runoff: () => "결선", // 09.1.1-14: 동점 결선 화면(GameMap)
   showdown: () => "마지막 셋", // 09.1.1-15: 마지막 3인 결전 화면(GameMap)
-  verdict: () => "찬반",
+  verdict: () => "생사 투표",
   // 결과가 있으면 승리 팀까지 읽는다(result 없는 옛 서버 프레임은 연결 중… 화면이라 짧은 문구)
   ended: (view) => (view.result ? winnerText(view.result.winner).announce : "게임이 끝났습니다"),
 };
@@ -128,7 +128,7 @@ function executionAnnounceOf(view: RoomView): string {
   return nickname === undefined ? "처형" : `${nickname} 님 처형`;
 }
 
-// 장면 키: 낮 시작·토론·찬반·지목·유언·처형(8페이즈 지도 단계)은 같은 장면(GameMap)이라 같은 키를 쓴다 — 단계가 바뀌어도 맵(three 렌더러)을 다시 만들지 않는다(DAY-07).
+// 장면 키: 낮 시작·토론·지목·최후 변론·생사 투표·처형(지도 단계)은 같은 장면(GameMap)이라 같은 키를 쓴다 — 단계가 바뀌어도 맵(three 렌더러)을 다시 만들지 않는다(DAY-07).
 // 밤·아침(08-18 임시 틀, UI-SPEC A1)도 같은 맵이다. 옛 투표 세 단계는 08-19 에 화면을 지웠고 08-22 에 PhaseId 에서도 지웠다. 낮 시작 전용 화면은 없다(결정 0030).
 // 래퍼와 장면은 장면에 들어올 때만 mf-phase-enter 가 돈다. 그 밖은 단계 이름이 키다.
 function sceneKey(phase: PhaseId, map: RoomView["map"]): string {
@@ -359,7 +359,7 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
   // 투표가 실제로 열리는 순간에만 가림막이 되는 메뉴와 역할 카드를 접는다.
   const me = shown?.players.find((player) => player.seat === shown.me.seat);
   const voteIsOpen = shown !== null && !shown.resting && introAt === undefined && me !== undefined && isAlive(me)
-    && (shown.phase === "verdict" || isMyTurn(shown));
+    && voteOpenOf(shown);
   const voteWindow = voteIsOpen ? phaseKey({ phase: shown.phase, day: shown.day?.n, round: shown.round }) : null;
   useLayoutEffect(() => {
     if (voteWindow === null) return;

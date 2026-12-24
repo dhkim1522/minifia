@@ -159,7 +159,7 @@ export type PlayableCharacter = CharacterHandle & { playEmote?(id: EmoteId, opts
  * 산 사람 화면에는 고리가 없다(15페이즈 D-05) — mafia·police·doctor 는 유령 화면의 spectate 고리만 쓴다.
  */
 export type RingKind = "mafia" | "police" | "doctor" | "turn";
-// turn = 순차 지목에서 지금 차례인 사람의 고리(09.1-07, UI-SPEC A-1). 색은 토큰 gray-100. 밤 고리와 같은 발밑 고리 메시를 쓰고 새 모델은 만들지 않는다.
+// turn = 마지막 3인에서 지금 차례인 사람의 고리(09.1-07, UI-SPEC A-1). 색은 토큰 gray-100. 밤 고리와 같은 발밑 고리 메시를 쓰고 새 모델은 만들지 않는다.
 export const RING_COLORS: Readonly<Record<RingKind, string>> = { mafia: "#c8102e", police: "#7a8fb8", doctor: "#6fa59a", turn: "#e6e8ee" };
 /** RingKind → 이름표 속성 값(data-ring-kind) */
 export function ringKindAttr(kind: RingKind): string {
@@ -219,8 +219,8 @@ export interface WorldRuntimeDeps {
   onCostumes?: (costumes: Readonly<Record<number, string>>, dimmed: readonly number[]) => void;
   /** 그리는 좌석별 무대 기본 의상 표(좌석 → 의상 id, 결과 화면 직업 의상과 무관)가 바뀔 때만 한 번 불린다 — E2E 훅 window.__mfLooks 용(10-04, L33). 제품은 넘기지 않는다 */
   onLooks?: (looks: Readonly<Record<number, string>>) => void;
-  /** 핀 조명이 지금 비추는 좌석(없으면 null)·이동 중 여부·켜짐 수준(0~1)이 바뀔 때 불린다 — E2E 훅 window.__mfPin 용(09.1.1-11). 제품은 넘기지 않는다 */
-  onPin?: (pin: { seat: number | null; moving: boolean; strength: number }) => void;
+  /** 핀 조명이 지금 비추는 좌석(없으면 null)·켜짐 수준(0~1)이 바뀔 때 불린다 — E2E 훅 window.__mfPin 용(09.1.1-11). 제품은 넘기지 않는다 */
+  onPin?: (pin: { seat: number | null; strength: number }) => void;
   /** 사람 동작이 시작되거나 재생 목록이 바뀔 때 불린다 — E2E 훅 window.__mfEmotes 용(10-03, L33). last 는 마지막으로 받아 그린 프레임의 사본, playing 은 재생 중 좌석(도착 순서). 제품은 넘기지 않는다 */
   onEmotes?: (state: { last: { seat: number; id: EmoteId; n: number } | null; playing: readonly number[] }) => void;
   /** 카메라 줌이 렌더러에 새로 보내질 때 소수 셋째 자리로 불린다 — E2E 훅 window.__mfPin.zoom 용(09.1.1-13). 제품은 넘기지 않는다 */
@@ -936,7 +936,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
 
   /**
    * 핀 조명(결정 0066-6): look.pin 과 서버 시각으로 비출 자리를 정하고 켜짐 수준을 180ms 켜기·420ms 끄기로 옮겨 렌더러에 보낸다(바뀔 때만).
-   * 대상 좌석의 캐릭터가 없으면 핀을 끈다. 다른 좌석으로 건너뛰면(미끄러짐이 아닌 다음 차례) 수준을 0 으로 내려 다시 켠다. 렌더러의 광원·메시는 늘리지 않는다
+   * 대상 좌석의 캐릭터가 없으면 핀을 끈다. 다른 좌석으로 바뀌면 수준을 0 으로 내려 다시 켠다. 렌더러의 광원·메시는 늘리지 않는다
    */
   /** 핀 조명이 비출 수 있는 좌석의 자리: 몸이 있을 때만 */
   function litPos(seat: number): { x: number; z: number } | undefined {
@@ -945,22 +945,17 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
 
   function updatePin(r: WorldRenderer, dtMs: number, sNow: number, reduced: boolean): void {
     const desc = look?.pin ?? null;
-    const at = pinAt(desc, sNow, reduced);
+    const at = pinAt(desc, sNow);
     let pos: { x: number; z: number } | null = null;
     let seatKey: string | null = null;
     if (at.on && desc !== null) {
       if (desc.mode === "point") {
         pos = { x: desc.x, z: desc.z };
         seatKey = "p";
-      } else if (desc.mode === "turn" || desc.mode === "fixed") {
+      } else {
         const a = litPos(desc.seat);
         if (a !== undefined) pos = { x: a.x, z: a.z };
         seatKey = `s${desc.seat}`;
-      } else {
-        const a = litPos(desc.from);
-        const b = litPos(desc.to);
-        if (a !== undefined && b !== undefined) pos = { x: a.x + (b.x - a.x) * at.t, z: a.z + (b.z - a.z) * at.t };
-        seatKey = `s${desc.from}`;
       }
     }
     const want = pos !== null;
@@ -979,11 +974,10 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
     }
     if (deps.onPin !== undefined) {
       const seat = want ? (at.seat ?? null) : null;
-      const moving = want && at.moving;
-      const hookKey = `${seat ?? "-"}|${moving ? 1 : 0}|${pinK <= 0 ? 0 : Math.max(1, Math.round(pinK / 0.05))}`; // 0 은 따로 구분한다(꺼짐 도착을 놓치지 않게)
+      const hookKey = `${seat ?? "-"}|${pinK <= 0 ? 0 : Math.max(1, Math.round(pinK / 0.05))}`; // 0 은 따로 구분한다(꺼짐 도착을 놓치지 않게)
       if (hookKey !== pinHookKey) {
         pinHookKey = hookKey;
-        deps.onPin({ seat, moving, strength: pinK });
+        deps.onPin({ seat, strength: pinK });
       }
     }
   }

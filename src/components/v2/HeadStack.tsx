@@ -38,7 +38,7 @@ export interface NameTagProps {
   away?: boolean;
   /** 내가 지목·선택한 사람: 밝은 테두리 + 손가락 */
   mine?: boolean;
-  /** 찬반에서 투표를 마친 사람: 이름 뒤 체크 16 (접근성 이름 "투표함") */
+  /** 결선·마지막 3인에서 고르기를 마친 사람: 이름 뒤 체크 16 (접근성 이름 "투표함") */
   done?: boolean;
   /** 처음 보는 지목의 처음 3초: 이름표 깜빡임 */
   blink?: boolean;

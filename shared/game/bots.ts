@@ -7,6 +7,7 @@ import { isAlive } from "./alive";
 import { BOT_KEYWORD_CLUES } from "./botClues";
 import { soloBotClue, soloBotPointTarget, soloMafiaPressureTarget, useSoloBotStrategy } from "./botStrategy";
 import { KEYWORD_MS, SHOWDOWN_TURN_MS } from "./phases";
+import { verdictOpen, verdictVotersOf } from "./verdict";
 import type { Player, RoomState } from "./room";
 import { NOTE_FIRST_DAY } from "./postit";
 import { LAST_WORD_CHIPS } from "./showdown";
@@ -40,19 +41,22 @@ const NIGHT_CHAT_TENTHS = 6;
 const NIGHT_CHAT_BASE_MS = 8_000;
 const NIGHT_CHAT_SPAN_MS = 6_000;
 
-/** 찬반: 찬성 확률(%). 테스트 방에서 처형 경로가 자주 열리게 높인 바뀔 수 있는 기본값(결정 0036). */
+/** 생사 투표: 근거가 없을 때 처형을 고를 확률(%). 바뀔 수 있는 기본값(결정 0036). */
 export const EXEC_YES_PERCENT = 70;
-/** 찬반 지연: 1000 + [0, 5000) ms (단계 10초 안, 결정 0060-13). */
+/** 동시 지목 지연: 1200 + [0, 4000) ms (고르기 7.3초 안, 결정 0130-2). */
+const POINT_BASE_MS = 1_200;
+const POINT_SPAN_MS = 4_000;
+/** 생사 투표 지연: 1000 + [0, 4000) ms (던지기 6.3초 안, 결정 0130-4). */
 const VERDICT_BASE_MS = 1_000;
-const VERDICT_SPAN_MS = 5_000;
+const VERDICT_SPAN_MS = 4_000;
 /** 결선 투표 지연: 500 + [0, 2500) ms (투표 창 5초에서 마감 − 500 안, 결정 0066-4). */
 export const RUNOFF_BOT_BASE_MS = 500;
 export const RUNOFF_BOT_SPAN_MS = 2_500;
 /** 마지막 3인 동시 지목 지연: 500 + [0, 2500) ms (지목 창 8초에서 마감 − 500 안, 결정 0066-5). */
 export const SHOWDOWN_BOT_POINT_BASE_MS = 500;
 export const SHOWDOWN_BOT_POINT_SPAN_MS = 2_500;
-/** 유언 지연(처형자 봇): 1000 + [0, 4000) ms (단계 10초 안). */
-const DEFENSE_SAY_BASE_MS = 1_000;
+/** 최후 변론 지연(지목당한 봇): 2500 + [0, 4000) ms (단계 15초 안). */
+const DEFENSE_SAY_BASE_MS = 2_500;
 const DEFENSE_SAY_SPAN_MS = 4_000;
 
 // ---- 봇 고정 문구(07-11, 가정 A2). 닉네임 8자 규칙과 무관하고, 모두 sanitizeChatText 를 그대로 통과하며 자소 100 이하다. ----
@@ -79,7 +83,7 @@ const REPLAY_CHAT_COUNT = 8;
 
 /** 밤에 산 마피아 봇이 고르는 문구(3개). */
 export const BOT_NIGHT_LINES: readonly string[] = ["동의해요", "그 사람으로 가요", "다른 사람으로 해요"];
-/** 유언 단계에서 처형자인 봇이 남기는 문구(3개). 길이를 옛 템플릿 목록과 같은 3 으로 두어 defense 의 시드 호출 수가 그대로다. */
+/** 지목당한 봇이 최후 변론에서 하는 말. 역할 이름을 대지 않는다. */
 export const BOT_DEFENSE_LINES: readonly string[] = ["저 아니에요", "저는 시민이에요", "한 번만 믿어 주세요"];
 
 /** 1일차 토론에서 봇이 남기는 유언 문장(3개, 역할 단어 없음). 봇 seat % 길이 번째 줄을 쓴다 — 난수 없음. sanitizeChatText 를 그대로 통과하며 유언 상한 WILL_MAX_GRAPHEMES 이하다(결정 0061-18). */
@@ -99,8 +103,8 @@ export type BotAct =
   | { t: "verdict"; agree: boolean }
   | { t: "answer"; text: string }
   | { t: "suspect"; target: number }
-  // 9페이즈(결정 0061-18): 유언 한 줄(방 DO 의 applyWill 본체). 난수 없음. final: 유언 단계의 처형자 봇 — 사람의 [남기기]와 같은 길로 단계를 끝낸다(22-11 D-18).
-  | { t: "will"; text: string; final?: true }
+  // 9페이즈(결정 0061-18): 유언 한 줄(방 DO 의 applyWill 본체). 난수 없음.
+  | { t: "will"; text: string }
   // 9페이즈 보완(09-24, feedback-1): 채팅 줄 직전에 서버 안에서 입력 중 켜짐을 중계한다(방 DO 의 relayTyping 본체, 사람의 typing 메시지와 같은 길). 난수 없음, 꺼짐은 보내지 않는다.
   | { t: "typing" };
 export interface BotStep {
@@ -186,6 +190,22 @@ export function botExecAgree(randInt: RandInt, fixed?: "yes" | "no"): boolean {
 }
 
 /**
+ * 생사 투표에서 이 봇이 던질 값. 고정 exec 가 먼저다. 아는 것이 있으면 그대로 던진다 —
+ * 마피아는 동료를 살리고, 경찰은 자기가 조사한 결과를 따른다. 그 밖에는 확률(EXEC_YES_PERCENT)이다.
+ * 계획과 넘기기(botsVoteNow)가 같은 결정을 쓴다.
+ */
+export function botVerdictAgree(state: RoomState, bot: Player, randInt: RandInt): boolean {
+  const fixed = state.testBotVote?.exec;
+  if (fixed === undefined && useSoloBotStrategy(state)) {
+    const accused = state.players.find((p) => p.seat === state.verdict?.candidate);
+    if (bot.role === "mafia" && accused?.role === "mafia") return false;
+    const checked = bot.role === "police" ? bot.investigations?.find((row) => row.target === accused?.seat) : undefined;
+    if (checked !== undefined) return checked.isMafia;
+  }
+  return botExecAgree(randInt, fixed);
+}
+
+/**
  * 지목에서 이 봇이 고를 대상 seat. 후보는 자신을 뺀 살아 있는 사람이다.
  * 혼자 플레이할 때 공개 단서와 자기만 아는 역할 기록을 써서 지목한다.
  * 탈락한 봇·후보 없음은 undefined(randInt 를 부르지 않는다).
@@ -219,23 +239,10 @@ export function botPlanKey(state: RoomState): string | null {
   if (state.phase === "keyword" && state.keyword !== undefined && !replayVotes(state)) return `keyword:${state.phaseEndsAt}`;
   const planned: readonly string[] = ["discussion", "nomination", "runoff", "showdown", "verdict", "night", "defense"];
   if (!planned.includes(state.phase)) return null;
+  // 공개 구간에는 할 일이 없다 — 고르기·던지기 구간에만 계획을 세운다(결정 0130).
+  if (state.phase === "nomination" && state.pointing?.step !== "pick") return null;
+  if (state.phase === "verdict" && !verdictOpen(state)) return null;
   return `${state.phase}:${state.phaseEndsAt}`;
-}
-
-/**
- * 순차 지목의 자기 차례에 지목한다. 일반 봇은 0.6~1.8초 차등 간격을 쓰고 재현용 방은 즉시 지목한다.
- * 차례 주인이 아닌 봇·모이는 중(i -1)·확정 뒤 사이·끝 알림(i = order.length)·탈락한 봇은 빈 배열이고 randInt 를 부르지 않는다.
- * 대상은 botPointTarget을 따르고 고정 pick host·other를 우선한다.
- */
-export function turnPointSteps(state: RoomState, bot: Player, now: number, randInt: RandInt): BotStep[] {
-  const turn = state.pickTurn;
-  if (state.phase !== "nomination" || turn === undefined) return [];
-  if (turn.i < 0 || turn.i >= turn.order.length || turn.doneAt !== undefined) return [];
-  if (turn.order[turn.i] !== bot.seat || !isAlive(bot)) return [];
-  const target = botPointTarget(state, bot, randInt, state.testBotVote?.pick);
-  if (target === undefined) return [];
-  const at = replayVotes(state) ? now : now + 600 + (activitySeed(state) + bot.seat * 137) % 1_200;
-  return [{ at, botId: bot.id, act: { t: "point", target } }];
 }
 
 /**
@@ -332,15 +339,17 @@ function planFor(state: RoomState, bot: Player, now: number, randInt: RandInt): 
     // 유언(09-12): 1일차에만 한 번, 고정 문장.
     if ((state.day ?? 1) === 1) add(now + BOT_WILL_AT_MS, { t: "will", text: BOT_WILL_LINES[bot.seat % BOT_WILL_LINES.length]! });
   } else if (state.phase === "nomination") {
-    // 순차 지목(09.1, 결정 0063-1): 자기 차례에 한 번.
-    steps.push(...turnPointSteps(state, bot, now, randInt));
+    // 동시 지목(결정 0130-2): 산 봇마다 한 번. 다른 사람이 무엇을 골랐는지는 읽지 않는다.
+    const target = botPointTarget(state, bot, randInt, state.testBotVote?.pick);
+    if (target !== undefined) add(now + POINT_BASE_MS + randInt(POINT_SPAN_MS), { t: "point", target });
   } else if (state.phase === "runoff") {
     steps.push(...runoffPointSteps(state, bot, now, randInt));
   } else if (state.phase === "showdown") {
     steps.push(...showdownSteps(state, bot, now, randInt));
   } else if (state.phase === "verdict") {
-    // 찬반(08-07, 22-09 D-11): 후보가 없어 산 봇 모두가 던진다. 고정 exec(yes·no)도 따른다(결정 0060-13).
-    const agree = botExecAgree(randInt, state.testBotVote?.exec);
+    // 생사 투표(결정 0130-4): 변론자를 뺀 산 봇이 한 번씩 던진다. 고정 exec(yes·no)를 먼저 따른다.
+    if (!verdictVotersOf(state).some((p) => p.id === bot.id)) return steps;
+    const agree = botVerdictAgree(state, bot, randInt);
     add(now + VERDICT_BASE_MS + randInt(VERDICT_SPAN_MS), { t: "verdict", agree });
   } else if (state.phase === "night") {
     const target = botNightTarget(state, bot, randInt);
@@ -350,11 +359,10 @@ function planFor(state: RoomState, bot: Player, now: number, randInt: RandInt): 
       addChat(at, BOT_NIGHT_LINES[randInt(BOT_NIGHT_LINES.length)]!);
     }
   } else if (state.phase === "defense") {
-    // 유언 단계(22-11 D-18): 처형자인 봇만 고정 문구 하나를 유언으로 남긴다(final — 사람의 [남기기]와 같다). 채팅은 이 단계에서 잠겼고 typing 은 붙이지 않는다.
-    // 난수 호출 수·순서는 옛 변론과 같다(randInt(3) → randInt(4000)). 후보가 아닌 봇은 아무것도 하지 않는다.
+    // 최후 변론(결정 0130-3): 지목당한 봇만 채팅으로 한마디 한다.
     if (state.verdict?.candidate === bot.seat) {
       const text = BOT_DEFENSE_LINES[randInt(BOT_DEFENSE_LINES.length)]!;
-      add(now + DEFENSE_SAY_BASE_MS + randInt(DEFENSE_SAY_SPAN_MS), { t: "will", text, final: true });
+      addChat(now + DEFENSE_SAY_BASE_MS + randInt(DEFENSE_SAY_SPAN_MS), text);
     }
   }
   return steps;

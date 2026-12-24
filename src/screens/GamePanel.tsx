@@ -12,8 +12,7 @@ import { RoomChatDock } from "../components/v2/RoomChatDock";
 import type { RoomChatBinding, RoomChatDockProps } from "../components/v2/RoomChatDock";
 import { FaceList } from "../components/v2/FaceList";
 import { V2Icon } from "../components/v2/V2Icon";
-import { VerdictPicker } from "../components/v2/VerdictPicker";
-import type { Verdict } from "../components/v2/VerdictPicker";
+import { voteOpenOf } from "../game/dayScene";
 import { hostLineOf } from "../game/hostLine";
 import { PRIVATE_ACTION_READY } from "../game/phaseText";
 import { faceSrc } from "../net/assets";
@@ -51,8 +50,8 @@ export interface GamePanelProps {
   /** 저장된 유언이 있는가 — 깃펜 점(본인에게만) */
   willSaved?: boolean;
   /** 빛남(14-04): 지금 빛나야 할 도구. 부르는 쪽(GameMap)이 callTargetsOf 로 정하고 시트·키보드·이미 씀을 거른 결과만 준다. 없으면 빛 없음 */
-  call?: { chat?: boolean; will?: boolean; verdict?: boolean; faces?: ReadonlySet<number> };
-  /** 빛나는 도구를 썼다(입력칸 포커스·첫 글·[유언] 엶·찬반 고름·얼굴 고름). 기존 동작 뒤에 부르고 동작을 막지 않는다 */
+  call?: { chat?: boolean; faces?: ReadonlySet<number> };
+  /** 빛나는 도구를 썼다(입력칸 포커스·첫 글·[유언] 엶·얼굴 고름). 기존 동작 뒤에 부르고 동작을 막지 않는다 */
   onCallUsed?: () => void;
   inputRef?: RefObject<HTMLInputElement | null>;
   panelRef?: RefObject<HTMLElement | null>;
@@ -71,15 +70,12 @@ export interface GamePanelProps {
 export function GamePanel({ view, introActive = false, send, canSend, binding, kbOpen = false, veiled = false, rejected = 0, onNightPickSent, onOpenWill, willOpen = false, onOpenNote, noteOpen = false, noteReady = false, willSaved = false, call, onCallUsed, inputRef, panelRef, suspect, tableControls, dock, answerPresentation, pauseNightEvent = false }: GamePanelProps) {
   const presenting = answerPresentation !== undefined;
   // 거절이 오면 서버 값으로 되돌린다. 처음 그릴 때(거절 0)는 아무것도 하지 않는다.
-  const serverVerdict: Verdict | null = view.me.verdictVote === undefined ? null : view.me.verdictVote ? "yes" : "no";
-  const [verdict, chooseVerdict] = useViewChoice<Verdict | null>(view, serverVerdict);
   // 밤 경찰·의사의 선택(NIGHT-09): 내가 누른 얼굴은 즉시 눌린 모양이 되고 서버 view(me.pick)가 오면 서버 값이 이긴다.
   const [nightPick, chooseNightPick] = useViewChoice<number | undefined>(view, view.me.pick);
   const seenRejects = useRef(rejected);
   useEffect(() => {
     if (seenRejects.current === rejected) return;
     seenRejects.current = rejected;
-    chooseVerdict(serverVerdict);
     chooseNightPick(view.me.pick);
     // choose 는 렌더마다 새 함수지만 setState 만 부른다
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -88,25 +84,12 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
   const me = view.players.find((p) => p.seat === view.me.seat);
   const meAlive = me === undefined || isAlive(me);
 
-  // 찬반 줄(22-10, D-11·D-26): 처형 후보가 없어 산 사람 전원이 던진다. 유령은 같은 숫자 줄만 본다(보기 패널).
-  // 숫자는 서버가 모두에게 같게 보낸 집계(day.verdictCount)뿐이다 — 누가 던졌는지는 어디에도 없다.
-  const verdictPhase = view.phase === "verdict";
+  const castingVerdict = view.phase === "verdict" && voteOpenOf(view);
   useLayoutEffect(() => {
-    // 토론 중 쓰던 글은 그대로 저장하고, 투표가 열릴 때 키보드만 내려 선택지를 드러낸다.
+    // 쓰던 글은 그대로 저장하고, 생사 투표가 열릴 때 키보드만 내려 선택지를 드러낸다.
     const field = inputRef?.current;
-    if (verdictPhase && meAlive && field === document.activeElement) field?.blur();
-  }, [verdictPhase, meAlive, inputRef]);
-  const inVerdict = verdictPhase && !kbOpen && !introActive;
-  const showVerdict = inVerdict && meAlive; // 찬반 버튼 + 숫자
-  const showVerdictCount = inVerdict; // 산 사람·유령 모두 같은 숫자 줄
-  const verdictYes = view.day?.verdictCount?.yes ?? 0;
-  const verdictNo = view.day?.verdictCount?.no ?? 0;
-  const pressVerdict = (v: Verdict): void => {
-    if (!canSend) return;
-    if (send({ t: "verdict", agree: v === "yes" }) === false) return;
-    chooseVerdict(v);
-    onCallUsed?.();
-  };
+    if (castingVerdict && field === document.activeElement) field?.blur();
+  }, [castingVerdict, inputRef]);
 
   // 행동 대상판은 내 카드를 보여 주며, 의사만 자신을 보호 대상으로 선택할 수 있다.
   // 채팅 패널은 서버가 보낸 view.me.chat 이 그 채널일 때만 그린다(서버 값이 기준, T-08-47). 산 마피아의 밤 채팅은 그리지 않는다.
@@ -162,17 +145,19 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
 
   // 재즈 바의 밤에는 하단 더 보기에서 유언을 연다. 독립 패널은 기존의 역할별 방식을 사용한다.
   // 채팅 입력줄이 있는 화면(낮·아침)은 깃펜, 산 사람 + 지도 단계에만(유령·로비·역할 확인에는 없다, UI-SPEC 281·286행)
-  // 유언 단계에는 입력줄이 잠기고 마지막 유언을 중앙에서 쓴다.
+  // 최후 변론에는 지목당한 사람만 말한다(결정 0130). 나머지는 입력줄이 잠기고, 유언은 아무도 쓰지 못한다.
   // 정답 공개 동안 답안 카드에 공간을 내어 주고 채팅과 도구를 닫는다.
   const defense = view.phase === "defense";
   const answerReveal = view.phase === "answerReveal";
-  const chatLocked = defense || answerReveal;
+  const defending = defense && view.day?.candidate === view.me.seat;
+  const chatLocked = (defense && !defending) || answerReveal;
   const discussion = view.phase === "discussion";
-  const penOn = meAlive && MAP_PHASES.has(view.phase) && onOpenWill !== undefined && !chatLocked;
+  const penOn = meAlive && MAP_PHASES.has(view.phase) && onOpenWill !== undefined && !chatLocked && !defense;
   const showNoteRow = dock === undefined && nightFaces && myRole === "mafia" && onOpenNote !== undefined;
   const noteHintId = useId();
   const showChat = !answerReveal && !presenting && chatChannelOk;
-  const canReact = !chatLocked;
+  // 동작은 채팅과 같은 때만 쓴다 — 산 사람의 밤에는 도구 판에도 단추가 없다.
+  const canReact = showChat && !chatLocked;
   const showRoleTool = !presenting && (showNoteRow || penOn);
   const panelEmpty = !presenting && !showChat && !showRoleTool && !tableControls;
 
@@ -195,7 +180,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
       callInput={call?.chat}
       onInputFocus={onCallUsed}
       suspect={part === undefined ? suspect : undefined}
-      will={showChat && penOn ? { open: willOpen, saved: willSaved, call: call?.will === true, request: openWillFrom } : undefined}
+      will={showChat && penOn ? { open: willOpen, saved: willSaved, request: openWillFrom } : undefined}
       actions={actions}
     />
   );
@@ -208,9 +193,9 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
       <V2Icon name="note" size={22} />
     </button>
   ) : (
-    <button type="button" className={call?.will ? "mf-room-tool is-call" : "mf-room-tool"}
+    <button type="button" className="mf-room-tool"
       aria-label={willSaved ? "유언, 저장됨" : "유언"} aria-pressed={willOpen} aria-disabled={!canSend || undefined}
-      data-will-button="" data-call={call?.will ? "" : undefined} data-will-saved={willSaved ? "" : undefined}
+      data-will-button="" data-will-saved={willSaved ? "" : undefined}
       onClick={(event) => openWillFrom(event.currentTarget)}>
       <V2Icon name="quill" size={22} />
       {dock ? <span>유언</span> : null}
@@ -231,25 +216,6 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
 
   return (
     <>
-      {showVerdictCount ? (
-        <PhaseEvent kind="verdict" title="처형할까요?" interactive={showVerdict}>
-          <div className="mf-game__verdict" data-verdict-row="">
-            {showVerdict ? (
-              <VerdictPicker {...(verdict ? { value: verdict } : {})} onChange={pressVerdict} {...(canSend ? {} : { disabled: true })} {...(call?.verdict ? { call: true } : {})} />
-            ) : null}
-            <div className="mf-game__vcount" role="status" aria-label={`찬성 ${verdictYes}표, 반대 ${verdictNo}표`} data-verdict-count-row="">
-              <span className="mf-game__vcount-item" data-verdict-count="yes">
-                <V2Icon name="thumbUp" size={20} />
-                <span className="mv-count">{verdictYes}</span>
-              </span>
-              <span className="mf-game__vcount-item" data-verdict-count="no">
-                <V2Icon name="thumbDown" size={20} />
-                <span className="mv-count">{verdictNo}</span>
-              </span>
-            </div>
-          </div>
-        </PhaseEvent>
-      ) : null}
       {!introActive && (!dock && !pauseNightEvent && nightPlayers.length > 0 ? (
         <PhaseEvent kind="night-action" title={hostLineOf(view)} className="mf-event-choice">
           <FaceList
@@ -289,10 +255,9 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
           <GameDock
             scope={`${dockPhaseScope}:${peopleAction?.title ?? ""}`}
             phaseScope={dockPhaseScope}
-            initialPane={peopleAction ? "people" : discussion ? "chat" : "closed"}
+            initialPane={peopleAction ? "people" : discussion || defending ? "chat" : "closed"}
             preserveWriting={view.phase === "nomination"}
             keepLooking={view.phase === "nomination" || (night && nightPlayers.length > 0)}
-            keepPeopleAfterVote={view.phase === "nomination"}
             keepToolsOpen={willOpen || noteOpen}
             paused={introActive}
             inputRef={inputRef}

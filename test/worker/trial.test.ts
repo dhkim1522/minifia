@@ -1,16 +1,20 @@
-// DAY-03~06 DO 시험, 결정 0060, 0089-18(22-09: 낮 순서 토론 → 찬반 → 순차 지목 → 변론 → 처형). 위쪽 describe 는 저장 상태를 지목·찬반 단계로 옮겨(toPhase) 들어가고,
-// 맨 아래 "실제 흐름" describe(08-11)가 토론 끝내기부터 마감 훅으로 한 판을 끝까지 돈다.
+// 심판의 날 DO 시험(결정 0130): 토론 → 동시 지목(고르기·공개) → 최후 변론 → 생사 투표(던지기·공개) → 처형 → 밤을 실제 방과 소켓 프레임으로 본다.
+// 시험 이름은 결정 0130 의 문장에서 가져왔다. 순수 규칙(집계·과반)은 test/unit 이 보고, 여기서는 누가 무엇을 언제 받는지와 저장·알람을 본다.
 // 실패 출력은 한 줄이어야 해서(TAP) 프레임 목록은 summary() 한 줄 문자열로 비교한다.
 import { describe, expect, it } from "vitest";
 import type { RoomView, ServerMessage } from "../../shared/protocol";
-import { DEFENSE_MS, DISCUSSION_MS, NOMINATION_GATHER_MS, PHASE_DEFS, PICK_GAP_MS, PICK_TURN_MS, VERDICT_MS } from "../../shared/game/phases";
+import { AWAY_MS, DROP_MS } from "../../shared/game/continuity";
+import { EARLY_GRACE_MS } from "../../shared/game/early";
+import {
+  DEFENSE_MS, DISCUSSION_MS, PHASE_DEFS, POINT_COUNTDOWN_MS, POINT_PICK_MS, POINT_REVEAL_MS, VERDICT_CAST_MS, VERDICT_REVEAL_MS, VERDICT_SPARED_MS,
+} from "../../shared/game/phases";
 import { env } from "cloudflare:workers";
 import { runDurableObjectAlarm } from "cloudflare:test";
-import { advanceTo, alarmOf, chatMsg, closePhase, connect, editRoom, endAs, openDiscussionSkip, flushWorld, hello, killSeats, lastViewOf, layOf, mark, mapPlayers, pause, pointAs, segEndsBySeat, send, settle, startedGame, storedRoom, summary, toPhase, verdictAs, worldFramesOf } from "./helpers";
-import type { Actor, Game } from "./helpers";
-import { RULES } from "../../shared/game/ruleset";
-
-const GAME_RULES = RULES; // runoff 시험의 skipIf 에만 쓴다
+import {
+  advanceTo, alarmOf, chatMsg, chatsOf, closePhase, connect, editRoom, emoteSend, emotesOf, endAs, everyoneAt, executeSeat, flushWorld, hello, killSeats, lastViewOf, layOf,
+  mapPlayers, mark, openDiscussionSkip, pointAll, pointAs, segEndsBySeat, send, settle, startedGame, storedRoom, summary, toPhase, until, verdictAll, verdictAs, withRole, worldFramesOf,
+} from "./helpers";
+import type { Actor, Game, TestSocket } from "./helpers";
 
 const viewsOf = (msgs: ServerMessage[]): RoomView[] =>
   msgs.filter((m): m is Extract<ServerMessage, { t: "state" }> => m.t === "state").map((m) => m.view);
@@ -27,232 +31,501 @@ async function castAll(g: Game, act: () => void): Promise<ServerMessage[][]> {
 /** 소켓 순서대로 프레임 요약을 공백으로 이은 한 줄. */
 const lines = (frames: ServerMessage[][]): string => frames.map(summary).join(" ");
 
-/** 저장된 방에서 좌석별 지목 값(서버 전용 nominate). */
-async function storedNominates(code: string): Promise<string> {
-  const room = (await storedRoom(code)) as unknown as { players: Array<{ seat: number; nominate?: number }> };
-  return [...room.players]
-    .sort((a, b) => a.seat - b.seat)
-    .map((p) => `${p.seat}:${p.nominate ?? "-"}`)
-    .join(" ");
+/** 소켓마다 한 줄: 보낸 사람 자리에만 mine, 나머지는 rest. */
+const only = (g: Game, who: Actor, mine: string, rest = "[]"): string => g.actors.map((a) => (a === who ? mine : rest)).join(" ");
+
+/** 모든 소켓의 마지막 view. */
+const lastViews = (g: Game): RoomView[] => g.socks.map((s) => lastViewOf(s));
+
+/** 모든 소켓이 같은 값을 보는지: 소켓별 값을 하나로 접은 집합. */
+const seen = (g: Game, pick: (v: RoomView) => unknown): string[] => [...new Set(lastViews(g).map((v) => JSON.stringify(pick(v)) ?? "없음"))];
+
+interface StoredFlow {
+  phase: string;
+  phaseEndsAt: number;
+  day?: number;
+  winner?: string;
+  pointing?: unknown;
+  verdict?: { candidate?: number; count?: unknown };
+  execution?: unknown;
+  voteLog?: Array<Record<string, unknown>>;
+  players: Array<{ id: string; seat: number; alive?: boolean; away?: boolean; gone?: boolean; connected?: boolean; nominate?: number; verdictVote?: boolean }>;
 }
 
-const pointsOf = (v: RoomView | undefined): string => JSON.stringify(v?.day?.points);
+const stored = async (code: string): Promise<StoredFlow> => (await storedRoom(code)) as unknown as StoredFlow;
+
+const seatIn = (room: StoredFlow, seatNo: number): StoredFlow["players"][number] => room.players.find((p) => p.seat === seatNo)!;
+
+/** 저장된 방에서 좌석별 지목 값(서버 전용 nominate). */
+const nominates = async (code: string): Promise<string> =>
+  [...(await stored(code)).players].sort((a, b) => a.seat - b.seat).map((p) => `${p.seat}:${p.nominate ?? "-"}`).join(" ");
 
 /** 모든 소켓을 flush 한다(서버가 단계 진입으로 보낸 프레임이 모두 도착해 관찰 구간 앞에 놓이게). */
-async function settleAllSocks(g: Game): Promise<void> {
+async function settleAll(g: Game): Promise<void> {
   for (const sock of g.socks) await settle(sock, mark(sock));
 }
 
-/** 방장 + 손님 3 = 4명 판을 시작해 진입 훅을 지나 지목(모이는 중)에 넣는다. actors[0] 은 방장이다. */
-async function nominationRoom(): Promise<Game> {
-  const g = await startedGame("discussion", 3);
-  await advanceTo(g.code, g.socks, "nomination");
-  await settleAllSocks(g); // 지목에 들어가면 서버가 산 사람을 둘레 자리로 걷게 한다 — 그 world 프레임을 관찰 구간 밖으로 비운다(08-09)
-  return g;
-}
-
-/** 지목을 모이기에서 첫 차례(i 0)로 넘긴 방과 그 마감(= 모이기 마감). */
-async function firstTurnRoom(): Promise<{ g: Game; deadline: number }> {
-  const g = await nominationRoom();
+/** 마감 하나를 넘기고 모든 소켓을 flush 한다. 넘긴 마감 시각을 돌려준다. */
+async function step(g: Game): Promise<number> {
   const deadline = await closePhase(g.code);
-  await settleAllSocks(g);
-  return { g, deadline };
+  await settleAll(g);
+  return deadline;
 }
 
-/** 차례 순서(좌석 오름차순)의 i 번째 사람. */
-const ownerAt = (g: Game, i: number): Actor => {
-  const order = g.actors.map((a) => a.seat).sort((x, y) => x - y);
-  return g.actors.find((a) => a.seat === order[i])!;
-};
-
-/** 저장된 방에서 players·pickTurn 만 한 줄로(거절이 저장 상태를 바꾸지 않았는지 비교). */
-async function storedTurnState(code: string): Promise<string> {
-  const room = await storedRoom(code);
-  return JSON.stringify({ players: room.players, pickTurn: room.pickTurn });
+/** 마감을 ago ms 전으로 당기고 알람을 한 번 돌린다(단계 하나 이상이 넘어간다). 당긴 마감 시각을 돌려준다. */
+async function dueAgo(code: string, ago: number): Promise<number> {
+  const at = Date.now() - ago;
+  await editRoom(code, (room) => ({ ...room, phaseEndsAt: at }));
+  expect(await runDurableObjectAlarm(env.ROOM.getByName(code))).toBe(true);
+  return at;
 }
 
-// 22-09: 동시 투표(결정 0072 의 15초 동시 지목) 시험은 지웠다 — 지목은 순차 지목뿐이다. 아래 "지목 — 순차" 가 같은 규칙(차례 주인만, 한 프레임 방송, 거절은 보낸 소켓에만)을 본다.
-describe("지목 — 순차 (결정 0063-1, L15)", () => {
-  it("지목에 들어가면 모든 소켓의 첫 view 가 day.turn = { order: 좌석 오름차순, i: -1 } 이고 마감은 진입 + 3000, 길이 3000 이다", async () => {
-    const g = await nominationRoom();
-    const order = g.actors.map((a) => a.seat).sort((x, y) => x - y);
-    const stored = await storedRoom(g.code);
-    for (const sock of g.socks) {
-      const v = lastViewOf(sock);
-      expect(JSON.stringify(v.day?.turn)).toBe(JSON.stringify({ order, i: -1 }));
-      expect(`${v.phase}/${v.phaseDurationMs}/${v.phaseEndsAt === stored.phaseEndsAt}`).toBe(`nomination/${NOMINATION_GATHER_MS}/true`);
-    }
-    expect(stored.phaseEndsAt! <= Date.now() + NOMINATION_GATHER_MS).toBe(true);
+/** 고르기 구간의 4명 판(guests 로 바꿀 수 있다). actors[0] 은 방장이다. */
+const pickRoom = (guests = 3): Promise<Game> => startedGame("nomination", guests);
+
+/** 시민 편 한 명이 지목당해 변론하는 판. accused = 변론자, others = 나머지 산 사람. */
+async function defenseRoom(guests = 4): Promise<{ g: Game; accused: Actor; others: Actor[] }> {
+  const g = await pickRoom(guests);
+  const accused = withRole(g, "citizen")[0]!;
+  await pointAll(g.code, g.actors, everyoneAt(g.actors, accused.seat));
+  await settleAll(g);
+  expect((await stored(g.code)).phase).toBe("defense");
+  return { g, accused, others: g.actors.filter((a) => a !== accused) };
+}
+
+/** defenseRoom 에서 변론을 넘겨 던지기 구간에 넣은 판. */
+async function castRoom(guests = 4): Promise<{ g: Game; accused: Actor; others: Actor[] }> {
+  const room = await defenseRoom(guests);
+  await step(room.g);
+  expect((await stored(room.g.code)).phase).toBe("verdict");
+  return room;
+}
+
+/** 소켓을 닫고 서버가 끊김을 저장할 때까지 기다린다. */
+async function dropSocket(code: string, who: Actor): Promise<void> {
+  who.sock.ws.close(1000, "drop");
+  await who.sock.closedPromise;
+  await until("끊김 저장", async () => seatIn(await stored(code), who.seat).connected === false);
+}
+
+/** 끊긴 시각을 ago ms 전으로 옮긴다. */
+const goneFor = (code: string, who: Actor, ago: number): Promise<void> =>
+  editRoom(code, (room) => mapPlayers(room, (p) => (p.seat === who.seat ? { ...p, connected: false, connId: null, disconnectedAt: Date.now() - ago } : p)));
+
+// ---- 동시 지목 ----
+
+describe("동시 지목 — 고르기 (결정 0130-2)", () => {
+  it("들어서면 모든 소켓이 고른 사람 0명·자리에 있는 산 사람 4명과 같은 마감을 받고, 지목 줄은 없다", async () => {
+    const g = await pickRoom();
+    const room = await stored(g.code);
+    expect(room.pointing).toEqual({ step: "pick" });
+    expect(seen(g, (v) => v.day?.picked)).toEqual(['{"count":0,"total":4}']);
+    expect(seen(g, (v) => [v.phase, v.phaseDurationMs, v.phaseEndsAt])).toEqual([JSON.stringify(["nomination", POINT_PICK_MS, room.phaseEndsAt])]);
+    expect(lastViews(g).some((v) => Object.hasOwn(v.day!, "points") || Object.hasOwn(v.me, "point"))).toBe(false);
   }, 40_000);
 
-  it("모이기가 끝나면(closePhase) 모든 소켓의 day.turn.i 가 0 이고 endsAt = 그 마감 + 8000, 값이 같다", async () => {
-    const { g, deadline } = await firstTurnRoom();
-    const turns = g.socks.map((s) => JSON.stringify(lastViewOf(s).day?.turn));
-    expect(new Set(turns).size).toBe(1);
-    const turn = lastViewOf(g.socks[0]!).day!.turn!;
-    expect(`${turn.i}/${turn.endsAt}`).toBe(`0/${deadline + PICK_TURN_MS}`);
-    expect(lastViewOf(g.socks[0]!).phaseEndsAt).toBe(deadline + PICK_TURN_MS);
-  }, 40_000);
-
-  it("차례 주인의 point 는 네 소켓 모두에게 정확히 한 프레임이고, 모든 view 의 day.points 가 같으며, 마감은 확정 + 900 으로 당겨지고 알람도 같은 시각이다", async () => {
-    const { g } = await firstTurnRoom();
-    const owner = ownerAt(g, 0);
-    const target = ownerAt(g, 1);
-    const frames = await castAll(g, () => pointAs(owner.sock, target.seat));
-    expect(lines(frames)).toBe("[state:nomination] [state:nomination] [state:nomination] [state:nomination]");
-    const want = JSON.stringify([{ seat: owner.seat, target: target.seat }]);
-    expect(frames.map((f) => pointsOf(viewsOf(f)[0])).join("|")).toBe([want, want, want, want].join("|"));
-    expect(frames.every((f) => viewsOf(f)[0]!.day?.turn?.doneAt !== undefined)).toBe(true);
-    const stored = await storedRoom(g.code);
-    expect(stored.phaseEndsAt).toBe(stored.pickTurn!.doneAt! + PICK_GAP_MS);
-    expect(await alarmOf(g.code)).toBe(stored.phaseEndsAt);
-  }, 40_000);
-
-  it("차례가 아닌 산 사람의 point 는 보낸 소켓만 WRONG_PHASE 와 최신 state 를 받고 다른 소켓은 프레임이 없으며 저장은 그대로다(L15)", async () => {
-    const { g } = await firstTurnRoom();
-    const intruder = ownerAt(g, 2);
-    const before = await storedTurnState(g.code);
-    const frames = await castAll(g, () => pointAs(intruder.sock, ownerAt(g, 0).seat));
-    expect(lines(frames)).toBe(g.actors.map((a) => (a === intruder ? "[error:WRONG_PHASE,state:nomination]" : "[]")).join(" "));
-    expect(await storedTurnState(g.code)).toBe(before);
-  }, 40_000);
-
-  it("확정한 차례 주인의 두 번째 point 는 그 소켓만 WRONG_PHASE 와 state 를 받는다", async () => {
-    const { g } = await firstTurnRoom();
-    const owner = ownerAt(g, 0);
-    await castAll(g, () => pointAs(owner.sock, ownerAt(g, 1).seat));
-    const again = await castAll(g, () => pointAs(owner.sock, ownerAt(g, 2).seat));
-    expect(lines(again)).toBe(g.actors.map((a) => (a === owner ? "[error:WRONG_PHASE,state:nomination]" : "[]")).join(" "));
-  }, 40_000);
-
-  it("자기 차례에 자기 자신을 가리키면 그 소켓만 BAD_MESSAGE 와 최신 state 를 받는다", async () => {
-    const { g } = await firstTurnRoom();
-    const owner = ownerAt(g, 0);
-    const frames = await castAll(g, () => pointAs(owner.sock, owner.seat));
-    expect(lines(frames)).toBe(g.actors.map((a) => (a === owner ? "[error:BAD_MESSAGE,state:nomination]" : "[]")).join(" "));
-  }, 40_000);
-
-  it("확정 뒤 사이가 끝나면 다음 좌석 차례가 되고, 그 차례를 8초 마감으로 넘기면 skip 으로 확정된다", async () => {
-    const { g } = await firstTurnRoom();
-    await castAll(g, () => pointAs(ownerAt(g, 0).sock, ownerAt(g, 1).seat));
-    const gapEnd = await closePhase(g.code);
-    await settleAllSocks(g);
-    const second = lastViewOf(g.socks[0]!).day!.turn!;
-    expect(`${second.i}/${second.endsAt}/${second.doneAt}`).toBe(`1/${gapEnd + PICK_TURN_MS}/undefined`);
-    const turnEnd = await closePhase(g.code);
-    await settleAllSocks(g);
-    const skipped = lastViewOf(g.socks[0]!).day!.turn!;
-    expect(`${lastViewOf(g.socks[0]!).phase}/${skipped.i}/${skipped.skip}/${skipped.doneAt}`).toBe(`nomination/1/true/${turnEnd}`);
-  }, 40_000);
-
-  it("지목 단계가 아니면(discussion) 보낸 소켓만 WRONG_PHASE 와 최신 state 를 받는다", async () => {
-    const g = await startedGame("discussion", 3);
+  it("처음 고르면 네 소켓 모두 한 프레임씩 고른 사람 수만 받고, 누구를 골랐는지는 본인만 안다", async () => {
+    const g = await pickRoom();
     const [a, b] = [g.actors[1]!, g.actors[2]!];
-    expect(lines(await castAll(g, () => pointAs(a.sock, b.seat)))).toBe("[] [error:WRONG_PHASE,state:discussion] [] []");
-  });
+    const frames = await castAll(g, () => pointAs(a.sock, b.seat));
+    expect(lines(frames)).toBe("[state:nomination] [state:nomination] [state:nomination] [state:nomination]");
+    expect(seen(g, (v) => v.day?.picked)).toEqual(['{"count":1,"total":4}']);
+    expect(lastViews(g).some((v) => Object.hasOwn(v.day!, "points"))).toBe(false);
+    expect(lastViews(g).map((v) => String(v.me.point)).join(" ")).toBe(only(g, a, String(b.seat), "undefined"));
+  }, 40_000);
 
-  it("옛 번들의 처형 여부·후보 선택 메시지는 보낸 소켓만 BAD_MESSAGE 를 받는다(08-21, T-08-10)", async () => {
+  it("마감까지 바꿀 수 있고, 바꾼 선택은 본인에게만 간다. 같은 사람을 다시 고르면 프레임이 없다", async () => {
+    const g = await pickRoom();
+    const [a, b, c] = [g.actors[1]!, g.actors[2]!, g.actors[3]!];
+    await castAll(g, () => pointAs(a.sock, b.seat));
+    expect(lines(await castAll(g, () => pointAs(a.sock, c.seat)))).toBe(only(g, a, "[state:nomination]"));
+    expect(lastViewOf(a.sock).me.point).toBe(c.seat);
+    expect(seatIn(await stored(g.code), a.seat).nominate).toBe(c.seat);
+    expect(lines(await castAll(g, () => pointAs(a.sock, c.seat)))).toBe("[] [] [] []");
+  }, 40_000);
+
+  it("자기 자신과 탈락자는 고를 수 없고 탈락자는 고르지 못한다: 보낸 소켓만 BAD_MESSAGE 를 받고 저장은 그대로다", async () => {
+    const g = await pickRoom(4);
+    const [a, ghost] = [g.actors[1]!, withRole(g, "citizen").find((x) => x !== g.actors[1])!];
+    await killSeats(g, [ghost.seat]);
+    await settleAll(g);
+    const before = await nominates(g.code);
+    for (const [who, target] of [[a, a.seat], [a, ghost.seat], [ghost, a.seat]] as const) {
+      expect(lines(await castAll(g, () => pointAs(who.sock, target)))).toBe(only(g, who, "[error:BAD_MESSAGE,state:nomination]"));
+    }
+    expect(await nominates(g.code)).toBe(before);
+  }, 40_000);
+
+  it("모두 고르면 셋·둘·하나만 남기고 마감이 당겨지고 알람도 따라온다. 그 뒤 바꿔도 마감은 그대로다", async () => {
+    const g = await pickRoom();
+    const [s0, s1, s2, s3] = g.actors as [Actor, Actor, Actor, Actor];
+    const planned = (await stored(g.code)).phaseEndsAt;
+    for (const a of [s1, s2, s3]) await castAll(g, () => pointAs(a.sock, s0.seat));
+    expect((await stored(g.code)).phaseEndsAt).toBe(planned);
+    const before = Date.now();
+    await castAll(g, () => pointAs(s0.sock, s1.seat));
+    const early = (await stored(g.code)).phaseEndsAt;
+    expect(early < planned && early >= before + POINT_COUNTDOWN_MS && early <= Date.now() + POINT_COUNTDOWN_MS).toBe(true);
+    expect(await alarmOf(g.code)).toBe(early);
+    expect(seen(g, (v) => v.phaseEndsAt)).toEqual([String(early)]);
+    expect(lines(await castAll(g, () => pointAs(s0.sock, s2.seat)))).toBe(only(g, s0, "[state:nomination]"));
+    expect((await stored(g.code)).phaseEndsAt).toBe(early);
+  }, 40_000);
+
+  it("지목 단계가 아니면 보낸 소켓만 WRONG_PHASE 를 받는다", async () => {
     const g = await startedGame("discussion", 3);
     const a = g.actors[1]!;
-    const old1 = await castAll(g, () => send(a.sock, { t: "execVote", agree: true }));
-    const old2 = await castAll(g, () => send(a.sock, { t: "candidateVote", target: 0 }));
-    expect(`${lines(old1)} ${lines(old2)}`).toBe("[] [error:BAD_MESSAGE] [] [] [] [error:BAD_MESSAGE] [] []");
+    expect(lines(await castAll(g, () => pointAs(a.sock, g.actors[2]!.seat)))).toBe(only(g, a, "[error:WRONG_PHASE,state:discussion]"));
   });
 
-  it("스키마: 덧붙은 키(seat)와 범위 밖 target(8)은 보낸 소켓만 BAD_MESSAGE 를 받고 저장은 그대로다", async () => {
-    const g = await nominationRoom();
-    const [a, b] = [g.actors[1]!, g.actors[2]!];
-    const extra = await castAll(g, () => send(a.sock, { t: "point", target: b.seat, seat: 1 }));
-    const range = await castAll(g, () => send(a.sock, { t: "point", target: 8 }));
-    expect(`${lines(extra)} ${lines(range)}`).toBe("[] [error:BAD_MESSAGE] [] [] [] [error:BAD_MESSAGE] [] []");
-    expect(await storedNominates(g.code)).toBe(
-      [...(await storedRoomSeats(g.code))].map((s) => `${s}:-`).join(" "),
-    );
-  });
+  it("옛 투표 메시지, 덧붙은 키, 범위 밖 좌석은 보낸 소켓만 BAD_MESSAGE 를 받고 저장은 그대로다", async () => {
+    const g = await pickRoom();
+    const a = g.actors[1]!;
+    const before = await nominates(g.code);
+    for (const msg of [{ t: "execVote", agree: true }, { t: "candidateVote", target: 0 }, { t: "point", target: g.actors[2]!.seat, seat: 1 }, { t: "point", target: 8 }]) {
+      expect(lines(await castAll(g, () => send(a.sock, msg)))).toBe(only(g, a, "[error:BAD_MESSAGE]"));
+    }
+    expect(await nominates(g.code)).toBe(before);
+  }, 40_000);
 });
 
-/** 저장된 방의 좌석(오름차순). */
-async function storedRoomSeats(code: string): Promise<number[]> {
-  const room = (await storedRoom(code)) as unknown as { players: Array<{ seat: number }> };
-  return room.players.map((p) => p.seat).sort((x, y) => x - y);
-}
-
-// ---- 찬반 (DAY-06, 결정 0053·0060-4, T-08-02) ----
-
-/** 방장 + 손님 4 = 5명 판을 시작해 찬반 단계로 옮긴다. 찬반에는 후보가 없다(22-09 D-11). */
-async function verdictRoom(): Promise<Game> {
-  const g = await startedGame("verdict", 4);
-  await settleAllSocks(g);
-  return g;
-}
-
-const countOf = (v: RoomView | undefined): string => JSON.stringify(v?.day?.verdictCount);
-
-describe("찬반 방송 규율 (DAY-06, 결정 0053, 22-09 D-11·D-26, T-22-15·16)", () => {
-  it("처음 던지면 다섯 소켓 모두에게 한 프레임이고 모두의 day.verdictCount 가 같으며 day.voted 는 없고 me.verdictVote 는 본인만이다", async () => {
-    const g = await verdictRoom();
-    const a = g.actors[1]!;
-    const frames = await castAll(g, () => verdictAs(a.sock, true));
-    expect(lines(frames)).toBe("[state:verdict] [state:verdict] [state:verdict] [state:verdict] [state:verdict]");
-    expect(frames.map((f) => countOf(viewsOf(f)[0])).join("|")).toBe(Array(5).fill('{"yes":1,"no":0}').join("|"));
-    expect(frames.map((f) => String(Object.hasOwn(viewsOf(f)[0]?.day ?? {}, "voted"))).join(" ")).toBe("false false false false false");
-    expect(frames.map((f) => String(viewsOf(f)[0]?.me.verdictVote)).join(" ")).toBe("undefined true undefined undefined undefined");
-  });
-
-  it("이미 던진 사람이 값을 바꾸면(번복) 집계 수가 바뀌므로 다섯 소켓 모두가 state 를 받고 집계가 같다; 본인만 me.verdictVote false 를 받는다", async () => {
-    const g = await verdictRoom();
-    const a = g.actors[1]!;
-    await castAll(g, () => verdictAs(a.sock, true));
-    const flip = await castAll(g, () => verdictAs(a.sock, false));
-    expect(lines(flip)).toBe("[state:verdict] [state:verdict] [state:verdict] [state:verdict] [state:verdict]");
-    expect(flip.map((f) => countOf(viewsOf(f)[0])).join("|")).toBe(Array(5).fill('{"yes":0,"no":1}').join("|"));
-    expect(flip.map((f) => String(viewsOf(f)[0]?.me.verdictVote)).join(" ")).toBe("undefined false undefined undefined undefined");
-  });
-
-  it("같은 값을 다시 보내면 프레임이 없고, 다른 사람이 처음 던지면 모두의 집계가 늘어난다", async () => {
-    const g = await verdictRoom();
-    const [a, b] = [g.actors[1]!, g.actors[2]!];
-    await castAll(g, () => verdictAs(a.sock, true));
-    expect(lines(await castAll(g, () => verdictAs(a.sock, true)))).toBe("[] [] [] [] []");
-    const frames = await castAll(g, () => verdictAs(b.sock, false));
-    expect(lines(frames)).toBe("[state:verdict] [state:verdict] [state:verdict] [state:verdict] [state:verdict]");
-    expect(frames.map((f) => countOf(viewsOf(f)[0])).join("|")).toBe(Array(5).fill('{"yes":1,"no":1}').join("|"));
-  });
-
-  it("어떤 소켓 프레임에도 남의 찬반 값이 없다 — 던지지 않은 소켓에는 verdictVote 키가 없고 모든 프레임에 agree·voted 키가 없다", async () => {
-    const g = await verdictRoom();
-    const [a, b] = [g.actors[1]!, g.actors[2]!];
-    await castAll(g, () => verdictAs(a.sock, true));
-    await castAll(g, () => verdictAs(b.sock, false));
-    await castAll(g, () => verdictAs(a.sock, false));
-    const mentions = g.socks.map((s) => s.frames.filter((f) => f.includes('"verdictVote"')).length > 0);
-    expect(mentions.join(" ")).toBe("false true true false false");
-    expect(g.socks.some((s) => s.frames.some((f) => f.includes('"agree"') || f.includes('"voted"')))).toBe(false);
-    // 본인 소켓의 마지막 값은 본인 값뿐이다.
-    const own = g.socks.map((s) => {
-      const views = s.frames.map((f) => JSON.parse(f) as ServerMessage).filter((m): m is Extract<ServerMessage, { t: "state" }> => m.t === "state");
-      return String(views.at(-1)!.view.me.verdictVote);
+describe("동시 지목 — 공개와 집계 (결정 0130-2)", () => {
+  it("고르기 마감에 모든 소켓이 같은 지목 줄을 한꺼번에 받는다. 공개 중에는 더 고를 수 없다", async () => {
+    const g = await pickRoom();
+    const [a, b, c] = [g.actors[0]!, g.actors[1]!, g.actors[2]!];
+    await castAll(g, () => {
+      pointAs(a.sock, b.seat);
+      pointAs(b.sock, c.seat);
     });
-    expect(own.join(" ")).toBe("undefined false false undefined undefined");
-  });
+    const deadline = await step(g);
+    const want = [{ seat: a.seat, target: b.seat }, { seat: b.seat, target: c.seat }].sort((x, y) => x.seat - y.seat);
+    expect(seen(g, (v) => v.day?.points)).toEqual([JSON.stringify(want)]);
+    expect(seen(g, (v) => [v.phase, v.phaseDurationMs, v.phaseEndsAt])).toEqual([JSON.stringify(["nomination", POINT_REVEAL_MS, deadline + POINT_REVEAL_MS])]);
+    expect(lastViews(g).some((v) => Object.hasOwn(v.day!, "picked"))).toBe(false);
+    const late = g.actors[3]!;
+    expect(lines(await castAll(g, () => pointAs(late.sock, a.seat)))).toBe(only(g, late, "[error:WRONG_PHASE,state:nomination]"));
+    expect(seen(g, (v) => v.day?.points)).toEqual([JSON.stringify(want)]);
+  }, 40_000);
 
-  it("후보가 없어 산 사람 누구나 던진다(마지막 좌석 사람 포함) — 단계 어디에도 day.candidate 가 없다", async () => {
-    const g = await verdictRoom();
-    const c = g.actors[4]!;
-    const frames = await castAll(g, () => verdictAs(c.sock, true));
-    expect(lines(frames)).toBe("[state:verdict] [state:verdict] [state:verdict] [state:verdict] [state:verdict]");
-    expect(frames.map((f) => String(Object.hasOwn(viewsOf(f)[0]?.day ?? {}, "candidate"))).join(" ")).toBe("false false false false false");
-    const room = (await storedRoom(g.code)) as unknown as { players: Array<{ verdictVote?: boolean }> };
-    expect(room.players.filter((p) => p.verdictVote !== undefined).length).toBe(1);
-  });
+  it("가장 많이 가리킨 사람이 한 명이면 그 사람이 15초 동안 변론한다", async () => {
+    const { g, accused } = await defenseRoom();
+    expect(seen(g, (v) => [v.phase, v.phaseDurationMs, v.day?.candidate])).toEqual([JSON.stringify(["defense", DEFENSE_MS, accused.seat])]);
+  }, 40_000);
 
-  it("죽은 사람의 찬반은 BAD_MESSAGE 이다", async () => {
-    const g = await verdictRoom();
-    const d = g.actors[3]!;
-    await toPhase(g.code, "verdict", (room) => mapPlayers(room, (p) => (p.seat === d.seat ? { ...p, alive: false } : p)));
-    await settleAllSocks(g);
-    expect(lines(await castAll(g, () => verdictAs(d.sock, true)))).toBe("[] [] [] [error:BAD_MESSAGE,state:verdict] []");
-  });
+  it.each([
+    ["동률이면", "tie"],
+    ["아무도 고르지 않았으면", "noVotes"],
+  ] as const)("%s 처형 없이 밤이고 모두 같은 이유를 받는다. 이유는 아침에 사라진다", async (_label, reason) => {
+    const g = await pickRoom();
+    const [s0, s1, s2, s3] = g.actors.map((a) => a.seat) as [number, number, number, number];
+    await pointAll(g.code, g.actors, reason === "tie" ? { [s0]: s2, [s1]: s2, [s2]: s0, [s3]: s0 } : {});
+    await settleAll(g);
+    const night = await stored(g.code);
+    expect(night.phase).toBe("night");
+    expect(night.players.every((p) => p.alive !== false)).toBe(true);
+    expect(seen(g, (v) => v.day?.noExecution)).toEqual([JSON.stringify({ reason })]);
+    await step(g);
+    expect(lastViews(g).some((v) => Object.hasOwn(v.day!, "noExecution"))).toBe(false);
+  }, 60_000);
+});
+
+// ---- 최후 변론 ----
+
+describe("최후 변론 (결정 0130-3)", () => {
+  it("지목당한 사람의 채팅은 모두가 받고, 다른 산 사람의 채팅은 본인만 거절을 받는다", async () => {
+    const { g, accused, others } = await defenseRoom();
+    const said = await castAll(g, () => send(accused.sock, chatMsg(accused.sock, "저 아니에요")));
+    expect(said.map((f) => chatsOf(f).map((c) => `${c.seat}/${c.text}`).join(",")).join("|")).toBe(Array(5).fill(`${accused.seat}/저 아니에요`).join("|"));
+    for (const other of others) {
+      const refused = await castAll(g, () => send(other.sock, chatMsg(other.sock, "거짓말이야")));
+      expect(refused.flatMap(chatsOf).length).toBe(0);
+      expect(refused.map((f) => f.some((m) => m.t === "chatReject")).join(" ")).toBe(only(g, other, "true", "false"));
+    }
+  }, 60_000);
+
+  it("지목당한 사람의 몸동작은 모두가 받고, 다른 산 사람의 몸동작은 어느 소켓에도 가지 않는다", async () => {
+    const { g, accused, others } = await defenseRoom();
+    const moved = await castAll(g, () => emoteSend(accused.sock, "deny"));
+    expect(moved.map((f) => emotesOf(f).map((e) => `${e.seat}/${e.id}`).join(",")).join("|")).toBe(Array(5).fill(`${accused.seat}/deny`).join("|"));
+    for (const other of others) expect(lines(await castAll(g, () => emoteSend(other.sock, "point")))).toBe("[] [] [] [] []");
+  }, 60_000);
+
+  it("탈락자끼리의 대화와 몸동작은 그대로다: 탈락자만 받고 산 사람에게는 아무 프레임도 없다", async () => {
+    const { g, accused } = await defenseRoom(5);
+    const ghosts = [withRole(g, "doctor")[0]!, withRole(g, "citizen").find((a) => a !== accused)!];
+    await killSeats(g, ghosts.map((a) => a.seat));
+    await settleAll(g);
+    const said = await castAll(g, () => send(ghosts[0]!.sock, chatMsg(ghosts[0]!.sock, "범인 봤어")));
+    expect(said.map((f) => chatsOf(f).map((c) => `${c.ch}/${c.text}`).join(",")).join("|")).toBe(g.actors.map((a) => (ghosts.includes(a) ? "ghost/범인 봤어" : "")).join("|"));
+    const moved = await castAll(g, () => emoteSend(ghosts[0]!.sock, "cry"));
+    expect(moved.map((f) => emotesOf(f).length).join(" ")).toBe(g.actors.map((a) => (ghosts.includes(a) ? 1 : 0)).join(" "));
+    for (const frames of [said, moved]) expect(frames.filter((_, i) => !ghosts.includes(g.actors[i]!)).every((f) => f.length === 0)).toBe(true);
+  }, 60_000);
+
+  it("변론이 끝나면 모두 다시 말할 수 있는 생사 투표다", async () => {
+    const { g, others } = await castRoom();
+    const said = await castAll(g, () => send(others[0]!.sock, chatMsg(others[0]!.sock, "나는 믿어")));
+    expect(said.map((f) => chatsOf(f).length).join(" ")).toBe("1 1 1 1 1");
+  }, 60_000);
+});
+
+// ---- 생사 투표 ----
+
+describe("생사 투표 — 던지기 (결정 0130-4)", () => {
+  it("던지면 모든 소켓이 던진 좌석만 받고, 무엇을 던졌는지는 본인만 본다", async () => {
+    const { g, others } = await castRoom();
+    const a = others[1]!;
+    expect(seen(g, (v) => [v.day?.voted, v.phaseDurationMs])).toEqual([JSON.stringify([[], VERDICT_CAST_MS])]);
+    const frames = await castAll(g, () => verdictAs(a.sock, true));
+    expect(lines(frames)).toBe(Array(5).fill("[state:verdict]").join(" "));
+    expect(seen(g, (v) => v.day?.voted)).toEqual([JSON.stringify([a.seat])]);
+    expect(lastViews(g).some((v) => Object.hasOwn(v.day!, "verdictCount"))).toBe(false);
+    expect(lastViews(g).map((v) => String(v.me.verdictVote)).join(" ")).toBe(only(g, a, "true", "undefined"));
+  }, 60_000);
+
+  it("바꾼 표는 본인에게만 가고, 같은 표를 다시 보내면 프레임이 없다", async () => {
+    const { g, others } = await castRoom();
+    const a = others[1]!;
+    await castAll(g, () => verdictAs(a.sock, true));
+    expect(lines(await castAll(g, () => verdictAs(a.sock, false)))).toBe(only(g, a, "[state:verdict]"));
+    expect(lastViewOf(a.sock).me.verdictVote).toBe(false);
+    expect(lines(await castAll(g, () => verdictAs(a.sock, false)))).toBe("[] [] [] [] []");
+  }, 60_000);
+
+  it("지목당한 사람과 탈락자는 던지지 못한다", async () => {
+    const { g, accused, others } = await castRoom();
+    const ghost = others.find((a) => a.role !== "mafia")!;
+    await killSeats(g, [ghost.seat]);
+    await settleAll(g);
+    for (const who of [accused, ghost]) {
+      expect(lines(await castAll(g, () => verdictAs(who.sock, true)))).toBe(only(g, who, "[error:BAD_MESSAGE,state:verdict]"));
+    }
+    expect((await stored(g.code)).players.some((p) => p.verdictVote !== undefined)).toBe(false);
+  }, 60_000);
+
+  it("던질 수 있는 사람이 모두 던지면 일찍 넘어가고, 바꿔도 마감은 늘지 않는다", async () => {
+    const { g, others } = await castRoom();
+    const planned = (await stored(g.code)).phaseEndsAt;
+    const before = Date.now();
+    await castAll(g, () => others.forEach((a) => verdictAs(a.sock, true)));
+    const early = (await stored(g.code)).phaseEndsAt;
+    expect(early < planned && early >= before + EARLY_GRACE_MS && early <= Date.now() + EARLY_GRACE_MS).toBe(true);
+    expect(await alarmOf(g.code)).toBe(early);
+    expect(lines(await castAll(g, () => verdictAs(others[0]!.sock, false)))).toBe(only(g, others[0]!, "[state:verdict]"));
+    expect((await stored(g.code)).phaseEndsAt).toBe(early);
+  }, 60_000);
+});
+
+describe("생사 투표 — 공개와 집계 (결정 0130-4)", () => {
+  it("공개 구간에는 처형·살린다 표 수만 온다. 누르지 않은 사람은 살리는 쪽이고, 더 던질 수 없다", async () => {
+    const { g, others } = await castRoom();
+    await castAll(g, () => others.slice(0, 3).forEach((a) => verdictAs(a.sock, true)));
+    const deadline = await step(g);
+    expect(seen(g, (v) => v.day?.verdictCount)).toEqual(['{"yes":3,"no":1,"passed":true}']);
+    expect(seen(g, (v) => [v.phase, v.phaseEndsAt])).toEqual([JSON.stringify(["verdict", deadline + VERDICT_REVEAL_MS])]);
+    const late = others[3]!;
+    expect(lines(await castAll(g, () => verdictAs(late.sock, true)))).toBe(only(g, late, "[error:WRONG_PHASE,state:verdict]"));
+  }, 60_000);
+
+  it("절반만 처형을 고르면 살아난다: 아무도 탈락하지 않고 처형 없이 밤이며 정체는 아무도 받지 않는다", async () => {
+    const { g, accused, others } = await castRoom();
+    await castAll(g, () => others.forEach((a, i) => verdictAs(a.sock, i < 2)));
+    const deadline = await step(g);
+    expect(seen(g, (v) => v.day?.verdictCount)).toEqual(['{"yes":2,"no":2,"passed":false}']);
+    expect((await stored(g.code)).phaseEndsAt).toBe(deadline + VERDICT_SPARED_MS);
+    await step(g);
+    const night = await stored(g.code);
+    expect(night.phase).toBe("night");
+    expect(night.players.every((p) => p.alive !== false)).toBe(true);
+    expect(seen(g, (v) => v.day?.noExecution)).toEqual(['{"reason":"rejected"}']);
+    expect(seen(g, (v) => v.players.find((p) => p.seat === accused.seat)?.wasMafia)).toEqual(["없음"]);
+  }, 60_000);
+
+  it("아무도 던지지 않으면 살아난다", async () => {
+    const { g, others } = await castRoom();
+    await step(g);
+    expect(seen(g, (v) => v.day?.verdictCount)).toEqual([JSON.stringify({ yes: 0, no: others.length, passed: false })]);
+  }, 60_000);
+
+  it("자리 비움은 과반을 셀 때 빠진다: 네 명 중 한 명이 비면 둘만 골라도 처형이다", async () => {
+    const { g, others } = await castRoom();
+    await editRoom(g.code, (room) => mapPlayers(room, (p) => (p.seat === others[3]!.seat ? { ...p, away: true } : p)));
+    await settleAll(g);
+    await castAll(g, () => others.slice(0, 2).forEach((a) => verdictAs(a.sock, true)));
+    await step(g);
+    expect(seen(g, (v) => v.day?.verdictCount)).toEqual(['{"yes":2,"no":1,"passed":true}']);
+  }, 60_000);
+});
+
+// ---- 처형 ----
+
+describe("처형 (결정 0130-5)", () => {
+  it.each(["citizen", "mafia"] as const)("처형된 %s 는 마피아였는지만 모두에게 공개되고, 그 값은 밤에도 남는다", async (role) => {
+    const g = await pickRoom(5); // 마피아 둘 — 한 명이 처형돼도 판이 이어진다
+    const accused = withRole(g, role)[0]!;
+    await executeSeat(g.code, g.actors, accused.seat);
+    await settleAll(g);
+    const room = await stored(g.code);
+    expect(room.phase).toBe("execution");
+    expect(seatIn(room, accused.seat).alive).toBe(false);
+    expect(seen(g, (v) => v.day?.execution)).toEqual([JSON.stringify({ seat: accused.seat, mafia: role === "mafia" })]);
+    expect(lastViews(g).map((v) => Object.hasOwn(v, "spectate")).join(" ")).toBe(only(g, accused, "true", "false"));
+    await step(g);
+    expect((await stored(g.code)).phase).toBe("night");
+    expect(seen(g, (v) => v.players.map((p) => p.wasMafia ?? null))).toEqual([
+      JSON.stringify(lastViewOf(g.socks[0]!).players.map((p) => (p.seat === accused.seat ? role === "mafia" : null))),
+    ]);
+  }, 90_000);
+
+  it("마지막 마피아를 처형하면 처형 단계를 다 보여 준 뒤 시민 승리로 끝난다", async () => {
+    const g = await pickRoom();
+    await executeSeat(g.code, g.actors, withRole(g, "mafia")[0]!.seat);
+    expect((await stored(g.code)).phase).toBe("execution");
+    await step(g);
+    const ended = await stored(g.code);
+    expect(`${ended.phase}/${ended.winner}`).toBe("ended/citizenWin");
+  }, 60_000);
+
+  it("둘째 날 토론이 시작되면 전날의 동의·지목·표·처형 기록이 남지 않는다", async () => {
+    const g = await pickRoom(5);
+    const accused = withRole(g, "mafia")[0]!;
+    await executeSeat(g.code, g.actors, accused.seat);
+    for (let i = 0; i < 8 && (await stored(g.code)).phase !== "discussion"; i += 1) await step(g);
+    const day2 = await stored(g.code);
+    expect(`${day2.phase}/${day2.day}`).toBe("discussion/2");
+    for (const key of ["pointing", "verdict", "execution", "phaseSkipVotes"]) expect(Object.hasOwn(day2, key), key).toBe(false);
+    expect(day2.players.some((p) => ["endVote", "nominate", "verdictVote"].some((key) => Object.hasOwn(p, key)))).toBe(false);
+  }, 90_000);
+});
+
+// ---- 사람이 빠질 때·늦은 도착 ----
+
+describe("끊김과 재접속 (결정 0130-9·10·11)", () => {
+  /** 다시 붙은 소켓의 첫 view. */
+  const comeBack = async (g: Game, who: Actor): Promise<{ sock: TestSocket; view: RoomView }> => {
+    const sock = await connect(g.code);
+    const view = (await hello(sock, who.token)).view;
+    await settle(sock, mark(sock));
+    return { sock, view };
+  };
+
+  it("고르기 중에 끊겨도 마감과 선택은 그대로이고, 돌아오면 같은 마감에 이어서 바꿀 수 있다", async () => {
+    const g = await pickRoom();
+    const [a, b, c] = [g.actors[1]!, g.actors[2]!, g.actors[3]!];
+    await castAll(g, () => pointAs(b.sock, a.seat));
+    const before = await stored(g.code);
+    await dropSocket(g.code, b);
+    const after = await stored(g.code);
+    expect(after.phaseEndsAt).toBe(before.phaseEndsAt);
+    const { sock, view } = await comeBack(g, b);
+    expect([view.phase, view.phaseEndsAt, view.me.point, JSON.stringify(view.day?.picked)]).toEqual(["nomination", before.phaseEndsAt, a.seat, '{"count":1,"total":4}']);
+    expect(Object.hasOwn(view.day!, "points")).toBe(false);
+    pointAs(sock, c.seat);
+    await settle(sock, mark(sock));
+    expect(lastViewOf(sock).me.point).toBe(c.seat);
+  }, 40_000);
+
+  it("던지기 중에 끊겼다 돌아온 사람은 같은 마감과 자기 표를 받는다", async () => {
+    const { g, others } = await castRoom();
+    const a = others[1]!;
+    await castAll(g, () => verdictAs(a.sock, true));
+    const before = await stored(g.code);
+    await dropSocket(g.code, a);
+    const { view } = await comeBack(g, a);
+    expect([view.phase, view.phaseEndsAt, view.me.verdictVote, JSON.stringify(view.day?.voted)]).toEqual(["verdict", before.phaseEndsAt, true, JSON.stringify([a.seat])]);
+    expect(Object.hasOwn(view.day!, "verdictCount")).toBe(false);
+  }, 60_000);
+
+  it("변론하던 사람이 끊겼다 돌아오면 남은 시간에 이어서 말한다", async () => {
+    const { g, accused, others } = await defenseRoom();
+    const before = await stored(g.code);
+    await dropSocket(g.code, accused);
+    const { sock, view } = await comeBack(g, accused);
+    expect([view.phase, view.phaseEndsAt, view.day?.candidate]).toEqual(["defense", before.phaseEndsAt, accused.seat]);
+    const from = mark(others[0]!.sock);
+    send(sock, chatMsg(sock, "다시 왔어요"));
+    await settle(sock, mark(sock));
+    expect(chatsOf(await settle(others[0]!.sock, from)).map((c) => c.text)).toEqual(["다시 왔어요"]);
+  }, 60_000);
+
+  it("마감이 30초 밀린 방은 알람 한 번에 따라잡는다: 지목·변론·던지기를 지나 모두 같은 마감의 결과 공개를 본다", async () => {
+    const g = await pickRoom();
+    const accused = withRole(g, "citizen")[0]!;
+    const picks = everyoneAt(g.actors, accused.seat);
+    await editRoom(g.code, (room) => mapPlayers(room, (p) => ({ ...p, nominate: picks[p.seat as number] })));
+    const t0 = await dueAgo(g.code, 30_000);
+    await settleAll(g);
+    const room = await stored(g.code);
+    expect(room.phase).toBe("verdict");
+    expect(room.phaseEndsAt).toBe(t0 + POINT_REVEAL_MS + DEFENSE_MS + VERDICT_CAST_MS + VERDICT_SPARED_MS);
+    expect(await alarmOf(g.code)).toBe(room.phaseEndsAt);
+    expect(seen(g, (v) => [v.phase, v.phaseEndsAt, v.day?.candidate, v.day?.verdictCount])).toEqual([
+      JSON.stringify(["verdict", room.phaseEndsAt, accused.seat, { yes: 0, no: 3, passed: false }]),
+    ]);
+  }, 40_000);
+
+  it("마감 뒤 알람보다 먼저 도착한 지목은 세지 않는다: 모두 공개를 받고 보낸 소켓만 WRONG_PHASE 를 받는다", async () => {
+    const g = await pickRoom();
+    const [a, b, late] = [g.actors[0]!, g.actors[1]!, g.actors[2]!];
+    await castAll(g, () => pointAs(a.sock, b.seat));
+    await editRoom(g.code, (room) => ({ ...room, phaseEndsAt: Date.now() - 1 }));
+    const frames = await castAll(g, () => pointAs(late.sock, a.seat));
+    expect(frames.map((f) => f.flatMap((m) => (m.t === "error" ? [m.code] : [])).join(",")).join("|")).toBe(g.actors.map((x) => (x === late ? "WRONG_PHASE" : "")).join("|"));
+    expect(seen(g, (v) => v.day?.points)).toEqual([JSON.stringify([{ seat: a.seat, target: b.seat }])]);
+  }, 40_000);
+
+  it("30초 넘게 끊긴 사람은 기다리지 않는다: 나머지가 다 고르면 일찍 넘어간다", async () => {
+    const g = await pickRoom();
+    const [s0, s1, s2, gone] = g.actors as [Actor, Actor, Actor, Actor];
+    await dropSocket(g.code, gone);
+    await goneFor(g.code, gone, AWAY_MS + 100);
+    for (const [who, target] of [[s0, s1], [s1, s0], [s2, s0]] as const) {
+      pointAs(who.sock, target.seat);
+      await settle(who.sock, mark(who.sock));
+    }
+    const room = await stored(g.code);
+    expect(seatIn(room, gone.seat).away).toBe(true);
+    expect(seatIn(room, gone.seat).alive).not.toBe(false);
+    expect(lastViewOf(s0.sock).day?.picked).toEqual({ count: 3, total: 3 });
+    expect(room.phaseEndsAt <= Date.now() + POINT_COUNTDOWN_MS).toBe(true);
+    const { view } = await comeBack(g, gone);
+    expect(view.day?.picked).toEqual({ count: 3, total: 4 });
+    expect(seatIn(await stored(g.code), gone.seat).away).toBeUndefined();
+  }, 40_000);
+
+  it.each(["defense", "verdict"] as const)("%s 에서 지목당한 사람이 스스로 나가면 처형 없이 밤이고 정체는 아무도 받지 않는다", async (phase) => {
+    const { g, accused, others } = phase === "defense" ? await defenseRoom() : await castRoom();
+    const marks = others.map((a) => mark(a.sock));
+    send(accused.sock, { t: "leave" });
+    await until("밤", async () => (await stored(g.code)).phase === "night");
+    const room = await stored(g.code);
+    expect([seatIn(room, accused.seat).alive, seatIn(room, accused.seat).gone]).toEqual([false, true]);
+    expect(room.verdict).toBeUndefined();
+    expect(room.execution).toBeUndefined();
+    for (const [i, a] of others.entries()) {
+      const views = viewsOf(await settle(a.sock, marks[i]!));
+      expect(views.at(-1)?.phase).toBe("night");
+      expect(views.some((v) => v.phase === "execution" || v.day?.execution !== undefined)).toBe(false);
+      expect(views.at(-1)!.players.some((p) => p.wasMafia !== undefined)).toBe(false);
+    }
+  }, 60_000);
+
+  it("변론하던 사람이 2분 끊기면 탈락하고 처형 없이 밤이다. 연결된 사람이 하나도 없으면 아무도 탈락시키지 않는다", async () => {
+    const { g, accused, others } = await defenseRoom();
+    await dropSocket(g.code, accused);
+    await goneFor(g.code, accused, DROP_MS + 100);
+    // 도착한 메시지가 밀린 정리를 일으킨다(알람과 같은 경로).
+    send(others[0]!.sock, chatMsg(others[0]!.sock, "어디 갔지"));
+    await settle(others[0]!.sock, mark(others[0]!.sock));
+    const room = await stored(g.code);
+    expect([room.phase, seatIn(room, accused.seat).alive]).toEqual(["night", false]);
+
+    const empty = await pickRoom();
+    for (const a of empty.actors) await dropSocket(empty.code, a);
+    await editRoom(empty.code, (r) => mapPlayers(r, (p) => ({ ...p, disconnectedAt: Date.now() - DROP_MS - 100 })));
+    await runDurableObjectAlarm(env.ROOM.getByName(empty.code));
+    expect((await stored(empty.code)).players.every((p) => p.alive !== false && p.gone !== true)).toBe(true);
+  }, 90_000);
 });
 
 // ---- 토론 끝내기 (DAY-03) ----
@@ -312,36 +585,16 @@ describe("토론 끝내기 (DAY-03, 결정 0060-2)", () => {
   });
 });
 
+// ---- 재즈 바 의자 ----
 
-/** 마감을 ago ms 전으로 당기고 알람을 한 번 돌린다(단계 하나 이상이 넘어간다). */
-async function dueAgo(code: string, ago: number): Promise<void> {
-  await editRoom(code, (room) => ({ ...room, phaseEndsAt: Date.now() - ago }));
-  expect(await runDurableObjectAlarm(env.ROOM.getByName(code))).toBe(true);
-}
-
-/**
- * 저장 상태 patch: 산 사람 모두가 target 좌석을 지목해 두고 차례 상태를 끝 알림 자리로 세운다(pickTurn.i = 산 사람 수) —
- * 깨어날 때 정규화가 차례 없는 지목을 다시 시작해 표를 지우지 않고, 지목 마감 한 번에 집계(resolveNomination)가 target 을 변론자로 정한다(08-11, 09.1-04).
- */
-function pointedAt(target: number): (room: Record<string, unknown>) => Record<string, unknown> {
-  return (room) => {
-    const marked = mapPlayers(room, (p) => ({ ...p, nominate: p.seat === target ? ((target + 1) % 5) : target }));
-    const order = (marked.players as Array<{ seat: number; alive?: boolean }>)
-      .filter((p) => p.alive !== false)
-      .map((p) => p.seat)
-      .sort((a, b) => a - b);
-    return { ...marked, pickTurn: { order, i: order.length } };
-  };
-}
-
-describe("재즈 바 지목과 유언의 고정 좌석", () => {
+describe("재즈 바 지목과 변론의 고정 좌석", () => {
   it("지목을 시작해도 착석 구간과 저장 좌석이 그대로다", async () => {
     const g = await startedGame("discussion", 4);
     await flushWorld(g.code);
     const before = await segEndsBySeat(g.code, 1);
     const marks = g.socks.map(mark);
     await advanceTo(g.code, g.socks, "nomination");
-    await settleAllSocks(g);
+    await settleAll(g);
     expect(g.socks.every((sock, i) => worldFramesOf(sock, marks[i]!).length === 0)).toBe(true);
     const layout = await layOf(g.code);
     expect(layout.key).toBe("1:bar-table");
@@ -349,334 +602,19 @@ describe("재즈 바 지목과 유언의 고정 좌석", () => {
     expect(await segEndsBySeat(g.code, 1)).toBe(before);
   }, 40_000);
 
-  it.each([1, 5_000])("지목 마감 %i ms 뒤 유언·처형에서도 변론자가 자기 의자에 남는다", async (delay) => {
-    const g = await startedGame("discussion", 4);
-    const defender = g.actors[3]!;
+  it("변론·생사 투표·처형을 지나도 아무도 자리를 옮기지 않는다", async () => {
+    const g = await pickRoom(4);
     await flushWorld(g.code);
     const before = await segEndsBySeat(g.code, 1);
-    await toPhase(g.code, "nomination", pointedAt(defender.seat));
     const marks = g.socks.map(mark);
-    await dueAgo(g.code, delay);
-    await settleAllSocks(g);
-    expect((await storedRoom(g.code)).phase).toBe("defense");
-    expect(g.socks.every((sock, i) => worldFramesOf(sock, marks[i]!).length === 0)).toBe(true);
+    const accused = withRole(g, "citizen")[0]!;
+    await executeSeat(g.code, g.actors, accused.seat);
+    await settleAll(g);
+    expect((await stored(g.code)).phase).toBe("execution");
+    // 처형된 사람만 구경용 전체 자리(snap)를 한 번 받는다.
+    expect(g.actors.map((a, i) => worldFramesOf(a.sock, marks[i]!).map((f) => f.k).join(",")).join("|")).toBe(g.actors.map((a) => (a === accused ? "snap" : "")).join("|"));
     expect(await segEndsBySeat(g.code, 1)).toBe(before);
     expect((await layOf(g.code)).key).toBe("1:bar-table");
-    await dueAgo(g.code, 1);
-    await settleAllSocks(g);
-    expect((await storedRoom(g.code)).phase).toBe("execution");
-    expect(await segEndsBySeat(g.code, 1)).toBe(before);
-  }, 60_000);
-});
-
-// ---- 실제 흐름 한 판 (DAY-03·05·06·07, 결정 0060-1, 08-11 트레이서) ----
-// toPhase 없이 소켓 메시지와 마감 당기기만으로 토론 → 지목 → 변론 → 찬반 → 처형 → 밤을 돈다.
-
-/** 저장된 방의 단계·마감·일차·플레이어 서버 전용 키. */
-async function storedFlow(code: string): Promise<{ phase: string; phaseEndsAt: number | null; day?: number; winner?: string; players: Array<Record<string, unknown>>; verdict?: unknown; execution?: unknown }> {
-  return (await storedRoom(code)) as unknown as Awaited<ReturnType<typeof storedFlow>>;
-}
-
-/** view 안에서 값이 역할 단어인 문자열의 경로(배열 칸은 [] 로 접는다). */
-function roleValuePaths(value: unknown, path = ""): string[] {
-  if (typeof value === "string") return ["mafia", "police", "doctor", "citizen", "none"].includes(value) ? [path] : [];
-  if (Array.isArray(value)) return value.flatMap((item) => roleValuePaths(item, `${path}[]`));
-  if (value !== null && typeof value === "object") {
-    return Object.entries(value as Record<string, unknown>).flatMap(([k, v]) => roleValuePaths(v, `${path}.${k}`));
-  }
-  return [];
-}
-
-/** 모든 소켓의 마지막 view. */
-const lastViews = (g: Game): RoomView[] => g.socks.map((s) => lastViewOf(s));
-
-/** 5명 판을 토론에서 시작해, 전원 동의로 찬반으로 넘긴다. */
-async function toVerdictByEnd(): Promise<{ g: Game; before: number; after: number }> {
-  const g = await startedGame("discussion", 4);
-  await openDiscussionSkip(g.code);
-  const before = Date.now();
-  for (const a of g.actors) {
-    endAs(a.sock, true);
-    await settle(a.sock, mark(a.sock));
-  }
-  await settleAllSocks(g);
-  return { g, before, after: Date.now() };
-}
-
-/** toVerdictByEnd 뒤 산 사람 전원이 찬성을 던지고 마감해 순차 지목(모이는 중)으로 넘긴다(22-09 새 낮 순서: 찬반이 먼저). */
-async function toNominationByEnd(): Promise<{ g: Game; before: number; after: number }> {
-  const r = await toVerdictByEnd();
-  await verdictAll(r.g, Object.fromEntries(r.g.actors.map((a) => [a.seat, true])));
-  await dueAgo(r.g.code, 1);
-  await settleAllSocks(r.g);
-  return r;
-}
-
-/**
- * 순차 지목을 끝 알림 자리까지 걷는다(결정 0063-1): 저장된 방을 읽어 지금 차례 주인(미확정)이 bySeat 에 있으면 그 사람이 지목하고(bySeat[행위자 좌석] = 대상 좌석),
- * 아니면 마감을 당겨 한 걸음 넘긴다(기권·사이·모이기). 끝 알림에 닿으면 멈춘다 — 이어지는 dueAgo 한 번이 지목 집계를 일으킨다.
- */
-async function pointAll(g: Game, bySeat: Record<number, number>): Promise<void> {
-  for (let guard = 0; guard < 40; guard += 1) {
-    const room = await storedRoom(g.code);
-    const turn = room.pickTurn;
-    if (room.phase !== "nomination" || turn === undefined || turn.i >= turn.order.length) break;
-    const seat = turn.i >= 0 && turn.doneAt === undefined ? turn.order[turn.i] : undefined;
-    const actor = seat === undefined ? undefined : g.actors.find((a) => a.seat === seat);
-    if (actor !== undefined && Object.hasOwn(bySeat, actor.seat)) {
-      pointAs(actor.sock, bySeat[actor.seat]!);
-      await settleAllSocks(g);
-      continue;
-    }
-    await closePhase(g.code);
-  }
-  await settleAllSocks(g);
-}
-
-/** 변론자를 뺀 유권자가 agreeBySeat 대로 찬반을 던진다. */
-async function verdictAll(g: Game, agreeBySeat: Record<number, boolean>): Promise<void> {
-  for (const a of g.actors) {
-    if (Object.hasOwn(agreeBySeat, a.seat)) verdictAs(a.sock, agreeBySeat[a.seat]!);
-  }
-  await settleAllSocks(g);
-}
-
-describe("실제 흐름 (결정 0060-1)", () => {
-  it("토론 끝내기 과반 → 찬반(마감 = 그 시각 + 10000) 4:1 통과 → 지목(모이기 3000) → 4:1 지목 → 변론(처형자 무대) → 처형(처형자 탈락·유령) → 밤", async () => {
-    const { g, before, after } = await toVerdictByEnd();
-    const inVerdict = await storedFlow(g.code);
-    expect(inVerdict.phase).toBe("verdict");
-    expect(inVerdict.phaseEndsAt! >= before + VERDICT_MS - 50).toBe(true);
-    expect(inVerdict.phaseEndsAt! <= after + VERDICT_MS + 50).toBe(true);
-    expect(lastViews(g).map((v) => String(Object.hasOwn(v.day ?? {}, "candidate"))).join(",")).toBe("false,false,false,false,false");
-
-    const defender = g.actors.find((a) => a.role !== "mafia")!;
-    const others = g.actors.filter((a) => a.seat !== defender.seat);
-    // 찬반: 4 찬성 · 1 반대 → 던진 표의 과반 찬성이라 통과 → 지목
-    await verdictAll(g, Object.fromEntries(g.actors.map((a, i) => [a.seat, i !== 4])));
-    await dueAgo(g.code, 1);
-    await settleAllSocks(g);
-    const inNomination = await storedFlow(g.code);
-    expect(inNomination.phase).toBe("nomination");
-    expect(inNomination.phaseEndsAt! <= Date.now() + NOMINATION_GATHER_MS + 50).toBe(true);
-    expect(lastViews(g).map((v) => JSON.stringify(v.day?.turn?.i)).join(",")).toBe("-1,-1,-1,-1,-1");
-
-    const bySeat: Record<number, number> = { [defender.seat]: others[0]!.seat };
-    for (const o of others) bySeat[o.seat] = defender.seat;
-    await pointAll(g, bySeat);
-
-    await dueAgo(g.code, 1);
-    await settleAllSocks(g);
-    const inDefense = await storedFlow(g.code);
-    expect(inDefense.phase).toBe("defense");
-    expect(inDefense.phaseEndsAt! > Date.now() + DEFENSE_MS - 5_000).toBe(true);
-    expect(lastViews(g).map((v) => v.day?.candidate).join(",")).toBe(g.socks.map(() => defender.seat).join(","));
-    expect((await layOf(g.code)).key).toBe("1:bar-table");
-
-    // 처형자가 유언을 남긴다(22-12): 처형 단계 view 의 day.execution.will 로 모두에게 같은 값이 간다
-    await castAll(g, () => send(defender.sock, { t: "will", text: "잘 있어" }));
-
-    const marks = g.socks.map(mark);
-    await dueAgo(g.code, 1); // 변론 → 처형(찬반이 먼저 통과했으므로 처형자가 탈락한다)
-    for (let i = 0; i < g.socks.length; i += 1) await settle(g.socks[i]!, marks[i]!);
-    const inExecution = await storedFlow(g.code);
-    expect(inExecution.phase).toBe("execution");
-    expect(inExecution.players.find((p) => p.seat === defender.seat)!.alive).toBe(false);
-    // 처형 발표: 모든 소켓이 같은 day.execution {seat, will}(문구 번호 없음, 결정 0060-5)를 받고, 관전은 처형된 소켓만 받는다
-    for (const [i, v] of lastViews(g).entries()) {
-      expect(Object.keys(v.day?.execution ?? {}).sort().join(",")).toBe("seat,will");
-      expect(v.day?.execution).toEqual({ seat: defender.seat, will: "잘 있어" });
-      expect(Object.hasOwn(v, "spectate")).toBe(g.actors[i] === defender);
-      expect(v.players.find((p) => p.seat === defender.seat)?.alive).toBe(false);
-      // 살아 있는 소켓에는 역할 단어 값이 본인 역할·구성표 경로 밖에 없다(처형 발표에 직업이 실리지 않는다, D-09)
-      if (g.actors[i] !== defender) {
-        const stray = roleValuePaths(v).filter((path) => ![".me.role", ".day.roles[]", ".me.chat", ".players[].look"].includes(path));
-        expect(`${i}:${stray.join(",")}`).toBe(`${i}:`);
-      }
-    }
-
-    await dueAgo(g.code, 1);
-    await settleAllSocks(g);
-    const night = await storedFlow(g.code);
-    expect(night.phase).toBe("night");
-    expect(lastViews(g).map((v) => Object.hasOwn(v.day ?? {}, "noExecution")).join(",")).toBe("false,false,false,false,false");
-  }, 90_000);
-
-  it("처형자의 유언이 비어 있으면 day.execution 에 will 키가 없다(빈 글은 화면이 '말없이 떠났어요')", async () => {
-    const { g } = await toNominationByEnd();
-    const [defender, ...rest] = g.actors;
-    const bySeat: Record<number, number> = {};
-    for (const o of rest) bySeat[o.seat] = defender!.seat;
-    bySeat[defender!.seat] = rest[0]!.seat;
-    await pointAll(g, bySeat);
-    await dueAgo(g.code, 1);
-    await settleAllSocks(g);
-    expect((await storedFlow(g.code)).phase).toBe("defense");
-    const marks = g.socks.map(mark);
-    await dueAgo(g.code, 1);
-    for (let i = 0; i < g.socks.length; i += 1) await settle(g.socks[i]!, marks[i]!);
-    expect((await storedFlow(g.code)).phase).toBe("execution");
-    for (const v of lastViews(g)) expect(v.day?.execution).toEqual({ seat: defender!.seat });
-  }, 90_000);
-
-  it("지목 0표면 지목 마감 뒤 곧장 밤이고 night view 의 day.noExecution.reason 은 noVotes", async () => {
-    const { g } = await toNominationByEnd();
-    await pointAll(g, {}); // 모두 기권으로 차례를 끝까지 넘긴다
-    await dueAgo(g.code, 1);
-    await settleAllSocks(g);
-    expect((await storedFlow(g.code)).phase).toBe("night");
-    expect(lastViews(g).map((v) => v.day?.noExecution?.reason).join(",")).toBe("noVotes,noVotes,noVotes,noVotes,noVotes");
-  }, 60_000);
-
-  // 기본판(결정 0072)에서 꺼짐 — 판 규칙의 runoff 를 켜면 다시 돈다
-  it.skipIf(!GAME_RULES.runoff)("지목이 2:2 로 갈려 결선도 동점(아무도 안 던짐)이면 결선 세 걸음 뒤 밤이고 reason 은 tie 이며 아무도 탈락하지 않는다 (결정 0066-4)", async () => {
-    const { g } = await toNominationByEnd();
-    const [s0, s1, s2, s3] = g.actors.map((a) => a.seat);
-    await pointAll(g, { [s0!]: s2!, [s1!]: s2!, [s2!]: s0!, [s3!]: s0! });
-    await dueAgo(g.code, 1); // 지목 집계 → 결선 앞머리
-    await settleAllSocks(g);
-    expect((await storedFlow(g.code)).phase).toBe("runoff");
-    await dueAgo(g.code, 1); // 앞머리 → 투표
-    await dueAgo(g.code, 1); // 투표 → 결과
-    await settleAllSocks(g);
-    expect((await storedFlow(g.code)).phase).toBe("runoff");
-    await dueAgo(g.code, 1); // 결과 → 집계(0:0 동점) → 밤
-    await settleAllSocks(g);
-    const night = await storedFlow(g.code);
-    expect(night.phase).toBe("night");
-    expect(night.players.every((p) => p.alive !== false)).toBe(true);
-    expect(lastViews(g).map((v) => v.day?.noExecution?.reason).join(",")).toBe("tie,tie,tie,tie,tie");
-  }, 60_000);
-
-  it("지목이 세 명 이상 동점이면 결선 없이 곧장 밤이고 reason 은 tie 이며 아무도 탈락하지 않는다", async () => {
-    const { g } = await toNominationByEnd();
-    const [s0, s1, s2] = g.actors.map((a) => a.seat);
-    await pointAll(g, { [s0!]: s1!, [s1!]: s2!, [s2!]: s0! });
-    await dueAgo(g.code, 1);
-    await settleAllSocks(g);
-    const night = await storedFlow(g.code);
-    expect(night.phase).toBe("night");
-    expect(night.players.every((p) => p.alive !== false)).toBe(true);
-    expect(lastViews(g).map((v) => v.day?.noExecution?.reason).join(",")).toBe("tie,tie,tie,tie,tie");
-    await dueAgo(g.code, 1); // 밤 → 아침: 이유 키는 아침으로 넘어가면 저절로 사라진다
-    await settleAllSocks(g);
-    expect((await storedFlow(g.code)).phase).toBe("morning");
-    expect(lastViews(g).map((v) => Object.hasOwn(v.day ?? {}, "noExecution")).join(",")).toBe("false,false,false,false,false");
-  }, 60_000);
-
-  it("찬반이 부결(찬성 2 / 반대 2)이면 지목 없이 곧장 밤이고 아무도 탈락하지 않으며 night view 의 day.noExecution.reason 은 rejected 다", async () => {
-    const { g } = await toVerdictByEnd();
-    await verdictAll(g, { [g.actors[0]!.seat]: true, [g.actors[1]!.seat]: true, [g.actors[2]!.seat]: false, [g.actors[3]!.seat]: false });
-    await dueAgo(g.code, 1);
-    await settleAllSocks(g);
-    const night = await storedFlow(g.code);
-    expect(night.phase).toBe("night");
-    expect(night.players.every((p) => p.alive !== false)).toBe(true);
-    expect(lastViews(g).map((v) => v.day?.noExecution?.reason).join(",")).toBe("rejected,rejected,rejected,rejected,rejected");
-    await dueAgo(g.code, 1); // 밤 → 아침: 이유 키는 아침으로 넘어가면 저절로 사라진다
-    await settleAllSocks(g);
-    expect((await storedFlow(g.code)).phase).toBe("morning");
-    expect(lastViews(g).map((v) => Object.hasOwn(v.day ?? {}, "noExecution")).join(",")).toBe("false,false,false,false,false");
-  }, 60_000);
-
-  it("찬반 0표(아무도 안 던짐)도 부결이라 곧장 밤이다(던진 표 0, D-11)", async () => {
-    const { g } = await toVerdictByEnd();
-    await dueAgo(g.code, 1);
-    await settleAllSocks(g);
-    expect((await storedFlow(g.code)).phase).toBe("night");
-    expect(lastViews(g).map((v) => v.day?.noExecution?.reason).join(",")).toBe("rejected,rejected,rejected,rejected,rejected");
-  }, 60_000);
-
-  it("둘째 날 토론이 시작되면 전날의 건너뛰기 동의·지목·찬반·처형 기록이 남지 않는다", async () => {
-    const { g } = await toNominationByEnd();
-    expect((await storedRoom(g.code)).phaseSkipVotes).toBeUndefined();
-    const defender = g.actors.find((a) => a.role !== "mafia")!;
-    const others = g.actors.filter((a) => a.seat !== defender.seat);
-    const bySeat: Record<number, number> = { [defender.seat]: others[0]!.seat };
-    for (const o of others) bySeat[o.seat] = defender.seat;
-    await pointAll(g, bySeat);
-    await dueAgo(g.code, 1); // 지목 → 변론
-    await dueAgo(g.code, 1); // 변론 → 처형
-    await settleAllSocks(g);
-    expect((await storedFlow(g.code)).execution).not.toBeUndefined();
-    // 밤 → 아침 → 낮 시작 발표 → 둘째 날 토론
-    for (let i = 0; i < 6 && (await storedFlow(g.code)).phase !== "discussion"; i += 1) {
-      await dueAgo(g.code, 1);
-      await settleAllSocks(g);
-    }
-    const day2 = await storedFlow(g.code);
-    expect(day2.phase).toBe("discussion");
-    expect(day2.day).toBe(2);
-    expect(day2.verdict).toBeUndefined();
-    expect(day2.execution).toBeUndefined();
-    expect((await storedRoom(g.code)).phaseSkipVotes).toBeUndefined();
-    for (const key of ["endVote", "nominate", "verdictVote"]) {
-      expect(day2.players.filter((p) => p[key] !== undefined).length).toBe(0);
-    }
-    expect(lastViews(g).map((v) => String(v.day?.endCount)).join(",")).toBe("0,0,0,0,0");
-  }, 90_000);
-
-  it("마감 뒤 도착한 지목은 그 소켓에만 WRONG_PHASE 와 넘어간 단계의 state 가 가고 저장된 지목 기록은 직전 값 그대로다", async () => {
-    const { g } = await toNominationByEnd();
-    const defender = g.actors.find((a) => a.role !== "mafia")!;
-    const [a, b] = g.actors.filter((x) => x.seat !== defender.seat) as [Actor, Actor];
-    await pointAll(g, { [a.seat]: defender.seat, [b.seat]: defender.seat });
-    await editRoom(g.code, (room) => ({ ...room, phaseEndsAt: Date.now() - 1 })); // 알람은 아직 안 돌렸다 — 도착한 메시지가 먼저 tick 을 일으킨다
-    const late = g.actors.find((x) => x !== a && x !== b && x.seat !== defender.seat)!;
-    const marks = g.socks.map(mark);
-    pointAs(late.sock, a.seat);
-    const all: ServerMessage[][] = [];
-    for (let i = 0; i < g.socks.length; i += 1) all.push(await settle(g.socks[i]!, marks[i]!));
-    // 도착한 메시지가 먼저 tick 을 일으켜 모두가 변론 state 를 받고, 늦은 지목은 보낸 소켓만 WRONG_PHASE + 최신 state 를 받는다.
-    const errors = all.map((frames) => frames.filter((m) => m.t === "error").map((m) => (m.t === "error" ? m.code : "")).join(","));
-    expect(errors.join("|")).toBe(g.actors.map((x) => (x === late ? "WRONG_PHASE" : "")).join("|"));
-    expect(all.map((frames) => viewsOf(frames).at(-1)?.phase).join(",")).toBe(g.actors.map(() => "defense").join(","));
-    const line = ((await storedRoom(g.code)) as unknown as { voteLog?: Array<{ cand?: { candidate?: number } }> }).voteLog?.at(-1)?.cand;
-    expect(JSON.stringify(line)).toBe(JSON.stringify({ candidate: defender.seat })); // 누가 누구를 골랐는지(votes)는 저장하지 않는다(22-12 D-25)
-  }, 60_000);
-
-  it("죽은 사람의 지목은 BAD_MESSAGE 이고 저장은 그대로다", async () => {
-    const g = await startedGame("discussion", 3);
-    const ghost = g.actors[3]!;
-    await killSeats(g, [ghost.seat]);
-    await toPhase(g.code, "nomination");
-    await settleAllSocks(g);
-    expect(lines(await castAll(g, () => pointAs(ghost.sock, g.actors[1]!.seat)))).toBe("[] [] [] [error:BAD_MESSAGE,state:nomination]");
-    expect(await storedNominates(g.code)).toBe(g.actors.map((a) => a.seat).sort((x, y) => x - y).map((s) => `${s}:-`).join(" "));
-  }, 40_000);
-
-  it("유언 단계(defense, 22-11 D-16): 처형자의 chat 도 다른 산 사람의 chat 도 보낸 소켓만 chatReject 를 받고 다른 소켓은 0프레임이며, 빠른 메시지(say)는 BAD_MESSAGE 다", async () => {
-    const { g } = await toNominationByEnd();
-    const defender = g.actors.find((a) => a.role !== "mafia")!;
-    const others = g.actors.filter((a) => a.seat !== defender.seat);
-    await pointAll(g, Object.fromEntries(others.map((o) => [o.seat, defender.seat])));
-    await dueAgo(g.code, 1);
-    await settleAllSocks(g);
-    expect((await storedFlow(g.code)).phase).toBe("defense");
-    const said = await castAll(g, () => send(defender.sock, chatMsg(defender.sock, "저 아니에요")));
-    expect(said.map(summary).join(" ")).toBe(g.actors.map((a) => (a === defender ? "[chatReject,state:defense]" : "[]")).join(" "));
-    const quick = await castAll(g, () => send(defender.sock, { t: "say", template: "defNotMe" }));
-    expect(quick.map(summary).join(" ")).toBe(g.actors.map((a) => (a === defender ? "[error:BAD_MESSAGE]" : "[]")).join(" "));
-    const by = await castAll(g, () => send(others[0]!.sock, chatMsg(others[0]!.sock, "믿어 주세요")));
-    expect(by.map(summary).join(" ")).toBe(g.actors.map((a) => (a === others[0] ? "[chatReject,state:defense]" : "[]")).join(" "));
-  }, 60_000);
-
-  it("처형으로 승패가 나면(마피아 한 명이 변론자로 통과) 처형 마감에서 ended 가 된다", async () => {
-    const { g } = await toNominationByEnd();
-    const defender = g.actors.find((a) => a.role === "mafia")!;
-    const others = g.actors.filter((a) => a.seat !== defender.seat);
-    const bySeat: Record<number, number> = { [defender.seat]: others[0]!.seat };
-    for (const o of others) bySeat[o.seat] = defender.seat;
-    await pointAll(g, bySeat);
-    await dueAgo(g.code, 1); // 지목 → 변론
-    await dueAgo(g.code, 1); // 변론 → 처형
-    await settleAllSocks(g);
-    expect((await storedFlow(g.code)).phase).toBe("execution");
-    await dueAgo(g.code, 1);
-    await settleAllSocks(g);
-    const ended = await storedFlow(g.code);
-    expect(ended.phase).toBe("ended");
-    expect(ended.winner).toBe("citizenWin");
   }, 60_000);
 });
 

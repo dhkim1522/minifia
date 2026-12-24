@@ -6,13 +6,13 @@
 // 훅은 tick 루프 안에서만 부른다 — 알람이 늦어 여러 단계를 한 번에 따라잡아도 중간 단계 훅이 순서대로 모두 돈다.
 // 알람 핸들러나 DO 에서 훅을 직접 부르지 않는다. 3·4페이즈도 같은 표에 행을 더한다.
 // night: 선택·지난 아침 비움, morning: 판정(난수 사용),
-// discussion: 낮 시작 청소(지난 낮의 verdict·execution 과 개인 키), execution: 변론자 탈락(찬반 통과일 때만), ended: winner 기록·방 만료를 진입 + 30분으로 앞당김(endgame.ts).
+// discussion: 낮 시작 청소(지난 낮의 verdict·execution 과 개인 키), execution: 변론자 탈락(생사 투표 통과일 때만), ended: winner 기록·방 만료를 진입 + 30분으로 앞당김(endgame.ts).
 // 마감 훅(ON_DEADLINE = HOOKS.deadline): 단계 마감 때의 집계·분기 처리. 진입 훅과 같이 tick 루프 안에서만 부른다(결정 0016-2).
-// 마감 훅 행: verdict(찬반 집계 → 통과면 nomination, 부결이면 night), nomination(지목 집계 → 최다 한 명이면 defense, 동률·0표면 night). execution·morning(승패면 next ended, 아니면 기본 단계 — 판정은 마감 훅에서만, D-10). ended 공개 마감 뒤에는 같은 방의 대기실로 돌아간다.
+// 마감 훅 행: nomination(고르기 → 공개 → 집계: 최다 한 명이면 defense, 동률·0표면 night), verdict(던지기 → 공개: 통과면 execution, 부결이면 night). execution·morning(승패면 next ended, 아니면 기본 단계 — 판정은 마감 훅에서만, D-10). ended 공개 마감 뒤에는 같은 방의 대기실로 돌아간다.
 // 새 마감 = 이전 마감 + phaseDurationOf(진입 훅 뒤 상태) — 단계 표(PHASE_DEFS) 길이 그대로다.
 // 훅이 stay 를 돌려주면 다음 단계로 가지 않고 같은 단계에서 마감만 "이전 마감 + 그 상태의 단계 길이(phaseDurationOf)" 로 옮긴다.
 // dayAnnounce: 첫날 답안 공개는 차례마다 같은 단계에 머문다. 공개가 끝나면 기존 낮 시작 분기를 따른다.
-// nomination: 순차 지목(결정 0063-1, 22-09 D-12) — 진입 enterNomination, 마감마다 stepNomination 이 같은 단계에 머물며(stay) 다음 마감은 이전 마감 + 그 단계 길이(모이기·차례·사이·끝 알림)다.
+// nomination·verdict: 고르는 구간의 마감이 결과를 굳히고 같은 단계에 머물며(stay) 공개 구간을 연다(결정 0130-2·4).
 // runoff: 동점 결선(결정 0066-4, 판 규칙의 runoff 가 켜졌을 때만) — 지목 집계가 최다 정확히 둘 동점이면 next "runoff". stepRunoff 가 앞머리 → 투표 → 결과를 stay 사슬로 걷고 마지막에 집계(많이 받은 후보면 defense, 동점이면 night).
 // 난수는 세 번째 인자로만 받는다 — 방 DO 는 cryptoRandInt, 테스트는 seededRandInt.
 // 분기(4페이즈): 마감 훅이 next 를 돌려주면 그 단계로, 없으면 단계 표(PHASE_DEFS)의 기본 next 로 간다. 표는 데이터만 두고 분기는 훅이 정한다.
@@ -34,7 +34,7 @@ import { PHASE_DEFS, PHASE_INTRO_MS, PHASE_INTRO_SWITCH, nextPhaseOf, phaseHasIn
 import { resetRoomForLobby } from "./rematch";
 import { RULES } from "./ruleset";
 import type { RoomState } from "./room";
-import { resolveVerdict } from "./verdict";
+import { stepVerdict } from "./verdict";
 
 /** 낮 시작 발표 진입: 일차 +1. 연장은 없다(결정 0017-5). */
 export function enterDayAnnounce(state: RoomState): RoomState {
@@ -72,8 +72,8 @@ export interface PhaseHooks {
 
 /**
  * 진입·마감 훅 표(상수 RULES 한 벌, 22-07). 낮 시작 발표는 첫날 답안 공개와 마지막 3인 결전 분기도 맡는다.
- * 낮 순서(결정 0089-18): 토론 마감은 표의 기본(verdict) · 찬반 마감 resolveVerdict(통과면 nomination, 부결이면 night) · 지목 진입 enterNomination(순차 지목 차례 만들기) ·
- * 지목 마감 stepNomination(stay 사슬, 끝 알림 뒤 집계 resolveNomination — 최다 한 명이면 defense, 동률·0표면 night) · 변론(유언) 마감은 표의 기본(execution).
+ * 낮 순서(결정 0130-1): 토론 마감은 표의 기본(nomination) · 지목 마감 stepNomination(고르기 → 공개 → 단독 최다면 defense, 동률·0표면 night) ·
+ * 최후 변론 마감은 표의 기본(verdict) · 생사 투표 마감 stepVerdict(던지기 → 공개 → 통과면 execution, 부결이면 night).
  * 규칙이 하나뿐이라 모듈을 읽을 때 한 번 만든다.
  */
 const HOOKS: PhaseHooks = {
@@ -97,7 +97,7 @@ const HOOKS: PhaseHooks = {
     showdown: stepShowdown,
     nomination: stepNomination,
     runoff: stepRunoff,
-    verdict: resolveVerdict,
+    verdict: stepVerdict,
     execution: routeAfterExecution,
     morning: routeAfterMorning,
     ended: (s) => ({ state: resetRoomForLobby(s, true), stay: false, next: "lobby" }),

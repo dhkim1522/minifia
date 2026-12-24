@@ -108,7 +108,7 @@ test("readSoundState: page.evaluate 가 던지면 null", async () => {
 });
 
 test("NIGHTLOAD_DWELL은 실제 낮·밤 순서를 따르고 한 바퀴가 50초다", () => {
-  assert.deepEqual(NIGHTLOAD_DWELL.map(([phase]) => phase), ["discussion", "verdict", "nomination", "defense", "execution", "night", "morning"]);
+  assert.deepEqual(NIGHTLOAD_DWELL.map(([phase]) => phase), ["discussion", "nomination", "defense", "verdict", "execution", "night", "morning"]);
   assert.equal(NIGHTLOAD_DWELL.reduce((sum, [, ms]) => sum + ms, 0), 50_000);
 });
 

@@ -280,7 +280,7 @@ describe("mount — 지연 로드 본체 (D-19)", () => {
 // ───────────────────────── Task 2: 데이터·한 화면 전체·전부 계산 ─────────────────────────
 
 describe("LAB_GROUPS·SOUND_NAMES — 묶음과 한글 이름 (E)", () => {
-  it("효과음 48개를 일곱 묶음으로 나누고 합집합이 SFX_IDS 전부(중복·누락 0)", () => {
+  it("효과음 49개를 일곱 묶음으로 나누고 합집합이 SFX_IDS 전부(중복·누락 0)", () => {
     expect(LAB_GROUPS).toHaveLength(7);
     const all = LAB_GROUPS.flatMap((g) => [...g.ids]);
     expect(all).toHaveLength(SFX_IDS.length);
@@ -298,7 +298,7 @@ describe("LAB_GROUPS·SOUND_NAMES — 묶음과 한글 이름 (E)", () => {
     expect(LAB_GROUPS.flatMap((g) => [...g.ids]).filter((id) => id === "ui.host")).toHaveLength(1);
     expect(SOUND_NAMES["ui.host"]).toBe("사회자 알림");
   });
-  it("55개 모두 한글 이름이 있고 한 줄이다", () => {
+  it("56개 모두 한글 이름이 있고 한 줄이다", () => {
     expect(Object.keys(SOUND_NAMES).sort()).toEqual([...SOUND_IDS].sort());
     for (const id of SOUND_IDS) {
       const n = SOUND_NAMES[id];
@@ -307,8 +307,8 @@ describe("LAB_GROUPS·SOUND_NAMES — 묶음과 한글 이름 (E)", () => {
       expect(n.length, id).toBeLessThanOrEqual(16);
     }
   });
-  it("SOUND_LIMITS 는 55·−3·−60·50", () => {
-    expect({ ...SOUND_LIMITS }).toEqual({ count: 55, peakMaxDb: -3, rmsMinDb: -60, lengthTolMs: 50 });
+  it("SOUND_LIMITS 는 56·−3·−60·50", () => {
+    expect({ ...SOUND_LIMITS }).toEqual({ count: 56, peakMaxDb: -3, rmsMinDb: -60, lengthTolMs: 50 });
   });
 });
 
@@ -348,10 +348,10 @@ describe("mount — 한 화면 전체 (E)", () => {
   }
   const hookOf = () => (window as unknown as { __mfSoundLab: LabHook }).__mfSoundLab;
 
-  it("[data-sound-id] 단추가 정확히 55개(침대 7 + 효과음 48)이고 id 가 SOUND_IDS 와 같다", () => {
+  it("[data-sound-id] 단추가 정확히 56개(침대 7 + 효과음 49)이고 id 가 SOUND_IDS 와 같다", () => {
     const { qa } = open();
     const ids = qa("[data-sound-id]").map((b) => b.getAttribute("data-sound-id"));
-    expect(ids).toHaveLength(55);
+    expect(ids).toHaveLength(56);
     expect([...ids].sort()).toEqual([...SOUND_IDS].sort());
   });
 
@@ -429,15 +429,22 @@ describe("mount — 한 화면 전체 (E)", () => {
     expect(rig.engine.voiceCount()).toBeGreaterThan(0);
   });
 
-  it("판결 대본: 처형을 누르면 심장 박동과 처형 소리가 대본 시각에 난다(22-12: 통과·부결 갈래 없음)", () => {
+  it.each([
+    ["point:pick", 7300, ["tension.strings", "pick.tick"], ["pick.point"]],
+    ["point:reveal", 6500, ["pick.point", "pin.on", "verdict.heart"], ["pick.tick"]],
+    ["verdict:cast", 6300, ["timer.tick"], ["verdict.flip"]],
+    ["verdict:pass", 7500, ["verdict.flip", "execution.gavel"], ["verdict.reject"]],
+    ["verdict:reject", 7500, ["verdict.flip", "verdict.reject"], ["execution.gavel"]],
+    ["fate:red", 11500, ["verdict.heart", "fate.red", "execution.rise"], ["fate.cold"]],
+    ["fate:cold", 11500, ["verdict.heart", "fate.cold", "execution.rise"], ["fate.red"]],
+  ])("낮 대본 단추 %s: 투표 침대 위에 그 구간의 소리만 난다", (id, ms, has, hasNot) => {
     const { rig, q } = open();
-    q('[data-lab-script="verdict:pass"]')!.click();
+    q(`[data-lab-script="${id}"]`)!.click();
     expect(rig.engine.currentBed()).toBe("bed.vote");
-    rig.fake.clock.advance(6600);
-    const ids = rig.engine.log().map((e) => e.id);
-    expect(ids).toContain("verdict.heart");
-    expect(ids).toContain("execution.gavel");
-    expect(ids).not.toContain("verdict.reject");
+    rig.fake.clock.advance(ms);
+    const played = rig.engine.log().filter((e) => e.played).map((e) => e.id);
+    for (const x of has) expect(played, x).toContain(x);
+    for (const x of hasNot) expect(played, x).not.toContain(x);
   });
 
   it("밤 30초: night.fall 과 night.cue 가 시드로 정해지고, 시드를 바꾸면 큐 시각이 달라질 수 있다", () => {
@@ -503,7 +510,7 @@ describe("mount — 한 화면 전체 (E)", () => {
     expect(rig.engine.activeNodes()).toBeGreaterThan(0);
   });
 
-  it("[전부 계산]: 55개를 한 번에 하나씩 순차로 렌더하고 훅이 done 이 된다", async () => {
+  it("[전부 계산]: 56개를 한 번에 하나씩 순차로 렌더하고 훅이 done 이 된다", async () => {
     let inflight = 0;
     let maxInflight = 0;
     let n = 0;
@@ -529,7 +536,7 @@ describe("mount — 한 화면 전체 (E)", () => {
     await handle.idle();
     const hook = hookOf();
     expect(hook.done).toBe(true);
-    expect(n).toBe(55);
+    expect(n).toBe(56);
     expect(maxInflight).toBe(1);
     expect(hook.results.map((r) => r.id)).toEqual([...SOUND_IDS]);
     for (const r of hook.results) {
@@ -541,6 +548,6 @@ describe("mount — 한 화면 전체 (E)", () => {
     // 다시 누르면 새로 68 개(이전 결과를 덮어쓴다)
     q("[data-sound-calc-all]")!.click();
     await handle.idle();
-    expect(hookOf().results).toHaveLength(55);
+    expect(hookOf().results).toHaveLength(56);
   });
 });

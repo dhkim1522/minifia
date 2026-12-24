@@ -26,16 +26,16 @@ type Mode = "none" | "covering" | "covered" | "lifting";
 
 /**
  * 이 view 의 단계가 끝나면 막이 필요한가: 처형·밤은 언제나(다음이 밤·아침).
- * 지목(09.1)은 끝 알림 단계(day.turn.i === order.length)이고 공개 집계에 단독 선두가 없을 때만(다음이 밤) — 차례 중·모이는 중에는 차례 마감이 와도 덮지 않는다.
- * 동점·0표도 결선 없이 밤으로 가므로 덮는다(22-10). 결선은 결과(step 2)가 또 동점일 때만(다음이 밤) 덮는다.
- * 그 밖의 단계는 맵이 그대로 이어진다. 공개 정보(day.turn·day.points)만 읽는다.
+ * 지목은 공개 구간(day.points)이고 단독 선두가 없을 때, 생사 투표는 공개 구간이고 부결일 때만(다음이 밤) — 고르거나 던지는 구간의 마감에는 덮지 않는다.
+ * 결선은 결과(step 2)가 또 동점일 때만(다음이 밤) 덮는다.
+ * 그 밖의 단계는 맵이 그대로 이어진다. 공개 정보(day.points·day.verdictCount)만 읽는다.
  */
 export function coversNext(view: RoomView): boolean {
   if (view.phase === "execution" || view.phase === "night") return true;
   if (view.phase === "nomination") {
-    const turn = view.day?.turn;
-    return turn !== undefined && turn.i >= turn.order.length && pointsTally(view).leader === undefined;
+    return view.day?.points !== undefined && pointsTally(view).leader === undefined;
   }
+  if (view.phase === "verdict") return view.day?.verdictCount?.passed === false;
   if (view.phase === "runoff") {
     const runoff = view.day?.runoff;
     return runoff?.step === 2 && runoff.tally !== undefined && runoff.tally[0] === runoff.tally[1];

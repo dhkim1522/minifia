@@ -1,0 +1,30 @@
+/* 낮의 긴장 박자(결정 0130). 장면이 주인공이라 카드는 아래쪽에 낮게 앉고, 셋·둘·하나는 카드 없이 숫자만 뜬다. */
+.mf-moment { justify-content: flex-end; }
+.mf-moment .mf-phase-event__card { width: min(100%, 340px); gap: 8px; padding: 12px 16px; animation: mf-moment-in var(--dur-fast) ease-out; }
+.mf-moment__sub { margin: 0; color: var(--gray-300); }
+
+.mf-moment--count { justify-content: flex-start; }
+.mf-moment--count .mf-phase-event__card { width: auto; padding: 0; border: 0; background: none; box-shadow: none; animation: none; }
+.mf-moment__count { font-size: clamp(56px, 16vw, 88px); line-height: 1; color: var(--noir-paper); text-shadow: 0 2px 18px var(--night-900); font-variant-numeric: tabular-nums; animation: mf-moment-count 260ms ease-out; }
+
+.mf-moment__dots { display: flex; justify-content: center; gap: 6px; }
+.mf-moment__dots i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--gray-300); box-sizing: border-box; }
+.mf-moment__dots i.is-on { background: var(--brass-200); border-color: var(--brass-200); }
+
+.mf-moment__cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.mf-moment__card { display: grid; place-items: center; width: 30px; height: 40px; box-sizing: border-box; border: 1px solid var(--noir-line); border-radius: 5px; background: var(--night-700); color: var(--noir-paper); }
+.mf-moment__card.is-yes { background: var(--brass-200); border-color: var(--brass-200); color: var(--night-900); animation: mf-moment-flip 220ms ease-out; }
+.mf-moment__card.is-no { background: var(--gray-100); border-color: var(--gray-100); color: var(--night-900); animation: mf-moment-flip 220ms ease-out; }
+.mf-moment.is-last .mf-moment__card[data-flip="covered"] { border-color: var(--brass-200); }
+
+.mf-moment--red .mf-phase-event__title,
+.mf-moment--cold .mf-phase-event__title { font-size: clamp(24px, 7vw, 34px); line-height: 1.2; }
+.mf-moment--red .mf-phase-event__card { border-color: var(--crimson-500); }
+.mf-moment--red .mf-phase-event__title { color: var(--crimson-300); }
+
+@keyframes mf-moment-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes mf-moment-count { from { opacity: 0; transform: scale(1.5); } }
+@keyframes mf-moment-flip { from { transform: rotateY(90deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .mf-moment .mf-phase-event__card, .mf-moment__count, .mf-moment__card { animation: none; }
+}

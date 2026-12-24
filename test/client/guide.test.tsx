@@ -42,7 +42,7 @@ interface ViewOpts {
   day?: number;
   morning?: MorningView;
   isHost?: boolean;
-  /** 변론·찬반·처형 단계의 변론자 좌석 */
+  /** 변론·생사 투표·처형 단계의 변론자 좌석 */
   candidate?: number;
   /** 처형 없이 온 밤 */
   noExecution?: "tie" | "noVotes";
@@ -174,7 +174,7 @@ describe("18.1-12 띠 한 구절 (0083-8)", () => {
     for (const phase of ["execution", "morning"] as const) {
       for (const vp of ALL_VIEWPOINTS) {
         const view = cellView(phase, vp);
-        if (phase === "execution") view.day!.execution = { seat: 1 };
+        if (phase === "execution") view.day!.execution = { seat: 1, mafia: false };
         const { container, unmount } = renderRoom(view);
         expect(squish(onlyGuide(container, `${phase}/${vp}`).textContent), `${phase}/${vp}`).toBe("");
         unmount();
@@ -249,7 +249,7 @@ function endedView(vp: Viewpoint, winner: GameWinner = "citizenWin"): RoomView {
   return view;
 }
 
-/** 칸 하나의 view. 결과는 endedView, 나머지는 이 파일의 makeView(변론·찬반·처형 단계는 좌석 2 가 변론자) */
+/** 칸 하나의 view. 결과는 endedView, 나머지는 이 파일의 makeView(변론·생사 투표·처형 단계는 좌석 2 가 변론자) */
 function cellView(phase: CheckedPhase, vp: CheckViewpoint): RoomView {
   if (phase === "ended") return endedView(vp === "none" ? "citizen" : vp);
   const viewpoint: Viewpoint = vp === "none" ? "citizen" : vp;
@@ -257,8 +257,8 @@ function cellView(phase: CheckedPhase, vp: CheckViewpoint): RoomView {
   const withCandidate = phase === "defense" || phase === "verdict" || phase === "execution";
   const view = makeView({ phase, viewpoint, endsIn, day: 1, ...(withCandidate ? { candidate: 2 } : {}), ...(phase === "morning" ? { morning: {} } : {}) });
   if (vp === "none") delete view.me.role;
-  // 09.1: 지목은 서버가 항상 day.turn 을 보낸다 — 모이는 중이면 헤더 안내 '모이는 중' 이 있다
-  if (phase === "nomination") view.day!.turn = { order: [0, 1, 2, 3], i: -1 };
+  // 결정 0130: 고르는 동안 서버는 고른 사람 수만 보낸다
+  if (phase === "nomination") view.day!.picked = { count: 0, total: view.players.filter((p) => p.alive !== false).length };
   return view;
 }
 
@@ -290,10 +290,7 @@ describe("UX-01 점검표: 단계 × 시점 모든 칸의 띠 문장과 남은 �
         expect(squish(g.textContent), `${cell}: 안내 글자`).toBe(hostLineOf(view, { cardSeen: false }));
         expect(g.getAttribute("data-guide"), `${cell}: 속성 값`).toBe("");
         expect(g.getAttribute("data-host-line"), `${cell}: 띠 속성 값`).toBe("");
-        if (phase === "nomination") {
-          // 09.1-07: 지목 점검 칸은 모이는 중이다 — 헤더 링은 차례 중·확정에만 있다(UI-SPEC A-1). 차례 중 링은 nominationScreen 시험이 본다
-          expect([...container.querySelectorAll('[role="timer"]')].filter((el) => el.closest("[data-host-band]") === null).length, `${cell}: 모이는 중 링 없음(자막 띠 시계 제외, 14-01)`).toBe(0);
-        } else if (!TIMELESS_PHASES.includes(phase) && !NO_CLOCK.has(phase)) {
+        if (!TIMELESS_PHASES.includes(phase) && !NO_CLOCK.has(phase)) {
           expect(container.querySelectorAll('[role="timer"]').length, `${cell}: 타이머`).toBeGreaterThanOrEqual(1);
         }
       });

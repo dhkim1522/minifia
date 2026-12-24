@@ -12,19 +12,20 @@ import type { BotVoteExec, BotVotePick } from "../protocol";
 import { testFeaturesEnabled } from "../testMode";
 import { isAlive } from "./alive";
 import { pickFreeAnimal } from "./animalRoster";
-import { BOT_NAMES, botCount, botExecAgree, botNightTarget, botPointTarget, botRunoffTarget, isBot } from "./bots";
+import { BOT_NAMES, botCount, botNightTarget, botPointTarget, botRunoffTarget, botVerdictAgree, isBot } from "./bots";
 import { DEFAULT_LOOK } from "./look";
 import { testRoleOptions } from "./roles";
 import type { RoleId } from "./roles";
 import { nightPickOf, pickTarget } from "./night";
 import { resetRoomForLobby } from "./rematch";
+import { stepNomination } from "./nomination";
 import { lowestFreeSeat } from "./room";
 import type { Player, RoomState } from "./room";
 import { stepRunoff } from "./runoff";
 import { stepShowdown } from "./showdown";
 import { tick } from "./tick";
 import type { RandInt } from "./tick";
-import { castVerdict } from "./verdict";
+import { castVerdict, stepVerdict, verdictOpen, verdictVotersOf } from "./verdict";
 
 export type TestToolError = "BAD_MESSAGE" | "NOT_HOST" | "WRONG_PHASE";
 export type TestToolResult = { ok: true; state: RoomState } | { ok: false; error: TestToolError };
@@ -40,46 +41,40 @@ function checkTestHost(state: RoomState, actorId: string): TestToolError | null 
  * 현재 단계 마감을 지금(now)으로 당긴 뒤 tick 을 돌려 다음 단계로 넘긴다. 진입 훅을 따로 부르지 않는다 —
  * 정상 마감과 같은 경로(tick 의 ON_ENTER, 결정 0016)라 밤 판정·아침 문구·일차 증가가 그대로 일어난다.
  * 새 마감은 "당긴 마감(now) + 다음 단계 길이" 라 정확히 한 단계만 넘어간다. 대기실·종료(마감 없음)는 WRONG_PHASE.
- * 밤과 찬반 단계(night·verdict)는 넘기기 직전에 아직 안 던진 살아 있는 봇이 먼저 던진다 — 그렇지 않으면 봇 표 없이 마감되어
- * 테스트 방 한 판이 처형에 닿지 못한다. 지목(nomination)은 순차 지목이라 위 분기가 맡는다(22-09 가 동시 투표를 지웠다).
+ * 지목·생사 투표·밤은 넘기기 직전에 아직 안 던진 살아 있는 봇이 먼저 던진다 — 그렇지 않으면 봇 표 없이 마감되어
+ * 테스트 방 한 판이 처형에 닿지 못한다.
  * 그 뒤 단계는 마감 훅의 분기 결과(통과 여부·후보·승패)를 그대로 따른다(결정 0022, 0060-13).
  */
 export function skipPhase(state: RoomState, actorId: string, now: number, randInt: RandInt): TestToolResult {
   const denied = checkTestHost(state, actorId);
   if (denied !== null) return { ok: false, error: denied };
   if (state.phase === "lobby" || state.phase === "ended" || state.phaseEndsAt === null) return { ok: false, error: "WRONG_PHASE" };
-  // 차례가 있는 지목(09.1, 결정 0063-1): 남은 차례를 한 번에 마무리한 뒤 끝 알림 마감을 당겨 집계 → 다음 단계로.
-  if (state.phase === "nomination" && state.pickTurn !== undefined) {
+  // 두 구간인 단계(결정 0130): 남은 봇이 고르거나 던지게 한 뒤 공개 구간으로 만들고 마감을 당겨 한 번에 다음 단계로 간다.
+  if (state.phase === "nomination") {
     return { ok: true, state: tick({ ...finishNomination(state, randInt), phaseEndsAt: now }, now, randInt) };
   }
   // 동점 결선(09.1.1-05, 결정 0066-4): 앞머리·투표 창·결과 어디서든 남은 봇 표를 채우고 득표를 확정한 뒤 마감을 당겨 집계 → 변론 또는 밤으로 한 번에 벗어난다.
   if (state.phase === "runoff") return { ok: true, state: tick({ ...finishRunoff(state, randInt), phaseEndsAt: now }, now, randInt) };
   // 마지막 3인 결전(09.1.1-07, 결정 0066-5): 모이기·한마디·지목 창 어디서든 남은 산 봇의 지목을 채우고 공개(points 확정)로 만든 뒤 마감을 당겨 집계 → 처형 단계 또는 밤으로 한 번에 벗어난다.
   if (state.phase === "showdown") return { ok: true, state: tick({ ...finishShowdown(state, randInt), phaseEndsAt: now }, now, randInt) };
-  const ready = state.phase === "night" ? botsPickNow(state, randInt) : state.phase === "verdict" ? botsVoteNow(state, randInt) : state;
+  if (state.phase === "verdict") return { ok: true, state: tick({ ...finishVerdict(state, randInt), phaseEndsAt: now }, now, randInt) };
+  const ready = state.phase === "night" ? botsPickNow(state, randInt) : state;
   return { ok: true, state: tick({ ...ready, phaseEndsAt: now }, now, randInt) };
 }
 
 /**
- * 순차 지목(09.1, 결정 0063-1)의 남은 차례를 한 번에 마무리한다: 지금 차례가 미확정이면 그 차례부터, 확정이면 다음 차례부터(모이는 중이면 처음부터)
- * 산 봇이고 아직 지목이 없는 사람만 좌석 순으로 botPointTarget(계획과 같은 결정 함수 — 자기·탈락 제외, 고정 pick 포함)으로 한 번씩 지목한다.
- * 사람은 건드리지 않는다(기권). 끝으로 pickTurn 을 끝 알림 자리 { order, i: order.length } 로 바꾼다. 지목이 아니거나 pickTurn 이 없으면 입력 그대로.
- * 난수는 남은 차례의 산 봇만 좌석 순으로 호출한다. 혼자 플레이할 때는 가장 높은 점수를 받은 후보 안에서 고른다.
+ * 동시 지목(결정 0130-2)을 공개 구간까지 한 번에 마무리한다: 아직 고르지 않은 산 봇이 좌석 순으로 botPointTarget(계획과 같은 결정 함수)으로 고르고,
+ * 선택을 굳혀 공개로 넘긴다. 사람은 건드리지 않는다(고르지 않았으면 기권). 지목이 아니거나 이미 공개면 입력 그대로.
  */
 export function finishNomination(state: RoomState, randInt: RandInt): RoomState {
-  const turn = state.pickTurn;
-  if (state.phase !== "nomination" || turn === undefined) return state;
-  const from = turn.i < 0 ? 0 : turn.doneAt === undefined ? turn.i : turn.i + 1;
+  if (state.phase !== "nomination" || state.pointing?.step !== "pick") return state;
   let next = state;
-  for (const seat of turn.order.slice(from)) {
-    const bot = next.players.find((p) => p.seat === seat);
-    if (bot === undefined || !isBot(bot) || !isAlive(bot) || bot.nominate !== undefined) continue;
+  for (const bot of [...state.players].filter((p) => isBot(p) && isAlive(p) && p.nominate === undefined).sort((a, b) => a.seat - b.seat)) {
     const target = botPointTarget(next, bot, randInt, state.testBotVote?.pick);
     if (target === undefined) continue;
-    // botPointTarget 은 자기·탈락자를 이미 뺀 유효 대상이다 — 차례·시각 검사(castTurnPoint) 없이 표만 넣는다.
     next = { ...next, players: next.players.map((p) => (p.id === bot.id ? { ...p, nominate: target } : p)) };
   }
-  return { ...next, pickTurn: { order: turn.order, i: turn.order.length } };
+  return stepNomination(next).state;
 }
 
 /**
@@ -142,19 +137,17 @@ function botsPickNow(state: RoomState, randInt: RandInt): RoomState {
 }
 
 /**
- * 찬반 단계를 당겨 끝내기 전에 아직 안 던진 살아 있는 봇이 지금 한 번 던진다 — 사람의 표는 건드리지 않고 이미 던진 봇도 다시 던지지 않는다.
- * 계획(planFor)과 같은 결정 함수(botExecAgree)와 사람과 같은 본체(castVerdict). 봇마다 randInt(100) 한 번(후보가 없어 산 봇 모두, 22-09 D-11).
- * 지연 난수는 부르지 않는다. 봇은 seat 오름차순이다.
+ * 생사 투표(결정 0130-4)를 공개 구간까지 한 번에 마무리한다: 아직 안 던진 산 봇(변론자 제외)이 좌석 순으로 계획과 같은 결정 함수(botVerdictAgree)로 던지고
+ * 집계를 굳힌다. 사람의 표는 건드리지 않는다. 생사 투표가 아니거나 이미 공개면 입력 그대로.
  */
-function botsVoteNow(state: RoomState, randInt: RandInt): RoomState {
+export function finishVerdict(state: RoomState, randInt: RandInt): RoomState {
+  if (!verdictOpen(state)) return state;
   let next = state;
-  const bots = state.players.filter((p) => isBot(p) && isAlive(p)).sort((a, b) => a.seat - b.seat);
-  for (const bot of bots) {
-    if (bot.verdictVote !== undefined) continue;
-    const cast = castVerdict(next, bot.id, botExecAgree(randInt, state.testBotVote?.exec));
+  for (const bot of verdictVotersOf(state).filter((p) => isBot(p) && p.verdictVote === undefined).sort((a, b) => a.seat - b.seat)) {
+    const cast = castVerdict(next, bot.id, botVerdictAgree(next, bot, randInt));
     if (cast.ok) next = cast.state;
   }
-  return next;
+  return stepVerdict(next).state;
 }
 
 /**

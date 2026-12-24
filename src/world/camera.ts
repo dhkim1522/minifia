@@ -59,7 +59,7 @@ export const PAN_BOX: Readonly<{ minX: number; maxX: number; minZ: number; maxZ:
  */
 export const PLATE_FAR = 18.5;
 
-/** 모이는 자리 가운데(월드 단위) = 무대 자리. 지목·변론·찬반·처형 단계의 카메라 고정 목표다(08-08, UI-SPEC 카메라 표) */
+/** 모이는 자리 가운데(월드 단위) = 무대 자리. 지목·최후 변론·생사 투표·처형 단계의 카메라 고정 목표다(08-08, UI-SPEC 카메라 표) */
 export const GATHER_CENTER: Readonly<{ x: number; z: number }> = { x: STAGE_SPOT.x / UNIT, z: STAGE_SPOT.z / UNIT };
 /** 지목 과반 연출의 확대 배율(8% 다가감, UI-SPEC 카메라 표) */
 export const ZOOM_MAJORITY = 1.08;
@@ -296,7 +296,7 @@ export const GATHER_STACK_H = 122;
 export const GATHER_STACK_H_GHOST = 154;
 
 /**
- * 모이는 자리 고정 구도(지목·변론·찬반·처형). UI-SPEC 카메라 표: 이름표가 몸보다 우선이다 — 지목은 이름표를 눌러야 하기 때문이다.
+ * 모이는 자리 고정 구도(지목·최후 변론·생사 투표·처형). UI-SPEC 카메라 표: 이름표가 몸보다 우선이다 — 지목은 이름표를 눌러야 하기 때문이다.
  * 목표는 늘 모이는 자리 가운데이고, 8슬롯(최악의 8명) 이름표 상자 = 뒤 머리 꼭대기 − 쌓임 높이 ~ 앞 머리 꼭대기를 스테이지 사각형 세로 가운데에 두는 offsetY 를 정한다.
  * 몸까지 들어가는 스테이지(앞 발까지 포함한 상자가 들어갈 만큼, 약 380~395)면 앞 발까지 포함한 상자를 가운데에 둔다.
  * 상자가 스테이지보다 높으면(300 미만 — 알려진 한계 E8 #28) 앞 머리 꼭대기를 스테이지 아래 끝에 맞춘다(앞 사람 이름표가 우선, 뒤쪽 이름표가 위로 잘림).

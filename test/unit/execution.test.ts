@@ -1,4 +1,4 @@
-// 변론 → 처형 진입 훅과 view 필드 (04-04 Task 2) — VOTE-02·VOTE-03·VOTE-04, 결정 0034·0036, D-06·D-07·D-09·D-11·D-21·D-25·D-34.
+// 생사 투표 → 처형 진입 훅과 view 필드 (04-04 Task 2) — VOTE-02·VOTE-03·VOTE-04, 결정 0034·0036, D-06·D-07·D-09·D-11·D-21·D-25·D-34.
 // 상태는 모두 실제 투표 주입과 tick 으로 만든다(test/helpers/voteState.ts, Pitfall 12). 실패 출력은 한 줄이어야 해서(TAP) 비교는 가능한 한 문자열 하나로 한다.
 import { describe, expect, it } from "vitest";
 import { isAlive } from "../../shared/game/alive";
@@ -8,7 +8,7 @@ import { tick } from "../../shared/game/tick";
 import { buildView } from "../../shared/game/view";
 import type { PhaseId, RoomView } from "../../shared/protocol";
 import { seededRandInt } from "../helpers/seededRandom";
-import { castPoints, castVerdicts, startedAt, stateWithVerdict } from "../helpers/voteState";
+import { castPoints, revealVerdict, startedAt, stateWithVerdict, unanimous } from "../helpers/voteState";
 
 const NOW = 20_000;
 const SEEDS = [1, 2, 3] as const;
@@ -57,39 +57,40 @@ function tickTo(state: RoomState, phase: PhaseId, seed: number): RoomState {
   return current;
 }
 
-/** 변론 상태에 찬반 통과(passed true)를 더한 상태 — 실제 흐름에서는 찬반 마감 훅(resolveVerdict)이 이 모양을 만들고 tick 이 처형 진입 훅을 부른다(08-11). */
-const passedDefenseOf = (n: number, seed: number, opts: { candidate?: "citizen" | "mafia" } = {}): RoomState => {
-  const s = stateWithVerdict(n, seed, "defense", opts);
+/** 생사 투표가 통과한 상태 — 실제 흐름에서는 공개 마감이 이 모양을 만들고 tick 이 처형 진입 훅을 부른다. */
+const passedOf = (n: number, seed: number, opts: { candidate?: "citizen" | "mafia" } = {}): RoomState => {
+  const s = stateWithVerdict(n, seed, "verdict", opts);
   return { ...s, verdict: { ...s.verdict!, passed: true } };
 };
 
 describe("enterExecution (VOTE-04, D-06, D-09, 결정 0060-5)", () => {
-  const defenseOf = (seed: number): RoomState => passedDefenseOf(6, seed);
+  const passedTrial = (seed: number): RoomState => passedOf(6, seed);
 
-  it("찬반이 통과하지 않았으면(부결 표시) 입력 그대로이다 — 아무도 탈락하지 않는다 (DAY-06)", () => {
+  it("생사 투표가 통과하지 않았으면 입력 그대로이다 — 아무도 탈락하지 않는다 (DAY-06)", () => {
     const rejected: RoomState = { ...stateWithVerdict(6, 1, "defense"), verdict: { passed: false, candidate: 2 } };
     expect(enterExecution(rejected)).toBe(rejected);
     const { verdict: _none, ...noVerdict } = rejected;
     expect(enterExecution(noVerdict as RoomState)).toBe(noVerdict);
   });
 
-  it("지목 마감이 찬반 통과를 보존해 변론 상태의 verdict.passed 는 true 다 (Pitfall 1)", () => {
-    expect(stateWithVerdict(6, 1, "defense").verdict?.passed).toBe(true);
+  it("변론에 선 것만으로는 처형되지 않는다 — 변론 상태의 verdict.passed 는 false 다", () => {
+    expect(stateWithVerdict(6, 1, "defense").verdict?.passed).toBe(false);
   });
 
-  it("후보만 alive false 가 되고 다른 필드(역할 포함)는 그대로다; execution 은 {seat} 뿐이고 lastExecPhrase 키는 만들지 않는다", () => {
+  it("후보만 alive false 가 되고 다른 필드(역할 포함)는 그대로다; 마피아였는지(wasMafia·execution.mafia)만 새로 남고 lastExecPhrase 키는 만들지 않는다", () => {
     for (const seed of SEEDS) {
-      const before = defenseOf(seed);
+      const before = passedTrial(seed);
       const x = before.verdict!.candidate!;
       const after = enterExecution(before);
       const xBefore = before.players.find((p) => p.seat === x)!;
       const xAfter = after.players.find((p) => p.seat === x)!;
       expect(xAfter.alive).toBe(false);
-      expect(JSON.stringify({ ...xAfter, alive: undefined })).toBe(JSON.stringify({ ...xBefore, alive: undefined }));
+      expect(JSON.stringify({ ...xAfter, alive: undefined, wasMafia: undefined })).toBe(JSON.stringify({ ...xBefore, alive: undefined }));
       const others = (s: RoomState) => JSON.stringify(s.players.filter((p) => p.seat !== x));
       expect(others(after)).toBe(others(before));
-      expect(Object.keys(after.execution!).sort().join(",")).toBe("seat");
-      expect(after.execution!.seat).toBe(x);
+      expect(Object.keys(after.execution!).sort().join(",")).toBe("mafia,seat");
+      expect(after.execution).toEqual({ seat: x, mafia: xBefore.role === "mafia" });
+      expect(xAfter.wasMafia).toBe(xBefore.role === "mafia");
       expect(Object.hasOwn(after, "lastExecPhrase")).toBe(false);
     }
   });
@@ -97,25 +98,27 @@ describe("enterExecution (VOTE-04, D-06, D-09, 결정 0060-5)", () => {
   it("tick 으로 처형에 들어가도 난수를 한 번도 부르지 않는다 (4~8명 × 시드 3)", () => {
     for (let n = 4; n <= 8; n += 1) {
       for (const seed of SEEDS) {
-        const defensePhase = stateWithVerdict(n, seed, "defense");
+        const verdict = stateWithVerdict(n, seed, "verdict");
+        const shown = revealVerdict(verdict, unanimous(verdict, true));
         const spy = spyRand();
-        const executed = tick(defensePhase, defensePhase.phaseEndsAt!, spy.randInt);
+        const executed = tick(shown, shown.phaseEndsAt!, spy.randInt);
         expect(`${n}/${seed}: ${executed.phase}/${spy.calls.length}`).toBe(`${n}/${seed}: execution/0`);
       }
     }
   });
 
   it("후보가 없으면 입력 그대로이다", () => {
-    const { candidate: _drop, ...noCandidate } = defenseOf(1).verdict!;
-    const tied: RoomState = { ...defenseOf(1), verdict: noCandidate };
+    const { candidate: _drop, ...noCandidate } = passedTrial(1).verdict!;
+    const tied: RoomState = { ...passedTrial(1), verdict: noCandidate };
     expect(enterExecution(tied)).toBe(tied);
   });
 
-  it("입력 상태를 바꾸지 않는다 (깊은 동결) · 직업 값은 execution 어디에도 없다", () => {
-    const before = deepFreeze(defenseOf(2));
-    const after = enterExecution(before);
-    expect(ROLE_WORDS.has(String(Object.values(after.execution!).join("|")))).toBe(false);
-    expect(Object.values(after.execution!).every((v) => typeof v === "number")).toBe(true);
+  it("입력 상태를 바꾸지 않는다 (깊은 동결) · 직업 이름은 execution 어디에도 없다 — 마피아였는지 여부뿐이다 (결정 0130-5)", () => {
+    for (const candidate of ["citizen", "mafia"] as const) {
+      const after = enterExecution(deepFreeze(passedOf(6, 2, { candidate })));
+      expect(Object.values(after.execution!).some((v) => ROLE_WORDS.has(String(v)))).toBe(false);
+      expect(after.execution!.mafia).toBe(candidate === "mafia");
+    }
   });
 });
 
@@ -145,13 +148,24 @@ describe("view: day.candidate · day.execution (D-06, D-09, D-11)", () => {
     expect(rows.join(" ")).toBe(`defense=${x} execution=${x}`);
   });
 
-  it("day.execution 은 execution 단계에만, 키가 정확히 seat 하나다(문구 번호 없음, 결정 0060-5)", () => {
+  it("day.execution 은 execution 단계에만 있고 좌석과 마피아 여부뿐이다 (결정 0130-5)", () => {
     const rows: string[] = [];
-    for (const phase of ["defense", "execution"] as const) {
+    for (const phase of ["defense", "verdict", "execution"] as const) {
       const state = stateWithVerdict(6, 1, phase);
       rows.push(`${phase}:${Object.keys(viewOf(state, 1).day?.execution ?? {}).sort().join(",") || "-"}`);
     }
-    expect(rows.join(" ")).toBe("defense:- execution:seat");
+    expect(rows.join(" ")).toBe("defense:- verdict:- execution:mafia,seat");
+  });
+
+  it("처형 단계 동안 players[].wasMafia 는 없고, 단계가 지나면 판 끝까지 처형된 사람에게만 남는다 (결정 0130-5)", () => {
+    for (const candidate of ["citizen", "mafia"] as const) {
+      const execution = stateWithVerdict(6, 1, "execution", { candidate });
+      const marks = (s: RoomState) => viewOf(s, aliveSeats(s)[0]!).players.filter((p) => "wasMafia" in p).map((p) => `${p.seat}:${p.wasMafia}`).join(",");
+      expect(marks(execution)).toBe("");
+      const want = `${execution.execution!.seat}:${candidate === "mafia"}`;
+      expect(marks(tickTo(execution, "night", 1))).toBe(want);
+      expect(marks(tickTo(execution, "discussion", 1))).toBe(want);
+    }
   });
 
   it("처형 직업 비공개 (D-09): execution 단계 살아 있는 viewer 의 view 에서 역할 단어는 .me.role·.day.roles[] 경로에만 있다", () => {
@@ -195,10 +209,9 @@ describe("noExecutionOf · day.noExecution (D-34)", () => {
     expect(rows.join(" ")).toBe('none:{"reason":"noVotes"} tie:{"reason":"tie"}');
   });
 
-  it("찬반 부결로 온 밤은 rejected 이고 모든 viewer 가 같은 값을 본다 (D-11, Pitfall 7)", () => {
+  it("생사 투표 부결로 온 밤은 rejected 이고 모든 viewer 가 같은 값을 본다", () => {
     const verdict = stateWithVerdict(6, 1, "verdict");
-    const against = Object.fromEntries(verdict.players.map((p) => [p.seat, false]));
-    const night = nightWith(castVerdicts(verdict, against), 1);
+    const night = nightWith(revealVerdict(verdict, unanimous(verdict, false)), 1);
     expect(night.players.every((p) => p.alive !== false)).toBe(true);
     expect(night.voteLog?.[0]?.exec.passed).toBe(false);
     expect(JSON.stringify(noExecutionOf(night))).toBe('{"reason":"rejected"}');
@@ -237,7 +250,7 @@ describe("noExecutionOf · day.noExecution (D-34)", () => {
 
   it("noExecutionOf 는 answerReveal·night 에서 이유를 주고 그 밖 단계는 undefined 다 (D-22)", () => {
     const verdict = stateWithVerdict(6, 1, "verdict");
-    const night = nightWith(castVerdicts(verdict, Object.fromEntries(verdict.players.map((p) => [p.seat, false]))), 1);
+    const night = nightWith(revealVerdict(verdict, unanimous(verdict, false)), 1);
     expect(noExecutionOf({ ...night, phase: "answerReveal" })).toEqual({ reason: "rejected" });
     expect(noExecutionOf({ ...night, phase: "night" })).toEqual({ reason: "rejected" });
     for (const phase of ["defense", "execution", "morning", "dayAnnounce", "ended", "keyword"] as const) {

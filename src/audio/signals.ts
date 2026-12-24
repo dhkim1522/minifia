@@ -21,7 +21,7 @@ export interface CardSignal {
 export interface TensionCueSignal {
   kind: "tensionCue";
 }
-/** 찬반을 골랐거나 바꿨다 — 값이 없다: 찬성·반대가 같은 신호이고 같은 소리다 (12-10, LS-7) */
+/** 생사 투표를 골랐거나 바꿨다 — 값이 없다: 찬성·반대가 같은 신호이고 같은 소리다 (12-10, LS-7) */
 export interface VoteSignal {
   kind: "vote";
 }

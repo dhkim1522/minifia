@@ -7,10 +7,12 @@ import { isAlive } from "./alive";
 import { AWAY_MS, DROP_MS, absentees, hostSuccessor, inGame } from "./continuity";
 import { shrinkDeadline } from "./early";
 import { phaseSkipOpensAt } from "./phaseSkip";
+import { afterDayOf } from "./phases";
 import { allRolesReady, humanSeats } from "./roleReadiness";
 import type { Player, RoomState } from "./room";
 import { enterPhase } from "./tick";
 import type { RandInt } from "./tick";
+import { voidTrial } from "./verdict";
 import { checkWinner } from "./win";
 
 /** 판을 떠난 사람의 이번 단계 선택을 지운다 — 떠난 사람의 표·지목은 세지 않는다. */
@@ -29,9 +31,9 @@ function settle(state: RoomState, now: number, randInt: RandInt): RoomState {
   if (!inGame(state)) return state;
   if (!SETTLES_ITSELF.has(state.phase)) {
     if (checkWinner(state) !== null) return enterPhase(state, "ended", now, now, randInt);
-    if (state.phase === "defense") {
+    if (state.phase === "defense" || state.phase === "verdict") {
       const accused = state.players.find((p) => p.seat === state.verdict?.candidate);
-      if (accused?.gone === true) return enterPhase(state, "night", now, now, randInt);
+      if (accused?.gone === true) return enterPhase(voidTrial(state), afterDayOf(state), now, now, randInt);
     }
   }
   if (state.phaseEndsAt === null) return state;

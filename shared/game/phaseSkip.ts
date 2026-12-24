@@ -1,7 +1,6 @@
 import { phaseDurationOf } from "./discussion";
 import { keywordPresentationOf } from "./keywordPresentation";
-import { turnStartOf } from "./nomination";
-import { WILL_REVEAL_MS } from "./phases";
+import { EXEC_REVEAL_AT } from "./phases";
 import { humanSeats } from "./roleReadiness";
 import type { RoomState } from "./room";
 
@@ -24,11 +23,10 @@ function phaseSkipDelay(state: RoomState): number | undefined {
       return victim?.will ? 8_100 : 4_600;
     }
     case "execution":
-      return WILL_REVEAL_MS + 2_000;
+      return EXEC_REVEAL_AT + 2_000;
     case "roleReveal":
     case "keyword":
     case "discussion":
-    case "verdict":
     case "defense":
     case "night":
       return SKIP_DELAY_MS;
@@ -41,10 +39,6 @@ function phaseSkipDelay(state: RoomState): number | undefined {
 export function phaseSkipOpensAt(state: RoomState): number | undefined {
   const { phase, phaseEndsAt, earlyFrom } = state;
   if (phaseEndsAt === null) return undefined;
-  if (phase === "nomination") {
-    const startsAt = turnStartOf(state);
-    return startsAt === undefined ? undefined : startsAt + SKIP_DELAY_MS;
-  }
   const delay = phaseSkipDelay(state);
   const duration = phaseDurationOf(state);
   if (delay === undefined || duration === null || duration - delay < MIN_SKIP_WINDOW_MS) return undefined;

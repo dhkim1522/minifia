@@ -53,7 +53,6 @@ interface GameDockProps {
   peopleAction?: PeopleAction;
   preserveWriting: boolean;
   keepLooking: boolean;
-  keepPeopleAfterVote?: boolean;
   keepToolsOpen: boolean;
   paused: boolean;
   inputRef?: RefObject<HTMLInputElement | null>;
@@ -66,9 +65,9 @@ interface GameDockProps {
   tools: ReactNode;
 }
 
-export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction, preserveWriting, keepLooking, keepPeopleAfterVote, keepToolsOpen, paused, inputRef, chatStore, channel, mySeat, latest, chat, people, tools }: GameDockProps) {
+export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction, preserveWriting, keepLooking, keepToolsOpen, paused, inputRef, chatStore, channel, mySeat, latest, chat, people, tools }: GameDockProps) {
   const id = useId();
-  const [selection, setSelection] = useState({ scope, phaseScope, pane: initialPane, waiting: false, action: peopleAction?.kind });
+  const [selection, setSelection] = useState({ scope, phaseScope, pane: initialPane, waiting: false, writing: false, action: peopleAction?.kind });
   const voting = peopleAction?.kind === "vote";
   const actionNeedsConfirmation = voting || peopleAction?.kind === "night";
   const armed = selection.scope === scope && !selection.waiting;
@@ -77,6 +76,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
   const title = activeAction?.title ?? "참가자";
   const contents = { chat, people: activeAction?.roster ?? people, tools };
   const pane = selection.pane !== "closed" && contents[selection.pane] ? selection.pane : "closed";
+  // 쓰던 중에 단계가 열리면 앞머리 동안에도 채팅을 잠그지 않는다 — 잠그면 초점과 키보드가 빠져 쓰던 줄을 놓친다(보내기는 canSend 가 막는다).
   const tabs = useRef<Partial<Record<Pane, HTMLButtonElement | null>>>({});
   const dockRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLDivElement>(null);
@@ -158,26 +158,22 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
     if (selection.scope === scope) return;
     const field = inputRef?.current;
     const writing = preserveWriting && pane === "chat" && field !== null && field !== undefined && field === document.activeElement;
-    const samePhase = selection.phaseScope === phaseScope;
     // 이미 상대를 바라보는 중이라면 얼굴을 누르던 조작이 새 투표가 되지 않게 한다.
     const waiting = actionNeedsConfirmation && pane === "people";
     const wasMarking = selection.action === "suspect";
-    // 차례가 끝나도 같은 단계에서는 지목 카드만 일반 참가자 보기로 바꾼다.
-    const keepingVotePane = !!keepPeopleAfterVote && samePhase && pane === "people" && selection.action === "vote" && !peopleAction;
     const looking = keepLooking && pane === "people" && selection.action === undefined;
-    const next = waiting || keepingVotePane || looking || writing || (keepToolsOpen && pane === "tools") ? pane
+    const next = waiting || looking || writing || (keepToolsOpen && pane === "tools") ? pane
       : wasMarking && !peopleAction ? (pane === "people" ? "closed" : pane)
       : initialPane;
     if (pane !== "closed" && pane !== next && paneRef.current?.contains(document.activeElement)) {
       tabs.current[pane]?.focus({ preventScroll: true });
     }
     if (peopleAction?.kind === "suspect" && next === "people") tabs.current.people?.focus({ preventScroll: true });
-    if (selection.action && pane === "people" && (next === "closed" || keepingVotePane) && document.activeElement === document.body) {
+    if (selection.action && pane === "people" && next === "closed" && document.activeElement === document.body) {
       tabs.current.people?.focus({ preventScroll: true });
     }
-    if (keepingVotePane) setPeoplePage(actionPage?.scope === selection.scope ? actionPage.page : undefined);
-    setSelection({ scope, phaseScope, pane: next, waiting, action: peopleAction?.kind });
-  }, [scope, phaseScope, selection.scope, selection.phaseScope, selection.action, initialPane, pane, inputRef, preserveWriting, keepLooking, keepPeopleAfterVote, keepToolsOpen, peopleAction, actionNeedsConfirmation, actionPage]);
+    setSelection({ scope, phaseScope, pane: next, waiting, writing, action: peopleAction?.kind });
+  }, [scope, phaseScope, selection.scope, selection.phaseScope, selection.action, initialPane, pane, inputRef, preserveWriting, keepLooking, keepToolsOpen, peopleAction, actionNeedsConfirmation]);
 
   // Store를 읽는 GameMap의 구독이 새 채팅 줄을 그린다. 열린 채널만 읽은 것으로 표시한다.
   useLayoutEffect(() => {
@@ -188,7 +184,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
   const open = (next: DockPane) => {
     if (next !== "chat") inputRef?.current?.blur();
     if (pane === "people" && next !== "people") peopleAction?.onLeave?.();
-    setSelection({ scope, phaseScope, pane: next, waiting: false, action: peopleAction?.kind });
+    setSelection({ scope, phaseScope, pane: next, waiting: false, writing: false, action: peopleAction?.kind });
   };
   const startRosterGesture = (event: PointerEvent<HTMLDivElement>) => {
     if (!event.isPrimary || event.button !== 0) return;
@@ -290,7 +286,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
       ) : null}
       {pane !== "closed" ? (
         <div ref={paneRef} id={id} className="mf-game-dock__pane" data-dock-pane={pane}
-          data-wide-roster={pane === "people" && wideRoster ? "" : undefined} role="region" inert={paused && pane !== "people"}
+          data-wide-roster={pane === "people" && wideRoster ? "" : undefined} role="region" inert={paused && pane !== "people" && !selection.writing}
           aria-label={pane === "chat" ? "채팅" : pane === "people" ? title : "더 보기"}>
           <button type="button" className="mf-game-dock__handle" data-dock-handle="" aria-label="하단 패널 닫기"
             onPointerDown={startSwipe} onPointerUp={(event) => endSwipe(event, 1, close)}

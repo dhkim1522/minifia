@@ -279,7 +279,7 @@ export function discussionLogHeight(roomH) {
 // 모든 판정은 다른 판정과 같은 { id, label, ok, detail } 줄(들)을 돌려준다. 값이 없거나 숫자가 아니면 조용히 통과하지 않고 `측정값 없음(…)` 으로 실패한다.
 
 /** 게임 맵 패널에서 기록 칸 밖 높이. 토론은 DISCUSSION_PANEL_EXTRA 사본, 밤은 faceListPanelH를 사용한다. */
-export const GAME_PANEL_EXTRA = Object.freeze({ talk: 130, chat: CHAT_PANEL_EXTRA, verdictVoter: 218, verdictViewer: 126 });
+export const GAME_PANEL_EXTRA = Object.freeze({ talk: 130, chat: CHAT_PANEL_EXTRA });
 
 /**
  * 밤 얼굴 목록 패널 높이(09-UI-SPEC 160행 식, 안전 영역 제외). w = 폰 폭, n = 후보 수(밤 동안 변하지 않는다), wrappedRows = 이름이 줄바꿈된 행 수.
@@ -507,20 +507,15 @@ export function claimBadgeChecks({ badge, tag, tagWidthWithout } = {}) {
   return out;
 }
 
-// ---- 순차 지목 (09.1-08, 결정 0063-1, UI-SPEC A-1·A-2) ----
+// ---- 동시 지목·생사 투표 (결정 0130) ----
 // 앱 상수 사본. 스크립트는 shared 를 import 하지 않는다(e2eContract.test.ts 가 shared/game/phases.ts 와 같은 값인지 본다).
-export const NOMINATION_GATHER_MS = 3000;
-export const PICK_TURN_MS = 8000;
-export const PICK_GAP_MS = 900;
-export const NOMINATION_END_MS = 2000;
-
-/** 차례 수 n 인 판의 지목 최악 길이(전원 기권) = 모이기 + n × (차례 + 사이) + 끝 알림. shared/game/phases.ts nominationMaxMs 와 같은 식. */
-export function nominationMaxMs(n) {
-  return NOMINATION_GATHER_MS + n * (PICK_TURN_MS + PICK_GAP_MS) + NOMINATION_END_MS;
-}
-
-/** 기본판 투표(동시) 길이 = shared/game/phases.ts NOMINATION_MS 와 같은 값(13-01, e2eContract.test.ts 가 같은지 본다). */
-export const NOMINATION_MS = 15000;
+export const POINT_PICK_MS = 7300;
+export const POINT_REVEAL_MS = 6500;
+export const VERDICT_CAST_MS = 6300;
+export const VERDICT_REVEAL_MS = 7500;
+export const VERDICT_SPARED_MS = 12200;
+/** 꺼진 장치(마지막 3인 결전)의 차례 사이. shared/game/showdown.ts WORD_GAP_MS 사본 */
+export const WORD_GAP_MS = 900;
 
 /** 차례 알약 글자 하한(이름 16·초 24·n/N 14). 낮추지 않는다 — NAMETAG_FONT_MIN 과 같은 14. */
 export const TURN_FONT_MIN = 14;
@@ -637,7 +632,7 @@ export function offDeviceKeysOf(msg) {
 
 /**
  * 단계 그래프 사본: shared/game/phases.ts 의 nextPhaseOf·afterDayOf 와 tick 분기가 정하는 허용 전이(연속 중복은 접은 뒤). test/unit/e2eContract.test.ts 가 표를 앱과 대조한다.
- * 첫날의 단서 작성과 답안 발표 뒤에 제시어 공개가 생긴다. 이후에는 토론 → 찬반 → 지목 → 유언 → 처형 → 밤 또는 결과.
+ * 첫날의 단서 작성과 답안 발표 뒤에 제시어 공개가 생긴다. 이후에는 토론 → 지목 → 최후 변론 → 생사 투표 → 처형(정체 공개) → 밤 또는 결과.
  * 첫날 토론 이후였던 이전 방은 저녁의 answerReveal 분기도 허용한다.
  */
 export const PHASE_GRAPH = Object.freeze({
@@ -646,10 +641,10 @@ export const PHASE_GRAPH = Object.freeze({
   roleReveal: ["keyword"],
   keyword: ["dayAnnounce"],
   dayAnnounce: ["discussion", "answerReveal"],
-  discussion: ["verdict"],
-  verdict: ["nomination", "night", "answerReveal"],
+  discussion: ["nomination"],
   nomination: ["defense", "night", "answerReveal"],
-  defense: ["execution"],
+  defense: ["verdict", "night", "answerReveal"],
+  verdict: ["execution", "night", "answerReveal"],
   execution: ["night", "ended", "answerReveal"],
   answerReveal: ["night", "discussion"],
   night: ["morning"],
@@ -662,7 +657,7 @@ export const PHASE_GRAPH = Object.freeze({
  * 로비 재시작(ended→lobby)은 한 판을 넘어가는 것이라 허용하지 않는다 — 한 판만 넘긴다. 판정은 PHASE_GRAPH 로 한다.
  */
 export function basicOrderChecks(phases) {
-  const label = "단계 순서가 기본 한 판이다(토론 → 찬반 → 지목 → 유언 → 처형 → 밤, 결선·결전 없음)";
+  const label = "단계 순서가 기본 한 판이다(토론 → 지목 → 최후 변론 → 생사 투표 → 처형 → 밤, 결선·결전 없음)";
   if (!Array.isArray(phases) || phases.length === 0 || phases.some((p) => typeof p !== "string")) return [noMeasure("OFF3", label, "phases[]")];
   const seq = phases.filter((p, i) => i === 0 || p !== phases[i - 1]);
   const bad = [];
@@ -1028,22 +1023,17 @@ export function ghostDomChecks(m) {
 }
 
 /**
- * 찬반 패널 구성 판정(VP1~VP2). m = { kind: "voter"|"viewer", hasPicker, hasCount, kbOpen } —
- * 투표자(변론자 아닌 산 사람)는 VerdictPicker 와 숫자(.mv-count), 보기(변론자·유령)는 숫자만, 키보드가 열려 있으면 둘 다 숨는다.
+ * 생사 투표 구성 판정(VP1~VP3). m = { kind: "voter"|"viewer", buttons([data-verdict] 수), dots("던진 수/전체" 또는 null), wantDots }.
+ * 투표자(지목당한 사람이 아닌 산 사람)만 두 단추를 보고, 던진 수 점은 모두 같은 값을 본다. 찬성·반대 수는 공개 전 어디에도 없다.
  */
 export function verdictPanelChecks(m) {
-  const label1 = "찬반 고르기(VerdictPicker) 구성";
-  const label2 = "찬반 투표 숫자(.mv-count) 구성";
-  if (!m || (m.kind !== "voter" && m.kind !== "viewer") || typeof m.hasPicker !== "boolean" || typeof m.hasCount !== "boolean") {
-    return [noMeasure("VP1", label1, "kind·hasPicker"), noMeasure("VP2", label2, "kind·hasCount")];
-  }
-  const kb = m.kbOpen === true;
-  const wantPicker = m.kind === "voter" && !kb;
-  const wantCount = !kb;
-  const where = `${m.kind === "voter" ? "투표자" : "보기"}${kb ? "·키보드 열림" : ""}`;
+  const labels = { VP1: "두 단추는 투표자에게만 있다", VP2: "던진 수 점이 모두에게 같은 값이다", VP3: "공개 전 화면에 뒤집힌 표가 없다" };
+  if (!m || (m.kind !== "voter" && m.kind !== "viewer") || !isNum(m.buttons) || !isNum(m.flips)) return Object.entries(labels).map(([id, l]) => noMeasure(id, l, "kind·buttons·flips"));
+  const want = m.kind === "voter" ? 2 : 0;
   return [
-    result("VP1", label1, m.hasPicker === wantPicker ? [] : [`${where}: 고르기 ${m.hasPicker ? "있음" : "없음"} (기대 ${wantPicker ? "있음" : "없음"})`]),
-    result("VP2", label2, m.hasCount === wantCount ? [] : [`${where}: 숫자 ${m.hasCount ? "있음" : "없음"} (기대 ${wantCount ? "있음" : "없음"})`]),
+    result("VP1", labels.VP1, m.buttons === want ? [] : [`${m.kind === "voter" ? "투표자" : "보기"}: 단추 ${m.buttons}개 (기대 ${want})`]),
+    result("VP2", labels.VP2, typeof m.dots === "string" && m.dots === m.wantDots ? [] : [`점 ${m.dots} (기대 ${m.wantDots})`]),
+    result("VP3", labels.VP3, m.flips === 0 ? [] : [`뒤집힌 표 ${m.flips}장`]),
   ];
 }
 
@@ -1154,7 +1144,7 @@ export const EXPECTED_SCENE = {
   nomination: "dusk",
   runoff: "dusk",
   showdown: "dusk",
-  verdict: "day", // 22-13(P22-3): 찬반은 토론 장면 그대로
+  verdict: "dusk",
   ended: "night",
 };
 
@@ -1894,7 +1884,7 @@ export function selectFlows(flows, only) {
   return flows.filter((f) => keys.some((k) => f.id.includes(k) || k.startsWith(f.id)));
 }
 
-// ---- 판결 순간 연출 (09.1.1-13 → 22-12·22-13: 처형 6.6초 시간표, 찬반 숫자 덩이 판정 BF1~BF3 은 지웠다 — 찬반 기록이 처형에 없다, D-14) ----
+// ---- 판결 순간 연출 (09.1.1-13 → 22-12·22-13: 정체 공개 11.5초 시간표, 결정 0130-5) ----
 
 /**
  * 큰 글이 헤더 아래에 있고 주변 조작 영역과 겹치지 않는지 확인한다.
@@ -1917,27 +1907,27 @@ export function announceClearChecks({ announce, band, sound, panel }) {
 }
 
 /**
- * 처형 시간표 허용 오차(ms, 22페이즈 P22-13): 관찰 시계는 처형 단계가 화면에 처음 보인 시각이라 서버 시각과 지연만큼 어긋난다.
- * 상수 사본(WILL_REVEAL_MS 3000 · PIN_OFF_EXEC_AT 6000 · EXECUTION_MS 6600)은 test/unit/e2eContract.test.ts 가 shared/game/phases.ts 와 대조한다.
+ * 정체 공개 시간표와 허용 오차(ms, 결정 0130-5): 관찰 시계는 처형 단계가 화면에 처음 보인 시각이라 서버 시각과 지연만큼 어긋난다.
+ * 상수 사본(EXEC_REVEAL_AT 4000 · PIN_OFF_EXEC_AT 10900 · EXECUTION_MS 11500)은 test/unit/e2eContract.test.ts 가 shared/game/phases.ts 와 대조한다.
  */
-export const EXEC_TIMING = Object.freeze({ cardOnBy: 500, cardOffAt: 3000, announceAt: 3000, pinOffAt: 6000, tolerance: 400, zoomAt: 700, zoomBackProbeAt: 6300, endsBy: [6000, 7400] });
+export const EXEC_TIMING = Object.freeze({ announceAt: 4000, pinOffAt: 10900, tolerance: 400, zoomAt: 700, zoomBackProbeAt: 11200, endsBy: [10900, 12300] });
 
 /**
- * 처형 시간표 판정(VT1~VT6). log = 변할 때만 쌓은 기록 [{ t, phase, card(유언 카드 [data-will-reveal] 보임), announce(큰 글 글자 또는 null), seat, strength, zoom, dim }](t 는 ms, 같은 시계),
- * opts = { candidate(처형자 좌석), expectZoom(스테이지 높이 360 이상) }. 0 = 기록에서 처음 phase "execution" 인 항목의 t.
- * VT1 유언 카드가 0~0.5초에 이미 보이고 3.0초(±0.4)에 사라진다 · VT2 큰 글이 3.0초(±0.4)에 나타난다(그 전에는 없다)
- * VT3 핀이 처형자에게 켜지고(세기 0.5 이상) 6.0초(±0.4)에 꺼지기 시작 · VT4 어둡게 막이 켜졌다가 6.0초 근처에 걷힌다
- * VT5 0.7초 뒤 줌 1.10±0.01(작은 스테이지는 내내 1) 이고 6.3초에는 돌아오는 중(1.08 미만) · VT6 처형 단계가 6.0~7.4초 안에 끝난다(6.6초 시간표)
+ * 정체 공개 시간표 판정(VT1~VT6). log = 변할 때만 쌓은 기록 [{ t, phase, announce(정체 글 또는 null), seat, strength, zoom, dim }](t 는 ms, 같은 시계),
+ * opts = { candidate(처형자 좌석), expectZoom, want(정체 글, 선택) }. 0 = 기록에서 처음 phase "execution" 인 항목의 t.
+ * VT1 공개 전에는 정체 글이 한 번도 없다 · VT2 4.0초(±0.4)에 정체 글 하나가 나타난다
+ * VT3 핀이 처형자에게 켜지고(세기 0.5 이상) 10.9초(±0.4)에 꺼지기 시작 · VT4 어둡게 막이 켜졌다가 10.9초 근처에 걷힌다
+ * VT5 0.7초 뒤 줌 1.10±0.01(줌을 쓰지 않는 화면은 내내 1) 이고 11.2초에는 돌아오는 중(1.08 미만) · VT6 처형 단계가 10.9~12.3초 안에 끝난다(11.5초 시간표)
  */
-export function executionTimelineChecks(log, { candidate, expectZoom }) {
+export function executionTimelineChecks(log, { candidate, expectZoom, want }) {
   const T = EXEC_TIMING;
   const labels = {
-    VT1: `유언 카드가 처형 진입 0~${T.cardOnBy}ms 에 보이고 ${T.cardOffAt / 1000}초(±${T.tolerance / 1000})에 사라진다`,
-    VT2: `큰 글이 ${T.announceAt / 1000}초(±${T.tolerance / 1000})에 나타난다(그 전에는 없다)`,
+    VT1: `${(T.announceAt - T.tolerance) / 1000}초 전에는 정체 글이 없다`,
+    VT2: `정체 글${want ? ` "${want}"` : ""} 하나가 ${T.announceAt / 1000}초(±${T.tolerance / 1000})에 나타난다`,
     VT3: `핀 조명이 처형자에게 켜지고 ${T.pinOffAt / 1000}초(±${T.tolerance / 1000})에 꺼지기 시작한다`,
-    VT4: "어둡게 막이 켜졌다가 6.0초 근처에 걷힌다",
-    VT5: expectZoom ? "0.7초 뒤 카메라 줌 1.10±0.01 이고 6.3초에는 돌아오는 중이다" : "스테이지 높이 360 미만이라 줌이 한 번도 켜지지 않는다",
-    VT6: `처형 단계가 ${T.endsBy[0] / 1000}~${T.endsBy[1] / 1000}초 안에 끝난다(6.6초 시간표)`,
+    VT4: `어둡게 막이 켜졌다가 ${T.pinOffAt / 1000}초 근처에 걷힌다`,
+    VT5: expectZoom ? `0.7초 뒤 카메라 줌 1.10±0.01 이고 ${T.zoomBackProbeAt / 1000}초에는 돌아오는 중이다` : "줌을 쓰지 않는 화면이라 줌이 한 번도 켜지지 않는다",
+    VT6: `처형 단계가 ${T.endsBy[0] / 1000}~${T.endsBy[1] / 1000}초 안에 끝난다(11.5초 시간표)`,
   };
   const entries = Array.isArray(log) ? [...log].filter((e) => isNum(e?.t)).sort((a, b) => a.t - b.t) : [];
   const first = entries.find((e) => e.phase === "execution");
@@ -1948,19 +1938,17 @@ export function executionTimelineChecks(log, { candidate, expectZoom }) {
   const at = (r) => [...ex].reverse().find((e) => e.rel <= r) ?? ex[0];
   const near = (v, target) => Math.abs(v - target) <= T.tolerance;
   const lines = [];
-  const cardOn = ex.find((e) => e.card === true);
-  const cardOff = cardOn ? ex.find((e) => e.rel > cardOn.rel && e.card !== true) : null;
-  const bad1 = [];
-  if (!cardOn) bad1.push("유언 카드를 못 봄");
-  else {
-    if (cardOn.rel > T.cardOnBy) bad1.push(`카드 첫 모습 ${Math.round(cardOn.rel)}ms`);
-    if (!cardOff || !near(cardOff.rel, T.cardOffAt)) bad1.push(`사라짐 ${cardOff ? Math.round(cardOff.rel) : "없음"}ms (기대 ${T.cardOffAt}±${T.tolerance})`);
-  }
-  lines.push(result("VT1", labels.VT1, bad1));
-  const annOn = ex.find((e) => typeof e.announce === "string" && e.announce !== "");
+  const texts = ex.filter((e) => typeof e.announce === "string" && e.announce !== "");
+  const annOn = texts[0];
+  const early = texts.filter((e) => e.rel < T.announceAt - T.tolerance);
+  lines.push(result("VT1", labels.VT1, early.length === 0 ? [] : [`${Math.round(early[0].rel)}ms 에 이미 "${early[0].announce}"`]));
   const bad2 = [];
-  if (!annOn) bad2.push("큰 글을 못 봄");
-  else if (!near(annOn.rel, T.announceAt)) bad2.push(`큰 글 ${Math.round(annOn.rel)}ms (기대 ${T.announceAt}±${T.tolerance})`);
+  if (!annOn) bad2.push("정체 글을 못 봄");
+  else {
+    if (!near(annOn.rel, T.announceAt)) bad2.push(`정체 글 ${Math.round(annOn.rel)}ms (기대 ${T.announceAt}±${T.tolerance})`);
+    const kinds = [...new Set(texts.map((e) => e.announce))];
+    if (kinds.length > 1 || (want !== undefined && kinds[0] !== want)) bad2.push(`글 ${kinds.join(" / ")}`);
+  }
   lines.push(result("VT2", labels.VT2, bad2));
   const lit = ex.find((e) => e.seat !== null && e.strength >= 0.5);
   const wrongSeat = ex.filter((e) => e.seat !== null && e.seat !== candidate).map((e) => e.seat);
@@ -1979,7 +1967,7 @@ export function executionTimelineChecks(log, { candidate, expectZoom }) {
     const back = at(T.zoomBackProbeAt)?.zoom;
     const bad = [];
     if (!(isNum(z) && Math.abs(z - 1.1) <= 0.01)) bad.push(`0.7초 줌 ${z}`);
-    if (!(isNum(back) && back < 1.08)) bad.push(`6.3초 줌 ${back} (돌아오는 중이어야 함)`);
+    if (!(isNum(back) && back < 1.08)) bad.push(`${T.zoomBackProbeAt / 1000}초 줌 ${back} (돌아오는 중이어야 함)`);
     lines.push(result("VT5", labels.VT5, bad));
   } else lines.push(result("VT5", labels.VT5, ex.some((e) => e.zoom > 1.0005) ? [`줌 ${Math.max(...ex.map((e) => e.zoom))}`] : []));
   const end = rel.find((e) => e.phase !== "execution");
@@ -2231,7 +2219,7 @@ export const SOUND_MARKERS = Object.freeze([
  * 오프라인 렌더 합격 문턱 (D-18). 낮추지 않는다: 실패하면 레시피를 고친다(T-12-22).
  * count 는 SOUND_IDS.length, 나머지는 src/debug/soundLabData.ts 의 SOUND_LIMITS 와 같아야 하고 e2eContract 시험이 대조한다.
  */
-export const SOUND_RENDER_LIMITS = Object.freeze({ count: 55, peakMaxDb: -3, rmsMinDb: -60, lengthTolMs: 50 });
+export const SOUND_RENDER_LIMITS = Object.freeze({ count: 56, peakMaxDb: -3, rmsMinDb: -60, lengthTolMs: 50 });
 
 /**
  * sound-render: 시험 페이지 [전부 계산] 결과(window.__mfSoundLab.results)를 판정한다.
@@ -2378,7 +2366,7 @@ export function soundSequenceChecks(segments, steps) {
 }
 
 /** 일회성 소리 id — 새로고침 구간(첫 스냅샷)에 하나도 없어야 한다 (LS-10) */
-const ONE_SHOT_AFTER_RELOAD = Object.freeze(["game.start", "role.flip", "day.start", "phase.vote", "pin.on", "pick.turn", "pick.point", "pin.move", "lobby.join", "timer.tick"]);
+const ONE_SHOT_AFTER_RELOAD = Object.freeze(["game.start", "role.flip", "day.start", "phase.vote", "pin.on", "pick.tick", "pick.point", "verdict.heart", "verdict.flip", "lobby.join", "timer.tick"]);
 const OTHER_BEDS = (own) => ["bed.lobby", "bed.reveal", "bed.day", "bed.vote", "bed.night", "bed.dawn", "bed.result"].filter((b) => b !== own);
 
 /**
@@ -2393,11 +2381,11 @@ export const SOUND_SCRIPT_STEPS = Object.freeze([
   Object.freeze({ id: "SC3", label: "시작 → assigning: game.start, 일회성 뒤 소리 없음", ids: ["game.start"], notIds: ["role.flip", "bed.reveal"] }),
   Object.freeze({ id: "SC4", label: "roleReveal: bed.reveal → role.flip", ids: ["bed.reveal", "role.flip"], notIds: ["game.start"] }),
   Object.freeze({ id: "SC5", label: "dayAnnounce·discussion: bed.day → day.start, 침대 요청은 한 번뿐", ids: ["bed.day", "day.start"], counts: { "bed.day": 1, "bed.vote": 0 }, notIds: ["phase.vote", "role.flip"] }),
-  // 22페이즈 D-10: 새 낮 순서 토론 → 찬반 → 지목 → 유언. 찬반 진입에는 bed.vote 만(진입 소리 phase.vote 는 지목 몫), 지목 진입에 phase.vote 한 번
-  Object.freeze({ id: "SC6", label: "verdict(찬반): bed.vote 한 번, 지목 진입 소리(phase.vote)·차례 소리(pin.on·pick.turn·pick.tick) 없음", ids: ["bed.vote"], counts: { "bed.vote": 1 }, notIds: ["day.start", "phase.vote", "pin.on", "pick.turn", "pick.tick"] }),
-  Object.freeze({ id: "SC7", label: "내가 [찬성]을 누르면 vote.cast 한 번, 차례 소리·새 침대 없음", ids: ["vote.cast"], counts: { "vote.cast": 1, "bed.vote": 0 }, notIds: ["pick.point", "pin.move", "pick.turn", "pin.on", "pick.skip", "bed.vote"] }),
-  Object.freeze({ id: "SC8", label: "nomination(지목) 진입: phase.vote 한 번, 새 침대 없음, 일회성 낮·역할 소리 없음", ids: ["phase.vote"], counts: { "bed.vote": 0 }, notIds: ["day.start", "role.flip", "game.start", "pick.point"] }),
-  Object.freeze({ id: "SC9", label: "verdict: 마지막 5초 timer.tick 이 초마다, 새 침대 없음", ids: ["timer.tick", "timer.tick"], counts: { "bed.vote": 0 }, notIds: ["phase.vote", "day.start", "role.flip", "game.start"] }),
+  // 결정 0130: 토론 → 지목(진입에 bed.vote 와 phase.vote, 고르면 vote.cast, 마감 앞 셋·둘·하나) → 공개(타격음과 조명) → 변론 → 생사 투표(던지면 vote.cast, 마감 앞 초침)
+  Object.freeze({ id: "SC6", label: "nomination(지목) 진입: bed.vote → phase.vote 한 번, 공개 소리(pick.point·pin.on) 없음", ids: ["bed.vote", "phase.vote"], counts: { "bed.vote": 1, "phase.vote": 1 }, notIds: ["day.start", "pick.point", "pin.on"] }),
+  Object.freeze({ id: "SC7", label: "내가 대상을 고르면 vote.cast 한 번, 공개 소리·새 침대 없음", ids: ["vote.cast"], counts: { "vote.cast": 1, "bed.vote": 0 }, notIds: ["pick.point", "pin.on", "phase.vote"] }),
+  Object.freeze({ id: "SC8", label: "지목 공개: pick.point 한 번 → pin.on → 심장, 새 침대 없음", ids: ["pick.point", "pin.on", "verdict.heart"], counts: { "pick.point": 1, "bed.vote": 0 }, notIds: ["day.start", "role.flip", "game.start", "phase.vote"] }),
+  Object.freeze({ id: "SC9", label: "verdict(생사 투표): 마감 전 timer.tick 이 초마다, 새 침대·뒤집는 소리 없음", ids: ["timer.tick", "timer.tick"], counts: { "bed.vote": 0 }, notIds: ["phase.vote", "day.start", "role.flip", "game.start", "verdict.flip"] }),
   Object.freeze({ id: "SC10", label: "낮 중간 새로고침(LS-10): 현재 단계 침대만, 일회성 소리 없음", ids: ["bed.vote"], onlyPrefix: "bed.", notIds: [...ONE_SHOT_AFTER_RELOAD, ...OTHER_BEDS("bed.vote")] }),
   // 12-09: 새로고침 뒤 testSkip 으로 밤 → 아침. 지나온 단계의 소리가 앞에 끼어도 되도록 부분 수열로 본다(큐·역할별 동일성은 sound-night-parity 가 본다)
   Object.freeze({ id: "SC11", label: "밤 진입: bed.night → night.fall (밤 큐·암살음·아침 소리는 아직 없음)", ids: ["bed.night", "night.fall"], notIds: ["kill.slash", "morning.dawn", "bed.dawn"] }),
@@ -2516,93 +2504,87 @@ export function soundNightParityChecks(input) {
 
 // ---- 12페이즈 판결 타이밍·동작 소리 누설 (12-10, 결정 D-13·D-14·D-21, LS-4) ----
 
-export const VERDICT_TIMING = Object.freeze({ hearts: 5, announceAt: 3000, tolerance: 250, riseTolerance: 100 });
-/** 처형 없는 낮(찬반 부결·동점·0표)에 하나도 없어야 하는 판결 계열 소리 접두 — 처형 단계가 없어 판결 대본이 없고(22-12), 찬반 소리(ballot.*)는 지웠다(D-14) */
-const VERDICT_FAMILY = ["verdict.", "ballot.", "execution."];
+export const VERDICT_TIMING = Object.freeze({ hearts: 4, firstHeartAt: 500, fateAt: 4000, vanishAt: 9200, tolerance: 250 });
+/** 처형 없는 낮(부결)에 하나도 없어야 하는 처형 계열 소리 접두. 표를 뒤집는 소리와 부결 소리(verdict.flip·verdict.reject)는 난다 */
+const FATE_FAMILY = ["fate.", "execution."];
 
 const entriesOf = (log, id) => log.filter((e) => e.id === id);
 const validLog = (log) => Array.isArray(log) && log.every((e) => !!e && typeof e.id === "string" && Number.isFinite(e.at));
 
 /**
- * 판결 순간 소리 타이밍 판정 (sound-script, D-13·LS-1·T-12-36 → 22-12 P22-13 으로 바뀜). 순수 함수 — 문턱은 여기에만 있고 흐름은 낮추지 않는다.
- * input = { pass, none } (각 훅 로그 [{ id, at, … }]: 처형이 성립한 처형 단계 로그 · 처형 없이 밤으로 간 찬반 부결 판의 로그).
- *   V1 통과 판: verdict.heart 가 정확히 5개이고 찬반 소리(ballot.*)·부결 소리(verdict.reject)가 0개
- *   V2 통과 판: execution.gavel 이 정확히 1개이고 첫 심장 박동 +3000(유언 카드 3.0초 뒤) ± 250
- *   V3 통과 판: execution.rise 가 gavel 과 ±100 안
- *   V4 처형 없는 판: verdict.*·ballot.*·execution.* 소리가 0개(처형 단계가 없어 판결 대본이 없다)
+ * 정체 공개 소리 타이밍 판정 (sound-script, 결정 0130-5). 순수 함수 — 문턱은 여기에만 있고 흐름은 낮추지 않는다.
+ * input = { pass, none } (각 훅 로그 [{ id, at, … }]: 처형이 성립한 처형 단계 로그 · 부결로 처형 없이 밤으로 간 판의 생사 투표 로그).
+ *   V1 통과 판: verdict.heart 가 정확히 4개이고 모두 정체 소리보다 앞이며 부결 소리(verdict.reject)는 0개
+ *   V2 통과 판: 정체 소리(fate.red | fate.cold)가 정확히 하나이고 첫 심장 박동 +3500 ± 250
+ *   V3 통과 판: execution.rise 가 첫 심장 박동 +8700 ± 250
+ *   V4 부결 판: 처형·정체 소리가 0개이고 verdict.reject 가 정확히 하나
  */
 export function soundVerdictTimingChecks(input) {
   const T = VERDICT_TIMING;
   const labels = {
-    V1: `통과: verdict.heart 가 정확히 ${T.hearts}개이고 ballot.*·verdict.reject 는 0개`,
-    V2: `통과: execution.gavel 이 첫 심장 박동 +${T.announceAt}ms ± ${T.tolerance}`,
-    V3: `통과: execution.rise 가 gavel 과 ±${T.riseTolerance}ms 안`,
-    V4: "처형 없는 판(찬반 부결): 판결·찬반·처형 계열 소리가 0개",
+    V1: `통과: verdict.heart 가 정확히 ${T.hearts}개이고 모두 정체 소리 앞, verdict.reject 0개`,
+    V2: `통과: 정체 소리 하나가 첫 심장 박동 +${T.fateAt - T.firstHeartAt}ms ± ${T.tolerance}`,
+    V3: `통과: execution.rise 가 첫 심장 박동 +${T.vanishAt - T.firstHeartAt}ms ± ${T.tolerance}`,
+    V4: "부결 판: 처형·정체 소리가 0개이고 verdict.reject 가 하나",
   };
   const pass = validLog(input?.pass) ? input.pass : null;
   const none = validLog(input?.none) ? input.none : null;
   const hs = pass === null ? [] : entriesOf(pass, "verdict.heart").sort((a, b) => a.at - b.at);
-  const pb = hs.length > 0 ? hs[0].at : null;
+  const first = hs.length > 0 ? hs[0].at : null;
+  const fates = pass === null ? [] : pass.filter((e) => e.id === "fate.red" || e.id === "fate.cold");
   const out = [];
 
   if (pass === null) out.push(noMeasure("V1", labels.V1, "통과 판 훅 로그"));
   else {
     const bad = [];
     if (hs.length !== T.hearts) bad.push(`verdict.heart ${hs.length}개`);
-    const stray = pass.filter((e) => e.id.startsWith("ballot.") || e.id === "verdict.reject").map((e) => e.id);
-    if (stray.length > 0) bad.push(`없어야 할 소리 ${[...new Set(stray)].join(",")}`);
+    if (fates.length > 0 && hs.some((h) => h.at >= fates[0].at)) bad.push("정체 소리 뒤에 심장 박동");
+    if (entriesOf(pass, "verdict.reject").length > 0) bad.push("없어야 할 소리 verdict.reject");
     out.push(result("V1", labels.V1, bad));
   }
 
-  if (pass === null || pb === null) out.push(noMeasure("V2", labels.V2, "통과 판의 verdict.heart"));
-  else {
-    const g = entriesOf(pass, "execution.gavel");
-    const bad = [];
-    if (g.length !== 1) bad.push(`gavel ${g.length}개`);
-    else if (Math.abs(g[0].at - pb - T.announceAt) > T.tolerance) bad.push(`gavel 간격 ${Math.round(g[0].at - pb)}ms`);
-    out.push(result("V2", labels.V2, bad));
-  }
+  const timed = (id, label, list, name, at) => {
+    if (first === null) return noMeasure(id, label, "통과 판의 verdict.heart");
+    if (list.length !== 1) return result(id, label, [`${name} ${list.length}개`]);
+    const gap = list[0].at - first;
+    return result(id, label, Math.abs(gap - (at - T.firstHeartAt)) > T.tolerance ? [`${name} 간격 ${Math.round(gap)}ms`] : []);
+  };
+  out.push(timed("V2", labels.V2, fates, "정체 소리", T.fateAt));
+  out.push(timed("V3", labels.V3, pass === null ? [] : entriesOf(pass, "execution.rise"), "rise", T.vanishAt));
 
-  if (pass === null) out.push(noMeasure("V3", labels.V3, "통과 판 훅 로그"));
+  if (none === null) out.push(noMeasure("V4", labels.V4, "부결 판 훅 로그"));
   else {
-    const g = entriesOf(pass, "execution.gavel");
-    const r = entriesOf(pass, "execution.rise");
     const bad = [];
-    if (g.length !== 1 || r.length !== 1) bad.push(`gavel ${g.length}개 · rise ${r.length}개`);
-    else if (Math.abs(r[0].at - g[0].at) > T.riseTolerance) bad.push(`rise 가 gavel 과 ${Math.round(r[0].at - g[0].at)}ms 차이`);
-    out.push(result("V3", labels.V3, bad));
-  }
-
-  if (none === null) out.push(noMeasure("V4", labels.V4, "처형 없는 판 훅 로그"));
-  else {
-    const stray = none.filter((e) => VERDICT_FAMILY.some((p) => e.id.startsWith(p))).map((e) => e.id);
-    out.push(result("V4", labels.V4, stray.length === 0 ? [] : [`없어야 할 소리 ${[...new Set(stray)].join(",")}`]));
+    const stray = none.filter((e) => FATE_FAMILY.some((p) => e.id.startsWith(p))).map((e) => e.id);
+    if (stray.length > 0) bad.push(`없어야 할 소리 ${[...new Set(stray)].join(",")}`);
+    const rejects = entriesOf(none, "verdict.reject").length;
+    if (rejects !== 1) bad.push(`verdict.reject ${rejects}개`);
+    out.push(result("V4", labels.V4, bad));
   }
   return out;
 }
 
 /**
- * 처형·유언 단계 누설 판정(emcee-leak LK-W1·LK-W2, 22-13 P22-11). reads = [{ role(시점), phase("defense"|"execution"), keys(그 시점 view.day 키 이름 정렬), sheets([data-will-sheet] 수), condemned(내가 처형자) }].
- * LK-W1 같은 단계의 day 키 집합이 역할 다섯 시점에서 모두 같다(역할이 키 모양을 바꾸지 않는다) · LK-W2 유언 시트는 처형자 DOM 에만 있고(유언 단계 1개) 처형 단계에는 아무도 없다.
+ * 변론·생사 투표·처형 단계 누설 판정(emcee-leak LK-W1·LK-W2). reads = [{ role(시점), phase, keys(그 시점 view.day 키 이름 정렬), sheets([data-will-sheet] 수) }].
+ * LK-W1 같은 단계의 day 키 집합이 모든 시점에서 같다(역할이 키 모양을 바꾸지 않는다) · LK-W2 이 세 단계에는 유언 시트가 저절로 열리지 않는다(결정 0130-7).
  * 읽은 시점이 없으면 측정값 없음으로 실패한다(공허한 통과 방지).
  */
 export function willLeakChecks(reads) {
   const labels = {
-    "LK-W1": "유언·처형 단계의 day 키 집합이 모든 시점에서 같다",
-    "LK-W2": "유언 시트는 처형자 DOM 에만 있다(유언 단계 처형자 1개·나머지 0개, 처형 단계 0개)",
+    "LK-W1": "변론·생사 투표·처형 단계의 day 키 집합이 모든 시점에서 같다",
+    "LK-W2": "변론·생사 투표·처형 단계에 유언 시트가 열려 있지 않다",
   };
   const list = Array.isArray(reads) ? reads.filter((r) => r && Array.isArray(r.keys) && isNum(r.sheets)) : [];
-  const phases = ["defense", "execution"];
-  if (list.length === 0 || !phases.every((p) => list.some((r) => r.phase === p))) return Object.entries(labels).map(([id, l]) => noMeasure(id, l, "유언·처형 단계 읽기"));
+  const phases = ["defense", "verdict", "execution"];
+  if (!phases.every((p) => list.some((r) => r.phase === p))) return Object.entries(labels).map(([id, l]) => noMeasure(id, l, "변론·생사 투표·처형 단계 읽기"));
   const bad1 = [];
   const bad2 = [];
   for (const ph of phases) {
     const rs = list.filter((r) => r.phase === ph);
     const first = rs[0].keys.join(",");
-    for (const r of rs) if (r.keys.join(",") !== first) bad1.push(`${ph} ${r.role} [${r.keys.join(",")}] ≠ [${first}]`);
     for (const r of rs) {
-      const want = ph === "defense" && r.condemned === true ? 1 : 0;
-      if (r.sheets !== want) bad2.push(`${ph} ${r.role} 시트 ${r.sheets}개(기대 ${want}, 처형자 ${r.condemned === true})`);
+      if (r.keys.join(",") !== first) bad1.push(`${ph} ${r.role} [${r.keys.join(",")}] ≠ [${first}]`);
+      if (r.sheets !== 0) bad2.push(`${ph} ${r.role} 시트 ${r.sheets}개`);
     }
   }
   return [result("LK-W1", labels["LK-W1"], bad1), result("LK-W2", labels["LK-W2"], bad2)];
@@ -2782,8 +2764,8 @@ export const HOST_MARKERS = ["data-host-band", "data-host-line", "data-host-time
  * 그 셋이 shared/protocol.ts 의 MyInfo·DayView 에 선언된 키임을 고정한다. 14페이즈가 새 키를 더하면 여전히 VK1 이 잡는다.
  */
 export const VIEW_TOP_KEYS = new Set(["code", "phase", "round", "phaseStartsAt", "phaseEndsAt", "phaseDurationMs", "phaseSkip", "serverNow", "minPlayers", "maxPlayers", "players", "me", "day", "spectate", "result", "mapChoice", "map"]);
-export const VIEW_ME_KEYS = new Set(["seat", "isHost", "role", "allies", "testMode", "testRole", "testBots", "testBotVote", "pick", "allyPicks", "records", "chat", "endDiscussion", "verdictVote", "phaseSkip", "roleReady", "whisperUsed", "ballot", "nightTally", "nightSure", "keyword", "answer", "suspectTo", "will", "note"]);
-export const VIEW_DAY_KEYS = new Set(["n", "roles", "morning", "candidate", "execution", "noExecution", "points", "endCount", "voted", "verdictCount", "turn", "runoff", "showdown", "keyword", "suspects", "suspectLog", "chalk"]);
+export const VIEW_ME_KEYS = new Set(["seat", "isHost", "role", "allies", "testMode", "testRole", "testBots", "testBotVote", "pick", "allyPicks", "records", "chat", "endDiscussion", "verdictVote", "phaseSkip", "roleReady", "whisperUsed", "ballot", "point", "nightTally", "nightSure", "keyword", "answer", "suspectTo", "will", "note"]);
+export const VIEW_DAY_KEYS = new Set(["n", "roles", "morning", "candidate", "execution", "noExecution", "picked", "points", "endCount", "voted", "verdictCount", "runoff", "showdown", "keyword", "suspects", "suspectLog", "chalk"]);
 /** 밤 역할별 사회자 줄(src/game/hostLine.ts HOST_LINES 의 night.mafia·police·doctor 사본) — 다른 역할 화면에 있으면 누설이다. e2eContract 가 같음을 고정한다. */
 export const HOST_ACT_LINES = {
   mafia: "없앨 사람의 얼굴을 눌러 주세요",

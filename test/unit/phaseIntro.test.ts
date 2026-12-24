@@ -66,10 +66,13 @@ it("조기 테스트 넘김과 늦은 알람도 새 단계의 서버 열림을 �
 
 it("전용 공개 연출과 기존 저장 형식에 새 단계 안내 시간을 겹치지 않는다", () => {
   const { keywordReveal: _current, ...verdict } = startedAt(4, 23, "verdict");
-  const answerReveal = tick(verdict, verdict.phaseEndsAt!, random);
+  const counted = tick(verdict, verdict.phaseEndsAt!, random);
+  expect(counted.phase).toBe("verdict");
+  expect(counted.phaseStartsAt).toBeUndefined();
+  const answerReveal = tick(counted, counted.phaseEndsAt!, random);
   expect(answerReveal.phase).toBe("answerReveal");
   expect(answerReveal.phaseStartsAt).toBeUndefined();
-  expect(answerReveal.phaseEndsAt).toBe(verdict.phaseEndsAt! + phaseDurationOf(answerReveal)!);
+  expect(answerReveal.phaseEndsAt).toBe(counted.phaseEndsAt! + phaseDurationOf(answerReveal)!);
   const night = tick(answerReveal, answerReveal.phaseEndsAt!, random);
   expect(night.phase).toBe("night");
   expect(night.phaseStartsAt).toBe(answerReveal.phaseEndsAt! + PHASE_INTRO_MS);

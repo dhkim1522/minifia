@@ -128,9 +128,10 @@ export const BED_IDS = ["bed.lobby", "bed.reveal", "bed.day", "bed.vote", "bed.n
 export type BedId = (typeof BED_IDS)[number];
 export const SFX_IDS = [
   "ui.tap", "ui.toggle", "ui.deny", "ui.card", "ui.host", "lobby.join", "game.start", "role.flip",
-  "day.start", "timer.tick", "suspect.mark", "phase.vote", "pin.on", "pin.move", "pick.turn", "pick.tick", "pick.point",
-  "pick.skip", "runoff.intro", "runoff.reveal", "showdown.reveal", "vote.cast",
-  "verdict.heart", "execution.gavel", "execution.rise", "verdict.reject",
+  "day.start", "timer.tick", "suspect.mark", "phase.vote", "pin.on", "pick.tick", "tension.strings", "pick.point",
+  "runoff.intro", "runoff.reveal", "showdown.reveal", "vote.cast",
+  "verdict.heart", "execution.gavel", "execution.rise", "verdict.flip", "verdict.reject",
+  "fate.red", "fate.cold",
   "night.fall", "night.cue", "kill.slash", "morning.dawn", "morning.calm", "chalk.draw", "morning.saved",
   "will.quill", "will.seal", "will.fold",
   "emote.clap", "emote.praise", "emote.handshake", "emote.dance", "emote.surprise", "emote.cry", "emote.deny",
@@ -303,20 +304,24 @@ export const RECIPES: Readonly<Record<SfxId, Recipe>> = {
     osc("sine", 0, 180, 90, 1, [15, 100, 0.3, 40]),
     nz(0, 180, lp(400), 0.6, [15, 100, 0.3, 40]),
   ]),
-  "pin.move": recipe("pin.move", "sfx", 2, -30, [nz(0, 900, bp(600, 1200, 1.2), 1, [200, 0, 1, 150])]),
-  "pick.turn": recipe("pick.turn", "sfx", 1, -18, [
-    osc("sine", 0, 60, 660, 1, perc(60)),
-    osc("sine", 70, 60, 880, 1, perc(60)),
-  ]),
   "pick.tick": recipe("pick.tick", "sfx", 2, -24, [
     nz(0, 15, hp(3000), 0.8, perc(15)),
     osc("sine", 0, 15, 520, 0.7, perc(15)),
   ]),
-  "pick.point": recipe("pick.point", "sfx", 1, -22, [
-    nz(0, 15, bp(3000, 3000, 1.5), 0.8, perc(15)),
-    osc("sine", 0, 90, 330, 1, [3, 80, 0, 15]),
+  // 모두가 동시에 가리키는 순간: 낮은 타격 + 짧은 파열
+  "pick.point": recipe(
+    "pick.point",
+    "sfx",
+    0,
+    -10,
+    [osc("sine", 0, 420, [130, 45], 1, [2, 400, 0, 18]), nz(0, 70, bp(1800, 700, 0.9), 0.7, perc(70)), osc("triangle", 0, 260, [196, 98], 0.4, perc(260))],
+    { duck: { db: -14, holdMs: 900 } },
+  ),
+  // 지목 마감 전 높아지는 현
+  "tension.strings": recipe("tension.strings", "sfx", 1, -24, [
+    osc("sawtooth", 0, 2150, [220, 311], 0.6, [900, 0, 1, 40], { filter: lp(700, 2200), lfo: { hz: 6, cents: 12 } }),
+    osc("sawtooth", 0, 2150, [233, 330], 0.5, [900, 0, 1, 40], { filter: lp(700, 2200) }),
   ]),
-  "pick.skip": recipe("pick.skip", "sfx", 2, -26, [osc("sine", 0, 200, [300, 200], 1, [3, 190, 0, 20])]),
   "runoff.intro": recipe("runoff.intro", "sfx", 1, -20, [
     osc("sine", 0, 600, 220, 1, [20, 400, 0.2, 120]),
     osc("sine", 0, 600, 330, 0.8, [20, 400, 0.2, 120]),
@@ -356,10 +361,44 @@ export const RECIPES: Readonly<Record<SfxId, Recipe>> = {
     nz(0, 650, bp(1900, 1100, 0.9), 0.78, [65, 0, 0.68, 450]),
     nz(280, 1080, bp(1150, 480, 0.9), 0.62, [170, 0, 0.56, 650]),
   ]),
-  "verdict.reject": recipe("verdict.reject", "sfx", 1, -22, [
-    osc("sine", 0, 100, 150, 1, thud(100)),
-    osc("sine", 150, 100, 150, 1, thud(100)),
+  // 표 한 장이 뒤집힌다(음높이는 대본이 한 장마다 올린다)
+  "verdict.flip": recipe("verdict.flip", "sfx", 1, -18, [
+    nz(0, 25, hp(2600), 0.6, perc(25)),
+    osc("triangle", 0, 160, 294, 1, [3, 140, 0, 15]),
+  ], { max: 3 }),
+  // 부결: 숨을 내쉬는 안도음(올라가며 풀리는 화음)
+  "verdict.reject": recipe("verdict.reject", "sfx", 1, -18, [
+    osc("sine", 0, 1100, 294, 0.8, [40, 900, 0.1, 150]),
+    osc("sine", 180, 1100, 370, 0.7, [40, 900, 0.1, 150]),
+    osc("sine", 360, 1200, 440, 0.7, [40, 1000, 0.1, 150]),
+    nz(0, 900, bp(900, 400, 0.8), 0.25, [120, 700, 0, 60]),
   ]),
+  // 정체 공개: 붉은 화음(마피아였다) / 내려가는 찬 음(마피아가 아니었다)
+  "fate.red": recipe(
+    "fate.red",
+    "sfx",
+    0,
+    -10,
+    [
+      osc("sine", 0, 900, [110, 49], 1, [2, 860, 0, 30]),
+      osc("sawtooth", 0, 1900, 147, 0.32, [4, 1700, 0.1, 180], { filter: lp(1800, 300) }),
+      osc("sawtooth", 0, 1900, 208, 0.28, [4, 1700, 0.1, 180], { filter: lp(1800, 300) }),
+      nz(0, 120, bp(1400, 500, 0.8), 0.6, perc(120)),
+    ],
+    { duck: { db: -14, holdMs: 1800 } },
+  ),
+  "fate.cold": recipe(
+    "fate.cold",
+    "sfx",
+    0,
+    -13,
+    [
+      osc("sine", 0, 2200, [440, 208], 0.8, [20, 1900, 0.1, 250]),
+      osc("sine", 0, 2200, [523, 247], 0.5, [20, 1900, 0.1, 250]),
+      nz(0, 1800, bp(2600, 900, 0.8), 0.18, [60, 1500, 0, 200]),
+    ],
+    { duck: { db: -14, holdMs: 1800 } },
+  ),
 
   // 밤·아침
   "night.fall": recipe(
@@ -591,19 +630,20 @@ export const SCREEN_COUNTERPART: Readonly<Record<SoundId, string>> = {
   "timer.tick": "마지막 5초 숫자 카운트다운의 빨간 숫자",
   "phase.vote": "지목 단계 이름 표시와 후보 서기",
   "pin.on": "핀 조명이 켜지는 모습",
-  "pin.move": "핀 조명이 다음 사람에게 옮겨 가는 모습",
-  "pick.turn": "내 차례 알약과 핀 조명",
-  "pick.tick": "내 차례 남은 시간 숫자",
-  "pick.point": "캐릭터가 손가락으로 가리키는 몸동작",
-  "pick.skip": "기권으로 차례가 넘어가는 표시",
+  "pick.tick": "지목 마감 앞 셋·둘·하나 숫자",
+  "pick.point": "모두가 동시에 손가락으로 가리키는 몸동작과 빛 선",
+  "tension.strings": "지목 마감이 다가오며 어두워지는 장면",
+  "verdict.flip": "생사 투표 표가 한 장씩 뒤집히는 모습",
+  "fate.red": "마피아였다 글자와 붉은 번쩍임",
+  "fate.cold": "마피아가 아니었다 글자와 찬 빛",
   "runoff.intro": "결선 후보 둘이 서는 모습",
   "runoff.reveal": "결선 득표 수 숫자가 나타나는 모습",
   "showdown.reveal": "마지막 3인의 지목 화살표가 동시에 드러나는 모습",
-  "vote.cast": "찬반 카드에서 눌린 선택의 강조",
+  "vote.cast": "생사 투표 단추에서 눌린 선택의 강조",
   "verdict.heart": "판결 순간의 줌과 어두워지는 화면",
   "execution.gavel": "처형 확정 알림 문구가 뜨는 모습",
   "execution.rise": "탈락한 캐릭터가 먼지가 되어 가라앉는 모습",
-  "verdict.reject": "처형 없음 알림 문구",
+  "verdict.reject": "살았다 글자와 돌아오는 빛",
   "night.fall": "밤 장면으로 바뀌는 전환",
   "night.cue": "ambient: 밤 긴장 맥박 비네트(모든 폰이 각자 난수로 같은 규칙)",
   "kill.slash": "암살 이펙트 번쩍임",
@@ -688,9 +728,15 @@ export function recipeDurationMs(id: SfxId): number {
   return RECIPES[id].layers.reduce((m, l) => Math.max(m, l.at + l.dur + l.env[3]), 0);
 }
 
-/** 효과음 한 레시피의 노드 수(소스 + 필터 + LFO) */
+/** 효과음 한 레시피의 노드 수(소스 + 필터 + LFO). 시각·길이·모양이 같은 필터는 합성기(synth.ts filterKey)가 한 노드로 나눠 쓴다 */
 export function recipeNodeCount(id: SfxId): number {
-  return RECIPES[id].layers.reduce((n, l) => n + 1 + (l.filter !== undefined ? 1 : 0) + (l.lfo !== undefined ? 1 : 0), 0);
+  const filters = new Set<string>();
+  let n = 0;
+  for (const l of RECIPES[id].layers) {
+    n += 1 + (l.lfo !== undefined ? 1 : 0);
+    if (l.filter !== undefined) filters.add(`${l.at}|${l.dur}|${JSON.stringify(l.filter)}`);
+  }
+  return n + filters.size;
 }
 
 // 침대 ----------------------------------------------------------------

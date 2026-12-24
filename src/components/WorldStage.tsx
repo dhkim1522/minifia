@@ -195,7 +195,7 @@ export function WorldStage(props: WorldStageProps) {
     const hooksOn = worldTestHooksEnabled(window.location.search, sessionStore(), import.meta.env.DEV);
     // window.__mfGhosts(유령으로 그리는 좌석과 연출 상태): 같은 훅 문맥에서만 보인다.
     const ghostsHook = hooksOn ? installGhostsHook() : null;
-    // window.__mfPin(핀 조명 대상·이동 중 여부, 09.1.1-11): 같은 훅 문맥에서만. DOM 이 아니다
+    // window.__mfPin(핀 조명 대상·켜짐 수준, 09.1.1-11): 같은 훅 문맥에서만. DOM 이 아니다
     const pinHook = hooksOn ? installPinHook() : null;
     // window.__mfCamera(카메라 시점·배율, 21-09): 같은 훅 문맥에서만. DOM 이 아니다
     const cameraHook = hooksOn ? installCameraHook() : null;

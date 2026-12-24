@@ -2,12 +2,12 @@
 // 관전(결정 0021): 탈락한 본인에게만 모든 실제 직업과 그 밤의 행동 대상. 살아 있는 사람에게는 어떤 키로도 싣지 않는다 —
 // 결정 0002 를 "살아 있는 사람에게는 보내지 않는다" 로 좁혀 유지. 직업 키 이름은 role 이 아니라 job 이다(누출 검사가 role 키를 me 밖에서 금지).
 // 밤 필드 받는 사람: pick 본인(생존·밤), allyPicks 생존 마피아(밤), records 경찰(수사)·마피아(암살)·의사(치료) 본인 중 본인 역할 일지 하나(역할 공개 단계 전체), morning 모두(아침만).
-// 낮 필드 받는 사람(8페이즈): points 모두(지목 단계만, 공개 지목 줄), endCount 모두(토론 단계만, 누른 수뿐), verdictCount 모두(찬반 단계만, 찬성·반대 수뿐 — 던진 좌석은 싣지 않는다, D-26), turn 모두(지목 단계만, 차례 순서·마감·확정, 역할 무관),
-// me.endDiscussion·me.verdictVote 본인만(각각 토론·찬반 단계). 지목·찬반 기록(옛 voteLog·verdict·찬반 좌석 목록)은 어떤 view 에도 없다(22-12 D-14·D-25),
-// candidate 모두(변론·처형, 변론자가 있을 때 — 찬반에는 후보가 없다), execution 모두(처형 단계만, seat·will — will 은 비어 있지 않을 때만), noExecution 모두(처형 무효로 온 밤만, reason 하나).
+// 낮 필드 받는 사람(결정 0130): picked 모두(지목 고르기만, 고른 수·전체 수), points 모두(지목 공개만), endCount 모두(토론만, 누른 수뿐), voted 모두(생사 투표만, 던진 좌석), verdictCount 모두(생사 투표 공개만, 수와 통과 여부),
+// me.endDiscussion·me.point·me.verdictVote 본인만(각각 토론·지목·생사 투표). 누가 누구를 골랐고 무엇을 던졌는지의 기록(voteLog)은 끝나기 전 어떤 view 에도 없다(0130-8),
+// candidate 모두(변론·생사 투표·처형), execution 모두(처형 단계만, seat·mafia), players[].wasMafia 모두(처형 단계가 지난 뒤, 처형된 사람만), noExecution 모두(처형 무효로 온 밤만, reason 하나).
 // result(승리 팀·모든 직업·판 요약)는 ended 단계에서만, 생존·탈락 구분 없이 모두에게 같게(D-17). 서버 전용 밤 기록(nightLog)은 buildSummary 만 읽고 판 중에는 어떤 view 에도 없다(결정 0020-3).
-// 기본판(결정 0072): 꺼진 장치 키(players[].badge·badgeSwapped, day.turn·runoff·showdown, me.whisperUsed·ballot)는 서버 상태에 값이 있어도(옛 저장 방 포함) 싣지 않는다 — 판 규칙 RULES 가 막는다.
-// 남의 지목·찬반 값·토론 끝내기 누름은 어떤 키로도 싣지 않는다 — Player.nominate·verdictVote 는 마감 훅이 키째 지운다(결정 0060·D-02).
+// 기본판(결정 0072): 꺼진 장치 키(players[].badge·badgeSwapped, day.runoff·showdown, me.whisperUsed·ballot)는 서버 상태에 값이 있어도(옛 저장 방 포함) 싣지 않는다 — 판 규칙 RULES 가 막는다.
+// 남의 지목·생사 투표 값·토론 끝내기 누름은 어떤 키로도 싣지 않는다 — Player.nominate·verdictVote 는 마감 훅이 키째 지운다(결정 0060·D-02).
 import type {
   DayView,
   KeywordPresentation,
@@ -35,7 +35,7 @@ import { keywordPresentationOf } from "./keywordPresentation";
 import { genreLabelOf } from "./keywords";
 import { MAP_PHASES } from "./movement";
 import { confirmedTarget, nightDoneOf, nightPickOf } from "./night";
-import { pointLinesOf, turnViewOf } from "./nomination";
+import { pickedCountOf, pointLinesOf } from "./nomination";
 import { runoffVotersOf, runoffViewOf } from "./runoff";
 import { showdownViewOf } from "./showdown";
 import { PHASE_DEFS } from "./phases";
@@ -47,7 +47,7 @@ import { isReady } from "./rematch";
 import { rolesInPlay } from "./roles";
 import { hostOf, roundOf } from "./room";
 import type { Player, RoomState } from "./room";
-import { verdictTallyOf, verdictVotersOf } from "./verdict";
+import { verdictVotersOf, votedSeatsOf } from "./verdict";
 import { WHISPER_PER_DAY, whisperUsedToday } from "./whisper";
 
 /**
@@ -94,18 +94,16 @@ function buildDay(state: RoomState, presentation: KeywordPresentation | undefine
   if (state.phase === "discussion") {
     day.endCount = phaseSkip?.count ?? 0;
   }
-  // 찬반은 집계 수(찬성·반대)만 모두에게 공개한다(D-11) — 던진 좌석(옛 day.voted)은 싣지 않는다: 좌석과 수가 함께 보이면 첫 투표자의 표가 추론된다(D-26).
-  // 개인 값은 me.verdictVote 로 본인에게만 간다. 필드별 복사라 voters 같은 다른 키가 새지 않는다.
-  if (state.phase === "verdict") {
-    const tally = verdictTallyOf(state);
-    day.verdictCount = { yes: tally.yes, no: tally.no };
+  // 동시 지목(결정 0130-2): 고르는 동안에는 몇 명이 골랐는지만, 공개 구간에서만 줄을 싣는다. 본인 선택은 me.point 다.
+  if (state.phase === "nomination") {
+    if (state.pointing?.step === "reveal") day.points = pointLinesOf(state);
+    else day.picked = pickedCountOf(state);
   }
-  // 지목 줄은 지목 단계 동안 모두에게 같은 공개 목록이다(결정 0060-3) — 필드별 복사 함수(pointLinesOf)로 만든다.
-  if (state.phase === "nomination") day.points = pointLinesOf(state);
-  // 순차 지목의 차례 정보(결정 0063-1)도 모두에게 같다 — 필드별 복사(turnViewOf), 역할·연결을 읽지 않는다(L14).
-  if (RULES.pickTurn && state.phase === "nomination") {
-    const turn = turnViewOf(state);
-    if (turn !== undefined) day.turn = turn;
+  // 생사 투표(결정 0130-4): 던진 좌석은 처음부터, 표 수는 공개 구간에만 싣는다. 누가 무엇을 던졌는지는 판이 끝난 뒤 요약에만 있다.
+  if (state.phase === "verdict") {
+    day.voted = votedSeatsOf(state);
+    const count = state.verdict?.count;
+    if (count !== undefined) day.verdictCount = { yes: count.yes, no: count.no, passed: count.passed };
   }
   // 동점 결선(결정 0066-4)의 공개 값은 모두에게 같다 — 마감 전엔 던진 좌석(voted)뿐, 마감 뒤엔 득표 수(tally)뿐이다. 개인 선택은 me.ballot 으로 본인에게만(L20).
   if (RULES.runoff && state.phase === "runoff") {
@@ -117,16 +115,12 @@ function buildDay(state: RoomState, presentation: KeywordPresentation | undefine
     const showdown = showdownViewOf(state);
     if (showdown !== undefined) day.showdown = showdown;
   }
-  // 후보(처형자)·처형 발표는 모두에게 같다(공개 정보). 찬반(verdict)에는 후보가 없다(D-11). 직업은 싣지 않는다 — 필드별로 복사한다(D-09).
-  if ((state.phase === "defense" || state.phase === "execution") && state.verdict?.candidate !== undefined) {
+  // 변론자와 처형 발표는 모두에게 같다. 발표가 싣는 것은 마피아였는지 여부 하나다(결정 0130-5) — 화면은 EXEC_REVEAL_AT 에 연다.
+  if ((state.phase === "defense" || state.phase === "verdict" || state.phase === "execution") && state.verdict?.candidate !== undefined) {
     day.candidate = state.verdict.candidate;
   }
   if (state.phase === "execution" && state.execution !== undefined) {
-    day.execution = { seat: state.execution.seat };
-    // 유언 공개(22-12 Pattern 6, P22-11): 처형자의 유언은 이 순간 모두에게 같은 공개 값이고 역할과 무관하다. 비어 있지 않을 때만 키를 만든다 — 빈 유언은 키가 없다(화면이 "말없이 떠났어요").
-    // 값은 서버가 저장 때 정리한 글(sanitizeChatText)이다. 처형 단계 밖의 view 에는 어디에도 없다.
-    const will = state.players.find((p) => p.seat === state.execution!.seat)?.will;
-    if (will !== undefined && will !== "") day.execution.will = will;
+    day.execution = { seat: state.execution.seat, mafia: state.execution.mafia };
   }
   // 처형이 성립하지 않아 밤으로 온 그 밤에만, 이유 코드 하나(D-34). 공개 투표 기록에서 파생해 새 상태 필드가 없다.
   const noExecution = noExecutionOf(state);
@@ -235,6 +229,8 @@ export function buildView(state: RoomState, playerId: string, now: number): Room
       if (p.sat === true) row.sat = true;
       // 판을 떠난 사람(결정 0130): 떠났다는 사실만 공개한다. 역할은 처형 공개와 달리 어디에도 싣지 않는다.
       if (p.gone === true) row.gone = true;
+      // 처형된 사람이 마피아였는지(결정 0130-5): 처형 단계가 지난 뒤부터 판 끝까지. 지금 처형 중인 사람만 싣지 않는다 — 공개 순간은 day.execution 이 정한다.
+      if (p.wasMafia !== undefined && !isAlive(p) && !(state.phase === "execution" && p.seat === state.execution?.seat)) row.wasMafia = p.wasMafia;
       // 공개 직업 주장(결정 0066-1): 산 사람이고 값이 있을 때만 키를 만든다. 실제 역할이 아니고 badgeLog(서버 전용)는 어떤 경로로도 싣지 않는다.
       if (RULES.badge && isAlive(p) && p.badge !== undefined && DAY_PHASES.has(state.phase)) {
         row.badge = p.badge;
@@ -348,7 +344,10 @@ export function buildView(state: RoomState, playerId: string, now: number): Room
     if (state.phase === "discussion") myInfo.endDiscussion = true;
   }
 
-  // 찬반 값은 본인에게만(결정 0053·0060-4, T-08-02) — verdict 단계에서 유권자(산 사람 전원 — 찬반에는 후보가 없다, D-11)인 본인이 던진 값이 있을 때만 키를 만든다. 남의 값은 어떤 키로도 싣지 않는다.
+  // 지목 선택은 본인에게만(결정 0130-2) — 고르기 구간에서 산 본인이 고른 값이 있을 때만 키를 만든다.
+  if (state.phase === "nomination" && isAlive(me) && me.nominate !== undefined) myInfo.point = me.nominate;
+
+  // 생사 투표 값은 본인에게만(결정 0130-4) — 던질 수 있는 본인이 던진 값이 있을 때만 키를 만든다. 남의 값은 어떤 키로도 싣지 않는다.
   if (state.phase === "verdict" && me.verdictVote !== undefined && verdictVotersOf(state).some((p) => p.id === me.id)) {
     myInfo.verdictVote = me.verdictVote;
   }

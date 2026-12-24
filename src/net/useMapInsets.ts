@@ -10,7 +10,7 @@
 //    위 끝을 mapStageTop(알약·막대 아랫변 + 4)으로 내린다. 막대가 없을 때(모이는 중·끝 알림)는 마지막으로 잰 값, 없으면 기본값(160 · 압축 124). 작은 폰이면 압축형(turnCompact)을 알려 준다.
 import { useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
-import { mapStageTop, TURN_BOTTOM_COMPACT, TURN_BOTTOM_DEFAULT, turnCompact } from "../game/pickTurn";
+import { mapStageTop, TURN_BOTTOM_COMPACT, TURN_BOTTOM_DEFAULT, turnCompact } from "../game/turnBlock";
 import type { TurnTagLayout } from "../world/tagOrder";
 import { useKeyboardLift } from "./useKeyboardLift";
 
@@ -132,7 +132,7 @@ export function useMapInsets(turnActive = false, panelless = false, active = tru
 
 /** Cache only the visible turn UI in world coordinates, separate from the camera's full-width inset. */
 export function useTurnTagLayout(
-  rootRef: RefObject<HTMLElement | null>, active: boolean, turnKey: string | null, line: string | null, compact: boolean,
+  rootRef: RefObject<HTMLElement | null>, active: boolean, layoutKey: string,
 ): RefObject<TurnTagLayout | undefined> {
   const layout = useRef<TurnTagLayout | undefined>(undefined);
   useLayoutEffect(() => {
@@ -177,6 +177,6 @@ export function useTurnTagLayout(
       window.removeEventListener("resize", measure);
       layout.current = undefined;
     };
-  }, [rootRef, active, turnKey, line, compact]);
+  }, [rootRef, active, layoutKey]);
   return layout;
 }

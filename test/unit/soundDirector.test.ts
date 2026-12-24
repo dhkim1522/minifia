@@ -1,10 +1,11 @@
 // 12-08: 소리 감독(director)과 AudioView — 공개 view 의 차이와 닫힌 신호·로컬 시계만으로 소리를 정한다 (D-3, D-11, D-17, LS-1, LS-5, LS-6, LS-7, LS-10, LS-11).
 import { describe, expect, it } from "vitest";
-import { EXECUTION_MS, PICK_TURN_MS } from "../../shared/game/phases";
+import { PICK_COUNT_BEFORE, PICK_HUSH_BEFORE, POINT_FOCUS_AT } from "../../shared/game/beats";
+import { EXECUTION_MS, POINT_PICK_MS, POINT_REVEAL_MS, VERDICT_CAST_MS, VERDICT_REVEAL_MS, VERDICT_SPARED_MS } from "../../shared/game/phases";
 import type { DayView, PhaseId, PublicPlayer, RoomView } from "../../shared/protocol";
 import { URGENT_MS } from "../../src/net/countdown";
 import { AUDIO_VIEW_FIELDS, audioViewOf, type AudioView } from "../../src/audio/audioView";
-import { BED_OF, direct, directEmote, directSignal, JOIN_GAP_MS, TICK_PHASES, type DirectOutput, type LocalClock } from "../../src/audio/director";
+import { BED_OF, direct, directEmote, directSignal, GRACE_MS, JOIN_GAP_MS, TICK_PHASES, type DirectOutput, type LocalClock } from "../../src/audio/director";
 import { AMBIENT_IDS, BED_IDS, RECIPES, SCREEN_COUNTERPART, type SfxId } from "../../src/audio/recipes";
 import { EMOTE_GATE_EMPTY, tickSchedule } from "../../src/audio/script";
 import { bindSignals, emitSignal, SIGNAL_KINDS } from "../../src/audio/signals";
@@ -26,12 +27,14 @@ function av(phase: PhaseId, over: Partial<AudioView> = {}): AudioView {
     phase,
     endsAt: null,
     dayN: phase === "lobby" || phase === "assigning" ? null : 1,
-    turn: null,
-    points: [],
+    picking: false,
+    pointed: null,
+    verdictCount: null,
     suspectMarks: [],
     candidate: null,
     morning: null,
     hasExecution: false,
+    fate: null,
     runoff: null,
     showdown: null,
     players: [0, 1, 2, 3].map((seat) => ({ seat, alive: true })),
@@ -90,16 +93,20 @@ describe("첫 스냅샷·epoch 변경·같은 view 의 되풀이 (LS-10)", () =>
     expect(out.cancel).toEqual([]);
   });
 
-  it("지목 도중(내 차례·끝난 차례)의 첫 스냅샷도 침대만", () => {
-    const turn = { order: [0, 1, 2], i: 1, endsAt: NOW + 5000 };
-    expect(direct(null, av("nomination", { turn, mySeat: 1 }), clock())).toMatchObject({ bed: "bed.vote", now: [], scripts: [] });
-    const done = { order: [0, 1, 2], i: 1, endsAt: NOW + 5000, doneAt: NOW - 100 };
-    expect(direct(null, av("nomination", { turn: done, points: [{ seat: 1, target: 2 }] }), clock())).toMatchObject({ now: [], scripts: [] });
+  it("긴장 구간 도중(고르기·지목 공개·표 공개·정체 공개)의 첫 스냅샷도 침대만", () => {
+    const mid: AudioView[] = [
+      av("nomination", { picking: true, endsAt: NOW + 2000 }),
+      av("nomination", { pointed: true, endsAt: NOW + 5000 }),
+      av("verdict", { endsAt: NOW + 3000 }),
+      av("verdict", { verdictCount: { yes: 3, no: 2, passed: true }, endsAt: NOW + 5000 }),
+      av("execution", { hasExecution: true, fate: "red", endsAt: NOW + 9000 }),
+    ];
+    for (const cur of mid) expect(direct(null, cur, clock())).toMatchObject({ bed: "bed.vote", now: [], scripts: [] });
   });
 
   it("epoch 가 바뀐 렌더(reset)는 단계가 바뀌었어도 침대만이고, 이전 view 의 예약 키를 취소한다", () => {
     const prev = av("discussion", { endsAt: NOW + 40_000 });
-    const out = direct(prev, av("nomination", { turn: { order: [0, 1], i: 0, endsAt: NOW + 8000 } }), clock({ reset: true }));
+    const out = direct(prev, av("nomination", { picking: true, endsAt: NOW + 7000 }), clock({ reset: true }));
     expect(out.bed).toBe("bed.vote");
     expect(out.now).toEqual([]);
     expect(out.scripts).toEqual([]);
@@ -107,8 +114,7 @@ describe("첫 스냅샷·epoch 변경·같은 view 의 되풀이 (LS-10)", () =>
   });
 
   it.each(PHASES)("%s: 같은 view 가 되풀이되면 빈 출력", (phase) => {
-    const turn = phase === "nomination" ? { order: [0, 1, 2], i: 1, endsAt: NOW + 6000 } : null;
-    const a = av(phase, { endsAt: NOW + 30_000, turn });
+    const a = av(phase, { endsAt: NOW + 30_000, picking: phase === "nomination", ...(phase === "execution" ? { hasExecution: true, fate: "cold" as const } : {}) });
     expect(quiet(direct(a, structuredClone(a), clock()))).toBe(true);
   });
 });
@@ -163,7 +169,7 @@ describe("단계 전환 표", () => {
   });
 
   it("discussion → nomination: phase.vote + bed.vote, 토론 틱 취소", () => {
-    const out = direct(av("discussion", { endsAt: NOW + 3000 }), av("nomination", { endsAt: NOW + 3000, turn: { order: [0, 1], i: -1 } }), clock());
+    const out = direct(av("discussion", { endsAt: NOW + 3000 }), av("nomination", { endsAt: NOW + POINT_PICK_MS, picking: true }), clock());
     expect(ids(out)).toEqual(["phase.vote"]);
     expect(out.bed).toBe("bed.vote");
     expect(out.cancel).toEqual(["phase:discussion:1"]);
@@ -242,8 +248,8 @@ describe("timer.tick (C-2, LS-11)", () => {
     expect(tickSchedule(URGENT_MS + 1)).toHaveLength(5);
   });
 
-  it("토론·변론·찬반 단계만 틱을 쓴다", () => {
-    expect([...TICK_PHASES].sort()).toEqual(["defense", "discussion", "verdict"]);
+  it("토론·변론만 틱 대본을 따로 쓴다 (생사 투표의 초침은 castScript 가 낸다)", () => {
+    expect([...TICK_PHASES].sort()).toEqual(["defense", "discussion"]);
   });
 
   it("토론 진입: 마지막 5초 경계 5개를 한 대본으로 예약", () => {
@@ -315,7 +321,7 @@ describe("timer.tick (C-2, LS-11)", () => {
   });
 
   // 23-11(P23-24): 찬반에서 전원이 던져 서버가 마감을 줄이면 같은 키 한 대본으로 다시 선다 — 이전 대본의 옛 초 경계와 겹쳐 두 번 울리지 않는다
-  it("찬반 마감이 줄어든 두 번째 view 는 같은 키로 새 틱 대본을 세우고 옛 대본은 취소가 아니라 교체다", () => {
+  it("생사 투표 마감이 줄어든 두 번째 view 는 같은 키로 새 틱 대본을 세우고 옛 대본은 취소가 아니라 교체다", () => {
     const first = direct(av("defense"), av("verdict", { endsAt: NOW + 30_000 }), clock());
     expect(first.scripts[0]!.items.map((i) => i.at)).toEqual([25_000, 26_000, 27_000, 28_000, 29_000]);
     const out = direct(av("verdict", { endsAt: NOW + 30_000 }), av("verdict", { endsAt: NOW + 1_500 }), clock());
@@ -327,7 +333,8 @@ describe("timer.tick (C-2, LS-11)", () => {
   it("번복으로 마감이 다시 늘면(원래 마감 이내) 그 키가 다시 새 대본으로 교체된다", () => {
     const out = direct(av("verdict", { endsAt: NOW + 1_500 }), av("verdict", { endsAt: NOW + 3_000 }), clock());
     expect(out.scripts.map((s) => s.key)).toEqual(["phase:verdict:1"]);
-    expect(out.scripts[0]!.items.map((i) => i.at)).toEqual([0, 1000, 2000]);
+    expect(ids(out)).toEqual(["timer.tick"]); // 3초 경계는 바로 지금이다
+    expect(out.scripts[0]!.items.map((i) => i.at)).toEqual([1000, 2000]);
     expect(out.cancel).toEqual([]);
   });
 
@@ -337,171 +344,174 @@ describe("timer.tick (C-2, LS-11)", () => {
   });
 });
 
-// ───────────────────────── 지목 ─────────────────────────
+// ───────────────────────── 지목·생사 투표 구간 (결정 0130) ─────────────────────────
 
-describe("지목 pick.*·pin.* (D-11)", () => {
-  const ORDER = [0, 1, 2, 3];
-  const nom = (turn: AudioView["turn"], over: Partial<AudioView> = {}): AudioView => av("nomination", { turn, endsAt: NOW + 60_000, ...over });
+/** 출력의 모든 소리를 서버 시각으로 편다(지금 내는 것은 현재 시각) */
+function timeline(out: DirectOutput, local: LocalClock): [string, number][] {
+  const t = local.now + local.offset;
+  return [...out.now.map((c): [string, number] => [c.id, t]), ...out.scripts.flatMap((s) => s.items.map((i): [string, number] => [i.id, t + i.at]))];
+}
 
-  it("모이는 중 → 첫 차례: 모두에게 pin.on, 내 차례가 아니면 pick.* 없음", () => {
-    const out = direct(nom({ order: ORDER, i: -1 }), nom({ order: ORDER, i: 0, endsAt: NOW + PICK_TURN_MS }, { mySeat: 2 }), clock());
-    expect(ids(out)).toEqual(["pin.on"]);
-    expect(out.scripts).toEqual([]);
+describe("동시 지목 (결정 0130-2)", () => {
+  const picking = (endsAt = NOW + POINT_PICK_MS): AudioView => av("nomination", { picking: true, endsAt });
+  const revealed = (pointed: boolean, endsAt = NOW + POINT_REVEAL_MS): AudioView => av("nomination", { pointed, endsAt });
+
+  it("고르기 진입: phase.vote 즉시 + 마감에 맞춘 셋·둘·하나와 현, 마감 직전 정적이 한 대본", () => {
+    const out = direct(av("discussion", { endsAt: NOW }), picking(), clock());
+    expect(ids(out)).toEqual(["phase.vote"]);
+    expect(keysOf(out)).toEqual(["phase:nomination:1"]);
+    const run = out.scripts[0]!;
+    expect(run.items.filter((i) => i.id === "pick.tick").map((i) => i.at)).toEqual(PICK_COUNT_BEFORE.map((b) => POINT_PICK_MS - b));
+    expect(run.items.filter((i) => i.id === "tension.strings")).toHaveLength(1);
+    expect(run.duck).toMatchObject({ fromMs: POINT_PICK_MS - PICK_HUSH_BEFORE, toMs: POINT_PICK_MS });
+    expect(run.items.map((i) => i.id)).not.toContain("timer.tick");
   });
 
-  it("내 차례 시작: pin.on 과 pick.turn, 마지막 3·2·1초 pick.tick 셋을 예약", () => {
-    const out = direct(nom({ order: ORDER, i: 0, doneAt: NOW - 1 }), nom({ order: ORDER, i: 2, endsAt: NOW + PICK_TURN_MS }, { mySeat: 2 }), clock());
-    expect(ids(out)).toEqual(["pin.on", "pick.turn"]);
-    expect(out.scripts).toHaveLength(1);
-    expect(out.scripts[0]!.key).toBe("pick:1:2");
-    expect(out.scripts[0]!.items).toEqual([5000, 6000, 7000].map((at) => ({ at, id: "pick.tick" })));
+  it("고르기 소리는 모두에게 같다: 내 좌석·탈락 여부에 따라 달라지지 않는다", () => {
+    const at = (over: Partial<AudioView>): DirectOutput => direct(av("discussion"), { ...picking(), ...over }, clock());
+    expect(at({ mySeat: 3 })).toEqual(at({ mySeat: 0 }));
+    expect(at({ mySeat: 0, players: [{ seat: 0, alive: false }, { seat: 1, alive: true }] })).toEqual(at({ mySeat: 0 }));
   });
 
-  it("차례인 사람만 pick.turn·pick.tick (다른 좌석의 view 에는 없다)", () => {
-    for (const mySeat of [0, 1, 3]) {
-      const out = direct(nom({ order: ORDER, i: 1, doneAt: NOW }), nom({ order: ORDER, i: 2, endsAt: NOW + PICK_TURN_MS }, { mySeat }), clock());
-      expect(ids(out)).toEqual(["pin.on"]);
-      expect(out.scripts).toEqual([]);
-    }
+  it("모두 골라 마감이 당겨지면 같은 키로 셋·둘·하나가 새 마감에 맞춰 다시 선다", () => {
+    const out = direct(picking(), picking(NOW + 2600), clock());
+    expect(keysOf(out)).toEqual(["phase:nomination:1"]);
+    expect(out.scripts[0]!.items.filter((i) => i.id === "pick.tick").map((i) => i.at)).toEqual([100, 900, 1700]);
+    expect(out.now).toEqual([]);
+    expect(out.cancel).toEqual([]);
   });
 
-  it("차례 확정(기권 아님, 지목 줄 있음): pick.point 와 pin.move 가 같은 순간 모두에게, 내 틱은 취소", () => {
-    const prev = nom({ order: ORDER, i: 2, endsAt: NOW + 4000 }, { mySeat: 2 });
-    const cur = nom({ order: ORDER, i: 2, endsAt: NOW + 4000, doneAt: NOW }, { mySeat: 2, points: [{ seat: 2, target: 3 }] });
-    const out = direct(prev, cur, clock());
-    expect(ids(out)).toEqual(["pick.point", "pin.move"]);
-    expect(out.cancel).toEqual(["pick:1:2"]);
+  it("고르는 사람 수만 바뀌면(마감 그대로) 소리가 없다", () => {
+    expect(quiet(direct(picking(), picking(), clock()))).toBe(true);
   });
 
-  it("기권: pick.skip 하나, pin 소리 없음", () => {
-    const prev = nom({ order: ORDER, i: 1, endsAt: NOW + 100 });
-    const cur = nom({ order: ORDER, i: 1, endsAt: NOW + 100, doneAt: NOW + 100, skip: true });
-    expect(ids(direct(prev, cur, clock()))).toEqual(["pick.skip"]);
+  it("공개, 단독 최다: pick.point 즉시 한 번 → 1.7초 pin.on → 심장. 고르기 대본은 같은 키로 교체된다", () => {
+    const out = direct(picking(NOW), revealed(true), clock());
+    expect(ids(out)).toEqual(["pick.point"]);
+    expect(keysOf(out)).toEqual(["phase:nomination:1"]);
+    expect(out.scripts[0]!.items.filter((i) => i.id === "pin.on").map((i) => i.at)).toEqual([POINT_FOCUS_AT]);
+    expect(out.scripts[0]!.items.filter((i) => i.id === "verdict.heart")).toHaveLength(3);
   });
 
-  it("확정 뒤 다음 차례가 시작하면 pin.on 만 (확정 소리는 한 번)", () => {
-    const done = nom({ order: ORDER, i: 0, doneAt: NOW - 900, endsAt: NOW - 900 }, { points: [{ seat: 0, target: 1 }] });
-    const next = nom({ order: ORDER, i: 1, endsAt: NOW + PICK_TURN_MS }, { points: [{ seat: 0, target: 1 }] });
-    expect(ids(direct(done, next, clock()))).toEqual(["pin.on"]);
+  it("공개, 동점·무지목: pick.point 뿐이고 남은 고르기 소리는 비운 대본으로 지워진다", () => {
+    const out = direct(picking(NOW), revealed(false), clock());
+    expect(ids(out)).toEqual(["pick.point"]);
+    expect(out.scripts).toEqual([{ key: "phase:nomination:1", items: [], duck: null }]);
   });
 
-  it("같은 차례 안에서 다른 사람의 지목 줄이 바뀌어도 소리가 없다", () => {
-    const a = nom({ order: ORDER, i: 2, endsAt: NOW + 5000 }, { points: [{ seat: 0, target: 1 }] });
-    const b = nom({ order: ORDER, i: 2, endsAt: NOW + 5000 }, { points: [{ seat: 0, target: 3 }, { seat: 1, target: 3 }] });
-    expect(quiet(direct(a, b, clock()))).toBe(true);
+  it("공개 전에는 누군가 지목당했다는 소리(pick.point·pin.on·심장)가 없다", () => {
+    const out = direct(av("discussion"), picking(), clock());
+    for (const id of ["pick.point", "pin.on", "verdict.heart"]) expect(timeline(out, clock()).map(([x]) => x)).not.toContain(id);
   });
 
-  it("끝 알림(i >= 길이)·모이는 중에는 지목 소리가 없다", () => {
-    const last = nom({ order: ORDER, i: 3, doneAt: NOW - 900 }, { points: [{ seat: 3, target: 0 }] });
-    const end = nom({ order: ORDER, i: 4 }, { points: [{ seat: 3, target: 0 }] });
-    expect(direct(last, end, clock()).now).toEqual([]);
-    expect(direct(nom({ order: ORDER, i: -1 }), nom({ order: ORDER, i: -1 }), clock()).now).toEqual([]);
-  });
-
-  it("pick.tick 은 서버 시각 기준이다 (도착 지연과 무관, LS-11)", () => {
-    const endsAt = 7_000_000;
-    const abs = (delay: number): number[] => {
-      const local = clock({ now: endsAt - PICK_TURN_MS + delay });
-      const out = direct(nom({ order: ORDER, i: 1, doneAt: 1 }), nom({ order: ORDER, i: 2, endsAt }, { mySeat: 2 }), local);
-      return out.scripts[0]!.items.map((i) => local.now + local.offset + i.at);
+  it("공개 view 가 늦게 와도 서버 시각의 예약 지점이 같고, 유예보다 지난 소리는 버린다 (LS-11)", () => {
+    const zero = NOW;
+    const at = (delay: number): [string, number][] => {
+      const local = clock({ now: zero - 5_000 + delay, offset: 5_000 });
+      return timeline(direct(picking(zero), revealed(true, zero + POINT_REVEAL_MS), local), local);
     };
-    expect(abs(0)).toEqual([endsAt - 3000, endsAt - 2000, endsAt - 1000]);
-    for (const d of [10, 400, 2500]) expect(abs(d)).toEqual(abs(0));
+    const base = at(0);
+    expect(at(GRACE_MS).map(([id]) => id)).toContain("pick.point");
+    expect(at(GRACE_MS + 1)).toEqual(base.filter(([id]) => id !== "pick.point"));
+    expect(at(2500)).toEqual(base.filter(([, t]) => t - zero > 2500));
   });
 
-  it("지목이 아닌 단계의 turn·points 는 읽지 않는다", () => {
-    const cur = av("discussion", { turn: { order: ORDER, i: 1, endsAt: NOW + 3000 }, points: [{ seat: 1, target: 2 }] });
-    const prev = av("discussion", { turn: { order: ORDER, i: 0, endsAt: NOW + 3000 } });
-    expect(direct(prev, cur, clock()).now).toEqual([]);
-  });
-
-  // pinPlan.pinOf 의 전이와 같은 순간에 같은 소리가 나는가
-  it("대표 view 열: pin.on·pin.move 순간이 pinOf 의 turn 시작·slide 시작과 같다", () => {
-    const players: PublicPlayer[] = [0, 1, 2, 3].map((seat) => ({ seat, nickname: `p${seat}`, connected: true, isHost: seat === 0 }));
-    const base = (day: Partial<DayView>, phase: PhaseId = "nomination"): RoomView => ({
-      code: "0042", phase, phaseEndsAt: NOW + 60_000, phaseDurationMs: null, serverNow: NOW, minPlayers: 4, maxPlayers: 8, players,
-      me: { seat: 1, isHost: false }, day: { n: 1, roles: [], ...day },
-    });
-    const O = [0, 1, 2, 3];
-    const seq: RoomView[] = [
-      base({}, "discussion"),
-      base({ turn: { order: O, i: -1 }, points: [] }),
-      base({ turn: { order: O, i: 0, endsAt: NOW + 8000 }, points: [] }),
-      base({ turn: { order: O, i: 0, endsAt: NOW + 8000, doneAt: NOW + 2000 }, points: [{ seat: 0, target: 2 }] }),
-      base({ turn: { order: O, i: 1, endsAt: NOW + 9000 }, points: [{ seat: 0, target: 2 }] }),
-      base({ turn: { order: O, i: 1, endsAt: NOW + 9000, doneAt: NOW + 9000, skip: true }, points: [{ seat: 0, target: 2 }] }),
-      base({ turn: { order: O, i: 2, endsAt: NOW + 18000 }, points: [{ seat: 0, target: 2 }] }),
-      base({ turn: { order: O, i: 2, endsAt: NOW + 18000, doneAt: NOW + 12000 }, points: [{ seat: 0, target: 2 }, { seat: 2, target: 0 }] }),
-      base({ turn: { order: O, i: 4 }, points: [{ seat: 0, target: 2 }, { seat: 2, target: 0 }] }),
-    ];
-    let onCount = 0;
-    let moveCount = 0;
-    for (let k = 1; k < seq.length; k += 1) {
-      const p = pinOf(seq[k - 1]!);
-      const c = pinOf(seq[k]!);
-      const turnStart = c?.mode === "turn" && !(p?.mode === "turn" && p.seat === c.seat);
-      const slideStart = c?.mode === "slide" && !(p?.mode === "slide" && p.startAt === c.startAt);
-      const out = direct(audioViewOf(seq[k - 1]!), audioViewOf(seq[k]!), clock());
-      expect(ids(out).includes("pin.on"), `step ${k} pin.on`).toBe(turnStart);
-      expect(ids(out).includes("pin.move"), `step ${k} pin.move`).toBe(slideStart);
-      if (turnStart) onCount += 1;
-      if (slideStart) moveCount += 1;
-    }
-    expect(onCount).toBe(3);
-    expect(moveCount).toBe(2);
+  it("지목이 끝나 변론으로 가면 남은 지목 대본을 취소한다", () => {
+    const out = direct(revealed(true), av("defense", { candidate: 2, endsAt: NOW + 15_000 }), clock());
+    expect(out.cancel).toEqual(["phase:nomination:1"]);
   });
 });
 
-// ───────────────────────── 12-10: pinOf 대조 (결선·마지막 3인·처형) ─────────────────────────
+describe("생사 투표 (결정 0130-4)", () => {
+  const casting = (endsAt = NOW + VERDICT_CAST_MS): AudioView => av("verdict", { candidate: 2, endsAt });
+  const counted = (yes: number, no: number, passed: boolean, endsAt = NOW + (passed ? VERDICT_REVEAL_MS : VERDICT_SPARED_MS)): AudioView => av("verdict", { candidate: 2, verdictCount: { yes, no, passed }, endsAt });
+  const kinds = (out: DirectOutput): string[] => out.scripts.flatMap((s) => s.items.map((i) => i.id));
 
-describe("pinOfAudio 가 pinOf 의 결선·마지막 3인·처형 분기와 같은 순간에 pin.on 을 낸다 (C-2, D-3)", () => {
+  it("던지기: 초침만 있고 결과를 알려 주는 소리가 없다", () => {
+    const out = direct(av("defense", { candidate: 2, endsAt: NOW }), casting(), clock());
+    expect(new Set(kinds(out))).toEqual(new Set(["timer.tick"]));
+    expect(out.now).toEqual([]);
+    expect(out.scripts[0]!.duck).toMatchObject({ fromMs: VERDICT_CAST_MS - 500 });
+  });
+
+  it("공개: 표 수만큼 뒤집고 5.7초에 가결은 의사봉, 부결은 안도음", () => {
+    const pass = direct(casting(NOW), counted(3, 2, true), clock());
+    expect(kinds(pass).filter((id) => id === "verdict.flip")).toHaveLength(5);
+    expect(pass.scripts[0]!.items.at(-1)).toEqual({ at: 5700, id: "execution.gavel" });
+    const spared = direct(casting(NOW), counted(2, 3, false), clock());
+    expect(spared.scripts[0]!.items.at(-1)).toEqual({ at: 5700, id: "verdict.reject" });
+    for (const out of [pass, spared]) expect(kinds(out).some((id) => id.startsWith("fate."))).toBe(false);
+  });
+
+  it("늦게 온 공개 view 도 결과음은 같은 서버 시각이고 지난 정적은 만들지 않는다", () => {
+    const end = NOW + VERDICT_REVEAL_MS;
+    const late = direct(casting(NOW), counted(3, 2, true, end), clock({ now: NOW + 5000 }));
+    expect(late.scripts[0]!.items).toEqual([{ at: 700, id: "verdict.flip", cents: 400 }, { at: 700, id: "execution.gavel" }]);
+    expect(late.scripts[0]!.duck).toMatchObject({ fromMs: 0, toMs: 700 });
+    expect(direct(casting(NOW), counted(3, 2, true, end), clock({ now: NOW + 5800 })).scripts[0]!.duck).toBeNull();
+  });
+});
+
+// ───────────────────────── pinOf 대조 ─────────────────────────
+
+describe("pin.on 은 조명이 새 사람·새 점으로 옮겨 가는 순간에 난다 (C-2, D-3, 결정 0130-2)", () => {
   const players: PublicPlayer[] = [0, 1, 2, 3].map((seat) => ({ seat, nickname: `p${seat}`, connected: true, isHost: seat === 0 }));
   const view = (phase: PhaseId, day: Partial<DayView>, endsAt = NOW + 60_000): RoomView => ({
     code: "0042", phase, phaseEndsAt: endsAt, phaseDurationMs: null, serverNow: NOW, minPlayers: 4, maxPlayers: 8, players,
     me: { seat: 1, isHost: false }, day: { n: 1, roles: [], ...day },
   });
   const O3 = [0, 1, 3];
-  const EXEC_END = NOW + EXECUTION_MS;
-  const seq: [string, RoomView][] = [
-    ["nomination 끝", view("nomination", { turn: { order: [0, 1, 2, 3], i: 4 }, points: [] })],
-    ["runoff 진입", view("runoff", { runoff: { cand: [1, 2], step: 0 } })],
-    ["runoff 투표", view("runoff", { runoff: { cand: [1, 2], step: 1, voted: [0] } })],
-    ["runoff 결과", view("runoff", { runoff: { cand: [1, 2], step: 2, tally: [3, 1] } })],
-    ["showdown 진입(모이기)", view("showdown", { showdown: { order: O3, i: -1 } })],
-    ["showdown 차례 0", view("showdown", { showdown: { order: O3, i: 0, endsAt: NOW + 5000 } })],
-    ["showdown 차례 0 확정", view("showdown", { showdown: { order: O3, i: 0, endsAt: NOW + 5000, doneAt: NOW + 2000, word: "안녕" } })],
-    ["showdown 차례 1", view("showdown", { showdown: { order: O3, i: 1, endsAt: NOW + 9000 } })],
-    ["showdown 차례 1 기권", view("showdown", { showdown: { order: O3, i: 1, endsAt: NOW + 9000, doneAt: NOW + 9000, skip: true } })],
-    ["showdown 차례 2", view("showdown", { showdown: { order: O3, i: 2, endsAt: NOW + 14000 } })],
-    ["showdown 동시 지목", view("showdown", { showdown: { order: O3, i: 3, endsAt: NOW + 20000, voted: [0] } })],
-    ["showdown 공개", view("showdown", { showdown: { order: O3, i: 4, points: [{ seat: 0, target: 1 }] } })],
-    ["처형(마지막 3인 득표자)", view("execution", { candidate: 1, execution: { seat: 1 } }, EXEC_END)],
-    ["밤", view("night", {})],
-    ["verdict", view("verdict", { candidate: 2 }, NOW + 20000)],
-    ["처형(처형자 존재)", view("execution", { candidate: 2, execution: { seat: 2 } }, EXEC_END)],
-    ["처형 되풀이", view("execution", { candidate: 2, execution: { seat: 2 } }, EXEC_END)],
-    ["verdict2", view("verdict", { candidate: 2 }, NOW + 20000)],
-    ["처형(처형자 없음)", view("execution", { candidate: 2 }, EXEC_END)],
-    ["verdict3", view("verdict", { candidate: 2 }, NOW + 20000)],
-    ["처형(변론자 없음·처형자 없음)", view("execution", {}, EXEC_END)],
-  ];
-  const pinIds = (out: DirectOutput): number => out.now.filter((c) => c.id === "pin.on").length + out.scripts.flatMap((s) => s.items).filter((i) => i.id === "pin.on").length;
+  const pinTimes = (out: DirectOutput): number[] => timeline(out, clock()).filter(([id]) => id === "pin.on").map(([, t]) => t);
 
-  it("대표 view 열 전수: pinOf 가 새 핀을 켜는 전이에서만 pin.on 한 번", () => {
+  it("지목 공개: 단독 최다의 핀이 켜지는 서버 시각과 pin.on 의 시각이 같고, 동점·고르는 중에는 둘 다 없다", () => {
+    const pick = view("nomination", { picked: { count: 4, total: 4 } }, NOW);
+    const led = view("nomination", { points: [{ seat: 0, target: 2 }, { seat: 1, target: 2 }, { seat: 2, target: 0 }] }, NOW + POINT_REVEAL_MS);
+    const tie = view("nomination", { points: [{ seat: 0, target: 2 }, { seat: 2, target: 0 }] }, NOW + POINT_REVEAL_MS);
+    const pin = pinOf(led);
+    expect(pin).toMatchObject({ mode: "fixed", seat: 2 });
+    expect(pinTimes(direct(audioViewOf(pick), audioViewOf(led), clock()))).toEqual([pin?.mode === "fixed" ? pin.startAt : null]);
+    expect(pinOf(tie)).toBeNull();
+    expect(pinTimes(direct(audioViewOf(pick), audioViewOf(tie), clock()))).toEqual([]);
+    expect(pinOf(pick)).toBeNull();
+    expect(pinTimes(direct(audioViewOf(view("discussion", {})), audioViewOf(pick), clock()))).toEqual([]);
+  });
+
+  it("결선·마지막 3인: pinOf 가 새 핀을 켜는 전이에서만 pin.on 한 번", () => {
+    const seq: [string, RoomView][] = [
+      ["지목 동점", view("nomination", { points: [] })],
+      ["runoff 진입", view("runoff", { runoff: { cand: [1, 2], step: 0 } })],
+      ["runoff 투표", view("runoff", { runoff: { cand: [1, 2], step: 1, voted: [0] } })],
+      ["runoff 결과", view("runoff", { runoff: { cand: [1, 2], step: 2, tally: [3, 1] } })],
+      ["showdown 진입(모이기)", view("showdown", { showdown: { order: O3, i: -1 } })],
+      ["showdown 차례 0", view("showdown", { showdown: { order: O3, i: 0, endsAt: NOW + 5000 } })],
+      ["showdown 차례 0 확정", view("showdown", { showdown: { order: O3, i: 0, endsAt: NOW + 5000, doneAt: NOW + 2000, word: "안녕" } })],
+      ["showdown 차례 1", view("showdown", { showdown: { order: O3, i: 1, endsAt: NOW + 9000 } })],
+      ["showdown 차례 1 기권", view("showdown", { showdown: { order: O3, i: 1, endsAt: NOW + 9000, doneAt: NOW + 9000, skip: true } })],
+      ["showdown 차례 2", view("showdown", { showdown: { order: O3, i: 2, endsAt: NOW + 14000 } })],
+      ["showdown 동시 지목", view("showdown", { showdown: { order: O3, i: 3, endsAt: NOW + 20000, voted: [0] } })],
+      ["showdown 공개", view("showdown", { showdown: { order: O3, i: 4, points: [{ seat: 0, target: 1 }] } })],
+    ];
     let expectedOn = 0;
     for (let k = 1; k < seq.length; k += 1) {
       const p = pinOf(seq[k - 1]![1]);
       const c = pinOf(seq[k]![1]);
-      const start =
-        c !== null &&
-        c.mode !== "slide" &&
-        !(p !== null && p.mode === c.mode && (c.mode === "point" || ("seat" in p && "seat" in c && p.seat === c.seat)));
-      const out = direct(audioViewOf(seq[k - 1]![1]), audioViewOf(seq[k]![1]), clock({ now: NOW }));
-      expect(pinIds(out), `${seq[k - 1]![0]} → ${seq[k]![0]}`).toBe(start ? 1 : 0);
+      const start = c !== null && !(p !== null && p.mode === c.mode && (c.mode === "point" || ("seat" in p && "seat" in c && p.seat === c.seat)));
+      const out = direct(audioViewOf(seq[k - 1]![1]), audioViewOf(seq[k]![1]), clock());
+      expect(pinTimes(out), `${seq[k - 1]![0]} → ${seq[k]![0]}`).toHaveLength(start ? 1 : 0);
       if (start) expectedOn += 1;
     }
-    // runoff 진입 1 + showdown 차례 3 + 처형 2(마지막 3인 득표자·처형자 존재): 아래 개수로 열이 실제로 핀을 켰음을 고정한다
-    expect(expectedOn).toBe(1 + 3 + 1 + 1);
+    expect(expectedOn).toBe(1 + 3);
+  });
+
+  it("변론 → 생사 투표 → 정체 공개: 같은 사람에게 켜진 채 이어지므로 pin.on 이 다시 나지 않는다", () => {
+    const seq = [
+      view("nomination", { points: [{ seat: 0, target: 2 }] }, NOW),
+      view("defense", { candidate: 2 }),
+      view("verdict", { candidate: 2 }),
+      view("execution", { candidate: 2, execution: { seat: 2, mafia: true } }, NOW + EXECUTION_MS),
+    ];
+    for (const v of seq) expect(pinOf(v)).toMatchObject({ seat: 2 });
+    for (let k = 1; k < seq.length; k += 1) expect(pinTimes(direct(audioViewOf(seq[k - 1]!), audioViewOf(seq[k]!), clock()))).toEqual([]);
   });
 });
 
@@ -645,11 +655,13 @@ describe("감독 출력 id 는 모두 화면 대응이 있다 (LS-1)", () => {
     }
     const lobby = (n: number): AudioView => av("lobby", { players: Array.from({ length: n }, (_, seat) => ({ seat, alive: true })) });
     outs.push(direct(lobby(2), lobby(3), clock()));
-    const ORDER = [0, 1, 2];
-    const mine = av("nomination", { turn: { order: ORDER, i: 1, endsAt: NOW + 8000 }, mySeat: 1 });
-    outs.push(direct(av("nomination", { turn: { order: ORDER, i: 0, doneAt: 1 } }), mine, clock()));
-    outs.push(direct(mine, av("nomination", { turn: { order: ORDER, i: 1, doneAt: NOW }, points: [{ seat: 1, target: 2 }], mySeat: 1 }), clock()));
-    outs.push(direct(mine, av("nomination", { turn: { order: ORDER, i: 1, doneAt: NOW, skip: true }, mySeat: 1 }), clock()));
+    const pick = av("nomination", { picking: true, endsAt: NOW + 7000 });
+    const cast = av("verdict", { endsAt: NOW + 6000 });
+    outs.push(direct(av("discussion"), pick, clock()));
+    outs.push(direct(pick, av("nomination", { pointed: true, endsAt: NOW + POINT_REVEAL_MS }), clock()));
+    outs.push(direct(cast, av("verdict", { verdictCount: { yes: 3, no: 1, passed: true }, endsAt: NOW + VERDICT_REVEAL_MS }), clock()));
+    outs.push(direct(cast, av("verdict", { verdictCount: { yes: 1, no: 3, passed: false }, endsAt: NOW + VERDICT_SPARED_MS }), clock()));
+    for (const fate of ["red", "cold"] as const) outs.push(direct(cast, av("execution", { hasExecution: true, fate, endsAt: NOW + EXECUTION_MS }), clock()));
 
     const emitted = new Set<string>();
     for (const o of outs) {
@@ -663,7 +675,7 @@ describe("감독 출력 id 는 모두 화면 대응이 있다 (LS-1)", () => {
       if (!(BED_IDS as readonly string[]).includes(id) && id !== "night.cue") expect(AMBIENT_IDS as readonly string[], id).not.toContain(id);
     }
     // 이 계획이 맡는 소리가 실제로 모두 나온다
-    for (const id of ["game.start", "role.flip", "day.start", "phase.vote", "lobby.join", "timer.tick", "pin.on", "pick.turn", "pick.tick", "pick.point", "pin.move", "pick.skip", "ui.tap", "night.fall", "night.cue", "ui.card"] as SfxId[]) {
+    for (const id of ["game.start", "role.flip", "day.start", "phase.vote", "lobby.join", "timer.tick", "pin.on", "pick.tick", "tension.strings", "pick.point", "verdict.heart", "verdict.flip", "execution.gavel", "verdict.reject", "fate.red", "fate.cold", "execution.rise", "ui.tap", "night.fall", "night.cue", "ui.card"] as SfxId[]) {
       expect(emitted.has(id), id).toBe(true);
     }
   });
@@ -688,7 +700,7 @@ describe("audioViewOf: 허용 필드만 (LS-6, T-12-27)", () => {
     maxPlayers: 8,
     players,
     me: { seat: 2, isHost: false },
-    day: { n: 3, roles: ["mafia", "citizen"], turn: { order: [0, 2], i: 1, endsAt: 130_000 }, points: [{ seat: 0, target: 2 }], candidate: 2 },
+    day: { n: 3, roles: ["mafia", "citizen"], points: [{ seat: 0, target: 2 }], candidate: 2 },
   });
 
   it("키 집합이 허용 목록의 부분집합이고 값이 공개 값이다", () => {
@@ -698,12 +710,14 @@ describe("audioViewOf: 허용 필드만 (LS-6, T-12-27)", () => {
       phase: "nomination",
       endsAt: 123_456,
       dayN: 3,
-      turn: { order: [0, 2], i: 1, endsAt: 130_000 },
-      points: [{ seat: 0, target: 2 }],
+      picking: false,
+      pointed: true,
+      verdictCount: null,
       suspectMarks: [],
       candidate: 2,
       morning: null,
       hasExecution: false,
+      fate: null,
       runoff: null,
       showdown: null,
       players: [{ seat: 0, alive: true }, { seat: 1, alive: false }, { seat: 2, alive: true }],
@@ -734,16 +748,34 @@ describe("audioViewOf: 허용 필드만 (LS-6, T-12-27)", () => {
     }
   });
 
+  it("고르는 중에는 몇 명이 골랐는지를, 공개 뒤에는 누가 누구를 가리켰는지를 읽지 않는다", () => {
+    const pick = (count: number): RoomView => ({ ...baseView(), day: { n: 3, roles: [], picked: { count, total: 5 } } });
+    expect(audioViewOf(pick(0))).toEqual(audioViewOf(pick(4)));
+    expect(audioViewOf(pick(0))).toMatchObject({ picking: true, pointed: null });
+    const shown = (points: DayView["points"]): RoomView => ({ ...baseView(), day: { n: 3, roles: [], points } });
+    expect(audioViewOf(shown([{ seat: 0, target: 2 }]))).toEqual(audioViewOf(shown([{ seat: 2, target: 0 }])));
+    expect(audioViewOf(shown([{ seat: 0, target: 2 }, { seat: 2, target: 0 }])).pointed).toBe(false);
+    expect(audioViewOf(shown([])).pointed).toBe(false);
+  });
+
+  it("생사 투표는 공개된 합계만, 던지는 중의 던진 사람 목록은 읽지 않는다", () => {
+    const cast = (voted: number[]): RoomView => ({ ...baseView(), phase: "verdict", day: { n: 3, roles: [], candidate: 2, voted } });
+    expect(audioViewOf(cast([]))).toEqual(audioViewOf(cast([0, 2])));
+    expect(audioViewOf(cast([0])).verdictCount).toBeNull();
+    const shown = { ...cast([0, 2]), day: { n: 3, roles: [], candidate: 2, verdictCount: { yes: 2, no: 1, passed: true } } } as RoomView;
+    expect(audioViewOf(shown).verdictCount).toEqual({ yes: 2, no: 1, passed: true });
+  });
+
   it("현재 공개 의심표에서 붙인 좌석과 대상 좌석만 가져온다", () => {
     const v = baseView();
     v.day!.suspects = [{ from: 1, to: 0 }, { from: 2, to: 1 }];
     expect(audioViewOf(v).suspectMarks).toEqual(["1:0", "2:1"]);
   });
 
-  it("day 가 없으면 turn·points·candidate·dayN 은 비어 있다", () => {
+  it("day 가 없으면 지목·표·정체·candidate·dayN 은 비어 있다", () => {
     const v = baseView();
     delete v.day;
-    expect(audioViewOf(v)).toMatchObject({ dayN: null, turn: null, points: [], candidate: null });
+    expect(audioViewOf(v)).toMatchObject({ dayN: null, picking: false, pointed: null, verdictCount: null, fate: null, candidate: null });
   });
 
   it("감독 출력은 AudioView 가 같으면 같다: 역할만 바꾼 view 열의 출력이 모두 같다", () => {
@@ -764,7 +796,7 @@ describe("audioViewOf: 허용 필드만 (LS-6, T-12-27)", () => {
 // ───────────────────────── 기본판 낮: 꺼진 장치 소리 없음 (13-03, D-05·D-06) ─────────────────────────
 
 describe("기본판 낮에 꺼진 장치 소리 없음 (D-05)", () => {
-  const OFF_IDS = ["pick.turn", "pick.tick", "pick.skip", "pick.point", "pin.move", "runoff.intro", "runoff.reveal", "showdown.reveal"];
+  const OFF_IDS = ["runoff.intro", "runoff.reveal", "showdown.reveal"];
   const pls: PublicPlayer[] = [0, 1, 2, 3, 4].map((seat) => ({ seat, nickname: `p${seat}`, connected: true, isHost: seat === 0 }));
   const rv = (phase: PhaseId, day: Partial<DayView> = {}, mySeat = 0): RoomView => ({
     code: "0042",
@@ -779,29 +811,25 @@ describe("기본판 낮에 꺼진 장치 소리 없음 (D-05)", () => {
     day: { n: 1, roles: [], ...day },
   });
 
-  it("토론 → 투표(표가 늘어남, day.turn 없음) → 변론 → 찬반 → 처형 → 밤을 차례로 넣어도 차례·결선·결전 소리가 없다", () => {
+  it("토론 → 지목(고르기·공개) → 변론 → 생사 투표(던지기·공개) → 정체 공개 → 밤을 차례로 넣어도 결선·결전 소리가 없다", () => {
     const seq: RoomView[] = [
       rv("discussion"),
-      rv("nomination"),
-      rv("nomination", { points: [{ seat: 1, target: 2 }] }),
-      rv("nomination", { points: [{ seat: 1, target: 2 }, { seat: 3, target: 2 }] }),
+      rv("nomination", { picked: { count: 0, total: 5 } }),
+      rv("nomination", { picked: { count: 5, total: 5 } }),
       rv("nomination", { points: [{ seat: 1, target: 2 }, { seat: 3, target: 2 }, { seat: 4, target: 2 }] }),
       rv("defense", { candidate: 2 }),
-      rv("verdict", { candidate: 2 }),
-      rv("execution", { candidate: 2, execution: { seat: 2 } }),
+      rv("verdict", { candidate: 2, voted: [] }),
+      rv("verdict", { candidate: 2, verdictCount: { yes: 3, no: 2, passed: true } }),
+      rv("execution", { candidate: 2, execution: { seat: 2, mafia: false } }),
       rv("night"),
-    ];
+    ].map((v, i) => ({ ...v, phaseEndsAt: NOW + 15_000 + i }));
     const emitted: string[] = [];
     for (let i = 1; i < seq.length; i++) {
       const out = direct(audioViewOf(seq[i - 1]!), audioViewOf(seq[i]!), clock());
       emitted.push(...ids(out), ...out.scripts.flatMap((s) => s.items.map((it) => it.id)));
     }
-    for (const id of OFF_IDS) expect(emitted, id).not.toContain(id);
-  });
-
-  it("내가 투표한 순간(내 표가 새로 생김)에도 차례 소리가 없다", () => {
-    const out = direct(audioViewOf(rv("nomination")), audioViewOf(rv("nomination", { points: [{ seat: 0, target: 2 }] })), clock());
-    for (const id of OFF_IDS) expect(ids(out), id).not.toContain(id);
+    for (const id of ["pick.tick", "pick.point", "verdict.flip", "fate.cold"]) expect(emitted, id).toContain(id);
+    for (const id of [...OFF_IDS, "fate.red"]) expect(emitted, id).not.toContain(id);
   });
 });
 

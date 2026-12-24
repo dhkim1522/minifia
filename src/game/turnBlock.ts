@@ -1,24 +1,15 @@
-// 순차 지목 화면 순수 모델(결정 0063-1, UI-SPEC A-2·A-3·A-5). 서버 공개 정보(day.turn·day.points·players)만 읽는다. 시각은 인자 serverNow 로만.
-// 차례 알약·막대·헤더 링·위 한 줄이 모두 이 모듈의 값 하나에서 나온다(서로 다른 색·초가 될 수 없다).
-import { isAlive } from "../../shared/game/alive";
-import { PICK_TURN_MS, RUNOFF_VOTE_MS, SHOWDOWN_POINT_MS, SHOWDOWN_TURN_MS } from "../../shared/game/phases";
+// 지금 꺼 둔 장치(동점 결선·마지막 3인, 결정 0072)의 알약·막대·위 한 줄 모델과, 지도 스테이지 윗변 계산. 시각은 인자 serverNow 로만.
+// 평소 지목(동시 지목)·생사 투표·정체 공개의 박자는 dayScene.ts 가 맡는다(결정 0130).
+import { RUNOFF_VOTE_MS, SHOWDOWN_POINT_MS, SHOWDOWN_TURN_MS } from "../../shared/game/phases";
 import type { RoomView } from "../../shared/protocol";
 import { timerTone, type TimerTone } from "../net/countdown";
 import { SHOWDOWN_COPY, isMySpeakTurn, showdownOf, showdownStageOf } from "./showdownView";
 
-/** 차례 알약·위 한 줄 문구 표. UI-SPEC "Copywriting Contract" 원문 — 해요체, 마침표·느낌표 없음. */
+/** 알약·위 한 줄 문구 표. 해요체, 마침표·느낌표 없음. */
 export const TURN_COPY = {
   count: (no: number, total: number): string => `${no} / ${total}`,
   turnOf: (name: string): string => `${name} 님 차례`,
   seconds: (n: number): string => `${n}초`,
-  gather: "지목을 준비해요",
-  pointed: (name: string, target: string): string => `${name} 님이 ${target} 님을 가리켜요`,
-  abstained: (name: string): string => `${name} 님이 고르지 못했어요`,
-  allPicked: "모두 골랐어요",
-  allPickedTop: (name: string, votes: number): string => `모두 골랐어요 · ${name} 님 ${votes}표`,
-  /** 지목 끝 알림에서 아무도 고르지 않았을 때(0표·모두 기권, 22-10 P22-5) */
-  noVotes: "고른 사람이 없어요",
-  /** 지목 끝 알림에서 최다가 동점일 때(둘이든 셋 이상이든 — 결선 없이 처형 없음), 그리고 결선 앞머리의 위 한 줄 */
   tie: "동점이에요",
   /** 결선 알약의 단계 이름 */
   runoffPill: "결선",
@@ -53,110 +44,28 @@ export interface TurnLook {
 
 const nameOf = (view: RoomView, seat: number): string | undefined => view.players.find((p) => p.seat === seat)?.nickname;
 
-/** 지금 지목의 단계. 지목이 아니거나 day.turn 이 없으면 null. 시각이 필요 없다. */
-export function turnStageOf(view: RoomView): TurnStage | null {
-  const turn = view.phase === "nomination" ? view.day?.turn : undefined;
-  if (turn === undefined) return null;
-  if (turn.i < 0) return "gather";
-  if (turn.i >= turn.order.length) return "end";
-  return turn.doneAt === undefined ? "turn" : "done";
-}
-
-/** 지금 내 차례인가: 차례 중(미확정)이고 order[i] 가 내 좌석이며 내가 탈락하지 않았다. 유령은 언제나 false. */
-export function isMyTurn(view: RoomView): boolean {
-  const turn = view.day?.turn;
-  if (turnStageOf(view) !== "turn" || turn === undefined) return false;
-  const me = view.players.find((p) => p.seat === view.me.seat);
-  if (me !== undefined && !isAlive(me)) return false;
-  return turn.order[turn.i] === view.me.seat;
-}
-
-/** 차례 표시 값. 지목이 아니거나 day.turn 이 없으면 null. */
-export function turnLook(view: RoomView, serverNow: number): TurnLook | null {
-  const stage = turnStageOf(view);
-  const turn = view.day?.turn;
-  if (stage === null || turn === undefined) return null;
-  const total = turn.order.length;
-  const base = { stage, total, myTurn: isMyTurn(view) };
-  if (stage === "gather") return { ...base, no: 0, remainingMs: 0, seconds: 0, ratio: 0, tone: "calm" };
-  if (stage === "end") return { ...base, no: total, remainingMs: 0, seconds: 0, ratio: 0, tone: "calm" };
-
-  const seat = turn.order[turn.i]!;
-  const name = nameOf(view, seat);
-  const endsAt = turn.endsAt ?? 0;
-  // 확정되면 그 순간 값에서 멈춘다(기권은 마감 시각에 확정돼 0). 아니면 서버 시각 기준 남은 시간.
-  const remaining =
-    stage === "done"
-      ? turn.skip === true || turn.doneAt === undefined
-        ? 0
-        : Math.max(0, endsAt - turn.doneAt)
-      : Math.max(0, endsAt - serverNow);
-  const seconds = Math.ceil(remaining / 1000);
-  return {
-    ...base,
-    no: turn.i + 1,
-    seat,
-    ...(name !== undefined ? { name } : {}),
-    remainingMs: remaining,
-    seconds,
-    ratio: Math.min(1, Math.max(0, remaining / PICK_TURN_MS)),
-    // 헤더 링(PhaseHeader)과 같은 입력: 올림 초 × 1000. 차례 길이 8초는 10초 이하라 놋쇠 단계는 자동으로 없다.
-    tone: timerTone(seconds * 1000, PICK_TURN_MS),
-  };
-}
-
-/** 득표 줄에서 최다 득표 좌석과 그 표 수(0표면 빈 배열) */
-function topSeatsOf(points: readonly { target: number }[]): { top: number; seats: number[] } {
-  const counts = new Map<number, number>();
-  for (const line of points) counts.set(line.target, (counts.get(line.target) ?? 0) + 1);
-  const top = Math.max(0, ...counts.values());
-  return { top, seats: top > 0 ? [...counts].filter(([, k]) => k === top).map(([seat]) => seat) : [] };
-}
-
-/** 위 한 줄 문장. 차례 중이거나 day.turn 이 없으면 null(진행은 알약이 말한다). 결선은 앞머리 '동점이에요'·결과 '{이름} 님 {k}표'/'또 동점이에요'. */
+/** 위 한 줄 문장. 결선은 앞머리 '동점이에요'·결과 '{이름} 님 {k}표'/'또 동점이에요', 마지막 3인은 모이는 중에만 '마지막 셋이에요'. 그 밖은 null */
 export function turnTopLine(view: RoomView): string | null {
   const mode = blockModeOf(view);
   if (mode === "runoff") return runoffTopLine(view);
-  // 마지막 3인: 모이는 중에만 '마지막 셋이에요'. 한마디·동시 지목·공개의 진행은 알약과 인용 카드가 말한다
-  if (mode === "speak" || mode === "point") return showdownStageOf(view) === "gather" ? SHOWDOWN_COPY.gatherLine : null;
-  const stage = turnStageOf(view);
-  const turn = view.day?.turn;
-  if (stage === null || turn === undefined) return null;
-  const points = view.day?.points ?? [];
-  if (stage === "gather") return TURN_COPY.gather;
-  if (stage === "turn") return null;
-  if (stage === "done") {
-    const seat = turn.order[turn.i]!;
-    const name = nameOf(view, seat);
-    if (name === undefined) return null;
-    if (turn.skip === true) return TURN_COPY.abstained(name);
-    const line = points.find((p) => p.seat === seat);
-    const target = line === undefined ? undefined : nameOf(view, line.target);
-    return target === undefined ? null : TURN_COPY.pointed(name, target);
-  }
-  // end(22-10, P22-5): 아무도 안 골랐으면 '고른 사람이 없어요', 최다가 동점이면 '동점이에요', 단독 최다면 이름과 표 수
-  const { top, seats } = topSeatsOf(points);
-  if (seats.length === 0) return TURN_COPY.noVotes;
-  if (seats.length >= 2) return TURN_COPY.tie;
-  const leaderName = nameOf(view, seats[0]!);
-  return leaderName === undefined ? TURN_COPY.allPicked : TURN_COPY.allPickedTop(leaderName, top);
+  if (mode === null) return null;
+  return showdownStageOf(view) === "gather" ? SHOWDOWN_COPY.gatherLine : null;
 }
 
 // ---- 동점 결선: 지목과 같은 알약·막대·링·위 한 줄을 한 계산에서 낸다(09.1.1-14, UI-SPEC D-1·D-3) ----
 
 /** 알약 부품이 그리는 모드. 마지막 3인(09.1.1-15)은 한마디 차례 "speak"(모이기 포함)·동시 지목 "point"(공개 포함) */
-export type BlockMode = "pick" | "runoff" | "speak" | "point";
+export type BlockMode = "runoff" | "speak" | "point";
 
-/** 알약 부품의 값: 지목 TurnLook 에 모드와 그 단계 길이를 더한 것. 막대 비율·계단은 totalMs 로 계산한다 */
+/** 알약 부품의 값: TurnLook 에 모드와 그 단계 길이를 더한 것. 막대 비율·계단은 totalMs 로 계산한다 */
 export interface BlockLook extends TurnLook {
   mode: BlockMode;
-  /** 그 단계(차례·투표 창)의 길이 ms — pick = PICK_TURN_MS, runoff = RUNOFF_VOTE_MS, speak = SHOWDOWN_TURN_MS, point = SHOWDOWN_POINT_MS */
+  /** 그 단계(차례·투표 창)의 길이 ms — runoff = RUNOFF_VOTE_MS, speak = SHOWDOWN_TURN_MS, point = SHOWDOWN_POINT_MS */
   totalMs: number;
 }
 
-/** 지금 알약 부품이 그릴 모드. 지목(day.turn)이면 pick, 결선(day.runoff)이면 runoff, 마지막 3인(day.showdown)은 모이기·한마디 speak · 동시 지목·공개 point, 그 밖은 null. 시각이 필요 없다 */
+/** 지금 알약 부품이 그릴 모드. 결선(day.runoff)이면 runoff, 마지막 3인(day.showdown)은 모이기·한마디 speak · 동시 지목·공개 point, 그 밖은 null. 시각이 필요 없다 */
 export function blockModeOf(view: RoomView): BlockMode | null {
-  if (view.phase === "nomination" && view.day?.turn !== undefined) return "pick";
   if (view.phase === "runoff" && view.day?.runoff !== undefined) return "runoff";
   const stage = showdownStageOf(view);
   if (stage === "gather" || stage === "speak") return "speak";
@@ -236,14 +145,11 @@ function runoffTopLine(view: RoomView): string | null {
   return winner === undefined ? null : TURN_COPY.runoffVotes(winner, Math.max(a, b));
 }
 
-/** 알약 부품의 표시 값: 지목이면 turnLook 값 그대로(mode·totalMs 만 더함), 결선·마지막 3인은 각자의 값. 아무것도 아니면 null */
+/** 알약 부품의 표시 값: 결선·마지막 3인은 각자의 값, 그 밖은 null */
 export function blockLook(view: RoomView, serverNow: number): BlockLook | null {
   const mode = blockModeOf(view);
-  if (mode === "runoff") return runoffLook(view, serverNow);
-  if (mode === "speak" || mode === "point") return showdownLook(view, serverNow);
   if (mode === null) return null;
-  const look = turnLook(view, serverNow);
-  return look === null ? null : { ...look, mode: "pick", totalMs: PICK_TURN_MS };
+  return mode === "runoff" ? runoffLook(view, serverNow) : showdownLook(view, serverNow);
 }
 
 /** 알약·막대 아랫변 기본값(UI-SPEC A-1 표): 위 100 + 알약 48 + 간격 8 + 막대 4 = 160, 압축형은 위 72 + 40 + 8 + 4 = 124. 막대를 아직 못 쟀을 때(모이는 중·측정 전)만 쓴다. */

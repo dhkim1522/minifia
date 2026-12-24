@@ -1,8 +1,8 @@
 // 사회자 문구 표와 그 파생 판정(14페이즈, 결정 0073 예정 — HOST-01·03·05, UI-SPEC "사회자 문구 표").
 // 자막 문장은 서버가 만들지 않는다. 클라이언트가 받은 자기 view 만으로 이 파일의 순수 함수가 한 줄을 만든다 — 서버·프로토콜 diff 0.
 // 읽는 값은 허용 목록뿐이다: phase · phaseEndsAt · phaseDurationMs · minPlayers · me.seat · me.role · me.isHost ·
-// players[].{seat, alive, connected} · day.candidate · day.execution(유무) · day.morning(유무) · local.cardSeen ·
-// players[].job · spectate · me.allies · me.records · me.pick · me.verdictVote · day.points · day.turn · day.roles · me.answer.final(키워드 제출 여부, 글은 읽지 않는다) 등 그 밖은 읽지 않는다
+// players[].{seat, alive, connected} · day.candidate · day.picked(유무) · day.verdictCount(유무) · day.execution(유무) · day.morning(유무) · local.cardSeen ·
+// players[].job · spectate · me.allies · me.records · me.pick · me.verdictVote · day.points · day.roles · me.answer.final(키워드 제출 여부, 글은 읽지 않는다) 등 그 밖은 읽지 않는다
 // (유령 줄도 남의 직업을 말하지 않는다). 시각·난수·DOM·window 를 읽지 않는다. 시험(test/unit/hostLine.test.ts "HOST-05")이 읽은 경로를 기록해 고정한다.
 // 역할별 줄(밤 마피아·경찰·의사)은 그 역할 분기 안에서 키가 정해진 뒤에만 꺼낸다(T-09-29 선례) — 여러 역할 줄을 모은 배열은 없다.
 // 18.1-12(결정 0083-8): 띠 문장은 "할 일 한 구절"(앞말·마침표·닉네임 없음, 공백 포함 19자 이하)이라 닉네임·아침 결과 문장은 읽지 않는다.
@@ -25,7 +25,7 @@ export type HostKey =
   | "discussion.act" | "discussion.ghost"
   | "nomination.act" | "nomination.ghost"
   | "defense.act" | "defense.wait" | "defense.ghost"
-  | "verdict.act" | "verdict.ghost"
+  | "verdict.act" | "verdict.wait" | "verdict.ghost"
   | "execution.passed"
   | "answerReveal"
   | "night.mafia" | "night.police" | "night.doctor" | "night.citizen" | "night.ghost"
@@ -58,12 +58,13 @@ export const HOST_LINES: Readonly<Record<HostKey, string>> = {
   "dayAnnounce.ghost": "지켜봐 주세요",
   "discussion.act": "의심 가는 사람을 이야기해 주세요",
   "discussion.ghost": "유령끼리 이야기할 수 있습니다",
-  "nomination.act": "차례대로 한 명을 골라요",
+  "nomination.act": "의심되는 한 명을 골라요",
   "nomination.ghost": "지켜봐 주세요",
-  "defense.act": "마지막 한마디",
-  "defense.wait": "마지막 한마디를 들어요",
+  "defense.act": "마지막 변론을 해요",
+  "defense.wait": "마지막 변론을 들어요",
   "defense.ghost": "지켜봐 주세요",
-  "verdict.act": "처형할까요?",
+  "verdict.act": "살릴까요, 처형할까요?",
+  "verdict.wait": "모두가 결정하고 있어요",
   "verdict.ghost": "지켜봐 주세요",
   // 큰 글(처형 결과)이 말한다
   "execution.passed": "",
@@ -112,10 +113,10 @@ export function hostKeyOf(view: RoomView, local: HostLocal = {}): HostKey {
       if (ghost) return "defense.ghost";
       return defender ? "defense.act" : "defense.wait";
     case "verdict":
-      // 후보가 없다(22-10, D-11): 산 사람 전원이 같은 줄이다
-      return ghost ? "verdict.ghost" : "verdict.act";
+      if (ghost) return "verdict.ghost";
+      return defender ? "verdict.wait" : "verdict.act"; // 지목당한 사람은 던지지 않는다(결정 0130-4)
     case "execution":
-      // 22-12 P22-14: 처형자 존재(day.execution)가 키다 — 부결·동점·0표는 처형 단계가 없어 실패 갈래가 없다. 줄은 비어 있고 유언 카드·큰 글이 말한다
+      // 22-12 P22-14: 처형자 존재(day.execution)가 키다 — 부결·동점·0표는 처형 단계가 없다. 줄은 비어 있고 정체 공개 큰 글이 말한다
       return view.day?.execution === undefined ? "fallback" : "execution.passed";
     case "answerReveal":
       return "answerReveal"; // 역할·생존을 읽지 않는다 — 모두 같은 줄(23-07)
@@ -165,7 +166,7 @@ export function hostBandModeOf(view: RoomView, line: string): HostBandMode {
   return "show";
 }
 
-export type CallTool = "start" | "card" | "chat" | "will" | "verdict";
+export type CallTool = "start" | "card" | "chat" | "verdict";
 export type CallTarget =
   | { kind: "tool"; tool: CallTool }
   | { kind: "tag"; seats: readonly number[] };
@@ -193,17 +194,15 @@ export function callTargetsOf(view: RoomView, local: HostLocal = {}): CallTarget
     case "keyword.act":
       return { kind: "tool", tool: "chat" }; // 입력칸 빛남 — 시각은 이 함수가 아니라 화면이 3초 잠금으로 정한다(P23-6)
     case "nomination.act": {
-      // 순차 지목(P22-17): 내 차례(공개 값 day.turn — 차례 중이고 order[i] 가 나)에만 빛난다. 차례 전·후·확정 직후는 거짓 신호라 null
-      const turn = view.day?.turn;
-      const myTurn = turn !== undefined && turn.i >= 0 && turn.i < turn.order.length && turn.doneAt === undefined && turn.order[turn.i] === view.me.seat;
-      if (!myTurn) return null;
+      // 동시 지목(결정 0130-2): 고르는 구간에만 빛난다. 공개 구간은 보는 시간이라 null
+      if (view.day?.picked === undefined) return null;
       const seats = aliveSeats(view, false);
       return seats.length === 0 ? null : { kind: "tag", seats };
     }
     case "defense.act":
-      return { kind: "tool", tool: "will" };
+      return { kind: "tool", tool: "chat" };
     case "verdict.act":
-      return { kind: "tool", tool: "verdict" };
+      return view.day?.verdictCount === undefined ? { kind: "tool", tool: "verdict" } : null;
     case "night.mafia":
     case "night.police":
     case "night.doctor": {

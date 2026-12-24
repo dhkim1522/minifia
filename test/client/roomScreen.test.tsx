@@ -71,7 +71,7 @@ describe("RoomScreen: 게임 메뉴", () => {
     day: { n: 1, roles: ["citizen", "police", "mafia"] },
   };
 
-  it("찬반이 시작되면 활동 기록을 한 번 접는다", () => {
+  it("생사 투표가 시작되면 활동 기록을 한 번 접는다", () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(1_000);
@@ -105,17 +105,16 @@ describe("RoomScreen: 게임 메뉴", () => {
     }
   });
 
-  it("다른 참가자의 지목 차례에는 메뉴를 두고 내 차례가 열리면 접는다", () => {
-    const withTurn = (i: number): RoomView => ({
-      ...playing, phase: "nomination", day: { ...playing.day!, turn: { order: [1, 0], i } },
-    });
-    connectionMock.current = conn({ view: withTurn(0) });
+  it("토론에는 메뉴를 두고 지목이 열리면 접는다", () => {
+    connectionMock.current = conn({ view: playing });
     const props = { code: "0042", token: "t".repeat(43), onExit: vi.fn() };
     const r = render(<RoomScreen {...props} />);
     const open = screen.getByRole("button", { name: "메뉴" });
     fireEvent.click(open);
     expect(screen.queryByRole("dialog", { name: "게임 메뉴" })).not.toBeNull();
-    connectionMock.current = conn({ view: withTurn(1) });
+    connectionMock.current = conn({
+      view: { ...playing, phase: "nomination", day: { ...playing.day!, picked: { count: 0, total: playing.players.length } } },
+    });
     r.rerender(<RoomScreen {...props} />);
     expect(screen.queryByRole("dialog", { name: "게임 메뉴" })).toBeNull();
     expect(document.activeElement).toBe(open);

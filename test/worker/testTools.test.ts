@@ -2,7 +2,7 @@
 // 실패 출력은 한 줄이어야 해서(TAP) 프레임 목록은 summary() 한 줄 문자열로 비교한다.
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { VERDICT_MS } from "../../shared/game/phases";
+import { POINT_PICK_MS } from "../../shared/game/phases";
 import type { PhaseId, RoomView, ServerMessage } from "../../shared/protocol";
 import { alarmOf, advanceTo, collect, createRoom, driveToEnded, editRoom, mapPlayers, nextFrame, seat, send, skipOnce, skipThrough, storedRoom, wanderTimes } from "./helpers";
 import type { Seated, TestSocket } from "./helpers";
@@ -276,22 +276,22 @@ describe("testSkip", () => {
     expect(summary(await sendAndSettle(r.host, { t: "testRole", role: "police" }))).toBe("[error:WRONG_PHASE,state:roleReveal]");
   }, 30_000);
 
-  it("discussion 에서 넘기면 모든 소켓이 찬반(10초 phaseDurationMs)을 받고, 표가 없이 다시 넘기면 부결이라 밤이다 (DAY-07, 22-09 D-11)", async () => {
+  it("discussion 에서 넘기면 모든 소켓이 지목 고르기를 받고, 아무도 고르지 않은 채 다시 넘기면 처형 없이 밤이다 (DAY-07, 결정 0130-1·2)", async () => {
     const r = await seatQuiet(3, { testMode: true });
     await start(r);
     await skipUntil(r, "discussion");
     for (const s of allSockets(r)) s.cursor = s.frames.length;
     send(r.host, { t: "testSkip" });
     for (const sock of allSockets(r)) {
-      const msg = (await nextFrame(sock, isPhase("verdict"))) as Extract<ServerMessage, { t: "state" }>;
-      expect(`${msg.view.phase}/${msg.view.phaseDurationMs}`).toBe(`verdict/${VERDICT_MS}`);
+      const msg = (await nextFrame(sock, isPhase("nomination"))) as Extract<ServerMessage, { t: "state" }>;
+      expect(`${msg.view.phase}/${msg.view.phaseDurationMs}/${JSON.stringify(msg.view.day?.picked)}`).toBe(`nomination/${POINT_PICK_MS}/{"count":0,"total":4}`);
     }
     expect(String(await alarmOf(r.code))).toBe(String((await stored(r.code)).phaseEndsAt));
     for (const s of allSockets(r)) s.cursor = s.frames.length;
     send(r.host, { t: "testSkip" });
     for (const sock of allSockets(r)) {
       const msg = (await nextFrame(sock, isPhase("night"))) as Extract<ServerMessage, { t: "state" }>;
-      expect(`${msg.view.phase}/${msg.view.phaseDurationMs}`).toBe("night/30000");
+      expect(`${msg.view.phase}/${msg.view.phaseDurationMs}/${JSON.stringify(msg.view.day?.noExecution)}`).toBe('night/30000/{"reason":"noVotes"}');
     }
   }, 30_000);
 
@@ -322,14 +322,16 @@ describe("testSkip", () => {
 });
 
 describe("testReset", () => {
-  const FORBIDDEN_ROOM = ["day", "morning", "lastPhrase", "nextNightSeq", "claimOrder", "claimIdx", "claimStart", "claimPick", "claimLog", "voteLog", "verdict"];
+  const FORBIDDEN_ROOM = ["day", "morning", "lastPhrase", "nextNightSeq", "claimOrder", "claimIdx", "claimStart", "claimPick", "claimLog", "voteLog", "verdict", "pointing", "execution"];
   const FORBIDDEN_PLAYER = ["role", "alive", "nightPick", "investigations", "lastSendAt", "execVote", "nominate", "verdictVote", "endVote"];
 
   async function resetFrom(phase: PhaseId): Promise<void> {
     const r = await seatQuiet(3, { testMode: true });
     await sendAndSettle(r.host, { t: "testRole", role: "mafia" });
     await start(r);
-    await skipUntil(r, phase);
+    // 넘기기는 사람 대신 고르지 않는다 — 생사 투표는 표를 모아 주는 advanceTo 로 간다.
+    if (phase === "verdict") await advanceTo(r.code, allSockets(r), phase);
+    else await skipUntil(r, phase);
     const before = JSON.stringify(((await stored(r.code)).players as Array<Raw>).map((p) => p.connected));
     const marks = allSockets(r).map(mark);
     send(r.host, { t: "testReset" });
@@ -365,6 +367,10 @@ describe("testReset", () => {
     await resetFrom("discussion");
   }, 30_000);
 
+  it("nomination 에서 되돌려도 같다", async () => {
+    await resetFrom("nomination");
+  }, 30_000);
+
   it("verdict 에서 되돌려도 같다", async () => {
     await resetFrom("verdict");
   }, 30_000);
@@ -394,24 +400,33 @@ async function endedRoom(): Promise<Seated> {
 }
 
 describe("투표 단계 넘기기와 종료 중 도구", () => {
-  it("nomination 중 testSkip: 방장이 던진 표와 아직 안 던진 봇의 표가 함께 세어진 뒤 넘어가고 저장된 voteLog 마지막 줄 지목 수는 살아 있는 봇 수 + 방장 표다 (순차 지목, 22-09)", async () => {
+  it("nomination 중 testSkip: 방장이 고른 값은 그대로 두고 아직 안 고른 봇의 선택까지 함께 세어 한 번에 변론으로 간다 (결정 0130-2)", async () => {
     const r = await seatQuiet(0, { testMode: true });
     send(r.host, { t: "testBots", count: 3 });
     await nextFrame(r.host, lobbyOf(4));
-    await sendAndSettle(r.host, { t: "testBotVote", exec: "yes", pick: "random" }); // 찬반을 봇 찬성으로 통과시킨다
+    await sendAndSettle(r.host, { t: "testBotVote", exec: "yes", pick: "host" });
     await start(r);
-    await skipThrough(r, "verdict");
-    send(r.host, { t: "testSkip" }); // 안 던진 봇이 찬성을 던진 뒤 마감 → 지목(순차)
-    await nextFrame(r.host, (m) => m.t === "state" && m.view.phase === "nomination");
-    expect((await storedRoom(r.code)).phase).toBe("nomination");
-    // 방장은 사람이라 testSkip 이 대신 던지지 않는다 — 방장 지목 한 표를 저장 상태에 직접 넣는다(사람의 표는 그대로 센다).
-    await editRoom(r.code, (room) => mapPlayers(room, (p) => (p.seat === 0 ? { ...p, nominate: 1 } : p)));
-    send(r.host, { t: "testSkip" });
-    await nextFrame(r.host, (m) => m.t === "state" && m.view.phase !== "nomination");
-    const cand = (await storedRoom(r.code)).voteLog!.at(-1)!.cand!;
-    // 누가 누구를 골랐는지(votes)는 저장하지 않는다(22-12 D-25) — 그날 처형자(candidate)만 남는다
-    expect(Object.keys(cand).every((k) => k === "candidate")).toBe(true);
-    expect(JSON.stringify((await storedRoom(r.code)).voteLog)).not.toContain("votes");
+    await skipThrough(r, "nomination");
+    await sendAndSettle(r.host, { t: "point", target: 1 });
+    await skipOnce(r);
+    const room = await storedRoom(r.code);
+    expect(room.phase).toBe("defense");
+    const row = room.voteLog!.at(-1)!;
+    expect(JSON.stringify(row.points)).toBe(JSON.stringify([{ seat: 0, target: 1 }, ...[1, 2, 3].map((seat) => ({ seat, target: 0 }))]));
+    expect(JSON.stringify(row.cand)).toBe('{"candidate":0}');
+    // 사건 기록은 판이 끝나기 전에 방장에게도 가지 않는다(0130-8).
+    expect(r.host.frames.join("\n").includes("voteLog")).toBe(false);
+  }, 30_000);
+
+  it("nomination 중 testSkip 은 고르지 않은 사람을 대신하지 않는다 — 방장은 기권이다", async () => {
+    const r = await seatQuiet(0, { testMode: true });
+    send(r.host, { t: "testBots", count: 3 });
+    await nextFrame(r.host, lobbyOf(4));
+    await sendAndSettle(r.host, { t: "testBotVote", exec: "yes", pick: "host" });
+    await start(r);
+    await skipThrough(r, "nomination");
+    await skipOnce(r);
+    expect((await storedRoom(r.code)).voteLog!.at(-1)!.points!.map((l) => l.seat).join(",")).toBe("1,2,3");
   }, 30_000);
 
   it("ended 에서 testReset: 대기실이 되고 저장된 방·플레이어에 투표·종료 필드가 없으며 다시 시작하면 만료가 시작 + 3시간이다", async () => {
@@ -420,7 +435,7 @@ describe("투표 단계 넘기기와 종료 중 도구", () => {
     send(r.host, { t: "testReset" });
     for (const sock of allSockets(r)) await nextFrame(sock, isPhase("lobby"));
     const room = await stored(r.code);
-    for (const key of ["voteLog", "verdict", "execution", "lastExecPhrase", "nightLog", "winner"]) {
+    for (const key of ["voteLog", "verdict", "pointing", "execution", "lastExecPhrase", "nightLog", "winner"]) {
       expect(`${key}:${Object.hasOwn(room, key)}`).toBe(`${key}:false`);
     }
     for (const p of room.players as Array<Raw>) {
@@ -452,7 +467,7 @@ describe("투표 단계 넘기기와 종료 중 도구", () => {
 /** 소켓당 메시지 창(처리 한도)을 비운다: 방 DO 를 내려 메모리 창을 없앤다. 저장된 방은 그대로다. */
 const resetRateWindow = (code: string): Promise<void> => editRoom(code, (room) => room);
 
-/** 방장(마피아) + 연결 손님 1 + 봇 3 테스트 방에서 봇 투표 설정을 정하고 시작해 찬반(verdict)에 닿는다. 설정은 대기실에서만 바뀐다. */
+/** 방장(마피아) + 연결 참가자 1 + 봇 3 테스트 방에서 봇 투표 설정을 정하고 시작해 지목에 닿는다. 설정은 대기실에서만 바뀐다. */
 async function votingRoom(exec: string, pick: string): Promise<Seated> {
   const r = await seatQuiet(1, { testMode: true });
   send(r.host, { t: "testBots", count: 3 });
@@ -460,7 +475,7 @@ async function votingRoom(exec: string, pick: string): Promise<Seated> {
   await sendAndSettle(r.host, { t: "testRole", role: "mafia" });
   expect(summary(await sendAndSettle(r.host, { t: "testBotVote", exec, pick }))).toBe("[state:lobby]");
   await start(r);
-  await skipThrough(r, "verdict");
+  await skipThrough(r, "nomination");
   for (const sock of allSockets(r)) await settle(sock, mark(sock));
   await resetRateWindow(r.code);
   return r;
@@ -474,11 +489,10 @@ describe("testSkip: 동점 결선을 한 번에 끝낸다 (09.1.1-05, 결정 006
       await nextFrame(r.host, lobbyOf(4));
       await sendAndSettle(r.host, { t: "testBotVote", exec: "yes", pick: "host" }); // 봇 찬반은 찬성, 봇 지목은 방장 후보에게 — 결과를 고정한다
       await start(r);
-      await skipThrough(r, "verdict");
-      await skipOnce(r); // 찬반 → 지목(봇 찬성으로 통과)
+      await skipThrough(r, "nomination");
       // 방장(0)과 봇 1 이 후보인 결선 상태를 세운다(지목 집계가 만드는 모양 그대로, 방장이 후보여도 도구는 막히지 않는다).
       await editRoom(r.code, (room) => {
-        const { pickTurn: _pickTurn, botPlan: _botPlan, ...rest } = room as Record<string, unknown>;
+        const { pointing: _pointing, botPlan: _botPlan, ...rest } = room as Record<string, unknown>;
         return { ...rest, phase: "runoff", runoff: { cand: [0, 1], step }, phaseEndsAt: Date.now() + 600_000 };
       });
       const from = mark(r.host);
@@ -496,29 +510,31 @@ describe("testSkip: 동점 결선을 한 번에 끝낸다 (09.1.1-05, 결정 006
 });
 
 describe("testBotVote: 넘기기가 설정을 따른다", () => {
-  it("exec no + pick host: 찬반에서 봇이 모두 반대라 부결 — 지목 없이 처형 없는 밤이 되고 아무도 탈락하지 않으며 밤 view 의 noExecution 이유는 rejected 다", async () => {
+  it("exec no + pick host: 봇 지목으로 방장이 변론하고, 생사 투표에서 봇이 모두 살려 처형 없는 밤이 되며 이유는 rejected 다", async () => {
     const r = await votingRoom("no", "host");
-    expect(lastView(r.host).phase).toBe("verdict");
-    await skipOnce(r); // 안 던진 봇이 설정대로 반대를 던지고 찬반 마감 → 부결 → 밤
+    await skipThrough(r, "verdict");
+    await resetRateWindow(r.code);
+    await skipOnce(r); // 안 던진 봇이 설정대로 살린다를 던지고 집계 → 밤
     const night = lastView(r.host);
     expect(`${night.phase}/${JSON.stringify(night.day?.noExecution)}`).toBe('night/{"reason":"rejected"}');
-    expect(JSON.stringify((await storedRoom(r.code)).voteLog!.at(-1)!.exec)).toBe('{"yes":0,"no":3,"passed":false}');
+    const row = (await storedRoom(r.code)).voteLog!.at(-1)!;
+    expect(`${row.exec.yes}/${row.exec.passed}`).toBe("0/false");
     expect((await storedRoom(r.code)).players.every((p) => p.alive !== false)).toBe(true);
   }, 30_000);
 
-  it("exec yes + pick host: 찬반을 봇 셋의 찬성으로 통과해 지목으로, 봇 표가 모두 방장에게 가서 방장이 처형자(변론)가 되고 방장이 처형된다", async () => {
+  it("exec yes + pick host: 봇 셋이 방장을 골라 변론, 봇 셋의 처형표(던질 수 있는 넷 중 셋)로 방장이 처형되고 마피아였음이 공개된다", async () => {
     const r = await votingRoom("yes", "host");
-    await skipOnce(r); // 찬반: 봇 셋 찬성 / 던진 표 3 → 통과 → 지목
-    expect(lastView(r.host).phase).toBe("nomination");
-    await resetRateWindow(r.code);
-    await skipOnce(r); // 지목: 봇 셋이 방장을 가리켜 최다 한 명 → 변론
+    await skipOnce(r); // 지목 → 변론
     const defense = lastView(r.host);
     expect(`${defense.phase}/${defense.day?.candidate}`).toBe("defense/0");
-    expect((await storedRoom(r.code)).voteLog!.at(-1)!.cand).toEqual({ candidate: 0 }); // 봇 셋(seat 2~4)이 모두 방장을 골랐다 — 누가 골랐는지는 저장하지 않는다(22-12 D-25)
     await resetRateWindow(r.code);
-    await skipOnce(r); // 변론 → 처형
+    await skipOnce(r); // 변론 → 생사 투표
+    expect(lastView(r.host).phase).toBe("verdict");
+    await resetRateWindow(r.code);
+    await skipOnce(r); // 생사 투표 → 처형
     const execution = lastView(r.host);
-    expect(`${execution.phase}/${execution.day?.execution?.seat}`).toBe("execution/0"); // 찬반 결과 수(day.verdict)는 와이어에 없다(22-12)
+    expect(`${execution.phase}/${JSON.stringify(execution.day?.execution)}`).toBe('execution/{"seat":0,"mafia":true}');
+    expect((await storedRoom(r.code)).voteLog!.at(-1)!.exec).toMatchObject({ yes: 3, passed: true });
   }, 30_000);
 
   it("대기실로 되돌려도 방장 view 의 me.testBotVote 가 남고 손님 프레임에는 키가 한 번도 없다", async () => {
@@ -545,7 +561,7 @@ describe("testSkip: 마지막 3인 결전을 한 번에 끝낸다 (09.1.1-07, �
       await skipThrough(r, "verdict");
       // 봇 3 이 죽은 마지막 3인(방장 0 · 봇 1·2)을 세운다 — 한마디 차례는 사람 한 명이 끼어 있다.
       await editRoom(r.code, (room) => {
-        const { pickTurn: _pickTurn, botPlan: _botPlan, ...rest } = room as Record<string, unknown>;
+        const { pointing: _pointing, botPlan: _botPlan, ...rest } = room as Record<string, unknown>;
         const ends = Date.now() + 600_000;
         return {
           ...mapPlayers(rest as never, (p) => (p.seat === 3 ? { ...p, alive: false } : p)),

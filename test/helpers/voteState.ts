@@ -1,26 +1,25 @@
-// 투표 단계 상태를 실제 전이(startGame, tick)와 실제 투표 주입(castTurnPoint, castVerdict)으로 만드는 테스트 도우미.
-// 22페이즈(22-09, 결정 0089-18) 낮 순서는 토론 → 찬반 → 순차 지목 → 변론(유언) → 처형이다. 옛 표 도우미(처형 여부·후보 선택)는 08-21 에, 동시 투표 도우미는 22-09 에 지웠다.
+// 투표 단계 상태를 실제 전이(startGame, tick)와 실제 투표 주입(castPoint, castVerdict)으로 만드는 테스트 도우미.
+// 낮 순서는 토론 → 동시 지목 → 최후 변론 → 생사 투표 → 처형이다(결정 0130).
 // 테스트에서만 import 한다 — 서버는 쓰지 않는다. 상태를 손으로 짜 맞추지 않는 이유(Pitfall 12): view.test.ts 의 stateAt 처럼
 // "다음 단계 표" 만 따라가면 분기 단계(지목 결과에 따라 갈리는 단계)에 닿지 못하고, 손으로 만든 상태는 규칙이 바뀌어도 초록으로 남는다.
 // 난수는 seededRandInt 로 주입한다(시드가 같으면 같은 판).
-// 지목은 순차 지목뿐이다 — 차례를 걷는다(결정 0063-1).
 import { isAlive } from "../../shared/game/alive";
 import { attachConnection, createRoomState, joinRoom, startGame } from "../../shared/game/room";
 import type { RoomState } from "../../shared/game/room";
 import { tick } from "../../shared/game/tick";
 import { keywordPickerNow } from "./keyword";
-import { castTurnPoint, nominationStepMs, stepNomination } from "../../shared/game/nomination";
-import { PICK_TURN_MS, SHOWDOWN_POINT_MS, SHOWDOWN_TURN_MS } from "../../shared/game/phases";
+import { castPoint, nominationStepMs, stepNomination } from "../../shared/game/nomination";
+import { SHOWDOWN_POINT_MS, SHOWDOWN_TURN_MS } from "../../shared/game/phases";
 import { castRunoffVote, runoffStepMs, stepRunoff } from "../../shared/game/runoff";
 import { acceptLastWord, castShowdownPoint, showdownStepMs, stepShowdown } from "../../shared/game/showdown";
-import { castVerdict } from "../../shared/game/verdict";
+import { castVerdict, stepVerdict, verdictStepMs, verdictVotersOf } from "../../shared/game/verdict";
 import type { PhaseId } from "../../shared/protocol";
 import { seededRandInt } from "./seededRandom";
 
 export const START_AT = 10_000;
 
-/** 찬반이 통과해야 닿는 낮 단계. */
-const PAST_VERDICT: ReadonlySet<PhaseId> = new Set<PhaseId>(["nomination", "defense", "execution", "runoff", "showdown"]);
+/** 지목에서 한 사람이 뽑혀야 닿는 낮 단계. */
+const PAST_NOMINATION: ReadonlySet<PhaseId> = new Set<PhaseId>(["defense", "verdict", "execution"]);
 
 /**
  * n 명이 모두 연결된 대기실. id·token 은 서로의 부분 문자열이 아니다(누출 검사가 부분 문자열로 훑는다).
@@ -45,9 +44,8 @@ export function lobbyOf(n: number): RoomState {
 }
 
 /**
- * 다음 단계 표를 따라 목표 단계의 첫 순간까지. 낮 순서가 토론 → 찬반 → 지목이라(22-09) 찬반이 부결(0표)이면 지목에 닿지 못하고 밤으로 간다 —
- * 목표가 찬반 뒤 단계(nomination·defense·execution·runoff·showdown)면 찬반 단계에서 산 사람 전원의 찬성 표를 직접 채워 통과시킨다(표 값만 넣고 마감은 tick 이 지난다).
- * 분기 단계(지목 결과에 따라 갈리는 night 등)에는 닿지 못한다 — 그쪽은 stateWithVerdict.
+ * 다음 단계 표를 따라 목표 단계의 첫 순간까지. 목표가 변론·생사 투표·처형이면 지목에서 가장 낮은 시민 좌석을 모두가 가리키고,
+ * 처형이면 생사 투표를 만장일치로 통과시킨다. 아무도 누르지 않은 판은 지목 뒤 밤으로 간다. 후보를 고르려면 stateWithVerdict.
  */
 export function startedAt(n: number, seed: number, phase: PhaseId): RoomState {
   return startedFrom(lobbyOf(n), seed, phase);
@@ -60,9 +58,10 @@ export function startedFrom(lobby: RoomState, seed: number, phase: PhaseId): Roo
   let state = started.state;
   for (let guard = 0; state.phase !== phase; guard += 1) {
     if (state.phaseEndsAt === null || guard > 60) throw new Error(`cannot reach ${phase}`);
-    if (state.phase === "verdict" && PAST_VERDICT.has(phase)) {
-      state = { ...state, players: state.players.map((p) => (isAlive(p) ? { ...p, verdictVote: true } : p)) };
+    if (state.phase === "nomination" && state.pointing?.step === "pick" && PAST_NOMINATION.has(phase)) {
+      state = castPoints(state, everyoneAt(state, candidateSeatOf(state, "citizen")!));
     }
+    if (state.phase === "verdict" && state.verdict?.count === undefined && phase === "execution") state = revealVerdict(state, unanimous(state, true));
     state = tick(state, state.phaseEndsAt!, seededRandInt(seed + 1));
   }
   return state;
@@ -75,44 +74,25 @@ const seatToId = (state: RoomState, seat: number): string => {
 };
 
 /**
- * seat → 지목 대상 seat 를 실제 규칙 함수로 주입한다(지목 단계여야 한다). 거부되면 테스트 준비가 틀린 것이다.
- * 순차 지목의 차례를 좌석 순으로 끝 알림까지 걷는다: 대상이 정해진 사람만 자기 차례에 castTurnPoint, 나머지는 기권으로 한 걸음 넘긴다.
- * 돌려주는 상태는 끝 알림 자리(i = order.length)다 — 다음 tick(phaseEndsAt) 이 집계한다.
+ * seat → 지목 대상 seat 를 실제 castPoint 로 주입하고(고르기 구간이어야 한다) 고르기 마감을 지나 공개 구간까지. 거부되면 테스트 준비가 틀린 것이다.
+ * 돌려주는 상태의 다음 tick(phaseEndsAt) 이 집계한다.
  */
 export function castPoints(state: RoomState, targetBySeat: Record<number, number>): RoomState {
-  if (state.pickTurn == null) throw new Error(`castPoints: 지목 단계(순차 지목)가 아니다(${state.phase})`);
   let s = state;
-  const order = state.pickTurn.order;
-  for (const seat of Object.keys(targetBySeat)) {
-    if (!order.includes(Number(seat))) throw new Error(`seat ${seat} has no pick turn`);
-  }
-  /** 마감 시각에 한 걸음: 새 마감은 지난 마감 + 새 단계 길이(tick 의 사슬 규약). */
-  const advance = (): void => {
-    const at = s.phaseEndsAt;
-    if (at === null) throw new Error("pick turn has no deadline");
-    const r = stepNomination(s, at);
-    if (!r.stay) throw new Error("nomination resolved before the end notice");
-    s = { ...r.state, phaseEndsAt: at + nominationStepMs(r.state) };
-  };
-  for (let guard = 0; s.pickTurn !== undefined && s.pickTurn.i < s.pickTurn.order.length; guard += 1) {
-    if (guard > 400) throw new Error("pick turn walk did not finish");
-    const turn = s.pickTurn;
-    const seat = turn.order[turn.i];
-    const target = seat === undefined ? undefined : targetBySeat[seat];
-    if (turn.i < 0 || turn.doneAt !== undefined || seat === undefined || target === undefined) {
-      advance();
-      continue;
-    }
-    const result = castTurnPoint(s, seatToId(s, seat), target, (turn.endsAt ?? 0) - PICK_TURN_MS);
-    if (!result.ok) throw new Error(`castTurnPoint rejected seat ${seat}: ${result.error}`);
+  for (const [seat, target] of Object.entries(targetBySeat)) {
+    const result = castPoint(s, seatToId(s, Number(seat)), target);
+    if (!result.ok) throw new Error(`castPoint rejected seat ${seat}: ${result.error}`);
     s = result.state;
   }
-  return s;
+  const at = s.phaseEndsAt!;
+  const r = stepNomination(s);
+  if (!r.stay) throw new Error("castPoints: 고르기 구간이 아니다");
+  return { ...r.state, phaseEndsAt: at + nominationStepMs(r.state) };
 }
 
 /**
  * 지목 단계 첫 순간 상태에서 phase 가 바뀔 때까지 마감 사슬을 따라가 지목 전체 길이(ms)를 돌려준다(아무도 안 던진 경우).
- * 시작 시각은 첫 마감 − 첫 단계 길이다. 지금은 단계 표의 15000, 순차 지목이면 모이기부터 끝 알림까지의 합이다.
+ * 시작 시각은 첫 마감 − 첫 단계 길이다.
  * 지목 단계가 아닌 상태를 받으면 Error.
  */
 export function nominationSpanMs(state: RoomState, seed: number): number {
@@ -128,7 +108,27 @@ export function nominationSpanMs(state: RoomState, seed: number): number {
   return last - start;
 }
 
-/** seat → 찬성 여부를 실제 castVerdict 로 주입한다(찬반 단계여야 한다). 산 사람 누구나 던진다(후보 없음). 거부되면 테스트 준비가 틀린 것이다. */
+/** 산 사람 모두가 candidateSeat 를 가리키고, 그 사람은 다른 한 명을 가리키는 표. */
+export function everyoneAt(state: RoomState, candidateSeat: number): Record<number, number> {
+  const alive = state.players.filter(isAlive).sort((a, b) => a.seat - b.seat);
+  const other = alive.find((p) => p.seat !== candidateSeat)!;
+  return Object.fromEntries(alive.map((p) => [p.seat, p.seat === candidateSeat ? other.seat : candidateSeat]));
+}
+
+/** 던질 수 있는 사람 전원이 같은 쪽을 고른 표. */
+export function unanimous(state: RoomState, agree: boolean): Record<number, boolean> {
+  return Object.fromEntries(verdictVotersOf(state).map((p) => [p.seat, agree]));
+}
+
+/** seat → 처형 여부를 주입하고 던지기 마감을 지나 공개 구간까지. 다음 tick(phaseEndsAt) 이 처형이나 밤으로 보낸다. */
+export function revealVerdict(state: RoomState, agreeBySeat: Record<number, boolean>): RoomState {
+  const cast = castVerdicts(state, agreeBySeat);
+  const at = cast.phaseEndsAt!;
+  const r = stepVerdict(cast);
+  return { ...r.state, phaseEndsAt: at + verdictStepMs(r.state) };
+}
+
+/** seat → 처형 여부를 실제 castVerdict 로 주입한다(생사 투표의 던지기 구간이어야 한다). 변론자는 던질 수 없다. 거부되면 테스트 준비가 틀린 것이다. */
 export function castVerdicts(state: RoomState, agreeBySeat: Record<number, boolean>): RoomState {
   let current = state;
   for (const [seat, agree] of Object.entries(agreeBySeat)) {
@@ -151,11 +151,10 @@ function candidateSeatOf(state: RoomState, spec: CandidateSpec): number | undefi
 }
 
 /**
- * 낮 단계의 상태를 실제 찬반·지목 주입과 tick 으로 만든다(옛 시그니처와 후보 지정 뜻을 유지한다).
- *  - 찬반(verdict): 토론 마감 직후의 첫 순간. candidate 는 쓰이지 않는다(찬반에는 후보가 없다).
- *  - 그 뒤: 산 사람 전원 찬성 → 통과 → 순차 지목. 지목: candidate 'citizen' / 'mafia' 는 그 직업의 가장 낮은 seat, 숫자는 그 seat 를 최다 득표시킨다(나머지 산 사람이 모두 그 사람을 가리키고 그 사람은 다른 사람을 가리킨다).
+ * 낮 단계의 상태를 실제 지목·생사 투표 주입과 tick 으로 만든다.
+ *  - 지목: candidate 'citizen' / 'mafia' 는 그 직업의 가장 낮은 seat, 숫자는 그 seat 를 최다 득표시킨다(나머지 산 사람이 모두 그 사람을 가리키고 그 사람은 다른 사람을 가리킨다).
  *    'tie' 는 seat 0 과 1 이 서로를 가리킨 1:1 동률, 'none' 은 아무도 안 가리킨 0표. 기본값은 'citizen'.
- *  - phase: verdict(토론 마감 직후) · defense(지목 마감 직후) · execution(변론 마감 직후, 변론자 탈락) 의 첫 순간. 후보가 없으면(tie·none) 지목 마감이 night 로 가서 닿을 수 없다 — 던진다.
+ *  - phase: defense(지목 공개 직후) · verdict(변론 마감 직후) · execution(만장일치로 처형, 변론자 탈락) 의 첫 순간. 후보가 없으면(tie·none) 지목 마감이 night 로 가서 닿을 수 없다 — 던진다.
  */
 export function stateWithVerdict(
   n: number,
@@ -164,32 +163,26 @@ export function stateWithVerdict(
   opts: { candidate?: CandidateSpec; lobby?: RoomState } = {},
 ): RoomState {
   const spec = opts.candidate ?? "citizen";
-  let state = opts.lobby === undefined ? startedAt(n, seed, "verdict") : startedFrom(opts.lobby, seed, "verdict");
-  if (phase === "verdict") return state;
-  // 찬반: 산 사람 전원 찬성 → 마감 → 지목
-  const agree: Record<number, boolean> = {};
-  for (const p of state.players) if (isAlive(p)) agree[p.seat] = true;
-  state = castVerdicts(state, agree);
-  state = tick(state, state.phaseEndsAt!, seededRandInt(seed + 3));
-  if (state.phase !== "nomination") throw new Error(`expected nomination, got ${state.phase}`);
-
+  let state = opts.lobby === undefined ? startedAt(n, seed, "nomination") : startedFrom(opts.lobby, seed, "nomination");
   const alive = state.players.filter(isAlive).sort((a, b) => a.seat - b.seat);
-  const targetBySeat: Record<number, number> = {};
+  let targetBySeat: Record<number, number> = {};
   if (spec === "tie") {
     targetBySeat[alive[0]!.seat] = alive[1]!.seat;
     targetBySeat[alive[1]!.seat] = alive[0]!.seat;
   } else if (spec !== "none") {
-    const candidateSeat = candidateSeatOf(state, spec)!;
-    const other = alive.find((p) => p.seat !== candidateSeat)!;
-    for (const p of alive) targetBySeat[p.seat] = p.seat === candidateSeat ? other.seat : candidateSeat;
+    targetBySeat = everyoneAt(state, candidateSeatOf(state, spec)!);
   }
   state = castPoints(state, targetBySeat);
 
-  // 지목 마감 → 변론(유언 자리)
+  // 지목 공개 마감 → 최후 변론
   state = tick(state, state.phaseEndsAt!, seededRandInt(seed + 3));
   if (state.phase !== "defense") throw new Error(`expected defense, got ${state.phase}`);
   if (phase === "defense") return state;
-  // 변론 마감 → 처형
+  // 변론 마감 → 생사 투표
+  state = tick(state, state.phaseEndsAt!, seededRandInt(seed + 3));
+  if (state.phase !== "verdict") throw new Error(`expected verdict, got ${state.phase}`);
+  if (phase === "verdict") return state;
+  state = revealVerdict(state, unanimous(state, true));
   state = tick(state, state.phaseEndsAt!, seededRandInt(seed + 3));
   if (state.phase !== "execution") throw new Error(`expected execution, got ${state.phase}`);
   return state;

@@ -54,7 +54,7 @@ function makeView(o: ViewOpts): RoomView {
       { seat: 3, nickname: "도현", connected: true, isHost: false },
     ],
     me: { seat: 0, isHost: true, role: "citizen" },
-    day: { n: 1, roles: ["mafia", "police", "citizen"], ...(o.passed === true ? { candidate: 1, execution: { seat: 1 } } : {}), ...(o.morning !== undefined ? { morning: o.morning } : {}) },
+    day: { n: 1, roles: ["mafia", "police", "citizen"], ...(o.passed === true ? { candidate: 1, execution: { seat: 1, mafia: false } } : {}), ...(o.morning !== undefined ? { morning: o.morning } : {}) },
     ...(o.resting ? { resting: true as const } : {}),
   } as RoomView;
 }
@@ -384,7 +384,7 @@ describe("조기 진행 타이머 표시 (23-11, P23-23·24)", () => {
   it("머리 링(PhaseHeader)은 calm 이면 마지막 5초에도 경고·진홍 클래스를 쓰지 않는다", async () => {
     const { PhaseHeader } = await import("../../src/components/v2/PhaseHeader");
     const ringOf = (calm: boolean | undefined) => {
-      const r = render(<PhaseHeader title="찬반" time={3} total={30} {...(calm === undefined ? {} : { calm })} />);
+      const r = render(<PhaseHeader title="생사 투표" time={3} total={30} {...(calm === undefined ? {} : { calm })} />);
       const cls = r.container.querySelector(".mv-ring")!.className;
       r.unmount();
       return cls;

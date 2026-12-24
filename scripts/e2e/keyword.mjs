@@ -3,7 +3,7 @@
 // day.mjs·avatar.mjs 와 같은 모양: helpers 를 받고 서로 import 하지 않는다.
 // helpers: { recorder, attempt, openGame, closeGame, allAt, untilGame, gameGH, GAME_HOST_NICK }.
 // 표식(data-keyword-*·data-answer-*·data-announce-label·data-early)에는 역할·키워드 값이 없다 — 키워드는 텍스트 노드로만 읽는다(T-23-43).
-import { chooseVerdict, installFakeViewport, keyboardMovesInOneDirection, openRoleCard, openTableDockPane, sampleKeyboardMotion, settle, SetupError, showPeopleTarget, skipDayToExecution, skipTo, sleep, waitForPhaseStart, watchSockets } from "./browser.mjs";
+import { chooseVerdict, installFakeViewport, keyboardMovesInOneDirection, openRoleCard, openTableDockPane, sampleKeyboardMotion, SetupError, showPeopleTarget, skipDayToExecution, skipTo, sleep, waitForPhaseStart, watchSockets } from "./browser.mjs";
 import { OVERLAP_EPS, TAP_MIN } from "./lib.mjs";
 
 const isNum = (x) => typeof x === "number" && Number.isFinite(x);
@@ -216,11 +216,11 @@ export function kw11FirstDayEnd(m) {
 
 const EARLY_STAGES = ["keyword", "verdict", "night"];
 /**
- * KW12(P23-12) 조기 진행. items = [{ stage, advanceMs(마지막 행동 → 다음 단계), early(data-early 가 보임), tone?(키워드의 막대 색), extendedMs?(유예 안 번복이 마감을 늘린 양, 찬반), parity?(밤 두 페이지 프레임·표식 같음, 밤) }].
- * 키워드·찬반·밤 셋이 모두 있어야 하고, 각 단계 1.5초(+오차) 안에 넘어가며 data-early·calm 이 보인다. 찬반은 번복이 마감을 늘리고, 밤은 두 역할 화면이 같다.
+ * KW12(P23-12) 조기 진행. items = [{ stage, advanceMs(마지막 행동 → 다음 단계), early(data-early 가 보임), tone?(키워드의 막대 색), extendedMs?(유예 안 번복이 마감을 늘린 양, 생사 투표), parity?(밤 두 페이지 프레임·표식 같음, 밤) }].
+ * 키워드·생사 투표·밤 셋이 모두 있어야 하고, 각 단계 1.5초(+오차) 안에 넘어가며 data-early·calm 이 보인다. 생사 투표는 바꿔도 마감이 그대로고(결정 0130-4), 밤은 두 역할 화면이 같다.
  */
 export function kw12Early(items) {
-  const label = `전원이 끝내면 ${EARLY_GRACE_MS_COPY / 1000}초(+오차) 안에 다음 단계, data-early·calm, 찬반 번복은 마감이 다시 늘고 밤은 역할과 무관하게 같다`;
+  const label = `전원이 끝내면 ${EARLY_GRACE_MS_COPY / 1000}초(+오차) 안에 다음 단계, data-early·calm, 생사 투표를 바꿔도 마감은 그대로고 밤은 역할과 무관하게 같다`;
   if (!Array.isArray(items)) return noMeasure("KW12", label, "단계별 측정");
   const missing = EARLY_STAGES.filter((s) => !items.some((it) => it.stage === s));
   if (missing.length > 0) return noMeasure("KW12", label, `단계 ${missing.join("·")}`);
@@ -230,7 +230,7 @@ export function kw12Early(items) {
     else if (it.advanceMs > EARLY_GRACE_MS_COPY + KW_TOL_MS) bad.push(`${it.stage} ${Math.round(it.advanceMs)}ms 걸림(≤ ${EARLY_GRACE_MS_COPY + KW_TOL_MS})`);
     if (it.early !== true) bad.push(`${it.stage} data-early 가 안 보임`);
     if ((it.stage === "keyword" || it.tone !== undefined) && it.tone !== "calm") bad.push(`${it.stage} 색 ${it.tone ?? "측정값 없음"}(calm 이어야 함)`);
-    if (it.stage === "verdict" && !(isNum(it.extendedMs) && it.extendedMs > 0)) bad.push("찬반 번복이 마감을 늘리지 않음");
+    if (it.stage === "verdict" && !(isNum(it.extendedMs) && Math.abs(it.extendedMs) <= 50)) bad.push(`생사 투표를 바꾸자 마감이 움직임(${it.extendedMs ?? "측정값 없음"}ms)`);
     if (it.stage === "night" && it.parity !== true) bad.push("밤 프레임·표식이 역할마다 다름");
   }
   return result("KW12", label, bad);
@@ -714,8 +714,8 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
       }));
       await closeOpenSheet(gp);
 
-      await at("찬반 뒤 밤으로 넘기기", () => skipTo(hp, ht, "night"));
-      await Promise.all(pages.map((p) => p.tracker.waitFor((v) => v.phase === "night", 9000, "찬반 뒤 밤")));
+      await at("첫날 밤으로 넘기기", () => skipTo(hp, ht, "night"));
+      await Promise.all(pages.map((p) => p.tracker.waitFor((v) => v.phase === "night", 9000, "첫날 밤")));
       const hidden = await Promise.all(pages.map(async (p) => {
         await untilGame(p.page, (v) => v.phase === "night", 6000, "밤 화면");
         return { who: p.who, hidden: await p.page.locator("[data-answer-presentation]").count() === 0 &&
@@ -797,7 +797,7 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
     }
   }
 
-  // ---- early: 일찍 넘어가기 — 키워드·찬반·밤 (P23-12, 390x844) ----
+  // ---- early: 일찍 넘어가기 — 키워드·생사 투표·밤 (P23-12, 390x844) ----
   async function earlyFlow(ctx) {
     const id = "early";
     const rec = recorder(ctx);
@@ -822,43 +822,34 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
       const announcementMs = (first.day?.keyword?.presentation?.total ?? 1) * (first.phaseDurationMs ?? 0);
       rec(`${id}/keyword`, "KW12k", "참가자 둘이 제출하면 첫 발표로 넘어간다", first.day?.keyword?.presentation?.order === 1, `단계 ${first.phase}`);
 
-      // 찬반: 봇 표가 다 들어온 뒤 사람 둘이 던지면 1.5초 안에 넘어가고, 유예 안 번복은 마감을 다시 늘린다
+      // 생사 투표(후보 = 방장): 봇 둘이 던진 뒤 참가자가 던지면 1.5초 안에 공개로 넘어가고, 유예 안에 바꿔도 마감은 그대로다
       const discussion = await ht.waitFor((v) => v.phase === "discussion", announcementMs + ANSWER_REVEAL_MS_COPY + 6000, "발표와 제시어 공개 뒤 토론");
       await waitForPhaseStart(hp, discussion);
       await sleep(900);
-      await skipTo(hp, ht, "verdict");
+      for (const phase of ["nomination", "defense", "verdict"]) await skipTo(hp, ht, phase);
       await allAt(pages.map((p) => p.page), "verdict");
-      await Promise.all(pages.map((p) => untilGame(p.page, (x) => x.verdictCounts?.yes + x.verdictCounts?.no === 2, 9000, "봇 표 둘")));
+      await untilGame(g.page, (x) => x.moment?.dots === "2/3", 9000, "봇 표 둘");
       await chooseVerdict(g.page, false);
-      await chooseVerdict(hp, false);
       const ends1 = await (async () => {
         const start = performance.now();
         while (performance.now() - start < 3000) {
-          const v = ht.last();
-          if (v.phase === "verdict" && v.phaseEndsAt - Date.now() <= EARLY_GRACE_MS_COPY + 400) return v.phaseEndsAt;
+          const v = gt.last();
+          if (v.phase === "verdict" && v.me.verdictVote === false) return v.phaseEndsAt;
           await sleep(15);
         }
         return null;
       })();
-      await sleep(400);
+      const tVote = performance.now();
+      await sleep(300);
       await chooseVerdict(g.page, true).catch(() => {});
-      const tFlip = performance.now();
-      let ends2 = null;
-      const sw = performance.now();
-      while (performance.now() - sw < 2500 && ends1 !== null) {
-        const v = ht.last();
-        if (v.phase === "verdict" && v.phaseEndsAt > ends1 + 50) {
-          ends2 = v.phaseEndsAt;
-          break;
-        }
-        await sleep(15);
-      }
-      const leftV = await phaseLeftAt(ht, "verdict", 4000);
-      const wv = await readWatch(hp);
-      items.push({ stage: "verdict", advanceMs: leftV === null ? undefined : leftV - tFlip, early: wv?.earlyAt != null, extendedMs: ends1 !== null && ends2 !== null ? ends2 - ends1 : 0 });
+      const flipped = await attempt(() => gt.waitFor((v) => v.me.verdictVote === true && v.day?.verdictCount === undefined, 1000, "바꾼 표"));
+      const ends2 = flipped.ok ? gt.last().phaseEndsAt : null;
+      const opened = await attempt(() => gt.waitFor((v) => v.day?.verdictCount !== undefined, 6000, "투표 공개"));
+      const wv = await readWatch(g.page);
+      items.push({ stage: "verdict", advanceMs: opened.ok ? performance.now() - tVote : undefined, early: wv?.earlyAt != null, ...(ends1 !== null && ends2 !== null ? { extendedMs: ends2 - ends1 } : {}) });
 
-      // 밤: 정답 공개를 지나 밤. 전원(사람 둘 + 봇 둘)이 고르면 1.5초 안에 넘어간다 — 마피아·시민 두 화면의 마감·표식이 같다
-      await ht.waitFor((v) => v.phase === "night", 12_000, "정답 공개 → 밤");
+      // 밤: 투표 공개를 지나 밤. 전원(사람 둘 + 봇 둘)이 고르면 1.5초 안에 넘어간다 — 마피아·시민 두 화면의 마감·표식이 같다
+      await ht.waitFor((v) => v.phase === "night", 30_000, "투표 공개 → 밤");
       await waitForPhaseStart(hp, ht.last());
       await Promise.all(pages.map((p) => untilGame(p.page, (x) => x.phase === "night", 6000, "밤 도착")));
       const seatOf = (t) => t.last().me.seat;
@@ -875,7 +866,7 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
       while (performance.now() - sn < 28_000) {
         const v = ht.last();
         if (v.phase !== "night") break;
-        if (v.phaseEndsAt - Date.now() <= EARLY_GRACE_MS_COPY + 300 && v.phaseDurationMs - (v.phaseEndsAt - Date.now()) > 0 && performance.now() - sn > 1500) {
+        if (v.phaseEndsAt - Date.now() <= EARLY_GRACE_MS_COPY + 300) {
           shrunkAt = performance.now();
           endsH = v.phaseEndsAt;
           endsG = gt.last().phaseEndsAt;

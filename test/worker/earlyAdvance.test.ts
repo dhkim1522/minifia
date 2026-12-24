@@ -5,9 +5,10 @@ import { env } from "cloudflare:workers";
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EARLY_GRACE_MS } from "../../shared/game/early";
+import { VERDICT_CAST_MS } from "../../shared/game/phases";
 import type { RoomView, ServerMessage } from "../../shared/protocol";
 import { openKeyword } from "../helpers/keyword";
-import { actorsOf, advanceTo, alarmOf, closed, editRoom, forceDue, mark, nextFrame, pause, seat, send, settle, storedRoom, verdictAll } from "./helpers";
+import { actorsOf, advanceTo, alarmOf, closed, forceDue, mark, nextFrame, pause, seat, send, settle, storedRoom } from "./helpers";
 import type { Seated, TestSocket } from "./helpers";
 
 const socksOf = (room: Seated): TestSocket[] => [room.host, ...room.guests.map((g) => g.sock)];
@@ -134,54 +135,55 @@ describe("키워드 — 사람 전원이 확정하면 일찍 넘어간다 (D-11)
   });
 });
 
-describe("찬반 — 산 사람 전원이 투표하면 일찍 넘어가고 번복은 연장한다 (D-11·D-25)", () => {
-  it("전원 투표 → 모든 소켓이 같은 새 마감, 유예 안 번복 → 다시 그 시각 + 1.5초(원래 마감 이내), 알람이 따라간다", async () => {
+describe("생사 투표 — 변론자를 뺀 산 사람 전원이 던지면 일찍 넘어가고, 바꿔도 연장하지 않는다 (결정 0130-4)", () => {
+  /** 생사 투표에 닿은 4명 방. voters 는 변론자를 뺀 세 소켓, accused 는 변론자의 소켓이다. */
+  async function voting(): Promise<{ room: Seated; socks: TestSocket[]; voters: TestSocket[]; accused: TestSocket }> {
     const { room, socks } = await gameAt(3, "verdict");
+    const candidate = (await storedRoom(room.code)).verdict!.candidate;
+    const actors = actorsOf(room);
+    return { room, socks, voters: actors.filter((a) => a.seat !== candidate).map((a) => a.sock), accused: actors.find((a) => a.seat === candidate)!.sock };
+  }
+
+  it("셋째 표에서 모든 소켓이 같은 새 마감을 받고 알람이 따라간다. 그 뒤 표를 바꾸면 본인만 받고 마감은 그대로다", async () => {
+    const { room, socks, voters } = await voting();
     const origin = (await storedRoom(room.code)).phaseEndsAt!;
-    for (const s of socks.slice(0, 3)) send(s, { t: "verdict", agree: true });
+    send3(voters.slice(0, 2), { t: "verdict", agree: true });
     await flushAll(socks);
     expect((await storedRoom(room.code)).phaseEndsAt).toBe(origin);
 
-    const got = await actAndSettle(socks, () => send(socks[3]!, { t: "verdict", agree: true }));
+    const got = await actAndSettle(socks, () => send(voters[2]!, { t: "verdict", agree: true }));
     const first = (await storedRoom(room.code)).phaseEndsAt!;
-    expectShrunk(got, first, origin, 10_000);
+    expectShrunk(got, first, origin, VERDICT_CAST_MS);
     noEarlyFrom(socks);
     expect(await alarmOf(room.code)).toBe(first);
 
-    // 번복: 마감이 뒤로 밀린다(늘어난다) — 원래 마감을 넘지 않는다.
-    await pause(40);
-    const flip = await actAndSettle(socks, () => send(socks[1]!, { t: "verdict", agree: false }));
-    const second = (await storedRoom(room.code)).phaseEndsAt!;
-    expect(second).toBeGreaterThan(first);
-    expect(second).toBeLessThanOrEqual(origin);
-    for (const views of flip) {
-      expect(views.length).toBe(1);
-      expect(views[0]!.phaseEndsAt).toBe(second);
-    }
-    expect(await alarmOf(room.code)).toBe(second);
-
-    // 상한: 저장된 원래 마감을 now + 1.5초 바로 아래로 낮춰 두면 번복이 그 값에서 멈춘다.
-    const cap = second + 5;
-    await editRoom(room.code, (r) => ({ ...r, earlyFrom: { phase: "verdict", day: (r.day as number | undefined) ?? 0, endsAt: cap } }));
-    await pause(40);
-    await actAndSettle(socks, () => send(socks[1]!, { t: "verdict", agree: true }));
-    expect((await storedRoom(room.code)).phaseEndsAt).toBe(cap);
-
-    // 마감이 되면 다음 단계(전원 찬성 → 통과 → 지목)로 간다.
-    await forceDue(room.code, "phaseEndsAt");
-    expect(await runDurableObjectAlarm(env.ROOM.getByName(room.code))).toBe(true);
-    expect((await storedRoom(room.code)).phase).toBe("nomination");
+    const flip = await actAndSettle(socks, () => send(voters[1]!, { t: "verdict", agree: false }));
+    expect(flip.map((views) => views.length).join(",")).toBe(socks.map((s) => (s === voters[1] ? 1 : 0)).join(","));
+    expect(flip[socks.indexOf(voters[1]!)]![0]!.me.verdictVote).toBe(false);
+    expect((await storedRoom(room.code)).phaseEndsAt).toBe(first);
+    expect(await alarmOf(room.code)).toBe(first);
   });
 
-  it("한 사람이 끊겨 던지지 못하면 나머지 전원이 던져도 마감 그대로(D-12)", async () => {
-    const { room, socks } = await gameAt(3, "verdict");
+  it("변론자의 표는 거절되고 전원에 들지 않는다 — 둘만 던졌으면 변론자가 눌러도 마감 그대로다", async () => {
+    const { room, socks, voters, accused } = await voting();
     const origin = (await storedRoom(room.code)).phaseEndsAt!;
-    const gone = room.guests[2]!.sock;
+    send3(voters.slice(0, 2), { t: "verdict", agree: true });
+    await flushAll(socks);
+    const from = mark(accused);
+    send(accused, { t: "verdict", agree: true });
+    expect((await settle(accused, from)).some((m) => m.t === "error")).toBe(true);
+    expect((await storedRoom(room.code)).phaseEndsAt).toBe(origin);
+  });
+
+  it("한 사람이 막 끊겨 던지지 못하면 나머지가 다 던져도 마감 그대로다(30초까지 기다린다, 결정 0130-9)", async () => {
+    const { room, socks, voters } = await voting();
+    const origin = (await storedRoom(room.code)).phaseEndsAt!;
+    const gone = voters.find((s) => s !== room.host)!;
     gone.ws.close(1000, "test");
     await closed(gone);
-    const live = socks.slice(0, 3);
+    const live = socks.filter((s) => s !== gone);
     await flushAll(live);
-    await actAndSettle(live, () => send3(live, { t: "verdict", agree: true }));
+    await actAndSettle(live, () => send3(voters.filter((s) => s !== gone), { t: "verdict", agree: true }));
     expect((await storedRoom(room.code)).phaseEndsAt).toBe(origin);
   });
 });

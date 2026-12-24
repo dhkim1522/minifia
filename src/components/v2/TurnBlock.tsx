@@ -1,17 +1,17 @@
 import { useLayoutEffect, useRef } from "react";
-import { TURN_COPY, type BlockLook } from "../../game/pickTurn";
+import { TURN_COPY, type BlockLook } from "../../game/turnBlock";
 import { SHOWDOWN_COPY } from "../../game/showdownView";
 import "../../styles/v2.css";
 import { QuoteCard } from "./QuoteCard";
 
-// 순차 지목의 차례 알약 · 막대 · 위 한 줄(결정 0063-1, UI-SPEC A-1·A-2·A-3·A-5). 시안 design/v2.0/mockups-b/PickSeq.dc.html 54~64행.
+// 꺼 둔 장치(결선·마지막 3인)의 차례 알약 · 막대 · 위 한 줄(결정 0063-1, UI-SPEC A-1·A-2·A-3·A-5). 시안 design/v2.0/mockups-b/PickSeq.dc.html 54~64행.
 // 동점 결선(09.1.1-14, UI-SPEC D)도 같은 부품이다: 알약은 `결선` · `{초}초` 두 조각, 막대 길이는 look.totalMs(결선 투표 5초).
 // 마지막 3인(09.1.1-15, UI-SPEC E)도 같은 부품이다: 한마디 차례 `n / 3` · `{이름} 님 차례` · `{초}초`, 동시 지목 `지목` · `모두 동시에` · `{초}초`. 확정된 한마디는 알약 아래 인용 카드(quote)로 뜬다.
 // 값은 모두 blockLook(turnLook) 한 곳에서 온다(헤더 시간 링과 같은 입력). 닉네임·문장은 React 텍스트 노드로만 그린다(T-09.1-18).
 // 모이는 동안과 끝 알림에는 알약·막대가 없다. 압축형(compact)은 위 한 줄을 만들지 않는다(켜는 조건은 09.1-08).
 
-export interface PickTurnBlockProps {
-  /** 지목(day.turn)도 결선(day.runoff)도 아니면 null — 그때는 부품 자체를 그리지 않는다 */
+export interface TurnBlockProps {
+  /** 결선(day.runoff)도 마지막 3인(day.showdown)도 아니면 null — 그때는 부품 자체를 그리지 않는다 */
   look: BlockLook | null;
   /** 위 한 줄 문장(없으면 null). 숨길 때는 마지막 글자를 남겨 페이드 아웃한다 */
   line: string | null;
@@ -54,7 +54,7 @@ function showdownStep(look: BlockLook): string | undefined {
   return undefined;
 }
 
-export function PickTurnBlock({ look, line, quote = null, compact = false, showClock = true, reducedMotion }: PickTurnBlockProps) {
+export function TurnBlock({ look, line, quote = null, compact = false, showClock = true, reducedMotion }: TurnBlockProps) {
   const lastLine = useRef("");
   if (line !== null) lastLine.current = line;
   const lastQuote = useRef("");

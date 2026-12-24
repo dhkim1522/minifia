@@ -1,7 +1,7 @@
 // 판결 순간 시간표(UI-SPEC C-1, 22-12 P22-13·P22-14, D-27). 처형 단계 진입 시각 T 를 0 으로 본 경과 ms → 그 순간의 연출 상태.
 // 순수: 시각·난수·DOM 을 읽지 않는다. 시계는 부르는 쪽(GameMap)이 서버 시각으로 재서 elapsedMs 를 준다.
 // 모든 값은 공개 정보(처형자 존재·처형 진입 시각)의 함수라 어느 소켓에서도 같다 — 역할을 읽지 않는다(C-4).
-// 찬반 묶음(yes·no·end)은 없다(D-14). 어둡게 막·줌·핀이 [0, PIN_OFF_EXEC_AT) 창이고 줌은 창이 끝나는 6.0초부터 0.6초에 1 로 돌아온다(처형 단계 끝 6.6초).
+// 어둡게 막·줌·핀이 [0, PIN_OFF_EXEC_AT) 창이고 줌은 창이 끝나면 0.6초에 1 로 돌아온다(= 처형 단계 끝).
 import { EXECUTION_MS, PIN_OFF_EXEC_AT } from "../../shared/game/phases";
 import type { RoomView } from "../../shared/protocol";
 import { easeInOut } from "../world/pinPlan";

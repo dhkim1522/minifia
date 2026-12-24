@@ -1,10 +1,10 @@
-// 정치 긴장 화면 E2E 흐름 (09.1.1-10·11·13·14·16, 결정 0066, UI-SPEC 흐름 E2E ①②③④⑤⑥): politics-badge(직업 배지)·politics-whisper(귓속말)·politics-pin(지목 차례 핀 조명)·politics-verdict(판결 순간)·politics-runoff(동점 결선, 사람 4명)·politics-runoff-tie(결선도 동점 → 처형 없음)·politics-showdown(마지막 3인 결전, 폰 6종)·politics-showdown-tie(1-1-1 → 처형 없음).
+// 정치 긴장 화면 E2E 흐름 (09.1.1-10·11·13·14·16, 결정 0066, UI-SPEC 흐름 E2E ①②③④⑤⑥): politics-badge(직업 배지)·politics-whisper(귓속말)·politics-pin(지목 공개의 핀 조명)·politics-verdict(정체 공개)·politics-runoff(동점 결선, 사람 4명)·politics-runoff-tie(결선도 동점 → 처형 없음)·politics-showdown(마지막 3인 결전, 폰 6종)·politics-showdown-tie(1-1-1 → 처형 없음).
 // flows.mjs 가 이미 3천 줄이라 흐름 본문은 이 파일에 둔다. flows.mjs 의 도우미는 `makePoliticsFlows(helpers)` 로 받는다(서로 import 하지 않는다 — 순환 없음).
 // 두 흐름 모두 폰 6종(LOBBY_EXTRA_SIZES)으로 돈다. 방장 화면과 손님 화면 둘을 함께 본다.
 // 판정 문턱은 lib.mjs 의 순수 검사 함수(floatButtonChecks·sheetFitChecks·claimBadgeChecks·pickButtonChecks)에 있고 여기서는 낮추지 않는다.
 // 귓속말 본문(canary)은 결과 표와 오류 문구에 쓰지 않는다 — 있는지 없는지(불리언)만 남긴다(T-09.1.1-28).
-import { chooseVerdict, hitsInputSurface, installFakeViewport, readAnnounceClear, readGame, readHostBand, readChatLines, sampleWorld, screensOfWorld, SetupError, settle, skipTo, sleep, tapTurnPick, tapWorld } from "./browser.mjs";
-import { FLOAT_BOX_H, PICK_GAP_MS, announceClearChecks, claimBadgeChecks, floatButtonChecks, gamePanelHeight, graphemeCount, pickButtonChecks, rectInside, rectsOverlap, runoffChecks, sheetFitChecks, showdownChecks, executionTimelineChecks } from "./lib.mjs";
+import { chooseVerdict, hitsInputSurface, installFakeViewport, readAnnounceClear, readGame, readChatLines, sampleWorld, screensOfWorld, SetupError, settle, skipTo, sleep, tapTurnPick, tapWorld } from "./browser.mjs";
+import { FLOAT_BOX_H, EXEC_TIMING, announceClearChecks, claimBadgeChecks, floatButtonChecks, gamePanelHeight, graphemeCount, pickButtonChecks, rectInside, rectsOverlap, runoffChecks, sheetFitChecks, showdownChecks, executionTimelineChecks } from "./lib.mjs";
 
 /** 31자소 본문: 입력칸이 30자소로 자르는지 본다. 앞 30자소가 실제로 서버에 가는 본문(canary)이다 */
 const LONG_31 = "귓속말카나리아본문은제삼자에게보이면안돼요가나다라마바사아자차";
@@ -817,9 +817,9 @@ export function makePoliticsFlows(h) {
     }
   }
 
-  // ---- politics-pin: 지목 차례의 핀 조명(결정 0066-6, UI-SPEC F-2·흐름 E2E ⑥). 방장 + 봇 3 = 4명판, 봇 투표 규칙 pick "host" ----
-  // 핀은 3D 라서 DOM 에 없다 — 렌더러가 받는 값을 그대로 내는 e2e 전용 window.__mfPin({seat, moving, strength})을 매 프레임 기록해 시간표로 본다.
-  // 모이는 중 꺼짐 → 현재 차례 주인에게 켜짐 → 얼굴판에서 지목을 확정해도 다음 차례 전까지 그 사람을 비춤(결정 0115) → 끝 알림에서 꺼짐.
+  // ---- politics-pin: 지목 공개의 핀 조명(결정 0130-2). 방장 + 봇 3 = 4명판, 봇은 방장을 가리킨다 ----
+  // 핀은 3D 라서 DOM 에 없다 — 렌더러가 받는 값을 그대로 내는 e2e 전용 window.__mfPin({seat, strength, zoom})을 매 프레임 기록해 시간표로 본다.
+  // 고르는 동안 꺼짐 → 공개 1.7초 뒤 지목당한 사람에게 켜짐 → 최후 변론·생사 투표 내내 그 사람을 비춤.
   // 핀은 크기와 무관한 3D 라서 폰 6종은 크기별 렌더 실패(G 검사·훅 값)가 없는지 확인하는 용도다.
   async function politicsPinFlow(ctx) {
     const id = "politics-pin";
@@ -840,18 +840,16 @@ export function makePoliticsFlows(h) {
           const p = window.__mfPin;
           if (p) {
             const at = Date.now();
-            const k = `${p.seat}|${p.moving}|${p.strength.toFixed(3)}`;
+            const k = `${p.seat}|${p.strength.toFixed(3)}`;
             if (k !== key || at - log.at(-1).at >= 80) {
               key = k;
-              log.push({ at, seat: p.seat, moving: p.moving, strength: p.strength });
+              log.push({ at, seat: p.seat, strength: p.strength });
             }
           }
           requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
       });
-      const logLen = () => hp.evaluate(() => window.__pinLog.length);
-      const logFrom = (i) => hp.evaluate((from) => window.__pinLog.slice(from), i);
       const nowPin = () => hp.evaluate(() => ({ ...window.__mfPin }));
       const pinUntil = async (pred, ms, label) => {
         const t0 = performance.now();
@@ -866,92 +864,46 @@ export function makePoliticsFlows(h) {
       await skipTo(hp, ht, "nomination");
       await allAt([hp], "nomination");
 
-      // PN1 모이는 중(i -1): 핀 없음
-      const gather = await attempt(async () => {
-        await ht.waitFor((v) => v.phase === "nomination" && v.day?.turn?.i === -1, 6000, "모이는 중");
-        await sleep(400);
-        const p = await nowPin();
-        return p.seat === null && p.strength === 0 && !p.moving ? true : { ok: false, detail: `핀이 켜져 있음 ${JSON.stringify(p)}` };
-      });
-      rec(sc, "PN1", "모이는 중에는 핀이 없다 (seat null · strength 0)", gather.ok, gather.detail);
+      // PN1 고르는 동안: 핀 없음. 방장이 봇을 가리켜도 켜지지 않는다
+      const botSeat = ht.last().players.find((p) => p.seat !== hostSeat)?.seat;
+      const tapped = await attempt(() => tapTurnPick(hp, botSeat));
+      rec(sc, "PN3", `방장이 이름표에서 봇(좌석 ${botSeat})을 가리킨다`, tapped.ok, tapped.detail);
+      const revealed = await attempt(() => ht.waitFor((v) => v.phase === "nomination" && v.day?.points !== undefined, 9000, "지목 공개"));
+      if (!revealed.ok) throw new Error(revealed.detail);
+      const revealAt = Date.now();
+      const early = (await hp.evaluate(() => window.__pinLog)).filter((e) => e.at < revealAt && e.seat !== null);
+      rec(sc, "PN1", "고르는 동안에는 핀이 누구도 비추지 않는다", early.length === 0, `켜진 표본 ${early.length}개`);
 
-      const order = ht.last().day?.turn?.order ?? [];
-      const N = order.length;
-      const hostIdx = order.indexOf(hostSeat);
-      const botSeat = order.find((x) => x !== hostSeat);
-      if (N !== 4 || hostIdx < 0 || botSeat === undefined) throw new SetupError(`차례 순서가 4명판이 아님: ${JSON.stringify(order)}`);
-
-      // 봇은 자기 차례가 시작되자마자 방장을 가리킨다(서버 봇 규칙) — 차례만 켜진 모습은 사람 차례(방장)에서만 본다. 방장 차례를 기준으로 세 가지를 잰다.
-      // PN2 방장 자기 차례가 시작되면 핀이 방장 머리 위에 켜진다: seat == 방장, strength 0.5 이상
-      const arrived = await attempt(async () => {
-        await ht.waitFor((v) => v.phase === "nomination" && v.day?.turn?.i === hostIdx && v.day.turn.doneAt === undefined, 20_000, "방장 차례 시작");
-      });
-      if (!arrived.ok) throw new Error(arrived.detail);
+      // PN2 공개 1.7초 뒤 핀이 지목당한 방장에게 켜진다
       const lit = await attempt(async () => {
-        const p = await pinUntil((x) => x.seat === hostSeat && x.strength >= 0.5, 1500, "방장 차례에 핀 켜짐");
+        const p = await pinUntil((x) => x.seat === hostSeat && x.strength >= 0.5, 4000, "공개 뒤 핀 켜짐");
         return { ok: true, detail: `seat ${p.seat} · strength ${r1(p.strength)}` };
       });
-      rec(sc, "PN2", `방장 자기 차례(${hostIdx + 1}/${N}번째, 좌석 ${hostSeat})가 시작되면 핀이 방장에게 켜지고 세기가 0.5 이상으로 오른다`, lit.ok, lit.detail);
-      await pinUntil((x) => x.strength >= 0.95, 1500, "핀 켜짐 완료").catch(() => {});
+      rec(sc, "PN2", `공개 뒤 핀이 지목당한 방장(좌석 ${hostSeat})에게 켜지고 세기가 0.5 이상으로 오른다`, lit.ok, lit.detail);
+      const firstLit = (await hp.evaluate(() => window.__pinLog)).find((e) => e.seat !== null)?.at;
+      const delay = firstLit === undefined ? null : firstLit - revealAt;
+      rec(sc, "PN4", "핀은 손가락이 먼저 보인 뒤(공개 1.7초, ±0.5초) 켜진다", delay !== null && Math.abs(delay - 1700) <= 500, `공개 +${delay}ms`);
       await settle(hp);
       await gameGH(ctx, id, "pin", game.host);
 
-      // PN3 방장이 얼굴판에서 봇을 누르면 서버가 지목을 확정한다.
-      const mark = await logLen();
-      let committedAt;
-      const tapped = await attempt(async () => {
-        await tapTurnPick(hp, botSeat);
-        const confirmed = await ht.waitFor((v) => v.phase === "nomination" && v.day?.turn?.i === hostIdx &&
-          v.day.turn.doneAt !== undefined && v.day.points?.some((p) => p.seat === hostSeat && p.target === botSeat),
-        2500, "방장 지목 확정");
-        committedAt = confirmed.day.turn.doneAt;
-      });
-      rec(sc, "PN3", `방장이 얼굴판에서 봇(좌석 ${botSeat})을 누르면 지목이 확정된다`, tapped.ok, tapped.detail);
-
-      // PN4 확정한 0.9초 구간에서 핀은 차례 주인에게 켜져 있고 후보 쪽으로 움직이지 않는다.
-      const hold = await attempt(async () => {
-        if (committedAt === undefined) throw new Error("서버 지목 확정 시각을 읽지 못함");
-        await ht.waitFor((v) => v.phase === "nomination" && v.day?.turn?.i > hostIdx, 4000, "지목 확정 뒤 차례 전환");
-        const samples = (await logFrom(mark)).filter((entry) => entry.at >= committedAt && entry.at < committedAt + PICK_GAP_MS);
-        if (samples.length < 2 || samples.at(-1).at - committedAt < PICK_GAP_MS / 2) throw new Error("지목 확정 구간의 핀 표본이 부족함");
-        return {
-          ok: samples.every((entry) => entry.seat === hostSeat && !entry.moving && entry.strength >= 0.95),
-          detail: `${samples.length}개 · 좌석 ${[...new Set(samples.map((entry) => entry.seat))].join(",")} · 이동 ${samples.some((entry) => entry.moving)} · 최소 세기 ${r1(Math.min(...samples.map((entry) => entry.strength)))}`,
-        };
-      });
-      rec(sc, "PN4a", "확정 구간의 핀 표본(참고, 판정은 PN4)", true, hold.detail, true);
-      rec(sc, "PN4", `확정한 0.9초 동안 핀이 지목자(좌석 ${hostSeat})에게 고정되며 대상으로 이동하지 않는다`, hold.ok, hold.detail);
-
-      // PN5 끝 알림: 핀이 꺼지고(seat null · strength 0) 선두·과반(방장 3표)을 비추지 않는다
-      const end = await attempt(async () => {
-        await ht.waitFor((v) => v.phase === "nomination" && v.day?.turn?.i === N, 12_000, "끝 알림");
-        const p = await pinUntil((x) => x.seat === null && x.strength === 0, 1200, "끝 알림에서 핀 꺼짐");
-        await sleep(400);
-        const q = await nowPin();
-        return q.seat === null && q.strength === 0 ? { ok: true, detail: `꺼짐 ${JSON.stringify(p)}` } : { ok: false, detail: `다시 켜짐 ${JSON.stringify(q)}` };
-      });
-      rec(sc, "PN5", "끝 알림에는 핀이 꺼져 있고 선두·과반(방장 득표)을 비추지 않는다", end.ok, end.detail);
-      await attempt(async () => {
-        await ht.waitFor((v) => v.phase === "defense", 8000, "유언");
-      });
-      // PN7 네 차례 주인이 모두 기록에 나오고, 유언 단계의 핀은 처형자에게 돌아온다.
-      const all = await logFrom(0);
-      const seen = new Set(all.map((e) => e.seat).filter((x) => x !== null));
-      const lastLit = [...all].reverse().find((e) => e.seat !== null);
-      rec(sc, "PN7", "봇 차례에도 핀이 지나간다: 기록에 네 좌석이 모두 나오고 마지막으로 비춘 사람은 방장(가장 많이 지목받은 사람)이다 — 끝 알림에서는 비추지 않고 유언 단계에 방장에게 다시 선다", order.every((x) => seen.has(x)) && lastLit?.seat === hostSeat, `나온 좌석 ${[...seen].join(",")} · 마지막 켜진 좌석 ${lastLit?.seat}`);
-      // PN6 유언 단계(22페이즈 P22-10): 핀이 처형자(방장, 가장 많이 지목받은 사람)에게 서서 비춘다 — 지목 차례의 핀·손가락·day.points 는 단계 끝과 함께 사라졌다
-      const will = await attempt(async () => {
-        const p = await pinUntil((x) => x.seat === hostSeat && x.strength >= 0.5, 3000, "유언 단계 스포트라이트");
-        return { ok: true, detail: `seat ${p.seat} · strength ${r1(p.strength)}` };
-      });
-      rec(sc, "PN6", "유언 단계에는 핀이 처형자(방장, 좌석 " + hostSeat + ")에게 켜져 있다(__mfPin.seat = 처형자)", will.ok, will.detail);
-      // PN8 P22-4: 지목이 끝난 뒤 view 의 day.points·화면의 손가락·차례 블록이 없다(차례 연출은 단계 끝에 모두 사라진다)
+      // PN5·PN6 최후 변론과 생사 투표 동안 같은 사람을 비춘다
+      for (const [cid, phase, label] of [["PN5", "defense", "최후 변론"], ["PN6", "verdict", "생사 투표"]]) {
+        await skipTo(hp, ht, phase);
+        const held = await attempt(async () => {
+          const p = await pinUntil((x) => x.seat === hostSeat && x.strength >= 0.5, 3000, `${label} 핀`);
+          return { ok: true, detail: `seat ${p.seat} · strength ${r1(p.strength)}` };
+        });
+        rec(sc, cid, `${label} 동안 핀이 지목당한 방장을 비춘다`, held.ok, held.detail);
+      }
+      const seen = [...new Set((await hp.evaluate(() => window.__pinLog)).map((e) => e.seat).filter((x) => x !== null))];
+      rec(sc, "PN7", "처음부터 끝까지 핀은 지목당한 사람만 비춘다", seen.length === 1 && seen[0] === hostSeat, `비춘 좌석 ${seen.join(",")}`);
+      // PN8 공개가 끝나면 손가락과 고르는 단추가 남지 않는다
       const gone = await attempt(async () => {
         const pts = (ht.last().day?.points ?? []).length;
-        const dom = await hp.evaluate(() => ({ finger: document.querySelectorAll("[data-finger], [data-point-line]").length, turn: document.querySelectorAll("[data-turn-block]").length, picks: document.querySelectorAll("[data-pick]").length }));
-        return pts === 0 && dom.finger === 0 && dom.turn === 0 && dom.picks === 0 ? true : { ok: false, detail: `points ${pts} · 손가락 ${dom.finger} · 차례 블록 ${dom.turn} · 이름표 단추 ${dom.picks}` };
+        const dom = await hp.evaluate(() => ({ finger: document.querySelectorAll("[data-finger], [data-point-line]").length, picks: document.querySelectorAll("[data-pick]").length }));
+        return pts === 0 && dom.finger === 0 && dom.picks === 0 ? true : { ok: false, detail: `points ${pts} · 손가락 ${dom.finger} · 이름표 단추 ${dom.picks}` };
       });
-      rec(sc, "PN8", "지목이 끝난 뒤(유언) day.points·손가락·차례 블록·이름표 단추가 모두 0이다", gone.ok, gone.detail);
+      rec(sc, "PN8", "지목이 끝나면 day.points·손가락·이름표 단추가 모두 0이다", gone.ok, gone.detail);
     } finally {
       await closeGame(game);
     }
@@ -959,25 +911,31 @@ export function makePoliticsFlows(h) {
 
 
   /**
-   * 판결 순간(09.1.1-13 → 22-13, UI-SPEC P22-11·P22-12·P22-13): 방장 + 봇 7(8인판, 이름 8자), 봇은 모두 찬성·방장을 지목 → 방장이 처형자.
-   * 첫째 판: 찬반·지목·유언 단계 view 에 찬반 기록(day.ballots)이 없고(L19), 유언 단계에서 방장이 글을 남기면 처형 단계 6.6초 시간표를 잰다 —
-   * 유언 카드 0~3.0초(VT1)·큰 글 3.0초(VT2)·핀 6.0초(VT3)·어둡게 막(VT4)·줌(VT5)·끝 6.6초(VT6) — 와 카드 자리(AC1·AC2, 띠·소리 단추 밖)·큰 글 자리(AC1·AC2, 8자 이름이 여러 줄로 감겨도 띠·소리 단추를 피함)·찬반 기록 카드·개인 표 표식 0건.
-   * 둘째 판: 처형 진입 2.0초에 새로 고침 → 첫 화면에 유언 카드가 등장 모션 없이(is-still) 바로 있고 어둡게 막이 켜져 있다(재접속 첫 화면).
+   * 정체 공개(결정 0130-5): 방장 + 봇 7(8인판, 이름 8자). 봇은 모두 방장을 가리키고 [처형]에 던진다 → 방장이 처형된다.
+   * 첫째 판: 생사 투표가 끝나기 전 자료에 처형 결과·지난 투표가 없고(V0), 처형 단계를 실제 시간으로 흘려 시간표(VT1~VT6)와 정체 글의 자리(AC1·AC2, 8자 이름)를 잰다. 유언 글은 어디에도 없다(V7).
+   * 둘째 판: 공개 전(2.0초)과 공개 뒤(5초 무렵)에 새로 고침 → 지금 시점의 화면이 이어진다(V9·V9b).
    */
   async function politicsVerdictFlow(ctx) {
     const id = "politics-verdict";
     const rec = recorder(ctx);
-    const WILL = "마지막 한마디 남깁니다";
-    // 8자 이름을 쓰고 공개 유언과 처형 결과가 헤더 및 소리 단추를 피하는지 확인한다.
-    const OPEN = { guests: 0, bots: 7, role: "citizen", vote: { exec: "yes", pick: "host" }, to: "discussion", hostNick: "방장님이방장님이" };
+    const OPEN = { guests: 0, bots: 7, role: "citizen", vote: { exec: "yes", pick: "host" }, to: "nomination", hostNick: "방장님이방장님이" };
     const sc = `${id}/main`;
+    const readFate = (page) =>
+      page.evaluate(() => {
+        const el = document.querySelector('.mf-moment[data-phase-event="execution"]');
+        const title = el?.querySelector(".mf-phase-event__title");
+        if (!el || !title) return null;
+        const range = document.createRange();
+        range.selectNodeContents(title);
+        const r = range.getBoundingClientRect();
+        return { text: (title.textContent ?? "").trim(), red: el.classList.contains("mf-moment--red"), rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height } };
+      });
 
     // ---- 첫째 판 ----
     const game = await openGame(ctx, id, OPEN);
     try {
       const { hp, ht, hostSeat } = game;
-      await allAt([hp], "discussion");
-      // 처형 단계 기록기: 변할 때만 { t, phase, card, announce, seat, strength, zoom, dim } 를 쌓는다(t = performance.now)
+      // 처형 단계 기록기: 변할 때만 { t, phase, announce, seat, strength, zoom, dim } 를 쌓는다(t = performance.now)
       const hasHook = await hp.evaluate(() => window.__mfPin !== undefined);
       if (!hasHook) throw new SetupError("window.__mfPin 훅이 없음(?e2e=1 세션이 아님)");
       await hp.evaluate(() => {
@@ -988,8 +946,7 @@ export function makePoliticsFlows(h) {
           const p = window.__mfPin;
           const e = {
             phase: root?.getAttribute("data-phase") ?? "",
-            card: document.querySelector("[data-will-reveal]") !== null,
-            announce: (document.querySelector("[data-announce] .mf-announce__text")?.textContent ?? "").trim() || null,
+            announce: (document.querySelector('.mf-moment[data-phase-event="execution"] .mf-phase-event__title')?.textContent ?? "").trim() || null,
             seat: p ? p.seat : null,
             strength: p ? Math.round(p.strength * 100) / 100 : 0,
             zoom: p ? p.zoom : 1,
@@ -1004,129 +961,73 @@ export function makePoliticsFlows(h) {
         };
         requestAnimationFrame(tick);
       });
-      const relNow = () => hp.evaluate(() => {
-        const first = (window.__vLog ?? []).find((e) => e.phase === "execution");
-        return first ? performance.now() - first.t : null;
-      });
       const waitRel = async (ms, label) => {
         const started = performance.now();
         for (;;) {
-          const r = await relNow();
+          const r = await hp.evaluate(() => {
+            const first = (window.__vLog ?? []).find((e) => e.phase === "execution");
+            return first ? performance.now() - first.t : null;
+          });
           if (r !== null && r >= ms) return r;
-          if (performance.now() - started > 12_000) throw new Error(`${label} (처형 단계 기록이 ${ms}ms 에 닿지 않음)`);
+          if (performance.now() - started > 14_000) throw new Error(`${label} (처형 단계 기록이 ${ms}ms 에 닿지 않음)`);
           await sleep(Math.max(15, Math.min(150, r === null ? 80 : ms - r - 10)));
         }
       };
 
-      // 찬반·지목·유언 동안 view 에 찬반 기록(day.ballots·voteLog·day.verdict)이 없다(L19, D-14): 단계마다 마지막 view 를 본다
-      await skipTo(hp, ht, "verdict");
-      await allAt([hp], "verdict");
-      const keysIn = (v) => ["ballots", "voteLog"].filter((k) => v.day?.[k] !== undefined || JSON.stringify(v).includes(`"${k}"`));
-      const v1 = keysIn(ht.last());
-      await skipTo(hp, ht, "nomination");
-      await skipTo(hp, ht, "defense");
-      await allAt([hp], "defense");
-      const v2 = keysIn(ht.last());
-      const during = await attempt(async () => {
+      // 처형 전 자료에는 처형 결과와 투표 기록이 없다
+      const early = [];
+      for (const phase of ["defense", "verdict"]) {
+        await skipTo(hp, ht, phase);
         const v = ht.last();
-        if (v.phase !== "defense") throw new SetupError(`유언 단계가 아님: ${v.phase}`);
-        if (v.day?.candidate !== hostSeat) throw new SetupError(`처형자가 방장이 아님: ${v.day?.candidate}`);
-        return v1.length === 0 && v2.length === 0 ? true : { ok: false, detail: `찬반 ${v1.join(",") || "-"} · 유언 ${v2.join(",") || "-"} 키가 view 에 있다` };
-      });
-      rec(sc, "V0", "찬반·지목·유언 단계 view 에 찬반 기록(day.ballots·voteLog)이 없다", during.ok, during.detail);
-
-      // 방장이 유언을 고쳐 [남기기] → 곧바로 처형. 처형 단계 기록이 시작된다
-      await hp.locator('[data-will-sheet="will"] textarea').fill(WILL);
-      await hp.locator("[data-will-save]").click({ timeout: 4000 });
-      await ht.waitFor((v) => v.phase === "execution", 4000, "처형 단계 view");
-      const exec = ht.last();
-      const bots = exec.players.filter((p) => p.seat !== hostSeat);
-      if (bots.length !== 7) throw new SetupError(`봇이 7명이 아님: ${bots.length}`);
-
-      // 카드 자리 — 처형 진입 1.5초
-      await waitRel(1500, "처형 단계를 못 봄");
-      const card = await hp.evaluate(() => {
-        const el = document.querySelector("[data-will-reveal]");
-        if (!el) return null;
-        const r = el.getBoundingClientRect();
-        return { rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }, text: (el.textContent ?? "").trim(), pe: getComputedStyle(el).pointerEvents };
-      });
-      rec(sc, "V1", "1.5초에 유언 카드가 보이고 글이 방장이 남긴 글이다(처형 단계 0~3.0초)", card !== null && card.text === WILL, card === null ? "유언 카드가 없다" : `글 "${card.text}"`);
-      if (card !== null) {
-        const clear1 = await readAnnounceClear(hp);
-        recLines(rec, `${id}/fit`, announceClearChecks({ ...clear1, announce: card.rect }), " (중앙 유언 카드)");
-        rec(`${id}/fit`, "V1b", "유언 카드는 누를 수 없다(pointer-events: none)", card.pe === "none", `pointer-events ${card.pe}`);
+        if (v.day?.candidate !== hostSeat) throw new SetupError(`지목당한 사람이 방장이 아님: ${v.day?.candidate}`);
+        for (const k of ["execution", "ballots", "voteLog", "wasMafia"]) if (JSON.stringify(v).includes(`"${k}"`)) early.push(`${phase}:${k}`);
       }
-      const noRecord = await hp.evaluate(() => ({ cards: document.querySelectorAll('[data-card="ballots"]').length, reveal: document.querySelectorAll("[data-ballots], [data-ballot-side], [data-ballot-seat]").length, roleChips: document.querySelectorAll("[data-role-chip]").length })); /* 0건 */
-      rec(sc, "V7", "처형 단계에 찬반 기록 카드·찬반 묶음·얼굴 표식이 0건이다(찬반 기록이 없다, D-14)", noRecord.cards === 0 && noRecord.reveal === 0, `기록 카드 ${noRecord.cards} · 묶음 표식 ${noRecord.reveal}`);
-      // G 공통 검사는 카드가 있는 지금 한 번
+      rec(sc, "V0", "최후 변론·생사 투표 자료에 처형 결과·지난 투표가 없다", early.length === 0, early.join(", "));
+
+      await skipTo(hp, ht, "execution", { waitForIntro: false });
+      await waitRel(EXEC_TIMING.announceAt + 800, "정체 공개");
+      const fate = await readFate(hp);
+      rec(sc, "V1", "공개 뒤 정체 글이 보이고 시민이라 붉은 표시가 아니다", fate !== null && !fate.red, fate === null ? "정체 글이 없다" : `글 "${fate.text}" · 붉음 ${fate.red}`);
+      const around = await readAnnounceClear(hp);
+      recLines(rec, `${id}/fit`, announceClearChecks({ ...around, announce: fate?.rect ?? null }), " (정체 글, 8자 이름)");
+      const stray = await hp.evaluate(() => document.querySelectorAll('[data-card="ballots"], [data-ballots], [data-ballot-side], [data-ballot-seat], [data-will-reveal], [data-will-sheet]').length);
+      rec(sc, "V7", "처형 단계에 투표 기록·얼굴 표식·유언이 0건이다", stray === 0, `표식 ${stray}개`);
       await gameGH(ctx, id, "reveal", game.host);
 
-      // 처형 큰 글이 선 뒤(3.2초): 큰 글이 띠·소리 단추를 피한다(8자 이름은 여러 줄)
-      await waitRel(3300, "3.3초");
-      const clear2 = await readAnnounceClear(hp);
-      recLines(rec, `${id}/fit`, announceClearChecks(clear2), " (3.3초 처형 큰 글)");
-      rec(`${id}/fit`, "AC-info", "큰 글 줄 수(참고, 8자 이름)", true, `큰 글 "${clear2.text}" · 높이 ${clear2.announce ? Math.round(clear2.announce.height) : "-"}px · 폭 ${clear2.announce ? Math.round(clear2.announce.width) : "-"}px`, true);
-      const cardGone = await hp.evaluate(() => document.querySelector("[data-will-reveal]") === null);
-      rec(sc, "V6", "3.3초에는 유언 카드가 사라졌고 큰 글만 남는다", cardGone, cardGone ? "" : "유언 카드가 남아 있다");
-
-      // 처형 단계 끝(6.6초) 뒤까지 기록한다 — 밤으로 넘어간 첫 기록이 시간표 끝이다
-      await waitRel(6200, "6.2초");
-      await ht.waitFor((v) => v.phase !== "execution", 2500, "처형 끝(23페이즈: 첫날은 정답 공개, 아니면 밤)");
+      await ht.waitFor((v) => v.phase !== "execution", 12_000, "처형 끝(첫날은 정답 공개, 아니면 밤)");
       await sleep(250);
       const log = await hp.evaluate(() => window.__vLog);
-      const m = await hp.evaluate(() => {
-        const panel = document.querySelector("[data-world-panel]");
-        const header = document.querySelector(".mf-game__header");
-        return { stageH: header && panel ? panel.getBoundingClientRect().top - Math.max(header.getBoundingClientRect().bottom, document.querySelector("[data-host-band] .mv-host__band")?.getBoundingClientRect().bottom ?? 0) : null };
-      });
-      // 줌은 스테이지가 360 이상일 때만 켜진다(앱 ZOOM_MIN_STAGE_H) — 처형 진입 때 높이는 패널 160 기준이라 기록 시점 높이(밤 패널)와 다를 수 있어, 기록의 최대 줌으로 정한다
+      // 줌은 스테이지가 360 이상일 때만 켜진다(앱 ZOOM_MIN_STAGE_H) — 기록의 최대 줌으로 정한다
       const expectZoom = log.some((e) => e.phase === "execution" && e.zoom > 1.0005);
-      recLines(rec, `${id}/timeline`, executionTimelineChecks(log, { candidate: hostSeat, expectZoom }), ` (처형 6.6초 시간표, 줌 ${expectZoom ? "켜짐" : "없음"}, 밤 스테이지 높이 ${m.stageH === null ? "?" : Math.round(m.stageH)})`);
-      const t0 = log.find((e) => e.phase === "execution")?.t ?? 0;
-      const cardOffAt = log.find((e) => e.t >= t0 && e.phase === "execution" && e.card === false && log.some((x) => x.t < e.t && x.t >= t0 && x.card === true))?.t;
-      const annAt = log.find((e) => e.t >= t0 && e.phase === "execution" && e.announce)?.t;
-      const endAt = log.find((e) => e.t >= t0 && e.phase !== "execution")?.t;
-      rec(`${id}/timeline`, "VT-info", "측정 시각(참고)", true, `카드 사라짐 ${cardOffAt ? Math.round(cardOffAt - t0) : "-"}ms · 큰 글 ${annAt ? Math.round(annAt - t0) : "-"}ms · 처형 끝 ${endAt ? Math.round(endAt - t0) : "-"}ms · 어둡게 막 ${log.some((e) => e.t >= t0 && e.dim === "verdict") ? "켜짐" : "없음"}`, true);
+      recLines(rec, `${id}/timeline`, executionTimelineChecks(log, { candidate: hostSeat, expectZoom, ...(fate ? { want: fate.text } : {}) }), ` (줌 ${expectZoom ? "켜짐" : "없음"})`);
     } finally {
       await closeGame(game);
     }
 
-    // ---- 둘째 판: 처형 진입 2.0초에 새로 고침 → 첫 화면에 유언 카드가 등장 모션 없이 바로 있다 ----
+    // ---- 둘째 판: 공개 전과 공개 뒤에 새로 고침 → 지금 시점의 화면이 이어진다 ----
     const game2 = await openGame(ctx, id, OPEN);
     try {
       const { hp, ht } = game2;
       const sc2 = `${id}/reload`;
-      await skipTo(hp, ht, "verdict");
       await skipTo(hp, ht, "defense");
-      await hp.locator('[data-will-sheet="will"] textarea').fill(WILL);
-      await hp.locator("[data-will-save]").click({ timeout: 4000 });
-      const t0Node = performance.now();
-      await ht.waitFor((v) => v.phase === "execution" && v.day?.execution?.will !== undefined, 4000, "처형 단계 view");
-      const waitMs = 2000 - (performance.now() - t0Node);
-      if (waitMs > 0) await sleep(waitMs);
+      await skipTo(hp, ht, "verdict");
+      await skipTo(hp, ht, "execution", { waitForIntro: false });
+      const endsAt = ht.last().phaseEndsAt;
+      const at = () => 11_500 - (endsAt - Date.now());
+      await sleep(Math.max(0, 1200 - at()));
       await hp.reload({ waitUntil: "domcontentloaded" });
-      const first = await attempt(async () => {
-        let handle;
-        try {
-          handle = await hp.waitForFunction(
-            () => {
-              const el = document.querySelector("[data-will-reveal]");
-              if (!el) return false;
-              return { still: el.classList.contains("is-still"), text: (el.textContent ?? "").trim(), dim: document.querySelector(".mf-game__dim")?.getAttribute("data-dim") ?? null };
-            },
-            null,
-            { polling: "raf", timeout: 2400 },
-          );
-        } catch {
-          throw new SetupError("새로 고침 뒤 3.0초 안에 유언 카드를 못 봄(느린 새로 고침)");
-        }
-        const s = await handle.jsonValue();
-        return s.still && s.text === WILL ? { ok: true, detail: `is-still · 글 "${s.text}"` } : { ok: false, detail: `첫 화면 카드 is-still ${s.still} · 글 "${s.text}"` };
+      const before = await attempt(async () => {
+        await hp.waitForSelector('.mf-game__dim[data-dim="verdict"]', { timeout: 4000 });
+        const t = at();
+        const seen = await readFate(hp);
+        if (t > EXEC_TIMING.announceAt - 300) throw new SetupError(`새로 고침이 느려 공개 전을 못 봄 (${Math.round(t)}ms)`);
+        return seen === null ? { ok: true, detail: `${Math.round(t)}ms` } : { ok: false, detail: `${Math.round(t)}ms 에 이미 "${seen.text}"` };
       });
-      rec(sc2, "V9", "처형 진입 2.0초에 새로 고침하면 첫 화면에 유언 카드가 등장 모션 없이(is-still) 바로 있다", first.ok, first.detail);
-      const dimNow = await hp.evaluate(() => document.querySelector(".mf-game__dim")?.getAttribute("data-dim") ?? null);
-      rec(sc2, "V9b", "새로 고침 뒤에도 어둡게 막이 켜져 있다", dimNow === "verdict", `data-dim ${dimNow}`);
+      rec(sc2, "V9", "공개 전에 새로 고침하면 어둡게 막은 켜져 있고 정체 글은 아직 없다", before.ok, before.detail);
+      await sleep(Math.max(0, 4600 - at()));
+      await hp.reload({ waitUntil: "domcontentloaded" });
+      const after = await attempt(() => hp.waitForSelector('.mf-moment[data-phase-event="execution"] .mf-phase-event__title', { timeout: 3000 }));
+      rec(sc2, "V9b", "공개 뒤에 새로 고침하면 정체 글이 바로 보인다", after.ok, after.detail);
     } finally {
       await closeGame(game2);
     }
@@ -1151,34 +1052,24 @@ export function makePoliticsFlows(h) {
   const humansOf = (game) =>
     [
       { page: game.hp, tracker: game.ht, handle: game.host, seat: game.hostSeat, who: "방장" },
-      ...game.guests.map((x, i) => ({ page: x.page, tracker: x.tracker, handle: x, seat: x.seat, who: `손님${i + 1}` })),
+      ...game.guests.map((x, i) => ({ page: x.page, tracker: x.tracker, handle: x, seat: x.seat, who: `참가자${i + 1}` })),
     ].sort((a, b) => a.seat - b.seat);
 
   /** 위 한 줄이 want 인가. 압축형(360×560)은 위 한 줄 요소를 아예 그리지 않는다(UI-SPEC A-1) — 그때는 줄 요소 없음이 맞다 */
   const topLineIs = (g, want) => (g.turn?.compact ? g.turn.hasLineEl === false : g.turn?.line?.text === want);
 
-  /**
-   * 좌석 0..3(오름차순) 이 자기 차례에 2,3,3,2 번째 좌석(order[2], order[3], order[3], order[2])을 눌러 득표 2:2 동점(후보 = order[2], order[3])을 만든다.
-   * 자기 자신은 못 누르므로 이 조합이다. 마지막 차례 뒤 끝 알림에서 위 한 줄 '동점이에요'(R1)를 모든 화면에서 본다.
-   */
+  /** 좌석 0..3(오름차순)이 함께 order[2], order[3], order[3], order[2] 를 가리켜 득표 2:2 동점(후보 = order[2], order[3])을 만든다. 자기 자신은 못 고르므로 이 조합이다 */
   async function makeTwoWayTie(game, rec, sc) {
     const hs = humansOf(game);
     const pages = hs.map((x) => x.page);
     const order = hs.map((x) => x.seat);
     await allAt(pages, "nomination");
-    await game.ht.waitFor((v) => v.phase === "nomination" && (v.day?.turn?.order?.length ?? 0) === 4, 8000, "지목 차례 순서");
-    const serverOrder = game.ht.last().day?.turn?.order ?? [];
-    if (serverOrder.join(",") !== order.join(",")) throw new SetupError(`서버 차례 ${serverOrder.join(",")} ≠ 좌석 순서 ${order.join(",")}`);
     const targets = [order[2], order[3], order[3], order[2]];
-    for (let i = 0; i < 4; i++) {
-      await Promise.all(pages.map((p) => untilG(p, (g) => !!g.turn?.pill && g.turn.seat === order[i], 14_000, `${hs[i].who} 차례 알약`)));
-      await untilG(hs[i].page, (g) => g.picks.length === 3, 3000, `${hs[i].who} 이름표 버튼`);
-      await tapTurnPick(hs[i].page, targets[i]);
-    }
+    await Promise.all(hs.map((x, i) => tapTurnPick(x.page, targets[i])));
     const noted = await attempt(async () => {
-      await Promise.all(pages.map((p) => untilG(p, (g) => topLineIs(g, "동점이에요"), 5000, "끝 알림 동점이에요")));
+      await Promise.all(pages.map((p) => untilG(p, (g) => g.moment?.kind === "point-result", 9000, "지목 공개")));
     });
-    rec(sc, "R1", "지목 끝 알림 동안 위 한 줄이 '동점이에요' (압축형은 줄 요소 없음)", noted.ok, noted.detail);
+    rec(sc, "R1", "네 사람이 함께 고르면 모든 화면에 지목 공개가 나온다", noted.ok, noted.detail);
     return { hs, pages, order, cand: [order[2], order[3]] };
   }
 
@@ -1423,7 +1314,7 @@ export function makePoliticsFlows(h) {
   const aliveSeats = (view) => view.players.filter((p) => p.alive !== false).map((p) => p.seat);
 
   /**
-   * 사람 4명(방장 citizen + 손님 3, 봇 0)이 1일차 지목에서 모두 방장을 가리키고(방장은 첫 손님) 손님 셋이 찬성해 방장을 처형한다.
+   * 사람 4명(방장 citizen + 손님 3, 봇 0)이 1일차 지목에서 모두 방장을 가리키고(방장은 첫 참가자) 참가자 셋이 [처형]에 던져 방장을 처형한다.
    * 그 밤을 [넘기기]로 지나 2일차 낮 시작 발표 뒤 마지막 3인(showdown)이 열리기 바로 앞(밤)까지 데려간다. 못 만들면 SetupError(실패 항목이 아니라 중단).
    * 돌려주는 값: { hs(좌석 오름차순 4명), pages(4), hostEntry, guestsBySeat(산 손님 셋, 좌석 오름차순) }
    */
@@ -1435,18 +1326,11 @@ export function makePoliticsFlows(h) {
     const firstGuest = hs.find((x) => x.who !== "방장");
     try {
       await allAt(pages, "nomination");
-      await ht.waitFor((v) => v.phase === "nomination" && (v.day?.turn?.order?.length ?? 0) === 4, 8000, "지목 차례 순서");
-      const order = ht.last().day.turn.order;
-      for (let i = 0; i < 4; i++) {
-        const x = hs.find((y) => y.seat === order[i]);
-        await Promise.all(pages.map((p) => untilG(p, (g) => !!g.turn?.pill && g.turn.seat === order[i], 14_000, `${x.who} 차례 알약`)));
-        await untilG(x.page, (g) => g.picks.length === 3, 3000, `${x.who} 이름표 버튼`);
-        await tapTurnPick(x.page, x.who === "방장" ? firstGuest.seat : hostEntry.seat);
-      }
-      await ht.waitFor((v) => v.phase === "defense", 9000, "마지막 차례 뒤 변론");
+      await Promise.all(hs.map((x) => tapTurnPick(x.page, x.who === "방장" ? firstGuest.seat : hostEntry.seat)));
+      await ht.waitFor((v) => v.phase === "defense", 18_000, "지목 공개 뒤 최후 변론");
       await skipTo(hp, ht, "verdict");
       for (const x of hs.filter((y) => y.who !== "방장")) {
-        await untilG(x.page, (g) => g.phase === "verdict" && g.verdictBtns.length === 2, 6000, `${x.who} 찬반 도착`);
+        await untilG(x.page, (g) => g.phase === "verdict" && g.verdictBtns.length === 2, 6000, `${x.who} 투표 단추`);
         await chooseVerdict(x.page, true);
       }
       await skipTo(hp, ht, "execution");

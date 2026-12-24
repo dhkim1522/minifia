@@ -91,9 +91,11 @@ describe("channelOf — 보낸 사람의 서버 상태로만 채널을 정한다
     expect(channelOf(s, idOf(2))).toBe("ghost");
   });
 
-  it("defense(유언 단계): 산 사람·유령 모두 null — 서버가 채팅을 받지 않는다(22-11 D-16, P22-9)", () => {
-    const s = sixAt("defense", { day: 1 });
-    for (const p of s.players) expect(channelOf(s, p.id)).toBeNull();
+  it("defense(최후 변론): 지목당한 산 사람만 all, 다른 산 사람은 null, 탈락자끼리의 대화는 그대로다 (결정 0130-3)", () => {
+    const s: RoomState = { ...sixAt("defense", { day: 1 }), verdict: { passed: false, candidate: 3 } };
+    expect(channelOf(s, idOf(3))).toBe("all");
+    for (const seat of [0, 1, 4, 5]) expect(channelOf(s, idOf(seat))).toBeNull();
+    expect(channelOf(s, idOf(2))).toBe("ghost");
   });
 
   it.each(SILENT_PHASES)("%s: CHAT_PHASES 밖이라 모두 null", (phase) => {
@@ -236,14 +238,13 @@ describe("CHAT_PHASES", () => {
   it("로비·낮 단계·밤·아침이 들고, assigning·roleReveal·ended·claim 은 들지 않는다", () => {
     expect([...CHAT_PHASES].sort().join(",")).toBe(
       [
-        "lobby", "dayAnnounce", "discussion", "nomination", "runoff", "showdown",
+        "lobby", "dayAnnounce", "discussion", "nomination", "defense", "runoff", "showdown",
         "verdict", "execution", "night", "morning",
       ].sort().join(","),
     );
     // 지목·찬반 중에도 채팅은 된다(MAP-04 '채팅은 된다').
     expect(CHAT_PHASES.has("nomination") && CHAT_PHASES.has("verdict")).toBe(true);
-    // 유언 단계(22-11 D-16)는 조용히 지켜본다 — 서버가 받지 않는다.
-    expect(CHAT_PHASES.has("defense")).toBe(false);
+    // 최후 변론은 지목당한 사람의 말만 받는다 — 누구인지는 channelOf 가 정한다(결정 0130-3).
     for (const phase of SILENT_PHASES) expect(CHAT_PHASES.has(phase)).toBe(false);
   });
 });

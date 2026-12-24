@@ -22,10 +22,10 @@ export type LightingStage = "talk" | "vote" | "trial" | "night" | "nightCitizen"
 /** 따라가기 = 내 캐릭터(6페이즈 규칙), 고정 = 모이는 자리 가운데에서 움직이지 않음(zoom 은 과반 연출) */
 export type CameraMode = { mode: "follow" } | { mode: "fixed"; target: { x: number; z: number }; zoom: number; zoomMs?: number; barSeats?: true };
 
-/** 긴장 단계: 0 평상시, 1 선두·찬반(초점에 점광), 2 과반(실내등 절반) */
+/** 긴장 단계: 0 평상시, 1 초점에 점광, 2 과반(실내등 절반) */
 export interface Tension {
   level: 0 | 1 | 2;
-  /** 점광이 모이는 좌석(선두·과반인 사람, 찬반이면 변론자) */
+  /** 점광이 모이는 좌석 */
   focus?: number;
 }
 
@@ -129,16 +129,16 @@ export function visibleSeats(view: RoomView, fading?: ReadonlyMap<number, number
   return seats;
 }
 
-const FIXED_PHASES: ReadonlySet<PhaseId> = new Set<PhaseId>(["nomination", "runoff", "showdown", "defense", "execution", "answerReveal"]);
+const FIXED_PHASES: ReadonlySet<PhaseId> = new Set<PhaseId>(["nomination", "runoff", "showdown", "defense", "verdict", "execution", "answerReveal"]);
 
 /**
- * 카메라 구도(UI-SPEC 카메라 표): 지목·유언·처형·첫날 정답 공개는 모이는 자리 가운데 고정, 그 밖(낮 시작·토론·찬반·밤·아침·로비)은 따라가기. 찬반은 토론 장면 그대로다(22-13, P22-3).
- * 순차 지목은 득표가 과반이어도 확대하지 않는다(M-4). 동시 투표의 과반 확대는 22-10 에서 지웠다(D-12).
+ * 카메라 구도(UI-SPEC 카메라 표): 지목부터 처형까지와 첫날 정답 공개는 모이는 자리 가운데 고정, 그 밖(낮 시작·토론·밤·아침·로비)은 따라가기. 최후 변론·생사 투표·처형은 한 장면으로 이어진다(결정 0130).
+ * 지목은 득표가 과반이어도 확대하지 않는다.
  */
 export function cameraModeOf(view: RoomView, stageH: number, opts: { verdictZoom?: number } = {}): CameraMode {
   const target = { x: GATHER_CENTER.x, z: GATHER_CENTER.z };
   if (view.map === "bar") {
-    const seatedTalk = (view.phase === "dayAnnounce" || view.phase === "discussion" || view.phase === "verdict") && !isGhostViewer(view);
+    const seatedTalk = (view.phase === "dayAnnounce" || view.phase === "discussion") && !isGhostViewer(view);
     if (seatedTalk || FIXED_PHASES.has(view.phase)) {
       if (view.phase === "execution" && opts.verdictZoom !== undefined && stageH >= ZOOM_MIN_STAGE_H) {
         return { mode: "fixed", target, zoom: opts.verdictZoom, zoomMs: ZOOM_IN_MS, barSeats: true };
@@ -153,7 +153,7 @@ export function cameraModeOf(view: RoomView, stageH: number, opts: { verdictZoom
 }
 
 /**
- * 단계 조명(UI-SPEC): 낮 시작·제시어 공개·토론·찬반 talk, 지목·결선 vote, 유언·처형 trial, 밤 night, 아침 morning.
+ * 단계 조명(UI-SPEC): 낮 시작·제시어 공개·토론 talk, 지목·결선 vote, 최후 변론·생사 투표·처형 trial, 밤 night, 아침 morning.
  * 로비·종료는 talk.
  */
 export function lightingOf(phase: PhaseId): LightingStage {
@@ -163,6 +163,7 @@ export function lightingOf(phase: PhaseId): LightingStage {
     case "showdown":
       return "vote";
     case "defense":
+    case "verdict":
     case "execution":
       return "trial";
     case "night":
@@ -179,7 +180,6 @@ export function lightingOf(phase: PhaseId): LightingStage {
  * 밤이 아니면 lightingOf(phase) — 아침 이후는 역할과 무관하다.
  */
 export function lightingFor(view: RoomView): LightingStage {
-  if (view.map === "bar" && view.phase === "verdict" && view.day?.candidate !== undefined) return "trial";
   if (view.phase !== "night") return lightingOf(view.phase);
   if (spectatorOf(view) !== undefined) return "nightGhost";
   if (view.map === "bar") return "night";
@@ -192,7 +192,7 @@ function spectatorOf(view: RoomView): RoomView["spectate"] {
 }
 
 /**
- * 긴장(UI-SPEC 단계 조명): 낮 단계는 모두 0 이다 — 순차 지목은 선두·과반이어도 0(M-4), 찬반에는 후보가 없다(D-11). 동시 투표의 과반 2·선두 1 분기는 22-10 에서 지웠다(D-12).
+ * 긴장(UI-SPEC 단계 조명): 낮 단계는 모두 0 이다 — 누구에게 모이는지는 핀 조명(pinPlan)이 말한다.
  */
 export function tensionOf(_view: RoomView): Tension {
   return { level: 0 };

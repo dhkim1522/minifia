@@ -189,16 +189,17 @@ export interface StoredRoom {
   keywordPresentationIndex?: number;
   day?: number;
   /** 4페이즈 서버 전용 투표 상태: 개인 표는 마감·공개 구간 진입 훅이 키째 지운다(결정 0034). */
-  voteLog?: Array<{ n: number; reason?: string; exec: { yes: number; no: number; passed: boolean }; cand?: { candidate?: number } }>;
+  voteLog?: Array<{ n: number; reason?: string; points?: { seat: number; target: number }[]; exec: { yes: number; no: number; passed: boolean }; cand?: { candidate?: number } }>;
   winner?: string;
-  verdict?: { passed: boolean; candidate?: number };
-  /** 09.1 순차 지목 서버 전용 차례 상태(결정 0063-1): 있으면 지목이 차례 방식이다. */
-  pickTurn?: { order: number[]; i: number; endsAt?: number; doneAt?: number; skip?: boolean };
+  /** 변론자와 생사 투표 집계. count 는 공개 구간에서만 있다(결정 0130-4). */
+  verdict?: { passed: boolean; candidate?: number; count?: { yes: number; no: number; passed: boolean } };
+  /** 동시 지목의 구간(결정 0130-2): 고르기 → 공개. */
+  pointing?: { step: "pick" } | { step: "reveal"; lines: Array<{ seat: number; target: number }> };
   /** 09.1.1-04 서버 전용 동점 결선 상태(결정 0066-4): cand 는 후보 좌석 둘, step 0 앞머리 · 1 투표 · 2 결과. */
   runoff?: { cand: [number, number]; step: 0 | 1 | 2; tally?: [number, number] };
   /** 09.1.1-06 서버 전용 마지막 3인 결전 상태(결정 0066-5): i -1 모이기 · 0..2 한마디 차례 · 3 동시 지목 · 4 공개. */
   showdown?: { order: number[]; i: number; endsAt?: number; doneAt?: number; skip?: boolean; word?: string; points?: Array<{ seat: number; target: number }> };
-  /** 8페이즈 서버 전용 개인 값: 지목·찬반·토론 끝내기. 마감 훅이 키째 지우고 토론 진입 훅이 끝내기를 지운다(결정 0060). */
+  /** 8페이즈 서버 전용 개인 값: 지목·생사 투표·토론 끝내기. 마감 훅이 키째 지우고 토론 진입 훅이 끝내기를 지운다(결정 0060). */
   players: Array<{ seat?: number; role?: string; showdownPick?: number; runoffVote?: number; execVote?: boolean; candidateVote?: number; nominate?: number; verdictVote?: boolean; endVote?: boolean; alive?: boolean }>;
 }
 
@@ -220,17 +221,32 @@ export async function alarmOf(code: string): Promise<number | null> {
 
 const isPhase = (phase: PhaseId) => (m: ServerMessage): boolean => m.t === "state" && m.view.phase === phase;
 
+/** 지목에서 한 사람이 뽑혀야 닿는 낮 단계. */
+const PAST_NOMINATION: ReadonlySet<PhaseId> = new Set<PhaseId>(["defense", "verdict", "execution"]);
+
+/** 산 시민 중 가장 낮은 좌석(시험이 따로 정하지 않은 변론자). */
+const defaultCandidate = (room: Record<string, unknown>): number =>
+  Math.min(...(room.players as Array<{ seat: number; role?: string; alive?: boolean }>).filter((p) => p.alive !== false && p.role === "citizen").map((p) => p.seat));
+
 /**
- * 22-09: 낮 순서가 토론 → 찬반 → 지목이라 찬반이 부결(0표)이면 지목에 닿지 못하고 밤으로 간다. 지금 찬반 단계이고 목표가 찬반 자체가 아니면
- * 산 사람 전원의 찬성 표를 저장소와 메모리 방에 넣어 통과시킨다 — 시험이 "낮 한가운데" 단계로 가는 지름길이다. 찬반 자체를 시험하는 곳은 목표를 verdict 로 둔다.
- * 목표가 밤(night)·아침 같은 낮 밖 단계면 부결로 가는 편이 짧아서 그대로 둔다.
+ * 아무도 누르지 않은 낮은 지목 뒤 밤으로 간다(결정 0130-2). 목표가 그 너머면 저장소와 메모리 방에 표를 넣어 지나가게 한다 —
+ * 고르기 구간에 아무 선택도 없으면 모두가 가장 낮은 시민을 가리키고, 처형이 목표면 던지기 구간에서 전원이 처형을 고른다.
+ * 지목·생사 투표 자체를 시험하는 곳은 pointAll·verdictAll 로 직접 던진다.
  */
-async function passVerdictIfBeyond(code: string, target: PhaseId): Promise<void> {
-  if (target === "verdict" || !["nomination", "defense", "execution", "runoff", "showdown"].includes(target)) return;
-  if ((await storedRoom(code)).phase !== "verdict") return;
-  await writeRoomEdit(env.ROOM.getByName(code), (room) =>
-    mapPlayers(room, (p) => (p.alive === false ? p : { ...p, verdictVote: true })),
-  );
+async function carryVotesIfBeyond(code: string, target: PhaseId): Promise<void> {
+  if (!PAST_NOMINATION.has(target)) return;
+  const room = await storedRoom(code);
+  const stub = env.ROOM.getByName(code);
+  if (room.phase === "nomination" && room.pointing?.step === "pick" && room.players.every((p) => p.nominate === undefined)) {
+    await writeRoomEdit(stub, (r) => {
+      const candidate = defaultCandidate(r);
+      const other = (r.players as Array<{ seat: number; alive?: boolean }>).find((p) => p.alive !== false && p.seat !== candidate)!.seat;
+      return mapPlayers(r, (p) => (p.alive === false ? p : { ...p, nominate: p.seat === candidate ? other : candidate }));
+    });
+  }
+  if (target === "execution" && room.phase === "verdict" && room.verdict?.count === undefined) {
+    await writeRoomEdit(stub, (r) => mapPlayers(r, (p) => (p.alive === false || p.seat === room.verdict?.candidate ? p : { ...p, verdictVote: true })));
+  }
 }
 
 /**
@@ -241,7 +257,7 @@ async function passVerdictIfBeyond(code: string, target: PhaseId): Promise<void>
 export async function advanceTo(code: string, sockets: TestSocket[], phase: PhaseId): Promise<void> {
   const stub = env.ROOM.getByName(code);
   for (let i = 0; i < 40 && (await storedRoom(code)).phase !== phase; i += 1) {
-    await passVerdictIfBeyond(code, phase);
+    await carryVotesIfBeyond(code, phase);
     await forceDue(code, "phaseEndsAt");
     expect(await runDurableObjectAlarm(stub)).toBe(true);
   }
@@ -257,7 +273,7 @@ export async function advanceTo(code: string, sockets: TestSocket[], phase: Phas
 export async function advanceToKeep(code: string, sockets: TestSocket[], phase: PhaseId): Promise<void> {
   const stub = env.ROOM.getByName(code);
   for (let i = 0; i < 40 && (await storedRoom(code)).phase !== phase; i += 1) {
-    await passVerdictIfBeyond(code, phase);
+    await carryVotesIfBeyond(code, phase);
     await runInDurableObject(stub, async (instance, state) => {
       const room = await state.storage.get<Record<string, unknown>>("room");
       if (!room) throw new Error("advanceToKeep: 방이 없다");
@@ -335,46 +351,33 @@ async function untilLeft(actors: Actor[], from: PhaseId): Promise<void> {
   for (const a of actors) await nextFrame(a.sock, (m) => m.t === "state" && m.view.phase !== from);
 }
 
+/** 저장된 단계가 phase 인 동안 마감을 당긴다(지목·생사 투표는 두 구간이라 두 번이다). 마지막으로 당긴 마감을 돌려준다. */
+async function closeThrough(code: string, phase: PhaseId): Promise<number> {
+  let deadline = 0;
+  for (let guard = 0; guard < 4 && (await storedRoom(code)).phase === phase; guard += 1) deadline = await closePhase(code);
+  return deadline;
+}
+
 /**
- * 지목으로 단계를 넘긴다(08-11): targetBySeat[행위자 seat] = 대상 seat 에 든 사람이 point 를 보내고(없는 사람은 안 던진다),
- * 모든 actor 가 자기 소켓을 flush 한 뒤 마감을 당겨 지목을 벗어난 단계 state 를 모두 받을 때까지 기다린다. 마감 시각을 돌려준다.
- * 최다 한 명이면 변론, 동률·0표면 밤으로 간다(마감 훅).
+ * 동시 지목을 끝까지 넘긴다(결정 0130-2): targetBySeat[행위자 seat] = 대상 seat 에 든 사람이 point 를 보내고(없는 사람은 고르지 않는다),
+ * 모든 소켓을 flush 한 뒤 고르기·공개 마감을 차례로 당겨 지목을 벗어난 단계 state 를 모두 받을 때까지 기다린다. 마지막 마감 시각을 돌려준다.
+ * 최다 한 명이면 변론, 동률·0표면 밤으로 간다.
  */
 export async function pointAll(code: string, actors: Actor[], targetBySeat: Readonly<Record<number, number>>): Promise<number> {
-  // 09.1-03: 지목 방식과 무관 — 저장된 방에 pickTurn 이 있으면 차례를 좌석 순으로 걷는다(결정 0063-1).
-  if ((await storedRoom(code)).pickTurn !== undefined) return walkPickTurns(code, actors, targetBySeat);
   const marks = actors.map((a) => mark(a.sock));
   for (const a of actors) {
     if (Object.hasOwn(targetBySeat, a.seat)) send(a.sock, { t: "point", target: targetBySeat[a.seat] });
   }
   for (let i = 0; i < actors.length; i += 1) await settle(actors[i]!.sock, marks[i]!);
-  const deadline = await closePhase(code);
+  const deadline = await closeThrough(code, "nomination");
   await untilLeft(actors, "nomination");
   return deadline;
 }
 
-/**
- * 순차 지목을 끝까지 걷는다: 저장된 방을 읽어 차례 주인(미확정)이 targetBySeat 에 있으면 그 소켓에서 point 를 보내고 모든 소켓을 flush,
- * 아니면 마감을 당겨 한 걸음 넘긴다(기권·사이·모이기·끝 알림). 지목을 벗어난 단계 state 를 모두 받으면 마지막 closePhase 의 마감을 돌려준다.
- */
-async function walkPickTurns(code: string, actors: Actor[], targetBySeat: Readonly<Record<number, number>>): Promise<number> {
-  let deadline = 0;
-  for (let guard = 0; guard < 40; guard += 1) {
-    const room = await storedRoom(code);
-    const turn = room.pickTurn;
-    if (room.phase !== "nomination" || turn === undefined) break;
-    const seat = turn.i >= 0 && turn.i < turn.order.length && turn.doneAt === undefined ? turn.order[turn.i] : undefined;
-    const actor = seat === undefined ? undefined : actors.find((a) => a.seat === seat);
-    if (actor !== undefined && Object.hasOwn(targetBySeat, actor.seat)) {
-      const marks = actors.map((a) => mark(a.sock));
-      send(actor.sock, { t: "point", target: targetBySeat[actor.seat] });
-      for (let i = 0; i < actors.length; i += 1) await settle(actors[i]!.sock, marks[i]!);
-      continue;
-    }
-    deadline = await closePhase(code);
-  }
-  await untilLeft(actors, "nomination");
-  return deadline;
+/** 산 사람 모두가 candidate 를 가리키고, 그 사람은 다른 한 명을 가리키는 표. */
+export function everyoneAt(actors: Actor[], candidate: number): Record<number, number> {
+  const other = actors.find((a) => a.seat !== candidate)!.seat;
+  return Object.fromEntries(actors.map((a) => [a.seat, a.seat === candidate ? other : candidate]));
 }
 
 /**
@@ -457,8 +460,8 @@ export async function showdownAll(
 }
 
 /**
- * 찬반으로 단계를 넘긴다(pointAll 과 같은 모양): agreeBySeat[유권자 seat] = 찬성 여부. 마감을 당겨 찬반을 벗어난 단계(처형)를 모두 받을 때까지 기다린다.
- * 마감 시각을 돌려준다. 변론자는 던질 수 없으니 agreeBySeat 에 넣지 않는다.
+ * 생사 투표를 끝까지 넘긴다(결정 0130-4, pointAll 과 같은 모양): agreeBySeat[유권자 seat] = 처형 여부. 던지기·공개 마감을 차례로 당겨
+ * 처형이나 밤 state 를 모두 받을 때까지 기다린다. 마지막 마감 시각을 돌려준다. 변론자는 던질 수 없으니 agreeBySeat 에 넣지 않는다.
  */
 export async function verdictAll(code: string, actors: Actor[], agreeBySeat: Readonly<Record<number, boolean>>): Promise<number> {
   const marks = actors.map((a) => mark(a.sock));
@@ -466,9 +469,16 @@ export async function verdictAll(code: string, actors: Actor[], agreeBySeat: Rea
     if (Object.hasOwn(agreeBySeat, a.seat)) send(a.sock, { t: "verdict", agree: agreeBySeat[a.seat] });
   }
   for (let i = 0; i < actors.length; i += 1) await settle(actors[i]!.sock, marks[i]!);
-  const deadline = await closePhase(code);
+  const deadline = await closeThrough(code, "verdict");
   await untilLeft(actors, "verdict");
   return deadline;
+}
+
+/** 지목(고르기)에서 candidate 를 처형 단계까지 보낸다: 모두가 그 사람을 가리키고, 변론을 지나, 나머지 전원이 처형을 고른다. actors 는 산 사람만. */
+export async function executeSeat(code: string, actors: Actor[], candidate: number): Promise<void> {
+  await pointAll(code, actors, everyoneAt(actors, candidate));
+  await advanceTo(code, actors.map((a) => a.sock), "verdict");
+  await verdictAll(code, actors, Object.fromEntries(actors.filter((a) => a.seat !== candidate).map((a) => [a.seat, true])));
 }
 
 // ---- 봇 투표·테스트 방 도구 소켓 도우미(04-08) ----
@@ -515,7 +525,7 @@ export const mapPlayers = (
   fn: (p: Record<string, unknown>) => Record<string, unknown>,
 ): Record<string, unknown> => ({ ...room, players: (room.players as Array<Record<string, unknown>>).map(fn) });
 
-/** 저장된 플레이어 가운데 key 가 정해진 사람 수(서버 전용 개인 표: 지목 nominate·찬반 verdictVote). */
+/** 저장된 플레이어 가운데 key 가 정해진 사람 수(서버 전용 개인 표: 지목 nominate·생사 투표 verdictVote). */
 export async function votesIn(code: string, key: "nominate" | "verdictVote"): Promise<number> {
   return (await storedRoom(code)).players.filter((p) => p[key] !== undefined).length;
 }
@@ -591,22 +601,24 @@ export async function skipThrough(seated: Seated, phase: PhaseId): Promise<void>
 }
 
 /**
- * 시작된 테스트 방(방장 + 봇, 방장 직업은 마피아로 지정해 두어야 한다)을 찬반부터 종료까지 끌고 간다(08-11, 22-09 새 낮 순서).
- * 찬반은 봇 전원 찬성(방장은 사람이라 던지지 않는다)으로 통과 → 지목은 봇 전원이 방장(seat 0)을, 방장이 seat 1 을 골라 방장이 변론자(처형자)가 된다 → 변론 → 마피아 처형 → 시민 승리.
+ * 시작된 테스트 방(방장 + 봇, 방장 직업은 마피아로 지정해 두어야 한다)을 지목부터 종료까지 끌고 간다(결정 0130-1).
+ * 지목은 봇 전원이 방장(seat 0)을, 방장이 seat 1 을 골라 방장이 변론자가 된다 → 변론 → 생사 투표는 봇 전원 처형 → 마피아 처형 → 시민 승리.
  * hook 은 두 단계에서 표를 손으로 정하기 전에 불린다(봇이 실제로 던지게 하는 데 쓴다).
  */
 export async function driveToEnded(seated: Seated, hook?: (stage: "verdict" | "nomination") => Promise<void>): Promise<void> {
-  await skipThrough(seated, "verdict");
-  await hook?.("verdict");
-  await editRoom(seated.code, (room) => mapPlayers(clearBotSteps(room), (p) => (p.isBot === true ? { ...p, verdictVote: true } : p)));
-  await skipOnce(seated);
-  expect((await storedRoom(seated.code)).phase).toBe("nomination");
+  await skipThrough(seated, "nomination");
   await hook?.("nomination");
   await editRoom(seated.code, (room) =>
     mapPlayers(clearBotSteps(room), (p) => (p.isBot === true ? { ...p, nominate: 0 } : p.seat === 0 ? { ...p, nominate: 1 } : p)),
   );
   await skipOnce(seated);
   expect((await storedRoom(seated.code)).phase).toBe("defense");
+  await skipOnce(seated);
+  expect((await storedRoom(seated.code)).phase).toBe("verdict");
+  await hook?.("verdict");
+  await editRoom(seated.code, (room) => mapPlayers(clearBotSteps(room), (p) => (p.isBot === true ? { ...p, verdictVote: true } : p)));
+  await skipOnce(seated);
+  expect((await storedRoom(seated.code)).phase).toBe("execution");
   await skipThrough(seated, "ended");
 }
 
@@ -768,8 +780,9 @@ export const pause = (ms: number): Promise<void> => new Promise<void>((resolve) 
 // ---- 8페이즈 낮 처형 도우미(08-07) ----
 
 /**
- * 저장된 방을 phase 로 옮긴다(editRoom 래퍼 — DO 가 evict 되어 저장소에서 다시 읽고 소켓은 하이버네이션으로 남는다). 흐름 전환 전(08-11)이라
- * 시험은 이렇게 지목·찬반 단계로 들어간다. 마감은 60초 뒤, 일차는 그대로(없으면 1)다. patch 로 후보(verdict)·표 같은 저장 상태를 더 고친다.
+ * 저장된 방을 phase 로 옮긴다(editRoom 래퍼 — DO 가 evict 되어 저장소에서 다시 읽고 소켓은 하이버네이션으로 남는다).
+ * 마감은 60초 뒤, 일차는 그대로(없으면 1)다. 지목이면 고르기 구간을 열고, 변론·생사 투표면 가장 낮은 시민을 변론자로 둔다.
+ * patch 로 변론자(verdict)·표 같은 저장 상태를 더 고친다.
  */
 export async function toPhase(
   code: string,
@@ -777,7 +790,14 @@ export async function toPhase(
   patch?: (room: Record<string, unknown>) => Record<string, unknown>,
 ): Promise<void> {
   await editRoom(code, (room) => {
-    const next = { ...room, phase, phaseEndsAt: Date.now() + 60_000, day: (room.day as number | undefined) ?? 1 };
+    const next: Record<string, unknown> = {
+      ...room,
+      phase,
+      phaseEndsAt: Date.now() + 60_000,
+      day: (room.day as number | undefined) ?? 1,
+      ...(phase === "nomination" ? { pointing: { step: "pick" } } : {}),
+      ...(phase === "defense" || phase === "verdict" ? { verdict: { passed: false, candidate: defaultCandidate(room) } } : {}),
+    };
     return patch ? patch(next) : next;
   });
 }
@@ -787,7 +807,7 @@ export function pointAs(sock: TestSocket, target: number): void {
   send(sock, { t: "point", target });
 }
 
-/** 찬반 한 표를 보낸다(찬성 true / 반대 false). 행위자는 소켓 첨부 playerId 로만 정해진다. */
+/** 생사 투표 한 표를 보낸다(처형 true / 살린다 false). 행위자는 소켓 첨부 playerId 로만 정해진다. */
 export function verdictAs(sock: TestSocket, agree: boolean): void {
   send(sock, { t: "verdict", agree });
 }
@@ -977,7 +997,7 @@ export async function endedGame4(): Promise<{ code: string; socks: TestSocket[];
   const police = withRole(g, "police")[0]!;
   const [c0, c1] = withRole(g, "citizen") as [Actor, Actor];
   await pointAll(g.code, g.actors, { [police.seat]: mafia.seat, [c0.seat]: mafia.seat, [c1.seat]: mafia.seat, [mafia.seat]: police.seat });
-  await advanceTo(g.code, g.socks, "execution"); // 찬반은 startedGame 이 통과시켰고, 지목 → 변론 → 처형(마피아 탈락)
+  await advanceTo(g.code, g.socks, "execution"); // 변론 → 생사 투표(전원 처형) → 처형(마피아 탈락)
   await closePhase(g.code);
   for (const s of g.socks) await nextFrame(s, isPhaseFrame("ended"));
   return { code: g.code, socks: g.socks, actors: g.actors, dead: mafia, living: g.actors.filter((a) => a !== mafia) };
@@ -1026,7 +1046,7 @@ export interface RichGame6 {
 
 /**
  * 마피아 밤 채팅과 유령 채팅이 오간 6명 판을 ended 까지 돌린다.
- * 1일차 토론에서 경찰·시민 X 가 직업 주장을, 시민 X 가 경찰에게 귓속말을 시도 → 찬반 전원 찬성 → 지목으로 마피아 A 처형 →
+ * 1일차 토론에서 경찰·시민 X 가 직업 주장을, 시민 X 가 경찰에게 귓속말을 시도 → 지목으로 마피아 A 가 변론 → 생사 투표로 처형 →
  * 밤에 의사·경찰을 탈락시켜 마피아 B 와 시민 둘만 남기고 B 가 마피아 채널에 두 줄, 탈락한 A·경찰이 유령 채널에 한 줄씩 → B 가 X 를 죽여 1 대 1 로 아침 마감에 ended.
  */
 export async function richEndedGame6(opts: { extras?: boolean } = {}): Promise<RichGame6> {
@@ -1062,7 +1082,7 @@ export async function richEndedGame6(opts: { extras?: boolean } = {}): Promise<R
   const cast: Record<number, number> = Object.fromEntries(g.actors.map((a) => [a.seat, mafiaA.seat]));
   cast[mafiaA.seat] = police.seat;
   await pointAll(g.code, g.actors, cast);
-  await advanceTo(g.code, g.socks, "execution"); // 찬반은 advanceTo 가 통과시켰고, 지목 → 변론 → 처형
+  await advanceTo(g.code, g.socks, "execution"); // 변론 → 생사 투표(전원 처형) → 처형
   await advanceTo(g.code, g.socks, "night");
   await flushAll();
 

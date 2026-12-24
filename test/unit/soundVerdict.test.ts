@@ -1,8 +1,8 @@
 // 12-10 → 22-12: 판결 순간 소리 — 처형 진입 대본·도착 지연 유예·재접속 (D-13, LS-10, LS-11, T-12-36, T-12-40).
-// 시각 기준: T0 = endsAt − EXECUTION_MS (서버 시각, 6.6초). 항목의 절대 시각 = local.now + local.offset + 예약 지연.
-// 대본은 찬반 기록(day.ballots)이 아니라 처형자 존재(hasExecution)로 시작한다(P22-14). 부결·동점·0표는 처형 단계가 없어 대본이 없다.
+// 시각 기준: T0 = endsAt − EXECUTION_MS (서버 시각). 항목의 절대 시각 = local.now + local.offset + 예약 지연.
+// 대본은 공개된 정체(fate)로 시작하고(결정 0130-5) 정체음은 EXEC_REVEAL_AT 전에는 없다. 부결·동점·0표는 처형 단계가 없어 대본이 없다.
 import { describe, expect, it } from "vitest";
-import { EXECUTION_MS, PIN_OFF_EXEC_AT } from "../../shared/game/phases";
+import { EXEC_HUSH_AT, EXEC_REVEAL_AT, EXEC_VANISH_AT, EXECUTION_MS } from "../../shared/game/phases";
 import type { PhaseId, PublicPlayer, RoomView } from "../../shared/protocol";
 import { AUDIO_VIEW_FIELDS, audioViewOf, type AudioView } from "../../src/audio/audioView";
 import { direct, directSignal, GRACE_MS, type DirectOutput, type LocalClock } from "../../src/audio/director";
@@ -11,20 +11,22 @@ import { verdictScript } from "../../src/audio/script";
 import { SCREEN_COUNTERPART } from "../../src/audio/recipes";
 
 const T0 = 5_000_000;
-/** 처형 발표(EXEC_ANNOUNCE 시작) — 유언 카드 3.0초 뒤 */
-const ANNOUNCE_AT = 3000;
+const FATES = ["red", "cold"] as const;
+type Fate = (typeof FATES)[number];
 
 function av(phase: PhaseId, over: Partial<AudioView> = {}): AudioView {
   return {
     phase,
     endsAt: null,
     dayN: 1,
-    turn: null,
-    points: [],
+    picking: false,
+    pointed: null,
+    verdictCount: null,
     suspectMarks: [],
     candidate: null,
     morning: null,
     hasExecution: false,
+    fate: null,
     runoff: null,
     showdown: null,
     players: [0, 1, 2, 3].map((seat) => ({ seat, alive: true })),
@@ -39,10 +41,11 @@ function clock(over: Partial<LocalClock> = {}): LocalClock {
 
 interface ExecOpts {
   candidate?: number | null;
+  fate?: Fate;
 }
 function exec(o: ExecOpts = {}): AudioView {
-  const { candidate = 2 } = o;
-  return av("execution", { endsAt: T0 + EXECUTION_MS, hasExecution: true, candidate });
+  const { candidate = 2, fate = "red" } = o;
+  return av("execution", { endsAt: T0 + EXECUTION_MS, hasExecution: true, candidate, fate });
 }
 const verdictPhase = (): AudioView => av("verdict", { endsAt: T0, candidate: 2 });
 
@@ -69,50 +72,52 @@ function enter(o: ExecOpts, delay = 0): { out: DirectOutput; local: LocalClock }
   return { out: direct(verdictPhase(), exec(o), local), local };
 }
 
-describe("처형 진입 판결 대본 (D-13, P22-13)", () => {
-  it("심장 박동 다섯 · 3000 gavel+rise · 0 pin.on — ballot.*·ui.card 없음", () => {
-    const { out, local } = enter({});
-    expect(slots(out, local).map(key)).toEqual(
-      [
-        "0:pin.on",
-        "0:verdict.heart",
-        "800:verdict.heart",
-        "1500:verdict.heart",
-        "2050:verdict.heart",
-        "2400:verdict.heart",
-        "3000:execution.gavel",
-        "3000:execution.rise",
-      ].sort((a, b) => Number(a.split(":")[0]) - Number(b.split(":")[0]) || a.localeCompare(b)),
-    );
-    const ids = slots(out, local).map((x) => x.id);
-    for (const id of ["ballot.yes", "ballot.no", "ui.card", "verdict.reject"]) expect(ids).not.toContain(id);
+describe("처형 진입 정체 공개 대본 (D-13, P22-13, 결정 0130-5)", () => {
+  it.each(FATES)("%s: 심장 넷 → 4000 정체음 → 9200 먼지. pin.on·의사봉·ballot.*·ui.card 없음", (fate) => {
+    const { out, local } = enter({ fate });
+    expect(slots(out, local).map(key)).toEqual([
+      "500:verdict.heart",
+      "1350:verdict.heart",
+      "2100:verdict.heart",
+      "2750:verdict.heart",
+      `${EXEC_REVEAL_AT}:fate.${fate}`,
+      `${EXEC_VANISH_AT}:execution.rise`,
+    ]);
   });
 
-  it("침대 덕킹: 0 부터 PIN_OFF_EXEC_AT 까지 −14dB, 복귀 800ms (스크립트 한 줄에 실린다)", () => {
+  it("공개 전에는 정체를 알려 주는 소리가 없다: 4000 앞의 소리·덕킹·정적이 두 결과에서 같다", () => {
+    const before = (fate: Fate) => {
+      const { out, local } = enter({ fate });
+      const run = out.scripts[0]!;
+      return { slots: slots(out, local).filter((x) => x.at < EXEC_REVEAL_AT), duck: run.duck, hush: run.hush, now: out.now, bed: out.bed };
+    };
+    expect(before("cold")).toEqual(before("red"));
+  });
+
+  it("침대: 심장 동안 −14dB, 이어서 정체 공개까지 완전한 정적 (한 대본에 실린다)", () => {
     const { out } = enter({});
     const run = out.scripts.find((s) => s.key === "phase:execution:1");
-    expect(run?.duck).toEqual({ fromMs: 0, toMs: PIN_OFF_EXEC_AT, db: -14, returnMs: 800 });
+    expect(run?.duck).toEqual({ fromMs: 0, toMs: EXEC_HUSH_AT, db: -14, returnMs: 0 });
+    expect(run?.hush).toEqual({ fromMs: EXEC_HUSH_AT, toMs: EXEC_REVEAL_AT, db: -60, returnMs: 3000 });
     expect(out.bed).toBeUndefined(); // 침대는 bed.vote 로 이미 같다
   });
 
-  it("변론자(candidate)가 없어도 처형자(hasExecution)가 있으면 대본이 선다 — pin.on 은 처형자 존재로 켜진다", () => {
+  it("변론자(candidate)가 없어도 공개된 정체가 있으면 대본이 선다", () => {
     const { out, local } = enter({ candidate: null });
-    const ids = slots(out, local).map((x) => x.id);
-    expect(ids).toContain("execution.gavel");
-    expect(ids).toContain("pin.on");
+    expect(slots(out, local).map((x) => x.id)).toContain("fate.red");
   });
 
   it("대본 본체는 verdictScript 와 같다 (이 규칙이 따로 시각을 만들지 않는다)", () => {
-    const { out, local } = enter({});
-    const nominal = verdictScript().items.map((i) => key({ at: i.at, id: i.id }));
-    const got = slots(out, local).filter((x) => x.id !== "pin.on").map(key);
-    expect(got.sort()).toEqual([...nominal].sort());
+    for (const fate of FATES) {
+      const { out, local } = enter({ fate });
+      expect(slots(out, local).map(key).sort()).toEqual(verdictScript(fate).items.map((i) => key({ at: i.at, id: i.id })).sort());
+    }
   });
 
   it("마지막 소리의 시각 + 길이가 EXECUTION_MS 안이다", () => {
-    const { out, local } = enter({});
-    for (const s of slots(out, local)) {
-      expect(s.at + recipeDurationMs(s.id as never), s.id).toBeLessThanOrEqual(EXECUTION_MS);
+    for (const fate of FATES) {
+      const { out, local } = enter({ fate });
+      for (const s of slots(out, local)) expect(s.at + recipeDurationMs(s.id as never), s.id).toBeLessThanOrEqual(EXECUTION_MS);
     }
   });
 });
@@ -122,32 +127,28 @@ describe("도착 지연 유예 (LS-11, T-12-40)", () => {
     expect(GRACE_MS).toBe(250);
   });
 
-  it.each([0, 100, 300, 800])("도착 지연 %dms: 예약 지점은 서버 시각 T0 + at 이고 유예보다 지난 항목은 버려진다", (delay) => {
+  it.each([0, 100, 600, 800, 3500])("도착 지연 %dms: 예약 지점은 서버 시각 T0 + at 이고 유예보다 지난 항목은 버려진다", (delay) => {
     const { out, local } = enter({}, delay);
-    const got = slots(out, local);
-    const nominal = [...verdictScript().items.map((i) => ({ at: i.at, id: i.id as string })), { at: 0, id: "pin.on" }];
-    const kept = nominal.filter((i) => i.at - delay >= -GRACE_MS);
+    const kept = verdictScript("red").items.filter((i) => i.at - delay >= -GRACE_MS);
     // 지금 내는 항목(이미 지났지만 유예 안)은 도착 시각(= delay)에, 앞의 항목은 T0 + at 에 선다
-    const expected = kept.map((i) => ({ at: Math.max(i.at, delay), id: i.id }));
-    expect(got.map(key).sort()).toEqual(expected.map(key).sort());
-    expect(got.some((x) => x.id === "execution.gavel" && x.at === ANNOUNCE_AT)).toBe(true);
+    const expected = kept.map((i) => key({ at: Math.max(i.at, delay), id: i.id }));
+    expect(slots(out, local).map(key).sort()).toEqual(expected.sort());
   });
 
-  it("열 단언: 800ms 지연이면 0 의 심장 박동은 버려지고 800(경계) 은 지금 난다", () => {
-    const { out, local } = enter({}, 800);
-    expect(out.now.map((c) => c.id)).toEqual(["verdict.heart"]);
-    const all = slots(out, local);
-    expect(all.filter((x) => x.id === "verdict.heart").map((x) => x.at)).toEqual([800, 1500, 2050, 2400]);
-    expect(all.some((x) => x.id === "pin.on")).toBe(false);
+  it("경계: 500 의 심장은 750 도착까지 지금 나고 751 도착이면 버려진다", () => {
+    expect(enter({}, 750).out.now.map((c) => c.id)).toEqual(["verdict.heart"]);
+    expect(enter({}, 751).out.now).toEqual([]);
   });
 
-  it("도착이 늦은 덕킹은 남은 구간만: toMs = PIN_OFF_EXEC_AT − 지연", () => {
-    for (const d of [0, 100, 300, 800]) {
-      const duck = enter({}, d).out.scripts.find((s) => s.key === "phase:execution:1")!.duck!;
-      expect(duck.fromMs).toBe(0);
-      expect(duck.toMs).toBe(PIN_OFF_EXEC_AT - d);
-      expect(duck.returnMs).toBe(800);
+  it("도착이 늦으면 덕킹·정적도 남은 구간만", () => {
+    const run = (d: number) => enter({}, d).out.scripts.find((s) => s.key === "phase:execution:1")!;
+    for (const d of [0, 100, 800]) {
+      expect(run(d).duck).toMatchObject({ fromMs: 0, toMs: EXEC_HUSH_AT - d });
+      expect(run(d).hush).toMatchObject({ fromMs: EXEC_HUSH_AT - d, toMs: EXEC_REVEAL_AT - d });
     }
+    expect(run(3500).duck).toBeNull();
+    expect(run(3500).hush).toMatchObject({ fromMs: 0, toMs: 500 });
+    expect(run(EXEC_REVEAL_AT).hush).toBeUndefined();
   });
 
   it("오프셋이 있어도 서버 시각 기준이다 (local.now + offset)", () => {
@@ -157,10 +158,10 @@ describe("도착 지연 유예 (LS-11, T-12-40)", () => {
     expect(slots(out, local).map(key)).toEqual(slots(base.out, base.local).map(key));
   });
 
-  it("어떤 지연에서도 3000 처형 발표 항목은 남는다", () => {
-    for (const d of [0, 100, 300, 800, 1500, 2750]) {
+  it("공개 전에 도착하기만 하면 어떤 지연에서도 정체음은 화면과 같은 4000 이다", () => {
+    for (const d of [0, 100, 300, 800, 1500, 2750, 3999]) {
       const { out, local } = enter({}, d);
-      expect(slots(out, local).some((x) => x.id === "execution.gavel" && x.at === ANNOUNCE_AT), `delay ${d}`).toBe(true);
+      expect(slots(out, local).some((x) => x.id === "fate.red" && x.at === EXEC_REVEAL_AT), `delay ${d}`).toBe(true);
     }
   });
 });
@@ -192,14 +193,14 @@ describe("재접속·되풀이·정리 (LS-10)", () => {
     expect(out.cancel).toContain("phase:execution:1");
   });
 
-  it("처형자가 없는 처형 view(이상한 값)는 대본이 없다", () => {
+  it("정체가 없는 처형 view(이상한 값)는 대본이 없다", () => {
     const out = direct(verdictPhase(), av("execution", { endsAt: T0 + EXECUTION_MS, candidate: 2 }), clock());
     expect(out.scripts).toEqual([]);
     expect(out.now).toEqual([]);
   });
 
   it("마감이 없는 처형 view 는 대본이 없다", () => {
-    const out = direct(verdictPhase(), av("execution", { endsAt: null, hasExecution: true, candidate: 2 }), clock());
+    const out = direct(verdictPhase(), av("execution", { endsAt: null, hasExecution: true, fate: "red", candidate: 2 }), clock());
     expect(out.scripts).toEqual([]);
     expect(slots(out, clock()).length).toBe(0);
   });
@@ -211,16 +212,17 @@ describe("재접속·되풀이·정리 (LS-10)", () => {
   });
 });
 
-describe("audioViewOf: 처형자 존재는 공개 불리언 하나뿐 (LS-6)", () => {
+describe("audioViewOf: 처형은 존재와 공개된 정체뿐 (LS-6, 결정 0130-5)", () => {
   const players: PublicPlayer[] = [0, 1, 2, 3].map((seat) => ({ seat, nickname: `p${seat}`, connected: true, isHost: seat === 0 }));
   const view = (day: RoomView["day"]): RoomView => ({
     code: "0042", phase: "execution", phaseEndsAt: T0 + EXECUTION_MS, phaseDurationMs: null, serverNow: T0, minPlayers: 4, maxPlayers: 8, players, me: { seat: 1, isHost: false }, day,
   });
 
-  it("day.execution 이 있으면 hasExecution 참 — 유언 글(will)은 읽지 않는다", () => {
-    const a = audioViewOf(view({ n: 1, roles: [], candidate: 2, execution: { seat: 2, will: "잘 있어" } }));
-    expect(a.hasExecution).toBe(true);
-    expect(JSON.stringify(a)).not.toContain("잘 있어");
+  it("day.execution 이 있으면 hasExecution 참과 정체 — 처형자 좌석은 읽지 않는다", () => {
+    const a = audioViewOf(view({ n: 1, roles: [], candidate: 2, execution: { seat: 2, mafia: true } }));
+    expect(a).toMatchObject({ hasExecution: true, fate: "red" });
+    expect(audioViewOf(view({ n: 1, roles: [], candidate: 2, execution: { seat: 3, mafia: true } }))).toEqual(a);
+    expect(audioViewOf(view({ n: 1, roles: [], candidate: 2, execution: { seat: 2, mafia: false } })).fate).toBe("cold");
     expect(Object.keys(a).every((k) => (AUDIO_VIEW_FIELDS as readonly string[]).includes(k))).toBe(true);
     expect("verdict" in a).toBe(false);
     expect("hasBallots" in a).toBe(false);
@@ -228,7 +230,7 @@ describe("audioViewOf: 처형자 존재는 공개 불리언 하나뿐 (LS-6)", (
 
   it("처형자가 없으면 거짓", () => {
     expect(audioViewOf(view({ n: 1, roles: [] })).hasExecution).toBe(false);
-    expect(audioViewOf(view({ n: 1, roles: [], candidate: 2 })).hasExecution).toBe(false);
+    expect(audioViewOf(view({ n: 1, roles: [], candidate: 2 }))).toMatchObject({ hasExecution: false, fate: null });
   });
 });
 

@@ -1,5 +1,5 @@
 // 09.1.1-11: 핀 조명 계획의 정적 가드 (L22, T-09.1.1-30).
-// 핀 계획은 서버가 모두에게 공개한 값(day.turn·day.points)만 읽는다. 연결·스토어·개인 정보 이름이 코드에 없음을 소스 문자열로 고정한다.
+// 핀 계획은 서버가 모두에게 공개한 값(day.points·candidate·execution)만 읽는다. 연결·스토어·개인 정보 이름이 코드에 없음을 소스 문자열로 고정한다.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -66,13 +66,13 @@ describe("pinPlan.ts 정적 가드 (L22)", () => {
     for (const bad of ['from "../net', 'from "./store"', "useRoomConnection", "WebSocket"]) expect(CODE).not.toContain(bad);
   });
 
-  it("import 는 shared/protocol(type 만)과 shared/game 의 상수 모듈(phases·gather·map)뿐이다", () => {
+  it("import 는 shared/protocol(type 만)과 공개 값만 다루는 모듈(phases·gather·map·beats·dayScene)뿐이다", () => {
     const lines = importLines(CODE);
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) {
       const spec = specifier(line);
       if (spec.endsWith("shared/protocol")) expect(line).toMatch(/^\s*import type\b/);
-      else expect(spec).toMatch(/shared\/game\/(phases|gather|map)$/);
+      else expect(spec).toMatch(/shared\/game\/(phases|gather|map|beats)$|\/game\/dayScene$/);
     }
   });
 
@@ -80,11 +80,11 @@ describe("pinPlan.ts 정적 가드 (L22)", () => {
     expect(tokensIn(CODE)).toEqual([]);
   });
 
-  it("view 에서 읽는 것은 phase·phaseEndsAt 와 day.turn·points·candidate·execution·showdown 뿐이다 (view.me 접근 없음)", () => {
+  it("view 에서 읽는 것은 phase·phaseEndsAt 와 day.points·candidate·execution·showdown 뿐이다 (view.me 접근 없음)", () => {
     expect(CODE).not.toMatch(/\bview\.me\b/);
     expect(CODE).not.toMatch(/\bview\.players\b/);
     const reads = [...CODE.matchAll(/\bview\.([A-Za-z]+(?:\??\.[A-Za-z]+)?)/g)].map((m) => m[1]!.replace("?.", "."));
-    const allowed = new Set(["phase", "phaseEndsAt", "day.turn", "day.points", "day.candidate", "day.execution", "day.showdown"]);
+    const allowed = new Set(["phase", "phaseEndsAt", "day.points", "day.candidate", "day.execution", "day.showdown"]);
     for (const r of reads) expect(allowed.has(r!), `view.${r}`).toBe(true);
   });
 });

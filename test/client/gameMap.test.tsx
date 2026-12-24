@@ -2,9 +2,11 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../helpers/singleLineErrors";
-import { EXECUTION_MS } from "../../shared/game/phases";
+import { POINT_NAME_AT } from "../../shared/game/beats";
+import { EXECUTION_MS, EXEC_REVEAL_AT, POINT_PICK_MS, POINT_REVEAL_MS } from "../../shared/game/phases";
 import { RULES } from "../../shared/game/ruleset";
 import type { ClientMessage, MorningView, PhaseId, PublicPlayer, RoleRecord, RoomView } from "../../shared/protocol";
+import { DAY_COPY } from "../../src/game/dayView";
 import { floatVisible } from "../../src/game/badgeView";
 import { whisperVisible } from "../../src/game/whisperView";
 import type { WorldStageProps } from "../../src/components/WorldStage";
@@ -59,8 +61,8 @@ interface ViewOpts {
   /** 시간 링이 없는 단계처럼 마감이 없는 view */
   noClock?: boolean;
   records?: RoleRecord[];
-  /** 처형 단계의 처형자(day.execution, 22-12) */
-  execution?: { seat: number; will?: string };
+  /** 처형 단계의 처형자와 정체(day.execution, 결정 0130) */
+  execution?: { seat: number; mafia: boolean };
   candidate?: number;
   nicknames?: string[];
   /** 좌석별 생존. 기본 모두 산다 */
@@ -367,7 +369,7 @@ describe("GameMap — 단계 스킵", () => {
 });
 
 describe("GameMap — 한 장면 키 (DAY-07, 08-13)", () => {
-  it("낮 시작 → 토론 → 지목 → 최후 변론 → 찬반 → 처형: [data-world-stage-fake] 가 같은 노드이고 다시 마운트되지 않는다", () => {
+  it("낮 시작 → 토론 → 지목 → 최후 변론 → 생사 투표 → 처형: [data-world-stage-fake] 가 같은 노드이고 다시 마운트되지 않는다", () => {
     const m = mount(makeView({ phase: "dayAnnounce" }));
     const node = m.container.querySelector("[data-world-stage-fake]");
     expect(node).not.toBeNull();
@@ -480,10 +482,11 @@ describe("GameMap — 스테이지 사각형 측정과 키보드 (CHAT-05, 08-13
     expect(stage.props?.stageInsets).toEqual({ top: 62, bottom: DISCUSSION_PANEL_H });
   });
 
-  // 09.1-08: 지목 동안 스테이지 윗변 = 차례 알약·막대 아랫변 + 4 (UI-SPEC A-1). 요소 위치는 offsetTop 으로 돌려준다
-  const nominationTurn = (i: number): RoomView => {
-    const v = makeView({ phase: "nomination" });
-    return { ...v, day: { ...v.day!, points: [], turn: { order: [0, 1, 2, 3], i, ...(i >= 0 ? { endsAt: NOW + 8000 } : {}) } } };
+  // 09.1-08: 결선 동안 스테이지 윗변 = 차례 알약·막대 아랫변 + 4 (UI-SPEC A-1). 요소 위치는 offsetTop 으로 돌려준다.
+  // 지목은 모두 동시에 고르므로 차례 알약이 없고(결정 0130) 윗변이 헤더 아래 그대로다.
+  const runoffView = (step: 0 | 1): RoomView => {
+    const v = makeView({ phase: "runoff" });
+    return { ...v, phaseEndsAt: NOW + 10_000, phaseDurationMs: 10_000, day: { ...v.day!, runoff: { cand: [1, 2], step, ...(step === 1 ? { voted: [] } : {}) } } };
   };
   const stubTurnTops = (blockTop: number, barTop: number) =>
     vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
@@ -492,39 +495,39 @@ describe("GameMap — 스테이지 사각형 측정과 키보드 (CHAT-05, 08-13
       return 0;
     });
 
-  it("지목 차례 중: 알약·막대 아랫변(100 + 56 + 4 = 160) + 4 = 164 가 스테이지 윗변이다", () => {
+  it("결선 고르는 중: 알약·막대 아랫변(100 + 56 + 4 = 160) + 4 = 164 가 스테이지 윗변이다", () => {
     panelH = 244;
     stubTurnTops(100, 56);
-    mount(nominationTurn(0));
+    mount(runoffView(1));
     expect(stage.props?.stageInsets).toEqual({ top: 164, bottom: 244 });
-  });
-
-  it("지목 모이는 중(막대 아직 없음): 기본 알약 아랫변 160 → 164, 압축이면 124 → 128", () => {
-    panelH = 244;
-    const a = mount(nominationTurn(-1));
-    expect(stage.props?.stageInsets).toEqual({ top: 164, bottom: 244 });
-    a.unmount();
-    Object.defineProperty(window, "innerHeight", { value: 560, configurable: true, writable: true });
-    panelH = 188;
-    mount(nominationTurn(-1));
-    expect(stage.props?.stageInsets).toEqual({ top: 128, bottom: 188 });
   });
 
   it("압축형(360×560)에서 측정한 막대 아랫변(72 + 48 + 4 = 124) + 4 = 128", () => {
     Object.defineProperty(window, "innerHeight", { value: 560, configurable: true, writable: true });
     panelH = 188;
     stubTurnTops(72, 48);
-    mount(nominationTurn(1));
+    mount(runoffView(1));
     expect(stage.props?.stageInsets).toEqual({ top: 128, bottom: 188 });
   });
 
-  it("지목이 끝나 변론으로 가면 헤더 아래(62)로 돌아온다", () => {
+  it("결선이 끝나 변론으로 가면 헤더 아래(62)로 돌아온다", () => {
     panelH = 244;
     stubTurnTops(100, 56);
-    const m = mount(nominationTurn(0));
+    const m = mount(runoffView(1));
     expect(stage.props?.stageInsets?.top).toBe(164);
-    m.show(makeView({ phase: "defense" }));
+    m.show(makeView({ phase: "defense", candidate: 1 }));
     expect(stage.props?.stageInsets?.top).toBe(62);
+  });
+
+  it("지목은 고르는 중에도 공개 중에도 헤더 아래(62) 그대로다 — 차례 알약이 없다", () => {
+    panelH = 244;
+    stubTurnTops(100, 56);
+    const v = makeView({ phase: "nomination" });
+    const m = mount({ ...v, day: { ...v.day!, picked: { count: 0, total: 4 } } });
+    expect(m.container.querySelector("[data-turn-block]")).toBeNull();
+    expect(stage.props?.stageInsets).toEqual({ top: 62, bottom: 244 });
+    m.show({ ...v, day: { ...v.day!, points: [{ seat: 1, target: 2 }] } });
+    expect(stage.props?.stageInsets).toEqual({ top: 62, bottom: 244 });
   });
 
   it("패널이 자라면(ResizeObserver) 스테이지 아래 끝이 따라간다", () => {
@@ -704,8 +707,8 @@ describe("GameMap — 단계 제목과 남은 시간", () => {
   it.each([
     ["dayAnnounce", "토론"],
     ["nomination", "지목"],
-    ["defense", "유언"],
-    ["verdict", "찬반"],
+    ["defense", "최후 변론"],
+    ["verdict", "생사 투표"],
     ["execution", "처형"],
     ["night", "비공개 행동"],
     ["morning", "결과 발표"],
@@ -717,20 +720,24 @@ describe("GameMap — 단계 제목과 남은 시간", () => {
 });
 
 describe("GameMap — 지목 어둡게 막 (09.1-07, UI-SPEC A-1)", () => {
-  const withTurn = (i: number): RoomView => {
+  const pickView = (): RoomView => {
     const v = makeView({ phase: "nomination" });
-    return { ...v, day: { ...v.day!, points: [], turn: { order: [0, 1, 2, 3], i, ...(i >= 0 && i < 4 ? { endsAt: NOW + 8000 } : {}) } } };
+    return { ...v, day: { ...v.day!, picked: { count: 0, total: 4 } } };
+  };
+  const pointView = (): RoomView => {
+    const v = makeView({ phase: "nomination" });
+    return { ...v, day: { ...v.day!, points: [{ seat: 0, target: 2 }, { seat: 1, target: 2 }] } };
   };
   const dimOf = () => {
     const { container } = render(<>{stage.props?.underlay}</>);
     return container.querySelector(".mf-game__dim");
   };
 
-  it("지목 모이기·차례 동안 장면 층에 data-dim=on, 끝 알림은 off", () => {
-    for (const [i, dim] of [[-1, "on"], [0, "on"], [3, "on"], [4, "off"]] as const) {
-      const { unmount } = mount(withTurn(i));
+  it("지목은 고르는 동안 장면 층에 data-dim=on, 한꺼번에 가리키는 공개부터 off", () => {
+    for (const [name, view, dim] of [["고르기", pickView(), "on"], ["공개", pointView(), "off"]] as const) {
+      const { unmount } = mount(view);
       const el = dimOf();
-      expect(`${i}:${el?.getAttribute("data-dim")}`).toBe(`${i}:${dim}`);
+      expect(`${name}:${el?.getAttribute("data-dim")}`).toBe(`${name}:${dim}`);
       expect(el?.getAttribute("aria-hidden")).toBe("true");
       unmount();
     }
@@ -743,7 +750,7 @@ describe("GameMap — 지목 어둡게 막 (09.1-07, UI-SPEC A-1)", () => {
 });
 
 describe("GameMap — 이동 차단 canWalk (MAP-04)", () => {
-  it("산 사람은 낮 시작·토론에서만 걷고 지목·변론·찬반·처형에서는 막힌다", () => {
+  it("산 사람은 낮 시작·토론에서만 걷고 지목·변론·생사 투표·처형에서는 막힌다", () => {
     const expected: Record<string, boolean> = { dayAnnounce: true, discussion: true, nomination: false, defense: false, verdict: false, execution: false };
     for (const [phase, can] of Object.entries(expected)) {
       const { unmount } = mount(makeView({ phase: phase as PhaseId }));
@@ -814,26 +821,24 @@ describe("GameMap — 낮 시작 결과 알림과 채팅 줄 (E5 #17~#19)", () =
     expect(logText(m.container)).not.toContain("2라운드");
   });
 
-  it("처형 알림은 유언 카드(0~3.0초) 뒤에 선다: 3.0초 전에는 알림이 없고 3.0초에 '{이름} 님이 처형됐어요'가 나타나고 3.0초 뒤 사라진다(22-12 P22-13)", () => {
+  it("처형은 큰 알림을 띄우지 않고, 정체가 열리는 순간 채팅에 한 줄이 남는다(그 전에는 결과를 알리지 않는다)", () => {
     const m = mount(makeView({ phase: "verdict", candidate: 1 }));
-    m.show(makeView({ phase: "execution", candidate: 1, execution: { seat: 1 } }));
-    expect(announces(m.container).length).toBe(0);
-    advance(2999);
-    expect(announces(m.container).length).toBe(0);
+    m.show(makeView({ phase: "execution", candidate: 1, execution: { seat: 1, mafia: true } }));
+    advance(EXEC_REVEAL_AT - 1);
+    expect(logText(m.container)).not.toContain(DAY_COPY.executedText("영희", true));
+    expect(m.container.textContent).not.toContain("마피아였다");
     advance(1);
-    expect(announces(m.container).map((e) => e.textContent)).toEqual(["영희 님이 처형됐어요"]);
-    advance(3000);
+    expect(logText(m.container)).toContain(DAY_COPY.executedText("영희", true));
     expect(announces(m.container).length).toBe(0);
   });
 
-  it("알림 문자열은 텍스트 노드다: 닉네임 '<b>영희</b>' 가 HTML 이 아니라 글자로 보인다", () => {
+  it("처형 줄은 텍스트 노드다: 닉네임 '<b>영희</b>' 가 HTML 이 아니라 글자로 보인다", () => {
     const names = ["민수", "<b>영희</b>", "서준", "지아"];
     const m = mount(makeView({ phase: "verdict", candidate: 1, nicknames: names }));
-    m.show(makeView({ phase: "execution", candidate: 1, nicknames: names, execution: { seat: 1 } }));
-    advance(3000);
-    const el = announces(m.container)[0]!;
-    expect(el.textContent).toBe("<b>영희</b> 님이 처형됐어요");
-    expect(el.querySelector("b")).toBeNull();
+    m.show(makeView({ phase: "execution", candidate: 1, nicknames: names, execution: { seat: 1, mafia: false } }));
+    advance(EXEC_REVEAL_AT);
+    expect(logText(m.container)).toContain(DAY_COPY.executedText("<b>영희</b>", false));
+    expect(m.container.querySelector("[data-chat-log] b, [data-phase-event] b")).toBeNull();
   });
 
   it("결과가 없으면 알림 요소를 만들지 않는다", () => {
@@ -916,7 +921,7 @@ describe("GameMap — 거절 알림의 소리 신호 (12-10, ui.deny)", () => {
   };
   const nominationMine = (): RoomView => {
     const v = makeView({ phase: "nomination" });
-    return { ...v, day: { ...v.day!, points: [], turn: { order: [0, 1, 2, 3], i: 0, endsAt: NOW + 8000 } } };
+    return { ...v, day: { ...v.day!, picked: { count: 0, total: 4 } } };
   };
   const denies = (seen: LocalSignal[]): LocalSignal[] => seen.filter((s) => s.kind === "deny");
 
@@ -1125,82 +1130,75 @@ describe("GameMap — 소스 게이트 (T-08-33)", () => {
 });
 
 // 22-10: 순차 지목의 이름표 계약(결정 0063-1, D-12). 동시 투표 화면(득표 배지·선두·도장·과반 확대·표마다 위 알림)은 지웠다. WorldStage 는 가짜라 pick·tagProps 로 이름표 계약을 본다
-describe("GameMap — 순차 지목 이름표 (22-10, D-12)", () => {
+describe("GameMap — 동시 지목 이름표 (결정 0130)", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
   });
   afterEach(() => vi.useRealTimers());
 
-  /** 지목 단계 view — pairs 는 [누가, 누구를], 차례는 기본으로 내 차례(좌석 0, i 0) */
-  const voteView = (pairs: [number, number][] = [], o: ViewOpts & { i?: number } = {}): RoomView => {
-    const { i = 0, ...rest } = o;
+  /** 고르는 동안의 view — 서버는 고른 사람 수만 보낸다. mine 은 내가 이미 고른 사람(me.point) */
+  const voteView = (o: ViewOpts & { mine?: number; picked?: number } = {}): RoomView => {
+    const { mine, picked = mine === undefined ? 0 : 1, ...rest } = o;
     const v = makeView({ phase: "nomination", ...rest });
-    const order = v.players.filter((p) => p.alive !== false).map((p) => p.seat);
     return {
       ...v,
-      phaseEndsAt: NOW + 15_000,
-      phaseDurationMs: 15_000,
-      day: { ...v.day!, points: pairs.map(([seat, target]) => ({ seat, target })), turn: { order, i, endsAt: NOW + 8000 } },
+      phaseEndsAt: NOW + POINT_PICK_MS,
+      phaseDurationMs: POINT_PICK_MS,
+      me: { ...v.me, ...(mine === undefined ? {} : { point: mine }) },
+      day: { ...v.day!, picked: { count: picked, total: v.players.filter((p) => p.alive !== false).length } },
+    };
+  };
+  /** 한꺼번에 가리킨 뒤의 view — pairs 는 [누가, 누구를] */
+  const pointView = (pairs: [number, number][], o: ViewOpts = {}): RoomView => {
+    const v = makeView({ phase: "nomination", ...o });
+    return {
+      ...v,
+      phaseEndsAt: NOW + POINT_REVEAL_MS,
+      phaseDurationMs: POINT_REVEAL_MS,
+      day: { ...v.day!, points: pairs.map(([seat, target]) => ({ seat, target })) },
     };
   };
   const toastText = (c: ParentNode) => c.querySelector(".mv-toast__text")?.textContent ?? "";
   const sendOf = (): ReturnType<typeof vi.fn> => (connectionMock.current as RoomConnection).send as ReturnType<typeof vi.fn>;
   const tag = (seat: number) => stage.props?.tagProps?.(seat) ?? {};
 
-  it("재즈 바 지목은 얼굴판에서만 보내고, 확정 뒤에도 직접 닫을 때까지 참가자 판을 유지한다", () => {
-    const view: RoomView = { ...voteView(), map: "bar" };
-    const m = mount(view);
-    const face = () => m.container.querySelector<HTMLButtonElement>('[data-table-seat="2"]')!;
+  it("재즈 바 지목은 얼굴판에서만 보내고, 마감 전에는 다른 얼굴로 바꿀 수 있다", () => {
+    const m = mount({ ...voteView(), map: "bar" });
+    const face = (seat: number) => m.container.querySelector<HTMLButtonElement>(`[data-table-seat="${seat}"]`)!;
     const dock = m.container.querySelector("[data-table-dock]")!;
-    const peopleTab = dock.querySelector('[data-dock-tab="people"]')!;
     expect(stage.props?.pick).toBeUndefined();
     expect(tag(2)).toEqual({});
-    expect(stage.props?.scene?.pin).toEqual({ mode: "turn", seat: 0 });
-    expect(face().getAttribute("data-pick")).toBe("2");
+    expect(face(2).getAttribute("data-pick")).toBe("2");
 
     act(() => stage.props?.onTableSeat?.(2));
     expect(sendOf()).not.toHaveBeenCalled();
-    act(() => face().focus());
-    fireEvent.click(face());
+    fireEvent.click(face(2));
     expect(sendOf()).toHaveBeenCalledExactlyOnceWith({ t: "point", target: 2 });
     expect(dock.getAttribute("data-dock-open")).toBe("people");
-    expect(document.activeElement).toBe(peopleTab);
-    expect(face().getAttribute("aria-pressed")).toBe("true");
-    expect(face().hasAttribute("data-pick")).toBe(false);
+    expect(face(2).getAttribute("aria-pressed")).toBe("true");
     expect(tag(2)).toEqual({});
 
-    const done = voteView([[0, 2]]);
-    m.show({ ...done, map: "bar", day: { ...done.day!, turn: { ...done.day!.turn!, doneAt: NOW } } });
-    expect(stage.props?.scene?.pin).toEqual({ mode: "turn", seat: 0 });
-    expect(stage.props?.scene?.seats[0]?.pointAt).toBe(2);
-    expect(peopleTab.getAttribute("aria-expanded")).toBe("true");
-    expect(face().getAttribute("aria-pressed")).toBe("true");
-    expect(face().hasAttribute("data-pick")).toBe(false);
-    expect(tag(2)).toEqual({});
-
-    fireEvent.click(peopleTab);
-    expect(dock.getAttribute("data-dock-open")).toBe("closed");
-    expect(peopleTab.getAttribute("aria-expanded")).toBe("false");
-    expect(face()).toBeNull();
+    fireEvent.click(face(1));
+    expect(sendOf()).toHaveBeenCalledTimes(2);
+    expect(sendOf()).toHaveBeenLastCalledWith({ t: "point", target: 1 });
+    expect(face(1).getAttribute("aria-pressed")).toBe("true");
+    expect(face(2).getAttribute("aria-pressed")).not.toBe("true");
+    expect(dock.getAttribute("data-dock-open")).toBe("people");
   });
 
-  it("다른 사람 차례의 채팅을 쓰다 내 차례가 오면 초점을 유지하고, 지목 후 초안을 이어 쓴다", () => {
+  it("토론에서 채팅을 쓰다 지목이 열리면 초점을 유지하고, 지목 후 초안을 이어 쓴다", () => {
     const chat = new ChatStore();
     const store = new WorldStore();
     const send = vi.fn();
-    const frame = (i: number) => <GameMap view={{ ...voteView([], { count: 8, i }), map: "bar" }} store={store} chat={chat} send={send} />;
-    chat.apply({ t: "chat", ch: "all", seq: 1, at: NOW, seat: 1, text: "첫 단서" }, 1, NOW);
-    const { container, rerender } = render(frame(1));
+    const frame = (view: RoomView) => <GameMap view={{ ...view, map: "bar" }} store={store} chat={chat} send={send} />;
+    const { container, rerender } = render(frame(makeView({ count: 8 })));
     const mode = () => container.querySelector("[data-table-dock]")?.getAttribute("data-dock-open");
-    expect(mode()).toBe("closed");
-    const preview = container.querySelector("[data-dock-peek]")!;
-    expect(preview.textContent).toContain("첫 단서");
-    fireEvent.click(preview);
+    expect(mode()).toBe("chat");
     const input = container.querySelector<HTMLInputElement>("[data-chat-input]")!;
     act(() => input.focus());
     fireEvent.change(input, { target: { value: "쓰던 단서" } });
-    rerender(frame(0));
+    rerender(frame(voteView({ count: 8 })));
     expect(mode()).toBe("chat");
     expect(document.activeElement).toBe(input);
     expect(container.querySelector('[data-dock-tab="people"][data-dock-vote]')?.textContent).toBe("지목");
@@ -1325,31 +1323,31 @@ describe("GameMap — 순차 지목 이름표 (22-10, D-12)", () => {
     }
   });
 
-  it("차례가 마감되면 다음 프레임을 받기 전에도 열린 얼굴판을 참가자 보기로 바꾼다", () => {
-    const { container } = mount({ ...voteView(), map: "bar" });
-    const dock = container.querySelector("[data-table-dock]")!;
+  it("마감되어 한꺼번에 가리키면 얼굴판에서 더 고를 수 없다", () => {
+    const m = mount({ ...voteView(), map: "bar" });
+    const dock = m.container.querySelector("[data-table-dock]")!;
     expect(dock.getAttribute("data-dock-open")).toBe("people");
-    act(() => vi.advanceTimersByTime(8000));
-    expect(dock.getAttribute("data-dock-open")).toBe("people");
+    m.show({ ...pointView([[1, 2]]), map: "bar" });
     expect(dock.querySelector("[data-dock-vote]")).toBeNull();
     expect(dock.querySelector("[data-pick]")).toBeNull();
     expect(sendOf()).not.toHaveBeenCalled();
   });
 
-  it("다음 날 같은 차례 번호에도 지목 얼굴판을 다시 연다", () => {
+  it("다음 날 지목 때 얼굴판을 다시 연다", () => {
     const m = mount({ ...voteView(), map: "bar" });
     fireEvent.click(m.container.querySelector('[data-pick="2"]')!);
-    expect(m.container.querySelector("[data-dock-vote]")).toBeNull();
     m.show({ ...makeView({ phase: "morning", n: 2 }), map: "bar" });
     expect(m.container.querySelector("[data-table-dock]")?.getAttribute("data-dock-open")).toBe("closed");
-    m.show({ ...voteView([], { n: 2 }), map: "bar" });
-    expect(m.container.querySelector('[data-dock-pane="people"] [data-pick="2"]')).not.toBeNull();
+    m.show({ ...voteView({ n: 2 }), map: "bar" });
+    const face = m.container.querySelector('[data-dock-pane="people"] [data-pick="2"]');
+    expect(face).not.toBeNull();
+    expect(face!.getAttribute("aria-pressed")).not.toBe("true");
   });
 
   it("참가자 판을 연 채 다음 날 지목을 받으면 탭에서 새 지목을 먼저 연다", () => {
     const m = mount({ ...voteView(), map: "bar" });
     fireEvent.click(m.container.querySelector('[data-pick="2"]')!);
-    m.show({ ...voteView([], { n: 2 }), map: "bar" });
+    m.show({ ...voteView({ n: 2 }), map: "bar" });
     const peopleTab = m.container.querySelector('[data-dock-tab="people"]')!;
     expect(peopleTab.hasAttribute("data-dock-pending")).toBe(true);
     expect(m.container.querySelector('[data-dock-pane="people"] [data-pick]')).toBeNull();
@@ -1357,7 +1355,7 @@ describe("GameMap — 순차 지목 이름표 (22-10, D-12)", () => {
     expect(m.container.querySelector('[data-dock-pane="people"] [data-pick="2"]')).not.toBeNull();
   });
 
-  it("산 사람 4명, 내 차례: 나를 뺀 세 이름표가 누를 수 있고 묶음 '지목', 이름 '{닉네임} 님 가리키기'", () => {
+  it("산 사람 4명: 나를 뺀 세 이름표가 누를 수 있고 묶음 '지목', 이름 '{닉네임} 님 가리키기'", () => {
     mount(voteView());
     const pick = stage.props?.pick;
     expect([...(pick?.seats ?? [])].sort()).toEqual([1, 2, 3]);
@@ -1366,25 +1364,35 @@ describe("GameMap — 순차 지목 이름표 (22-10, D-12)", () => {
     expect(pick?.mine).toBeUndefined();
   });
 
-  it("남의 차례에는 누를 수 있는 이름표가 없다(P22-17: 차례 밖은 비활성)", () => {
-    mount(voteView([], { i: 1 }));
+  it("모두 동시에 고른다: 좌석 번호와 상관없이 산 사람은 누구나 누를 수 있고, 가리키는 순간부터는 아무도 누르지 못한다", () => {
+    for (const mySeat of [0, 1, 2, 3]) {
+      const m = mount(voteView({ mySeat }));
+      expect([...(stage.props?.pick?.seats ?? [])].sort()).toEqual([0, 1, 2, 3].filter((s) => s !== mySeat));
+      m.unmount();
+    }
+    mount(pointView([[1, 2]]));
     expect(stage.props?.pick).toBeUndefined();
   });
 
-  it("누르면 point 를 한 번 보내고 내 선택(mine)만 바로 바뀌며 이름표는 더 눌리지 않는다(취소·바꾸기 없음)", () => {
+  it("누르면 point 를 보내고 내 선택(mine)이 바로 바뀐다. 마감 전에는 바꿀 수 있고 같은 사람을 또 누르면 보내지 않는다", () => {
     mount(voteView());
     act(() => stage.props!.pick!.onPick(2));
-    expect(sendOf()).toHaveBeenCalledTimes(1);
-    expect(sendOf()).toHaveBeenLastCalledWith({ t: "point", target: 2 });
-    expect(stage.props?.pick).toBeUndefined();
+    expect(sendOf()).toHaveBeenCalledExactlyOnceWith({ t: "point", target: 2 });
+    expect(stage.props?.pick?.mine).toBe(2);
     expect(tag(2).mine).toBe(true);
+    act(() => stage.props!.pick!.onPick(2));
+    expect(sendOf()).toHaveBeenCalledTimes(1);
+    act(() => stage.props!.pick!.onPick(3));
+    expect(sendOf()).toHaveBeenLastCalledWith({ t: "point", target: 3 });
+    expect(tag(3).mine).toBe(true);
+    expect(tag(2).mine).toBeUndefined();
   });
 
   it("서버 응답 전에는 남의 표·배지·선두를 만들지 않는다 (내 선택 mine 만)", () => {
     mount(voteView());
     act(() => stage.props!.pick!.onPick(2));
-    expect(tag(2)).toEqual({ mine: true });
-    expect(tag(1)).toEqual({});
+    expect(tag(2)).toEqual({ mine: true, blink: true });
+    expect(tag(1)).toEqual({ blink: true });
   });
 
   it("거절되면(WRONG_PHASE) 알림 '지금은 고를 수 없어요' 뒤 내 선택이 서버 값으로 돌아온다", () => {
@@ -1403,73 +1411,70 @@ describe("GameMap — 순차 지목 이름표 (22-10, D-12)", () => {
   });
 
   it("내 서버 표가 있으면 mine 이고 유령은 누를 수 있는 이름표가 없다", () => {
-    mount(voteView([[0, 2]]));
+    mount(voteView({ mine: 2 }));
     expect(tag(2).mine).toBe(true);
     cleanup();
-    mount(voteView([], { dead: [0] }));
+    mount(voteView({ dead: [0] }));
     expect(stage.props?.pick).toBeUndefined();
   });
 
-  it("득표 배지·선두·도장이 없다: 3표를 받은 이름표도 count·lead·sure 가 없고 mine 만 있다(산 5명 과반·산 8명 선두 모두)", () => {
-    mount(voteView([[0, 2], [1, 2], [3, 2], [4, 0]], { count: 5 }));
-    expect(tag(2)).toEqual({ mine: true });
-    expect(tag(0).count).toBeUndefined();
-    cleanup();
-    mount(voteView([[0, 2], [1, 2], [3, 2], [4, 5]], { count: 8 }));
-    expect(tag(2)).toEqual({ mine: true });
-    expect(tag(5)).toEqual({});
+  it("가리킨 뒤에도 이름표에는 득표 배지·선두·도장이 없다 — 수는 가운데 이름 카드가 말한다(산 5명 과반·산 8명 선두 모두)", () => {
+    for (const [pairs, count] of [[[[0, 2], [1, 2], [3, 2], [4, 0]], 5], [[[0, 2], [1, 2], [3, 2], [4, 5]], 8]] as [[number, number][], number][]) {
+      const m = mount(pointView(pairs, { count }));
+      for (let seat = 0; seat < count; seat += 1) {
+        const t = tag(seat) as Record<string, unknown>;
+        expect([seat, t.count, t.lead, t.sure]).toEqual([seat, undefined, undefined, undefined]);
+      }
+      m.unmount();
+    }
   });
 
-  it("카메라·조명: 과반이어도 확대 1, 긴장 0 (과반 확대 삭제)", () => {
+  it("카메라·조명: 고르는 동안에는 많이 골랐어도 확대 1, 긴장 0", () => {
     Object.defineProperty(window, "innerHeight", { configurable: true, value: 900 });
-    mount(voteView([[0, 2], [1, 2], [3, 2]], { count: 5 }));
+    mount(voteView({ count: 5, picked: 3 }));
     expect(stage.props?.scene?.tension).toBe(0);
     expect(stage.props?.scene?.focusSeat).toBeUndefined();
     expect((stage.props?.scene?.camera as { zoom?: number }).zoom).toBe(1);
   });
 
-  it("내 차례에는 누를 수 있는 이름표가 깜빡이고(blink) 차례 밖에서는 깜빡임이 없다", () => {
+  it("고르는 동안 누를 수 있는 이름표가 깜빡이고(blink) 공개되면 깜빡임이 없다", () => {
     mount(voteView());
     expect(tag(1).blink).toBe(true);
     expect(tag(1).call).toBeUndefined();
     expect(tag(0).blink).toBeUndefined();
     cleanup();
-    mount(voteView([], { i: 2 }));
+    mount(pointView([[0, 1]]));
     expect(tag(1).blink).toBeUndefined();
   });
 
-  it("지목 단계: 차례 알약·막대가 있고(헤더 링은 차례 초) 차례 동안 어둡게 막이 on", () => {
-    const { container } = mount(voteView());
-    expect(container.querySelector("[data-turn-block]")).not.toBeNull();
-    const { container: under } = render(<>{stage.props?.underlay}</>);
-    expect(under.querySelector(".mf-game__dim")?.getAttribute("data-dim")).toBe("on");
-  });
-
-  it("표마다 위 알림도 채팅 줄도 없다 — 새 표가 와도 TopToast 가 뜨지 않는다", () => {
+  it("고르는 중에도 공개에도 위 알림·채팅 줄이 없다 — 고른 수가 늘어도 TopToast 가 뜨지 않는다", () => {
     const m = mount(makeView({ phase: "discussion" }));
     m.show(voteView());
     expect(toastText(m.container)).toBe("");
-    m.show(voteView([[1, 2]], { i: 2 }));
+    m.show(voteView({ picked: 2 }));
     expect(toastText(m.container)).toBe("");
-    m.show(voteView([[1, 2], [3, 2]], { i: 3 }));
+    m.show(pointView([[1, 2], [3, 2]]));
     expect(toastText(m.container)).toBe("");
     const log = m.container.querySelector("[data-chat-log]")?.textContent ?? "";
     expect(log).not.toContain("→"); // 22-10: 지목 줄은 채팅에 쌓이지 않는다
   });
 
   it("재접속 첫 스냅샷은 위 알림·채팅 줄 없이 지금 표를 바로 그린다", () => {
-    const { container } = mount(voteView([[1, 2], [3, 2], [0, 2]], { count: 5, i: 4 }));
+    const { container } = mount(pointView([[1, 2], [3, 2], [0, 2]], { count: 5 }));
     expect(toastText(container)).toBe("");
     expect(container.querySelector("[data-chat-log]")?.textContent ?? "").not.toContain("→");
-    expect(tag(2)).toEqual({ mine: true });
+    expect([0, 1, 3].map((seat) => stage.props?.scene?.seats[seat]?.pointAt)).toEqual([2, 2, 2]);
   });
 
   it("닉네임의 HTML 은 어디서도 요소가 되지 않는다", () => {
     const nicknames = ["민수", "<b>영희</b>", "서준", "지아"];
     const m = mount(makeView({ phase: "discussion", nicknames }));
-    m.show(voteView([], { nicknames, i: 2 }));
-    m.show(voteView([[1, 2]], { nicknames, i: 3 }));
-    expect(m.container.querySelector("[data-turn-block]")?.textContent).not.toContain("<b>영희</b> 님이"); // 위 한 줄은 글자로만(차례 알약)
+    m.show(voteView({ nicknames }));
+    m.show(pointView([[0, 1], [2, 1]], { nicknames }));
+    act(() => void vi.advanceTimersByTime(POINT_NAME_AT));
+    const card = m.container.querySelector('[data-phase-event="point-result"]')!;
+    expect(card.textContent).toContain("<b>영희</b>"); // 지목된 이름은 글자로만
+    expect(card.querySelector("b")).toBeNull();
     expect(m.container.querySelector("[data-chat-log] b")).toBeNull();
   });
 
@@ -1528,10 +1533,10 @@ describe("GameMap — 꺼진 장치의 화면 (19-02, D-09, 22-07)", () => {
     expect(container.textContent).toContain("서준 님이 탈락했어요");
   });
 
-  it("낮 단계(투표·변론·찬반·처형) 어디에도 기록·흔적·증거 요소가 없다", () => {
+  it("낮 단계(지목·변론·생사 투표·처형) 어디에도 기록·흔적·증거 요소가 없다", () => {
     const phases: PhaseId[] = ["nomination", "defense", "verdict", "execution"];
     const seen = phases.map((phase) => {
-      const { container, unmount } = mount(modeView({ phase, candidate: 1, ...(phase === "execution" ? { execution: { seat: 1 } } : {}) }));
+      const { container, unmount } = mount(modeView({ phase, candidate: 1, ...(phase === "execution" ? { execution: { seat: 1, mafia: false } } : {}) }));
       const row = `${phase}:${census(container) === NONE}`;
       unmount();
       return row;

@@ -3,8 +3,8 @@ import { isAlive } from "../../shared/game/alive";
 import { channelOf } from "../../shared/game/audience";
 import { answerOpenOf } from "../../shared/game/keywordAnswer";
 import { pickTarget } from "../../shared/game/night";
-import { castTurnPoint, enterNomination, nominationStepMs, stepNomination, turnViewOf } from "../../shared/game/nomination";
-import { ANSWER_REVEAL_MS, DISCUSSION_MS, FIRST_ANSWER_TURN_MS, MORNING_MS, NIGHT_MS, NOMINATION_GATHER_MS, PHASE_DEFS, VERDICT_MS, nominationMaxMs } from "../../shared/game/phases";
+import { castPoint } from "../../shared/game/nomination";
+import { ANSWER_REVEAL_MS, DISCUSSION_MS, FIRST_ANSWER_TURN_MS, MORNING_MS, NIGHT_MS, PHASE_DEFS, POINT_PICK_MS, POINT_REVEAL_MS } from "../../shared/game/phases";
 import { ROOM_TTL_MS, attachConnection, createRoomState, joinRoom, roundOf, startGame } from "../../shared/game/room";
 import type { Player, RoomState } from "../../shared/game/room";
 import { rolesInPlay } from "../../shared/game/roles";
@@ -16,7 +16,7 @@ import { keywordPickerNow, openKeyword } from "../helpers/keyword";
 import { seededRandInt } from "../helpers/seededRandom";
 import { castRunoffVote } from "../../shared/game/runoff";
 import { acceptLastWord, castShowdownPoint } from "../../shared/game/showdown";
-import { castPoints, castRunoff, castShowdown, castVerdicts, runoffStateOf, startedAt, stateWithVerdict, threeAliveAt } from "../helpers/voteState";
+import { castPoints, castRunoff, castShowdown, castVerdicts, revealVerdict, runoffStateOf, startedAt, stateWithVerdict, threeAliveAt } from "../helpers/voteState";
 
 const GAME_RULES = RULES;
 
@@ -103,10 +103,6 @@ function stateAt(phase: PhaseId, n: number, seed: number): RoomState {
   let state = started.state;
   for (let guard = 0; state.phase !== phase; guard += 1) {
     if (state.phaseEndsAt === null || guard > 60) throw new Error(`stateAt ${phase} failed at ${state.phase}`);
-    // 낮 순서가 토론 → 찬반 → 지목이라 찬반이 부결(0표)이면 지목에 닿지 못한다 — 목표가 지목이면 산 사람 전원 찬성으로 통과시킨다(22-09).
-    if (state.phase === "verdict" && phase === "nomination") {
-      state = { ...state, players: state.players.map((p) => (isAlive(p) ? { ...p, verdictVote: true } : p)) };
-    }
     state = tick(state, state.phaseEndsAt!, seededRandInt(seed));
   }
   return state;
@@ -115,14 +111,14 @@ function stateAt(phase: PhaseId, n: number, seed: number): RoomState {
 const aliveSeats = (state: RoomState): number[] => state.players.filter(isAlive).map((p) => p.seat).sort((a, b) => a - b);
 
 /**
- * 실제 찬반·지목·마감 전이로 종료(ended)까지 끌고 간 상태(낮 순서: 토론 → 찬반 → 순차 지목 → 변론 → 처형, 22-09). 매일 산 사람 전원이 찬성해 통과시키고,
+ * 실제 지목·생사 투표·마감 전이로 종료(ended)까지 끌고 간 상태(낮 순서: 토론 → 지목 → 변론 → 생사 투표 → 처형, 결정 0130-1). 매일 지목당한 사람을 뺀 모두가 처형을 던지고,
  * team 이 citizen 이면 살아 있는 마피아 한 명을, mafia 이면 살아 있는 비마피아 한 명을 지목으로 몰아 처형한다. 밤에는 아무도 행동하지 않아 아무도 죽지 않는다.
  * 승패가 나는 날까지 반복하고(마피아 수 또는 시민 쪽 수만큼) 상한을 넘으면 던진다 — 승패가 안 나는 판에서 끝없이 돌지 않는다.
  */
 function endedState(n: number, seed: number, team: "citizen" | "mafia"): RoomState {
-  let s = startedAt(n, seed, "verdict");
+  let s = startedAt(n, seed, "nomination");
   for (let day = 1; day <= 10; day += 1) {
-    if (s.phase !== "verdict" && s.phase !== "showdown") throw new Error(`endedState: expected verdict or showdown, got ${s.phase}`);
+    if (s.phase !== "nomination" && s.phase !== "showdown") throw new Error(`endedState: expected nomination or showdown, got ${s.phase}`);
     const living = s.players.filter(isAlive).sort((a, b) => a.seat - b.seat);
     const candidate = living.find((p) => (p.role === "mafia") === (team === "citizen"))!.seat;
     const other = living.find((p) => p.seat !== candidate)!.seat;
@@ -133,19 +129,19 @@ function endedState(n: number, seed: number, team: "citizen" | "mafia"): RoomSta
       s = tick(s, s.phaseEndsAt!, seededRandInt(seed + 3));
       if (s.phase !== "execution") throw new Error(`endedState: expected execution after showdown, got ${s.phase}`);
     } else {
-      s = castVerdicts(s, Object.fromEntries(living.map((p) => [p.seat, true])));
-      s = tick(s, s.phaseEndsAt!, seededRandInt(seed + 3));
-      if (s.phase !== "nomination") throw new Error(`endedState: expected nomination, got ${s.phase}`);
       s = castPoints(s, points);
-      for (const step of ["defense", "execution"] as const) {
+      for (const step of ["defense", "verdict"] as const) {
         s = tick(s, s.phaseEndsAt!, seededRandInt(seed + 3));
         if (s.phase !== step) throw new Error(`endedState: expected ${step}, got ${s.phase}`);
       }
+      s = revealVerdict(s, Object.fromEntries(living.filter((p) => p.seat !== candidate).map((p) => [p.seat, true])));
+      s = tick(s, s.phaseEndsAt!, seededRandInt(seed + 3));
+      if (s.phase !== "execution") throw new Error(`endedState: expected execution, got ${s.phase}`);
     }
     s = tick(s, s.phaseEndsAt!, seededRandInt(seed + 4)); // ended 또는 (첫날 처형 승패 없음이면 answerReveal →) night
     if (s.phase === "ended") return s;
     if (s.phase === "answerReveal") s = tick(s, s.phaseEndsAt!, seededRandInt(seed + 4)); // 23-05: 첫날 정답 공개 뒤 밤
-    s = advanceToVote(s, seed); // 밤 → 아침 → 다음 날 낮 두 단계 → 찬반(산 사람이 셋이면 마지막 3인 결전). 밤에 행동이 없으니 승패는 이 사이에 나지 않는다
+    s = advanceToVote(s, seed); // 밤 → 아침 → 다음 날 낮 → 지목(산 사람이 셋이면 마지막 3인 결전). 밤에 행동이 없으니 승패는 이 사이에 나지 않는다
   }
   throw new Error(`endedState: no winner for ${n}/${seed}/${team}`);
 }
@@ -321,7 +317,7 @@ const DAY_VIEW_PHASES: ReadonlySet<PhaseId> = new Set([
   "keyword", "dayAnnounce", "discussion", "nomination", "runoff", "showdown", "defense", "verdict", "execution", "answerReveal", "night", "morning", "ended",
 ]);
 const ME_KEYS: ReadonlySet<string> = new Set([
-  "seat", "isHost", "role", "allies", "testMode", "testRole", "testBots", "testBotVote", "pick", "allyPicks", "records", "chat", "endDiscussion", "verdictVote", "phaseSkip", "roleReady",
+  "seat", "isHost", "role", "allies", "testMode", "testRole", "testBots", "testBotVote", "pick", "allyPicks", "records", "chat", "endDiscussion", "point", "verdictVote", "phaseSkip", "roleReady",
   "whisperUsed", // 오늘 귓속말을 이미 보냈다(결정 0066-2) — 토론 단계의 산 본인에게만, 값은 true 뿐
   "ballot", // 동점 결선(결정 0066-4)·마지막 3인 동시 지목(결정 0066-5)에서 본인이 고른 좌석 — 투표 창·결과/지목 창·공개의 산 본인에게만, 값은 좌석 하나
   "nightTally", "nightSure", // 밤 산 마피아 본인에게만(결정 0061-7) — 아래 "마피아 집계" describe 가 조건을 단언한다
@@ -330,7 +326,7 @@ const ME_KEYS: ReadonlySet<string> = new Set([
   "suspectTo", // 현재 붙인 의심 대상 좌석 — 플레이 중의 산 본인에게만
 ]);
 const DAY_KEYS: ReadonlySet<string> = new Set([
-  "n", "roles", "morning", "candidate", "execution", "noExecution", "points", "endCount", "voted", "verdictCount", "turn", "runoff", "showdown",
+  "n", "roles", "morning", "candidate", "execution", "noExecution", "picked", "points", "endCount", "voted", "verdictCount", "runoff", "showdown",
   "keyword", // 첫날 키워드(23-01, D-06) — keyword 단계에서 모두에게 같은 { genre } 한 키
   "suspects", "suspectLog", // 현재 쌓임·판 내내 기록, 모두에게 같은 공개 값. 줄이 있을 때만 키가 있다
 ]);
@@ -339,7 +335,7 @@ const keysOf = (value: unknown): string => Object.keys((value ?? {}) as object).
 /**
  * 열네 단계 허용 키와 받는 사람 규칙 한 곳(결정 0036-12, D-17, D-34). richStateAt 이 만드는 상태에 맞춘 기대값이다:
  * 후보가 있는 공개 구간 이후, 표 없이 지나온 밤(처형 무효 noVotes), 일부만 던진 투표 단계.
- *  - candidate 는 공개·변론·처형에만, execution 은 처형에만(seat 한 키), noExecution 은 처형 무효로 온 밤에만(reason 한 키)
+ *  - candidate 는 변론·생사 투표·처형에만, execution 은 처형에만(seat·mafia 두 키), noExecution 은 처형 무효로 온 밤에만(reason 한 키)
  *  - result 는 ended 에만, day.voteLog·day.verdict·day.ballots 는 어떤 단계에도 없다(22-12 D-14·D-25)
  */
 function phaseKeyViolations(s: RoomState, viewer: Player, view: RoomView, phase: PhaseId, tag: string): string[] {
@@ -366,13 +362,18 @@ function phaseKeyViolations(s: RoomState, viewer: Player, view: RoomView, phase:
   }
   for (const gone of ["voteLog", "verdict", "ballots"]) if (gone in day) out.push(`${tag}: day.${gone} present`);
   for (const key of Object.keys(day)) if (!DAY_KEYS.has(key)) out.push(`${tag}: day key ${key}`);
-  const wantCandidate = phase === "defense" || phase === "execution"; // 찬반(verdict)에는 후보가 없다(D-11)
+  const wantCandidate = phase === "defense" || phase === "verdict" || phase === "execution"; // 지목이 끝나야 후보가 있다(결정 0130)
   if (("candidate" in day) !== wantCandidate) out.push(`${tag}: day.candidate presence ${"candidate" in day}`);
   else if (wantCandidate && day.candidate !== s.verdict?.candidate) out.push(`${tag}: day.candidate value`);
-  // 찬반 집계(D-11·D-26): verdict 단계에만, yes·no 두 키뿐이다. 던진 좌석(voted)은 어느 단계에도 없다.
-  if (("verdictCount" in day) !== (phase === "verdict")) out.push(`${tag}: day.verdictCount presence ${"verdictCount" in day}`);
-  else if (phase === "verdict" && keysOf(day.verdictCount) !== "no,yes") out.push(`${tag}: day.verdictCount keys ${keysOf(day.verdictCount)}`);
-  if ("voted" in day) out.push(`${tag}: day.voted present`);
+  // 지목(0130-2): 고르기에는 수만, 공개에만 줄. 생사 투표(0130-4): 던진 좌석은 내내, 집계는 공개에만.
+  const wantPicked = phase === "nomination" && s.pointing?.step !== "reveal";
+  if (("picked" in day) !== wantPicked) out.push(`${tag}: day.picked presence ${"picked" in day}`);
+  else if (wantPicked && keysOf(day.picked) !== "count,total") out.push(`${tag}: day.picked keys ${keysOf(day.picked)}`);
+  if (("points" in day) !== (phase === "nomination" && !wantPicked)) out.push(`${tag}: day.points presence ${"points" in day}`);
+  if (("voted" in day) !== (phase === "verdict")) out.push(`${tag}: day.voted presence ${"voted" in day}`);
+  const wantCount = phase === "verdict" && s.verdict?.count !== undefined;
+  if (("verdictCount" in day) !== wantCount) out.push(`${tag}: day.verdictCount presence ${"verdictCount" in day}`);
+  else if (wantCount && keysOf(day.verdictCount) !== "no,passed,yes") out.push(`${tag}: day.verdictCount keys ${keysOf(day.verdictCount)}`);
   const answerOpen = answerOpenOf(s);
   const answerIndex = s.keywordPresentationIndex ?? -1;
   const row = phase === "dayAnnounce" && day.n === 1 && s.keyword !== undefined && view.serverNow < (s.phaseEndsAt ?? 0)
@@ -397,14 +398,13 @@ function phaseKeyViolations(s: RoomState, viewer: Player, view: RoomView, phase:
   const wantExecution = phase === "execution";
   if (("execution" in day) !== wantExecution) out.push(`${tag}: day.execution presence ${"execution" in day}`);
   else if (wantExecution) {
-    const wantWill = (s.players.find((q) => q.seat === s.execution?.seat)?.will ?? "") !== "";
-    if (keysOf(day.execution) !== (wantWill ? "seat,will" : "seat")) out.push(`${tag}: day.execution keys ${keysOf(day.execution)}`);
+    if (keysOf(day.execution) !== "mafia,seat") out.push(`${tag}: day.execution keys ${keysOf(day.execution)}`);
     if (day.execution?.seat !== s.verdict?.candidate) out.push(`${tag}: day.execution.seat`);
   }
-  // 표 없이 지나온 밤(richStateAt 의 night — 찬반 0표 부결)에만, 이유 코드 하나
+  // 표 없이 지나온 밤(richStateAt 의 night — 지목 0표)에만, 이유 코드 하나
   const wantNoExecution = phase === "night";
   if (("noExecution" in day) !== wantNoExecution) out.push(`${tag}: day.noExecution presence ${"noExecution" in day}`);
-  else if (wantNoExecution && flat(day.noExecution) !== flat({ reason: "rejected" })) out.push(`${tag}: day.noExecution ${flat(day.noExecution)}`);
+  else if (wantNoExecution && flat(day.noExecution) !== flat({ reason: "noVotes" })) out.push(`${tag}: day.noExecution ${flat(day.noExecution)}`);
 
   // 결과: ended 에서만, 모든 직업(seat 오름차순)과 승리 팀과 판 요약. 요약 줄 키는 정해져 있다.
   if (phase === "ended" && view.result !== undefined) {
@@ -415,9 +415,9 @@ function phaseKeyViolations(s: RoomState, viewer: Player, view: RoomView, phase:
     if (flat(result.seats) !== flat(seats)) out.push(`${tag}: result.seats ${flat(result.seats)}`);
     for (const e of result.seats) if (keysOf(e) !== "job,seat") out.push(`${tag}: result seat keys ${keysOf(e)}`);
     for (const row of result.summary) {
-      if (!["n", "exec,n", "n,night", "exec,n,night"].includes(keysOf(row))) out.push(`${tag}: summary row keys ${keysOf(row)}`);
-      if (row.exec !== undefined && !["no,passed,yes", "candidate,no,passed,yes"].includes(keysOf(row.exec))) out.push(`${tag}: summary exec keys`);
-      if (row.night !== undefined && !["died", "died,target"].includes(keysOf(row.night))) out.push(`${tag}: summary night keys`);
+      if (Object.keys(row).some((k) => !["n", "points", "exec", "night"].includes(k))) out.push(`${tag}: summary row keys ${keysOf(row)}`);
+      if (Object.keys(row.exec ?? {}).some((k) => !["yes", "no", "passed", "candidate", "votes"].includes(k))) out.push(`${tag}: summary exec keys ${keysOf(row.exec)}`);
+      if (row.night !== undefined && Object.keys(row.night).some((k) => !["died", "target", "guards", "checks"].includes(k))) out.push(`${tag}: summary night keys ${keysOf(row.night)}`);
     }
   }
   return out;
@@ -455,10 +455,10 @@ function advanceTo(state: RoomState, phase: PhaseId, seed: number): RoomState {
   return s;
 }
 
-/** 다음 낮의 표 단계(찬반, 산 사람이 정확히 셋이면 마지막 3인 결전)까지 마감을 연쇄로 넘긴다. */
+/** 다음 낮의 표 단계(지목, 산 사람이 정확히 셋이면 마지막 3인 결전)까지 마감을 연쇄로 넘긴다. */
 function advanceToVote(state: RoomState, seed: number): RoomState {
   let s = state;
-  for (let guard = 0; s.phase !== "verdict" && s.phase !== "showdown"; guard += 1) {
+  for (let guard = 0; s.phase !== "nomination" && s.phase !== "showdown"; guard += 1) {
     if (s.phaseEndsAt === null || guard > 20) throw new Error(`advanceToVote failed at ${s.phase}`);
     s = tick(s, s.phaseEndsAt, seededRandInt(seed));
   }
@@ -549,7 +549,7 @@ describe("buildView 단계 길이 (D-15, 결정 0012)", () => {
       return `${phase}:${v.phaseDurationMs}:${v.phaseEndsAt === s.phaseEndsAt}:${v.serverNow}`;
     });
     expect(got.join(" ")).toBe(
-      `lobby:null:true:77777 assigning:3000:true:77777 roleReveal:15000:true:77777 keyword:35000:true:77777 dayAnnounce:5000:true:77777 discussion:90000:true:77777 nomination:3000:true:77777 defense:10000:true:77777 verdict:10000:true:77777 execution:6600:true:77777 answerReveal:12000:true:77777 night:30000:true:77777 morning:5000:true:77777 ended:9300:true:77777`,
+      `lobby:null:true:77777 assigning:3000:true:77777 roleReveal:15000:true:77777 keyword:35000:true:77777 dayAnnounce:5000:true:77777 discussion:90000:true:77777 nomination:7300:true:77777 defense:15000:true:77777 verdict:6300:true:77777 execution:11500:true:77777 answerReveal:12000:true:77777 night:30000:true:77777 morning:5000:true:77777 ended:9300:true:77777`,
     );
   });
 
@@ -570,10 +570,10 @@ describe("buildView 단계 길이 (D-15, 결정 0012)", () => {
         keywordEnd,
         keywordEnd + FIRST_ANSWER_TURN_MS,
         discussionEnd,
-        discussionEnd + VERDICT_MS + NOMINATION_GATHER_MS,
+        discussionEnd + POINT_PICK_MS,
         revealEnd,
-        discussionEnd + VERDICT_MS + NIGHT_MS,
-        discussionEnd + VERDICT_MS + NIGHT_MS + MORNING_MS,
+        discussionEnd + POINT_PICK_MS + POINT_REVEAL_MS + NIGHT_MS,
+        discussionEnd + POINT_PICK_MS + POINT_REVEAL_MS + NIGHT_MS + MORNING_MS,
       ].join("/"),
     );
     expect(r.phaseEndsAt).toBe(START_AT + 18000);
@@ -708,7 +708,11 @@ describe("buildView 전수 누출 검사 (T-01-23)", () => {
               if (key === "allies" && path !== "me.allies") violations.push(`${tag}: allies at ${path}`);
             }
             for (const entry of view.players) {
-              const keys = Object.keys(entry).filter((k) => k !== "look").sort().join(","); // look 은 선택한 공개 의상이다.
+              const keys = Object.keys(entry).filter((k) => k !== "look" && k !== "wasMafia").sort().join(","); // look 은 선택한 공개 의상이다.
+              // 처형된 사람이 마피아였는지는 처형 단계가 지난 뒤에만 남는다(0130-5). 산 사람과 밤 희생자의 줄에는 없다(0130-6).
+              const was = s.players.find((q) => q.seat === entry.seat)!;
+              const wantWas = phase !== "execution" && !isAlive(was) && was.wasMafia !== undefined;
+              if (("wasMafia" in entry) !== wantWas) violations.push(`${tag}: wasMafia presence seat${entry.seat}`);
               // 11-08(D-12): 결과 단계에서만, 준비로 세는 사람(여기서는 방장뿐)의 행에 ready(true 뿐)가 더해진다 — 신분과 무관한지는 "준비 players[].ready" describe 가 본다.
               const want = phase === "ended" && entry.isHost ? "alive,animal,connected,isHost,nickname,ready,seat" : "alive,animal,connected,isHost,nickname,seat";
               if (keys !== want) violations.push(`${tag}: players[] keys ${keys}`);
@@ -753,9 +757,9 @@ describe("buildView 전수 누출 검사 (T-01-23)", () => {
             violations.push(...journalViolations(s, viewer, view, phase, tag));
             violations.push(...phaseKeyViolations(s, viewer, view, phase, tag));
             if ("morning" in (view.day ?? {}) !== (phase === "morning")) violations.push(`${tag}: day.morning presence`);
-            // me 에는 어느 단계에서도 claim 키가 없고(07-08: 순차 주장 제거), day.turn 은 순차 지목이 켜졌을 때(판 규칙의 pickTurn) 지목 단계에만 있고, 기본판(결정 0072)에서는 어느 단계에도 없다(09.1, 결정 0063-1).
+            // me 에는 어느 단계에서도 claim 키가 없고(07-08), 차례 지목의 day.turn 도 없다(결정 0130-2).
             if ("claim" in view.me) violations.push(`${tag}: claim key in me`);
-            if ("turn" in (view.day ?? {}) !== (GAME_RULES.pickTurn && phase === "nomination")) violations.push(`${tag}: day.turn presence`);
+            if ("turn" in (view.day ?? {})) violations.push(`${tag}: day.turn presence`);
             // 역할 값은 허용 경로(me.role, day.roles[])에만 있다
             violations.push(...spectateViolations(s, viewer, view, phase, tag));
           }
@@ -1467,7 +1471,7 @@ describe("buildView 후보 기록 (VOTE-02, D-19, T-04-32 → 22-12 D-25)", () =
     const bad: string[] = [];
     for (const n of PLAYER_COUNTS) {
       for (const seed of SEEDS) {
-        for (const phase of ["defense", "execution"] as const) {
+        for (const phase of ["defense", "verdict", "execution"] as const) {
           const s = stateWithVerdict(n, seed, phase);
           const cands = new Set(s.players.map((p) => flat(buildView(s, p.id, START_AT).day!.candidate)));
           if (cands.size !== 1 || [...cands][0] === "undefined") bad.push(`${n}/${seed}/${phase}: candidate differs or missing`);
@@ -1483,7 +1487,7 @@ describe("buildView 후보 기록 (VOTE-02, D-19, T-04-32 → 22-12 D-25)", () =
 });
 
 describe("buildView 처형자 직업 비공개 (D-09, T-04-31)", () => {
-  it("처형 발표·그 뒤 밤·아침의 살아 있는 viewer 에게 역할 단어는 me.role·day.roles[] 경로에만 있고, 처형 발표는 seat 뿐이다 (4~8명 × 시드 3 × 시민·마피아 후보)", () => {
+  it("처형 발표·그 뒤 밤·아침의 살아 있는 viewer 에게 역할 단어는 me.role·day.roles[] 경로에만 있고, 처형 발표는 seat·mafia 뿐이다 (4~8명 × 시드 3 × 시민·마피아 후보)", () => {
     const bad: string[] = [];
     let aliveViews = 0;
     for (const n of PLAYER_COUNTS) {
@@ -1506,7 +1510,7 @@ describe("buildView 처형자 직업 비공개 (D-09, T-04-31)", () => {
               } else {
                 bad.push(...roleValueLeaks(view, true).map((leak) => `${tag}: ${leak}`));
               }
-              if (name === "execution" && keysOf(view.day!.execution) !== "seat") bad.push(`${tag}: execution keys ${keysOf(view.day!.execution)}`);
+              if (name === "execution" && keysOf(view.day!.execution) !== "mafia,seat") bad.push(`${tag}: execution keys ${keysOf(view.day!.execution)}`);
             }
           }
         }
@@ -1601,9 +1605,12 @@ describe("buildView me.chat — 서버가 정한 내 채널 (07-10, CHAT-02·03)
     expect(chatLine(s)).toBe(everyone(s, "all"));
   });
 
-  it("defense(유언 단계, 22-11 D-16): 누구의 me 에도 chat 키가 없다 — 산 사람·유령 모두 조용히 지켜본다", () => {
-    const s = withDead(stateAt("defense", 6, 1), 2);
-    expect(chatLine(s)).toBe([...s.players].sort((a, b) => a.seat - b.seat).map((p) => `${p.seat}:-`).join(" "));
+  it("defense(최후 변론, 결정 0130-3): 지목당한 산 사람만 all, 다른 산 사람은 키 없음, 탈락자끼리는 ghost", () => {
+    const base = stateAt("defense", 6, 1);
+    const candidate = base.verdict!.candidate!;
+    const dead = base.players.find((p) => p.seat !== candidate)!.seat;
+    const s = withDead(base, dead);
+    expect(chatLine(s)).toBe([...s.players].sort((a, b) => a.seat - b.seat).map((p) => `${p.seat}:${p.seat === candidate ? "all" : p.seat === dead ? "ghost" : "-"}`).join(" "));
   });
 
   it.each(["dayAnnounce", "discussion", "execution", "morning"] as const)(
@@ -1651,112 +1658,100 @@ describe("buildView me.chat — 서버가 정한 내 채널 (07-10, CHAT-02·03)
   });
 });
 
-// ---- 8페이즈 낮 처형 필드 (08-07, DAY-03~06, 결정 0053·0060) ----
-// 흐름 전환(08-11) 전이라 지목·찬반 단계는 실제 전이로 닿지 못한다 — 상태를 손으로 세우되 규칙 함수 모양(키 이름·값)은 그대로 쓴다.
-describe("buildView 낮 처형 필드 (08-07, DAY-03~06)", () => {
-  const base = (): RoomState => startedAt(5, 1, "discussion");
+// ---- 낮 공개 필드 (결정 0130-2·3·4·5) ----
+describe("buildView 낮 공개 필드 (결정 0130)", () => {
   const withPlayer = (s: RoomState, seat: number, patch: Partial<Player>): RoomState => ({
     ...s,
     players: s.players.map((p) => (p.seat === seat ? { ...p, ...patch } : p)),
   });
-  const wireKeys = (day: RoomView["day"]): string => Object.keys(day ?? {}).filter((k) => ["points", "endCount", "voted", "verdictCount", "verdict"].includes(k)).sort().join(",");
-
-  /** 후보 seat 2 가 변론자인 지목·찬반·처형 단계 상태(찬반 단계는 후보가 없다 — D-11). */
-  const trial = (phase: "nomination" | "verdict" | "execution"): RoomState => {
-    const s = base();
-    const day = s.day ?? 1;
-    const common: RoomState = { ...s, phase, ...(phase === "verdict" ? {} : { verdict: { passed: false, candidate: 2 } }) };
-    if (phase === "execution") {
-      return { ...common, verdict: { passed: true, candidate: 2 }, execution: { seat: 2 }, voteLog: [{ n: day, exec: { yes: 3, no: 1, passed: true }, cand: { candidate: 2 } }] };
-    }
-    return common;
+  const viewsOf = (s: RoomState): RoomView[] => [...s.players].sort((a, b) => a.seat - b.seat).map((p) => buildView(s, p.id, START_AT));
+  const wireKeys = (day: RoomView["day"]): string =>
+    Object.keys(day ?? {}).filter((k) => ["picked", "points", "endCount", "candidate", "voted", "verdictCount", "execution"].includes(k)).sort().join(",");
+  const strayKeys = (views: RoomView[], names: readonly string[], allowed: string): string =>
+    views.flatMap((v) => keyPaths(v).filter((path) => names.includes(lastKey(path)) && path !== allowed)).join(",");
+  const pointAt = (s: RoomState, seat: number, target: number): RoomState => {
+    const r = castPoint(s, seatId(s, seat), target);
+    if (!r.ok) throw new Error(r.error);
+    return r.state;
   };
 
-  it("공개 필드는 자기 단계에서만 생긴다: discussion=endCount, nomination=points, verdict=verdictCount(voted 는 싣지 않는다), execution=(찬반 수 없음) (모든 viewer)", () => {
-    const states: Array<[PhaseId, RoomState]> = [
-      ["discussion", base()],
-      ["nomination", trial("nomination")],
-      ["verdict", trial("verdict")],
-      ["execution", trial("execution")],
+  it("공개 필드는 자기 구간에서만 생기고 모든 viewer 가 같다", () => {
+    const pick = startedAt(5, 1, "nomination");
+    const vote = stateWithVerdict(5, 1, "verdict");
+    const states: Array<[string, RoomState]> = [
+      ["토론", startedAt(5, 1, "discussion")],
+      ["고르기", pick],
+      ["지목공개", castPoints(pick, { 0: 1, 1: 0 })],
+      ["변론", stateWithVerdict(5, 1, "defense")],
+      ["던지기", vote],
+      ["표공개", revealVerdict(vote, {})],
+      ["처형", stateWithVerdict(5, 1, "execution")],
     ];
-    const got = states.map(([phase, s]) => `${phase}:${[...new Set(s.players.map((p) => wireKeys(buildView(s, p.id, START_AT).day)))].join("|")}`);
-    expect(got.join(" ")).toBe("discussion:endCount nomination:points verdict:verdictCount execution:");
+    const got = states.map(([name, s]) => `${name}=${[...new Set(viewsOf(s).map((v) => wireKeys(v.day)))].join("|")}`);
+    expect(got.join(" ")).toBe("토론=endCount 고르기=picked 지목공개=points 변론=candidate 던지기=candidate,voted 표공개=candidate,verdictCount,voted 처형=candidate,execution");
   });
 
-  it("nomination: day.points 는 산 사람이 산 대상을 가리킨 줄만 좌석 순이고 모든 viewer 가 같다; 후보 키는 아직 없다", () => {
-    let s = trial("nomination");
-    s = withPlayer(s, 1, { nominate: 3 });
-    s = withPlayer(s, 3, { nominate: 1 });
-    s = withPlayer(s, 4, { nominate: 0, alive: false }); // 탈락자의 남은 값은 줄이 아니다
-    const lines = new Set(s.players.map((p) => JSON.stringify(buildView(s, p.id, START_AT).day?.points)));
-    expect([...lines].join("|")).toBe(JSON.stringify([{ seat: 1, target: 3 }, { seat: 3, target: 1 }]));
-    expect(s.players.every((p) => !("candidate" in (buildView(s, p.id, START_AT).day ?? {})))).toBe(true);
+  it("고르기: 모두에게 고른 수만, 내 선택은 나에게만 me.point 로 간다", () => {
+    const s = pointAt(pointAt(startedAt(5, 1, "nomination"), 1, 3), 3, 1);
+    const views = viewsOf(s);
+    expect(new Set(views.map((v) => flat(v.day?.picked)))).toEqual(new Set(["{count:2,total:5}"]));
+    expect(views.map((v) => String(v.me.point)).join(" ")).toBe("undefined 3 undefined 1 undefined");
+    expect(strayKeys(views, ["nominate", "point", "points", "target"], "me.point")).toBe("");
+  });
+
+  it("고르기: 남이 누구를 골랐는지만 다르면 내 화면 자료는 글자 하나까지 같다", () => {
+    const base = pointAt(startedAt(5, 1, "nomination"), 0, 1);
+    const a = pointAt(base, 2, 3);
+    const b = pointAt(base, 2, 4);
+    for (const seat of [0, 1, 3, 4]) expect(flat(buildView(a, seatId(a, seat), START_AT))).toBe(flat(buildView(b, seatId(b, seat), START_AT)));
+  });
+
+  it("지목 공개: 누가 누구를 가리켰는지 좌석 순으로 모두에게 같게 실린다", () => {
+    const views = viewsOf(castPoints(startedAt(5, 1, "nomination"), { 3: 1, 1: 3 }));
+    expect(new Set(views.map((v) => JSON.stringify(v.day?.points)))).toEqual(new Set([JSON.stringify([{ seat: 1, target: 3 }, { seat: 3, target: 1 }])]));
   });
 
   it("discussion: day.endCount 는 누른 산 사람 수이고 me.endDiscussion 은 누른 산 본인에게만, 키는 다른 경로에 없다", () => {
-    let s = base();
+    let s = startedAt(5, 1, "discussion");
     s = withPlayer(s, 4, { alive: false }); // 죽은 사람의 남은 값은 세지 않는다
     s = { ...s, phaseSkipVotes: s.players.filter((p) => [0, 1, 4].includes(p.seat)).map((p) => p.id) };
-    const views = s.players.map((p) => ({ seat: p.seat, view: buildView(s, p.id, START_AT) }));
-    expect(views.map((v) => String(v.view.day?.endCount)).join(" ")).toBe("2 2 2 2 2");
-    expect(views.map((v) => String(v.view.me.endDiscussion)).join(" ")).toBe("true true undefined undefined undefined");
-    expect(views.map((v) => Object.hasOwn(v.view.me, "endDiscussion")).join(" ")).toBe("true true false false false");
-    const stray = views.flatMap((v) => keyPaths(v.view).filter((path) => ["endDiscussion", "endVote", "phaseSkipVotes"].includes(lastKey(path)) && path !== "me.endDiscussion"));
-    expect(stray.join(",")).toBe("");
+    const views = viewsOf(s);
+    expect(views.map((v) => String(v.day?.endCount)).join(" ")).toBe("2 2 2 2 2");
+    expect(views.map((v) => String(v.me.endDiscussion)).join(" ")).toBe("true true undefined undefined undefined");
+    expect(strayKeys(views, ["endDiscussion", "endVote", "phaseSkipVotes"], "me.endDiscussion")).toBe("");
   });
 
-  it("verdict: day.verdictCount 는 산 사람의 찬성·반대 수이고 모든 viewer 가 같다; day.voted·day.candidate 는 없고, me.verdictVote 는 본인(산 사람)에게만이며 남의 값·서버 키는 어느 경로에도 없다 (D-11·D-26)", () => {
-    let s = trial("verdict");
-    s = withPlayer(s, 3, { verdictVote: false });
-    s = withPlayer(s, 0, { verdictVote: true });
-    s = withPlayer(s, 2, { verdictVote: true }); // 후보가 없으니 누구나 던진다
-    s = withPlayer(s, 4, { verdictVote: true, alive: false }); // 죽은 사람은 던진 것이 아니다
-    const views = s.players.map((p) => buildView(s, p.id, START_AT));
-    expect(new Set(views.map((v) => JSON.stringify(v.day?.verdictCount))).size).toBe(1);
-    expect(JSON.stringify(views[0]!.day?.verdictCount)).toBe(JSON.stringify({ yes: 2, no: 1 }));
-    expect(views.map((v) => `${Object.hasOwn(v.day ?? {}, "voted")}/${Object.hasOwn(v.day ?? {}, "candidate")}`).join(" ")).toBe(Array(5).fill("false/false").join(" "));
-    expect(views.map((v) => String(v.me.verdictVote)).join(" ")).toBe("true undefined true false undefined");
-    const stray = views.flatMap((v) => keyPaths(v).filter((path) => ["verdictVote", "nominate", "endVote"].includes(lastKey(path)) && path !== "me.verdictVote"));
-    expect(stray.join(",")).toBe("");
+  it("던지기: 던진 좌석만 모두에게, 내 표는 나에게만 가고 남의 표만 다르면 내 화면 자료가 같다", () => {
+    const base = stateWithVerdict(5, 1, "verdict");
+    const [a, b, c] = base.players.map((p) => p.seat).filter((seat) => seat !== base.verdict!.candidate);
+    const s = castVerdicts(base, { [a!]: true, [b!]: false });
+    const views = viewsOf(s);
+    expect(new Set(views.map((v) => flat(v.day?.voted)))).toEqual(new Set([flat([a!, b!].sort((x, y) => x - y))]));
+    expect(String(buildView(s, seatId(s, a!), START_AT).me.verdictVote)).toBe("true");
+    expect(String(buildView(s, seatId(s, b!), START_AT).me.verdictVote)).toBe("false");
+    expect(strayKeys(views, ["verdictVote", "nominate", "votes", "verdictCount"], "me.verdictVote")).toBe("");
+    const other = castVerdicts(base, { [a!]: true, [b!]: true });
+    for (const seat of [a!, c!, base.verdict!.candidate!]) expect(flat(buildView(s, seatId(s, seat), START_AT))).toBe(flat(buildView(other, seatId(other, seat), START_AT)));
   });
 
-  it("verdict: verdictCount 의 키는 yes·no 둘뿐이고 아무도 안 던졌으면 {yes:0,no:0} 이다", () => {
-    const s = trial("verdict");
-    const v = buildView(s, s.hostId, START_AT);
-    expect(`${keysOf(v.day?.verdictCount)} ${JSON.stringify(v.day?.verdictCount)}`).toBe('no,yes {"yes":0,"no":0}');
+  it("표 공개: 처형·살린다 수와 통과 여부만 모두에게 같게 실리고 누가 던졌는지는 없다", () => {
+    const base = stateWithVerdict(5, 1, "verdict");
+    const voters = base.players.map((p) => p.seat).filter((seat) => seat !== base.verdict!.candidate);
+    const views = viewsOf(revealVerdict(base, { [voters[0]!]: true, [voters[1]!]: true, [voters[2]!]: true }));
+    expect(new Set(views.map((v) => JSON.stringify(v.day?.verdictCount)))).toEqual(new Set([JSON.stringify({ yes: 3, no: 1, passed: true })]));
+    expect(strayKeys(views, ["votes", "voteLog", "ballots"], "")).toBe("");
   });
 
-  it("execution: day.execution 은 seat(+ 비어 있지 않은 유언 will)뿐이고 day.verdict·day.voteLog 는 없다; day 에 역할 키가 없다", () => {
-    const s = trial("execution");
-    const views = s.players.map((p) => buildView(s, p.id, START_AT));
-    expect(views.map((v) => Object.hasOwn(v.day ?? {}, "verdict") || Object.hasOwn(v.day ?? {}, "voteLog")).join("|")).toBe(Array(5).fill("false").join("|"));
-    expect(views.map((v) => JSON.stringify(v.day?.execution)).join("|")).toBe(Array(5).fill(JSON.stringify({ seat: 2 })).join("|")); // 빈 유언 → will 키 없음
-    const dayKeys = views.flatMap((v) => keyPaths(v.day).map(lastKey));
-    expect(dayKeys.filter((k) => ["role", "job"].includes(k)).join(",")).toBe("");
-  });
-
-  it("execution: 처형자의 유언이 있으면 모든 viewer 에게 같은 will 이 실리고, 처형 단계가 아닌 view 어디에도 유언 글이 없다(Pattern 6, T-22-26)", () => {
-    const s = trial("execution");
-    const withWill: RoomState = { ...s, players: s.players.map((p) => (p.seat === 2 ? { ...p, will: "잘 있어" } : p)) };
-    const views = withWill.players.map((p) => buildView(withWill, p.id, START_AT));
-    expect(views.map((v) => JSON.stringify(v.day?.execution)).join("|")).toBe(Array(5).fill(JSON.stringify({ seat: 2, will: "잘 있어" })).join("|"));
-    // 빈 글("")도 키가 없다
-    const blank: RoomState = { ...s, players: s.players.map((p) => (p.seat === 2 ? { ...p, will: "" } : p)) };
-    expect(JSON.stringify(buildView(blank, blank.players[0]!.id, START_AT).day?.execution)).toBe(JSON.stringify({ seat: 2 }));
-    // 처형 단계가 아닌 view(유언 단계·밤)에는 처형자 유언 글이 없다 — 본인 me.will 은 별개 경로다
-    const inDefense: RoomState = { ...withWill, phase: "defense", execution: undefined };
-    for (const p of inDefense.players.filter((q) => q.seat !== 2)) expect(JSON.stringify(buildView(inDefense, p.id, START_AT))).not.toContain("잘 있어");
-  });
-
-  it("day.points 는 지목 단계 동안만 있고 단계가 끝나면(유언·찬반·처형·밤) 키가 없다(D-14)", () => {
-    const nomination = trial("nomination");
-    expect(Object.hasOwn(buildView(nomination, nomination.hostId, START_AT).day ?? {}, "points")).toBe(true);
-    for (const phase of ["verdict", "execution"] as const) {
-      const s = trial(phase);
-      expect(Object.hasOwn(buildView(s, s.hostId, START_AT).day ?? {}, "points"), phase).toBe(false);
+  it("처형: 자리와 마피아였는지만 실리고, 직업·유언은 어디에도 없다", () => {
+    for (const candidate of ["citizen", "mafia"] as const) {
+      const base = stateWithVerdict(6, 1, "execution", { candidate });
+      const seat = base.execution!.seat;
+      const s = withPlayer(base, seat, { will: "잘 있어" });
+      const views = viewsOf(s);
+      expect(new Set(views.map((v) => flat(v.day?.execution)))).toEqual(new Set([flat({ seat, mafia: candidate === "mafia" })]));
+      expect(views.flatMap((v) => keyPaths(v.day).map(lastKey)).filter((k) => ["role", "job", "will"].includes(k)).join(",")).toBe("");
+      for (const v of views.filter((x) => x.me.seat !== seat)) expect(JSON.stringify(v)).not.toContain("잘 있어");
     }
-    const defense: RoomState = { ...trial("nomination"), phase: "defense" };
-    expect(Object.hasOwn(buildView(defense, defense.hostId, START_AT).day ?? {}, "points")).toBe(false);
   });
 });
 
@@ -1885,119 +1880,7 @@ describe("buildView 분필 day.chalk (MORN-01, 결정 0061-14)", () => {
   });
 });
 
-// ---- 순차 지목 공개 차례 정보 day.turn (09.1-01, 결정 0063-1, UI-SPEC L14) ----
-describe("day.turn (결정 0063-1, L14)", () => {
-  const T = 400_000;
-  const roomOf = (swapRoles: boolean): RoomState => {
-    let s = startedAt(6, 1, "nomination");
-    // 시작 전부터 탈락해 있던 유령 한 명(seat 5) — 산 사람과 유령 viewer 가 모두 있다.
-    s = { ...s, players: s.players.map((p) => (p.seat === 5 ? { ...p, alive: false } : p)) };
-    if (swapRoles) {
-      const a = s.players.find((p) => p.seat === 0)!;
-      const b = s.players.find((p) => p.seat === 2)!;
-      const c = s.players.find((p) => p.seat === 4)!;
-      const d = s.players.find((p) => p.seat === 5)!;
-      s = {
-        ...s,
-        players: s.players.map((p) => {
-          if (p.seat === 0) return { ...p, role: b.role };
-          if (p.seat === 2) return { ...p, role: a.role };
-          if (p.seat === 4) return { ...p, role: d.role };
-          if (p.seat === 5) return { ...p, role: c.role };
-          return p;
-        }),
-      };
-    }
-    const e = enterNomination(s);
-    return { ...e, phaseEndsAt: T + 3000 };
-  };
-
-  /** 같은 행동 열(진입 → 모이기 → 지목 → 기권 → 지목 …)을 적용하며, 각 순간 모든 viewer 의 day.turn JSON 을 모은다. */
-  function viewsAlong(s0: RoomState): string[][] {
-    const frames: string[][] = [];
-    let s = s0;
-    const snap = (): void => {
-      frames.push(s.players.map((p) => JSON.stringify(buildView(s, p.id, T).day?.turn ?? null)));
-    };
-    const step = (at: number): void => {
-      const r = stepNomination(s, at);
-      s = { ...r.state, phaseEndsAt: r.stay ? at + nominationStepMs(r.state) : null };
-      snap();
-    };
-    const pick = (seat: number, target: number, at: number): void => {
-      const r = castTurnPoint(s, s.players.find((p) => p.seat === seat)!.id, target, at);
-      if (!r.ok) throw new Error(`rejected ${seat}->${target}`);
-      s = r.state;
-      snap();
-    };
-    snap();
-    step(T + 3000); // seat0
-    pick(0, 3, T + 4000);
-    step(T + 4900); // seat1
-    step(T + 12_900); // seat1 기권
-    step(T + 13_800); // seat2
-    pick(2, 0, T + 14_000);
-    step(T + 14_900); // seat3
-    step(T + 22_900); // seat3 기권
-    step(T + 23_800); // seat4
-    pick(4, 1, T + 24_000);
-    step(T + 24_900); // 끝 알림
-    return frames;
-  }
-
-  it("turnViewOf: 필드별 복사이고 없는 키는 만들지 않는다 — 모이는 중은 order·i 두 키뿐, pickTurn 이 없으면 undefined", () => {
-    const s = roomOf(false);
-    const gather = turnViewOf(s);
-    const mid: RoomState = { ...s, pickTurn: { order: [0, 1], i: 1, endsAt: 9, doneAt: 8, skip: true } };
-    const none: RoomState = { ...s };
-    delete none.pickTurn;
-    expect(
-      [
-        JSON.stringify(gather),
-        JSON.stringify(turnViewOf(mid)),
-        String(turnViewOf(none)),
-        String(turnViewOf(mid)?.order === mid.pickTurn?.order), // order 는 복사본
-      ].join(" "),
-    ).toBe('{"order":[0,1,2,3,4],"i":-1} {"order":[0,1],"i":1,"endsAt":9,"doneAt":8,"skip":true} undefined false');
-  });
-
-  // 기본판(결정 0072)에서 꺼짐 — 판 규칙의 pickTurn 을 켜면 다시 돈다
-  it.skipIf(!GAME_RULES.pickTurn)("nomination + pickTurn 이면 모든 viewer 의 day.turn 이 같고 points 는 그대로다; 다른 단계에는 turn 키 자체가 없다", () => {
-    const s = roomOf(false);
-    const r = castTurnPoint(stepNomination(s, T + 3000).state, s.players[0]!.id, 2, T + 4000);
-    if (!r.ok) throw new Error("rejected");
-    const views = r.state.players.map((p) => buildView(r.state, p.id, T).day);
-    const turns = new Set(views.map((d) => JSON.stringify(d?.turn)));
-    const points = new Set(views.map((d) => JSON.stringify(d?.points)));
-    expect([...turns].join("|")).toBe(JSON.stringify({ order: [0, 1, 2, 3, 4], i: 0, endsAt: T + 11_000, doneAt: T + 4000 }));
-    expect([...points].join("|")).toBe(JSON.stringify([{ seat: 0, target: 2 }]));
-    const other = (phase: PhaseId): string =>
-      r.state.players.map((p) => String("turn" in (buildView({ ...r.state, phase }, p.id, T).day ?? {}))).join(",");
-    expect((["discussion", "defense", "verdict", "execution"] as const).map(other).join(" ")).toBe(
-      "false,false,false,false,false,false false,false,false,false,false,false false,false,false,false,false,false false,false,false,false,false,false",
-    );
-  });
-
-  it("pickTurn 이 없는 nomination(옛 규칙)에는 day.turn 키가 없다", () => {
-    const s = roomOf(false);
-    delete s.pickTurn;
-    expect(s.players.map((p) => String("turn" in (buildView(s, p.id, T).day ?? {}))).join(",")).toBe("false,false,false,false,false,false");
-  });
-
-  // 기본판(결정 0072)에서 꺼짐 — 판 규칙의 pickTurn 을 켜면 다시 돈다
-  it.skipIf(!GAME_RULES.pickTurn)("L14: 역할 배정만 다른 두 판에 같은 행동 열을 적용해도 모든 viewer(산 사람·유령)의 day.turn 열이 같다", () => {
-    const a = viewsAlong(roomOf(false));
-    const b = viewsAlong(roomOf(true));
-    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
-    // 한 판 안에서도 viewer 끼리 같다
-    const distinctPerFrame = a.map((frame) => new Set(frame).size);
-    expect(distinctPerFrame.join(",")).toBe(a.map(() => 1).join(","));
-    // 진입 첫 순간이 아니라 실제로 차례가 돈 열이다(마지막 프레임은 끝 알림)
-    expect(a.at(-1)![0]).toBe(JSON.stringify({ order: [0, 1, 2, 3, 4], i: 5 }));
-  });
-});
-
-describe("찬반 기록 없음 (22-12 D-14)", () => {
+describe("생사 투표 기록 없음 (결정 0130-8)", () => {
   it("어떤 단계의 view 에도 day.ballots·day.verdict 가 없다 — 처형 단계에서도 같다", () => {
     for (const phase of ["verdict", "defense", "execution", "night"] as const) {
       const s = richStateAt(phase, 5, 1);
@@ -2394,13 +2277,6 @@ describe("기본판 view 게이트 (D-05, 결정 0072, T-13-11)", () => {
     s = { ...s, players: s.players.map((p) => (p.id === a!.id ? { ...p, badge: "mafia" as const } : p.id === b!.id ? { ...p, badge: "doctor" as const, badgeSwapped: true as const, badgeLog: [{ n: 1, v: "police" as const }] } : p)) };
     expect(hits(s)).toBe("");
     for (const v of viewsOfAll(s)) for (const row of v.players) expect(Object.hasOwn(row, "badge") || Object.hasOwn(row, "badgeSwapped")).toBe(false);
-  });
-
-  it("nomination 상태의 pickTurn 은 day.turn 으로 모든 viewer 에게 같게 실린다(순차 지목이 기본 규칙, 22-09) — day.points 도 그대로", () => {
-    const base = startedAt(6, 1, "nomination");
-    const s: RoomState = { ...base, pickTurn: { order: [0, 1, 2, 3, 4, 5], i: 1, endsAt: base.phaseEndsAt! } };
-    expect(hits(s)).toBe("");
-    for (const v of viewsOfAll(s)) expect(`${Object.hasOwn(v.day!, "points")}/${Object.hasOwn(v.day!, "turn")}`).toBe("true/true");
   });
 
   it("phase 가 runoff·showdown 인 저장 상태여도 day.runoff·day.showdown·me.ballot 키가 없다", () => {

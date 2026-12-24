@@ -3,7 +3,8 @@
 // 2표 이상 받은 사람이 있으면 최후 변론·찬반 없이 처형 단계로, 아니면 처형 없는 밤으로 간다. 한마디는 기존 chat, 지목은 기존 point 다.
 import { describe, expect, it } from "vitest";
 import type { RoomView, ServerMessage } from "../../shared/protocol";
-import { SHOWDOWN_GATHER_MS, SHOWDOWN_POINT_MS, SHOWDOWN_REVEAL_MS, SHOWDOWN_TURN_MS, PICK_GAP_MS } from "../../shared/game/phases";
+import { SHOWDOWN_GATHER_MS, SHOWDOWN_POINT_MS, SHOWDOWN_REVEAL_MS, SHOWDOWN_TURN_MS } from "../../shared/game/phases";
+import { WORD_GAP_MS } from "../../shared/game/showdown";
 import {
   chatSend, chatsOf, closePhase, connect, editRoom, framesOf, hello, lastViewOf, layOf, mapPlayers, mark, pointAs, settle, showdownAll, storedRoom, summary, threeAliveGame,
   worldFramesOf,
@@ -76,7 +77,7 @@ describe.skipIf(!GAME_RULES.showdown)("마지막 3인 — 트레이서 (결정 0
     expect(same(views, (v) => v.day?.showdown?.word)).toBe(JSON.stringify("저는 아니에요"));
     const stored = await storedRoom(g.code);
     expect(stored.showdown?.doneAt).toBeDefined();
-    expect(stored.phaseEndsAt).toBe(stored.showdown!.doneAt! + PICK_GAP_MS);
+    expect(stored.phaseEndsAt).toBe(stored.showdown!.doneAt! + WORD_GAP_MS);
     // 같은 차례의 두 번째 줄은 단순 채팅 — word 는 그대로
     const marks4 = g.socks.map((s) => mark(s));
     chatSend(owner.sock, "한 번 더");

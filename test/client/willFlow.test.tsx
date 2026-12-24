@@ -4,7 +4,6 @@ import "../helpers/singleLineErrors";
 import { installMemoryStorage } from "../helpers/memoryStorage";
 import type { RoleId } from "../../shared/game/roles";
 import type { ClientMessage, PhaseId, PublicPlayer, RoomView } from "../../shared/protocol";
-import { WILL_QUIET_MS } from "../../src/net/useWill";
 import type { RoomConnection } from "../../src/net/useRoomConnection";
 
 // WILL-01·NIGHT-12, UI-SPEC 279~286행. 유언·쪽지 화면 흐름: RoomScreen → GameMap → GamePanel·WillSheet 를 진짜로 그리고
@@ -74,8 +73,8 @@ function makeView(o: ViewOpts = {}): RoomView {
     ...(dead.includes(seat) ? { alive: false } : {}),
   }));
   const allies = JOBS.flatMap((j, s) => (j === "mafia" && s !== mySeat && s < 6 ? [s] : []));
-  // 유언 단계(22-11 D-16)는 서버가 채팅을 받지 않아 me.chat 키가 없다. 유령은 그대로 ghost 다.
-  const chat = meDead ? "ghost" : phase === "night" ? (role === "mafia" ? "mafia" : undefined) : phase === "defense" ? undefined : "all";
+  // 최후 변론은 변론자만 말한다(결정 0130-6). 나머지 산 사람은 me.chat 키가 없고, 유령은 그대로 ghost 다.
+  const chat = meDead ? "ghost" : phase === "night" ? (role === "mafia" ? "mafia" : undefined) : phase === "defense" && o.candidate !== mySeat ? undefined : "all";
   const view = {
     code: "0042",
     phase,
@@ -437,7 +436,7 @@ describe("저장 실패 · 빈 칸 · 사망 (E7 #36~#38)", () => {
   });
 });
 
-describe("유언은 저장하면 창이 닫힌다 (0083-6) — 낮·밤 (유언 단계의 처형자는 [남기기], 아래 22-11 묶음)", () => {
+describe("유언은 저장하면 창이 닫힌다 (0083-6) — 낮·밤 (최후 변론에서는 쓰지 못한다, 아래 묶음)", () => {
   const cases: Array<[string, ViewOpts]> = [
     ["낮 토론(깃펜)", { phase: "discussion" }],
     ["밤([유언] 단추)", { phase: "night" }],
@@ -703,7 +702,7 @@ describe("키보드 배치 — 패널 숨김 · 입력 높이 유지 · 초점 �
 });
 
 
-// ---- 22-11: 유언 단계(defense) — 처형자 시트 자동 열림·[남기기]·자동 저장, 나머지 조용히 지켜보기 (P22-6~9·P22-17, D-15·D-16·D-28) ----
+// ---- 최후 변론(defense): 변론자는 말로 하고 유언은 쓰지 못한다, 나머지는 조용히 듣는다 (결정 0130-6) ----
 const gauge = (c: ParentNode): HTMLElement | null => c.querySelector<HTMLElement>("[data-phase-gauge]");
 const defenseOf = (o: ViewOpts = {}): RoomView => makeView({ phase: "defense", mySeat: 3, candidate: 3, endsIn: 10_000, ...o });
 const willMsgs = (send: Send): Array<Extract<ClientMessage, { t: "will" }>> => sent(send).filter((x): x is Extract<ClientMessage, { t: "will" }> => x.t === "will");
@@ -711,21 +710,29 @@ const clock = (): void => {
   vi.useFakeTimers({ now: NOW });
 };
 
-describe("유언 단계 — 처형자 화면 (22-11 P22-6~8)", () => {
-  it("유언 단계가 시작되면 미리 써 둔 글이 중앙에 열리고 남은 시간은 헤더 게이지에 표시된다", () => {
+describe("최후 변론 — 변론자 화면: 유언은 쓰지 못하고 말만 한다 (결정 0130-6)", () => {
+  it("변론자 본인: 미리 써 둔 유언이 있어도 시트·[유언] 단추가 없고 입력줄이 열려 있다", () => {
     clock();
     const m = mount(defenseOf({ will: "미리 쓴 글" }));
-    expect(sheet(m.container)).not.toBeNull();
-    expect(area(m.container).value).toBe("미리 쓴 글");
-    expect(sheet(m.container)?.closest("[data-phase-event]")?.getAttribute("data-phase-event")).toBe("final-will");
-    expect(m.container.querySelector("[data-chat-locked]")).not.toBeNull();
-    const foot = m.container.querySelector(".mv-will__foot")!;
-    expect([...foot.children].map((e) => e.classList[0])).toEqual(["mv-will__count", "mv-will__save"]);
-    expect(gauge(m.container)?.getAttribute("aria-label")).toBe("남은 시간 10초");
-    expect(saveBtn(m.container).textContent).toBe("남기기");
-    expect(saveBtn(m.container).hasAttribute("data-will-save")).toBe(true);
-    expect(saveBtn(m.container).getAttribute("aria-label")).toBe("유언 남기기");
-    expect(m.container.querySelector(".mv-will__head")?.textContent).toContain("유언");
+    expect(sheet(m.container)).toBeNull();
+    expect(willBtn(m.container)).toBeNull();
+    expect(m.container.querySelector("[data-chat-locked]")).toBeNull();
+    expect(m.container.querySelector<HTMLInputElement>("[data-chat-input]")!.disabled).toBe(false);
+  });
+
+  it("토론에서 시트를 열어 쓰던 중 변론이 시작되면 시트가 닫히고, 쓰던 글을 보내지 않는다", () => {
+    clock();
+    const send = vi.fn<(m: ClientMessage) => boolean>(() => true);
+    const m = mount(makeView({ phase: "discussion", mySeat: 3 }), { send });
+    fireEvent.click(willBtn(m.container)!);
+    fireEvent.change(area(m.container), { target: { value: "쓰던 글" } });
+    m.show(defenseOf());
+    expect(sheet(m.container)).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(4_000);
+    });
+    expect(willMsgs(send)).toEqual([]);
+    expect(toastText(m.container)).toBe("");
   });
 
   it("마지막 5초에는 헤더 게이지가 진홍으로 바뀐다", () => {
@@ -734,156 +741,9 @@ describe("유언 단계 — 처형자 화면 (22-11 P22-6~8)", () => {
     expect(gauge(m.container)?.getAttribute("aria-label")).toBe("남은 시간 5초");
     expect(gauge(m.container)?.getAttribute("data-tone")).toBe("urgent");
   });
-
-  it("기존 50자 유언은 원문을 보여 주고 닫거나 그대로 남겨도 잘리지 않는다", () => {
-    clock();
-    const old = "가".repeat(50);
-    const send = vi.fn<(m: ClientMessage) => boolean>(() => true);
-    const m = mount(defenseOf({ will: old }), { send });
-    expect(area(m.container).value).toBe(old);
-    fireEvent.click(closeBtn(m.container));
-    expect(willMsgs(send)).toEqual([]);
-    fireEvent.click(willBtn(m.container)!);
-    expect(area(m.container).value).toBe(old);
-    fireEvent.click(saveBtn(m.container));
-    expect(willMsgs(send)).toEqual([{ t: "will", text: old, final: true }]);
-  });
-
-  it("[남기기] → {t:'will', text, final:true} 한 번, 곧바로 '남김' 비활성이고 3초가 지나도 보내지 못했다는 알림이 없다(서버 응답 대기 표시 없음)", () => {
-    clock();
-    const send = vi.fn<(m: ClientMessage) => boolean>(() => true);
-    const m = mount(defenseOf(), { send });
-    fireEvent.change(area(m.container), { target: { value: "잘 있어" } });
-    fireEvent.click(saveBtn(m.container));
-    expect(willMsgs(send).filter((x) => x.final === true)).toEqual([{ t: "will", text: "잘 있어", final: true }]);
-    expect(saveBtn(m.container).textContent).toBe("남김");
-    expect(saveBtn(m.container).disabled).toBe(true);
-    act(() => {
-      vi.advanceTimersByTime(4_000);
-    });
-    expect(toastText(m.container)).toBe("");
-    expect(willMsgs(send).filter((x) => x.final === true)).toHaveLength(1);
-  });
-
-  it("[남기기]가 거절되면(WR-01) '남김' 이 풀려 [남기기] 가 다시 켜지고, 알림은 '보내지 못했어요' 한 번이며, 다시 보낼 수 있다", () => {
-    clock();
-    const send = vi.fn<(m: ClientMessage) => boolean>(() => true);
-    const { handlers, onEvent } = withHandlers();
-    const m = mount(defenseOf(), { send, onEvent });
-    fireEvent.change(area(m.container), { target: { value: "잘 있어" } });
-    fireEvent.click(saveBtn(m.container));
-    expect(saveBtn(m.container).disabled).toBe(true);
-    emitError(handlers, "BAD_MESSAGE");
-    expect(toastText(m.container)).toBe(FAIL);
-    expect(saveBtn(m.container).textContent).toBe("남기기");
-    expect(saveBtn(m.container).disabled).toBe(false);
-    expect(sheet(m.container)).not.toBeNull();
-    fireEvent.click(saveBtn(m.container));
-    expect(willMsgs(send).filter((x) => x.final === true)).toEqual([
-      { t: "will", text: "잘 있어", final: true },
-      { t: "will", text: "잘 있어", final: true },
-    ]);
-    expect(saveBtn(m.container).disabled).toBe(true);
-  });
-
-  it("빈 글이어도 [남기기]를 누를 수 있다", () => {
-    clock();
-    const send = vi.fn<(m: ClientMessage) => boolean>(() => true);
-    const m = mount(defenseOf(), { send });
-    expect(saveBtn(m.container).disabled).toBe(false);
-    fireEvent.click(saveBtn(m.container));
-    expect(willMsgs(send)).toEqual([{ t: "will", text: "", final: true }]);
-  });
-
-  it("연결이 끊기면 [남기기] 가 aria-disabled 이고 눌러도 보내지 않는다", () => {
-    clock();
-    const send = vi.fn<(m: ClientMessage) => boolean>(() => true);
-    const m = mount(defenseOf(), { send, canSend: false });
-    expect(saveBtn(m.container).getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(saveBtn(m.container));
-    expect(willMsgs(send)).toEqual([]);
-  });
-
-  it("입력이 바뀌고 600ms 뒤에 자동 저장(final 없음) — 500ms 에는 아직 보내지 않는다", () => {
-    clock();
-    const send = vi.fn<(m: ClientMessage) => boolean>(() => true);
-    const m = mount(defenseOf(), { send });
-    fireEvent.change(area(m.container), { target: { value: "새 글" } });
-    act(() => {
-      vi.advanceTimersByTime(500);
-    });
-    expect(willMsgs(send)).toEqual([]);
-    act(() => {
-      vi.advanceTimersByTime(150);
-    });
-    expect(willMsgs(send)).toEqual([{ t: "will", text: "새 글" }]);
-  });
-
-  it("마감 약 700ms 전에 쓰던 글을 한 번 더 보낸다(같은 글은 다시 보내지 않는다)", () => {
-    clock();
-    const send = vi.fn<(m: ClientMessage) => boolean>(() => true);
-    const m = mount(defenseOf(), { send });
-    act(() => {
-      vi.advanceTimersByTime(9_000);
-    });
-    fireEvent.change(area(m.container), { target: { value: "막판 글" } }); // 디바운스(600ms)는 9600 — 마감 직전 전송(9300)이 먼저다
-    act(() => {
-      vi.advanceTimersByTime(400);
-    });
-    expect(willMsgs(send)).toEqual([{ t: "will", text: "막판 글" }]);
-    act(() => {
-      vi.advanceTimersByTime(600);
-    });
-    expect(willMsgs(send)).toHaveLength(1);
-  });
-
-  it("마감 직전 자동 저장이 마감을 넘겨 거절돼도(WR-02) 알림·되돌림 없이 조용하다 — 시트와 쓰던 글이 그대로이고, 조용한 구간이 지나면 다른 거절은 다시 알린다", () => {
-    clock();
-    const send = vi.fn<(m: ClientMessage) => boolean>(() => true);
-    const { handlers, onEvent } = withHandlers();
-    const m = mount(defenseOf(), { send, onEvent });
-    fireEvent.change(area(m.container), { target: { value: "막판 글" } });
-    act(() => {
-      vi.advanceTimersByTime(650);
-    });
-    expect(willMsgs(send)).toEqual([{ t: "will", text: "막판 글" }]);
-    emitError(handlers, "WRONG_PHASE");
-    expect(toastText(m.container)).toBe("");
-    expect(sheet(m.container)).not.toBeNull();
-    expect(area(m.container).value).toBe("막판 글");
-    // 단계가 처형으로 넘어간 뒤 닿은 거절도 알림이 없다
-    m.show({ ...defenseOf(), phase: "execution" });
-    emitError(handlers, "BAD_MESSAGE");
-    expect(toastText(m.container)).toBe("");
-    // 조용한 구간(WILL_QUIET_MS)이 지나면 일반 거절 알림은 그대로다
-    m.show(makeView({ phase: "discussion", mySeat: 3 }));
-    act(() => {
-      vi.advanceTimersByTime(WILL_QUIET_MS + 100);
-    });
-    emitError(handlers, "WRONG_PHASE");
-    expect(toastText(m.container)).toBe("지금은 고를 수 없어요");
-  });
-
-  it("[닫기]는 글을 저장하고 시트만 접는다 — 다시 열리지 않고 [유언] 단추가 빛난다(P22-17)", () => {
-    clock();
-    const send = vi.fn<(m: ClientMessage) => boolean>(() => true);
-    const m = mount(defenseOf(), { send });
-    fireEvent.change(area(m.container), { target: { value: "안녕" } });
-    fireEvent.click(closeBtn(m.container));
-    expect(willMsgs(send)).toEqual([{ t: "will", text: "안녕" }]);
-    expect(sheet(m.container)).toBeNull();
-    m.show(defenseOf({ will: "안녕" }));
-    expect(sheet(m.container)).toBeNull();
-    const pen = willBtn(m.container)!;
-    expect(pen).not.toBeNull();
-    expect(pen.hasAttribute("data-call")).toBe(true);
-    fireEvent.click(pen);
-    expect(sheet(m.container)).not.toBeNull();
-    expect(area(m.container).value).toBe("안녕");
-  });
 });
 
-describe("유언 단계 — 나머지 사람 화면 (22-11 P22-9, D-16)", () => {
+describe("최후 변론 — 나머지 사람 화면 (결정 0130-6)", () => {
   const lockedOk = (c: ParentNode): void => {
     expect(c.querySelector("[data-will-sheet]")).toBeNull();
     expect(c.querySelector("[data-chat-locked]")).not.toBeNull();
@@ -894,7 +754,7 @@ describe("유언 단계 — 나머지 사람 화면 (22-11 P22-9, D-16)", () => 
     expect(c.querySelectorAll("[data-chat-send], [data-will-button], [data-emote-button]")).toHaveLength(0);
   };
 
-  it("처형자가 아닌 산 사람: 시트 없음, 입력줄만 잠김(안내 글자·[보내기]·[유언]·깃펜 없음), 기록 칸 높이는 채팅 패널 그대로", () => {
+  it("변론자가 아닌 산 사람: 시트 없음, 입력줄만 잠김(안내 글자·[보내기]·[유언]·깃펜 없음), 기록 칸 높이는 채팅 패널 그대로", () => {
     clock();
     const normal = mount(makeView({ phase: "morning", mySeat: 3 }));
     const normalLog = normal.container.querySelector<HTMLElement>("[data-chat-log]")!.style.height;

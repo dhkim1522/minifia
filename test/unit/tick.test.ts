@@ -7,22 +7,20 @@ import {
   EXECUTION_MS,
   MORNING_MS,
   NIGHT_MS,
-  NOMINATION_GATHER_MS,
-  NOMINATION_MS,
-  EXEC_ANNOUNCE_MS,
-  EXEC_TAIL_MS,
-  WILL_REVEAL_MS,
-  VERDICT_MS,
+  POINT_PICK_MS,
+  POINT_REVEAL_MS,
+  VERDICT_CAST_MS,
+  VERDICT_REVEAL_MS,
+  VERDICT_SPARED_MS,
   PHASE_DEFS,
   ROLE_REVEAL_MS,
-  nominationMaxMs,
 } from "../../shared/game/phases";
 import { ROOM_TTL_MS } from "../../shared/game/room";
 import { RULES } from "../../shared/game/ruleset";
 import type { Player, RoomState } from "../../shared/game/room";
 import { enterDayAnnounce, nextWakeAt, tick } from "../../shared/game/tick";
 import { seededRandInt } from "../helpers/seededRandom";
-import { castPoints, castVerdicts, stateWithVerdict } from "../helpers/voteState";
+import { castPoints, everyoneAt, revealVerdict, stateWithVerdict, unanimous } from "../helpers/voteState";
 import type { PhaseId } from "../../shared/protocol";
 
 const GAME_RULES = RULES;
@@ -59,14 +57,10 @@ function stateIn(
   };
 }
 
-/** 지목 진입 길이(모이기): 순차 지목뿐이다(22-09). 단계 표의 NOMINATION_MS 는 진입 훅 전의 자리 값이다. */
-const NOM_ENTER_MS = NOMINATION_GATHER_MS;
-/** 토론 마감 → 찬반(전원 찬성) 마감 → 지목 진입 상태(day 1). 찬반이 부결이면 지목에 닿지 못해 밤으로 가므로 표를 채워 통과시킨다. */
-function nominationFrom(T: number): RoomState {
-  const verdict = tick({ ...stateIn("discussion", T), day: 1 }, T);
-  const agreed: RoomState = { ...verdict, players: verdict.players.map((p) => ({ ...p, verdictVote: true })) };
-  return tick(agreed, verdict.phaseEndsAt!);
-}
+/** 지목 전체 길이(고르기 + 공개). 아무도 고르지 않아도 같다. */
+const NOMINATION_SPAN = POINT_PICK_MS + POINT_REVEAL_MS;
+/** 토론 마감(T) → 지목 진입 상태(day 1). */
+const nominationFrom = (T: number): RoomState => tick({ ...stateIn("discussion", T), day: 1 }, T);
 const rnd = (): ((n: number) => number) => seededRandInt(7);
 /** 낮 시작 발표 마감부터 토론 마감까지의 앞부분: 낮 시작 발표뿐이다(22페이즈에서 심부름 단계가 없어졌다). */
 const DAY_TO_TALK_MS = DAY_ANNOUNCE_MS;
@@ -93,11 +87,11 @@ describe("PHASE_DEFS (단계 표, D-01·D-02·D-19·D-20, NIGHT-05·NIGHT-06)", 
     expect(row("roleReveal")).toBe("15000/keyword/true"); // 23-01: 역할 확인 다음은 첫날 키워드(D-01). 키워드가 없는 방은 마감 훅이 곧장 dayAnnounce 로 보낸다(D-29)
     expect(row("keyword")).toBe("35000/dayAnnounce/true");
     expect(row("dayAnnounce")).toBe("2000/discussion/true"); // 낮 시작 발표 다음이 곧바로 토론(22페이즈 D-04, 순차 주장 단계 없음 CHAT-06)
-    expect(row("discussion")).toBe("90000/verdict/true"); // 토론 다음은 찬반(결정 0089-18, D-10)
-    expect(row("verdict")).toBe("10000/nomination/true"); // 찬반 다음은 지목 — 부결이면 마감 훅이 night 로 보낸다
-    expect(row("nomination")).toBe(`${NOMINATION_MS}/defense/true`); // 단계 표 값은 자리 값 — 진입 훅 뒤 phaseDurationOf 가 모이기(3000)로 다시 구한다. 동률·0표면 마감 훅이 night 로 보낸다
-    expect(row("defense")).toBe("10000/execution/true"); // 변론(유언 자리) 다음은 처형
-    expect(row("execution")).toBe("6600/night/true"); // 표는 night 그대로 — 첫날 키워드 판은 마감 훅이 answerReveal 로 보낸다(23-05)
+    expect(row("discussion")).toBe("90000/nomination/true"); // 토론 다음은 동시 지목(결정 0130-1)
+    expect(row("nomination")).toBe("7300/defense/true"); // 진입 길이 = 고르기. 동률·0표면 마감 훅이 night 로 보낸다
+    expect(row("defense")).toBe("15000/verdict/true"); // 최후 변론 다음은 생사 투표
+    expect(row("verdict")).toBe("6300/execution/true"); // 진입 길이 = 던지기. 부결이면 마감 훅이 night 로 보낸다
+    expect(row("execution")).toBe("11500/night/true"); // 표는 night 그대로 — 첫날 키워드 판은 마감 훅이 answerReveal 로 보낸다(23-05)
     expect(row("answerReveal")).toBe("12000/night/true"); // 23-05: 첫날 정답 공개 12초
     expect(row("night")).toBe("30000/morning/true");
     expect(row("morning")).toBe("5000/dayAnnounce/true");
@@ -108,11 +102,6 @@ describe("PHASE_DEFS (단계 표, D-01·D-02·D-19·D-20, NIGHT-05·NIGHT-06)", 
     expect(DISCUSSION_MS).toBe(90000);
     expect(NIGHT_MS).toBe(30000);
     expect(MORNING_MS).toBe(5000);
-    expect(DEFENSE_MS).toBe(10000);
-    expect(NOMINATION_GATHER_MS).toBe(3000);
-    expect(VERDICT_MS).toBe(10000);
-    expect(EXECUTION_MS).toBe(WILL_REVEAL_MS + EXEC_ANNOUNCE_MS + EXEC_TAIL_MS); // 유언 카드 3초 + 처형 발표 3초 + 꼬리 0.6초(22-12 P22-13)
-    expect(EXECUTION_MS).toBe(6600);
   });
 });
 
@@ -146,79 +135,42 @@ describe("tick (순수 단계 진행)", () => {
     expect(Object.keys(next).includes("extendUsed")).toBe(false);
   });
 
-  it("토론 마감(T)에 찬반으로 넘어가 마감 T+10000, 일차는 그대로다 (토론 → 찬반, 결정 0089-18)", () => {
-    const T = 100_000;
-    const s: RoomState = {
-      ...stateIn("discussion", T),
-      day: 1,
-    };
-    const next = tick(s, T);
-    expect(next.phase).toBe("verdict");
-    expect(next.day).toBe(1); // 찬반은 일차를 올리지 않는다
-    expect(Object.keys(next).includes("messages") || Object.keys(next).includes("extendUsed")).toBe(false);
-    expect(next.phaseEndsAt).toBe(T + VERDICT_MS);
-    expect(next.pickTurn).toBeUndefined();
-  });
-
-  it("찬반 마감(통과)에 지목으로 넘어가 마감 +3000(모이기)이고 차례 정보가 생긴다 (찬반 → 지목, 결정 0063-1)", () => {
+  it("토론 마감(T)에 동시 지목으로 넘어가 고르기 마감 T+7300, 일차는 그대로다 (결정 0130-1·2)", () => {
     const T = 100_000;
     const next = nominationFrom(T);
-    expect(next.phase).toBe("nomination");
-    expect(next.day).toBe(1);
-    expect(next.phaseEndsAt).toBe(T + VERDICT_MS + NOMINATION_GATHER_MS);
-    expect(JSON.stringify(next.pickTurn)).toBe(JSON.stringify({ order: [0, 1, 2, 3], i: -1 }));
+    expect(`${next.phase}/${next.day}/${next.phaseEndsAt}/${JSON.stringify(next.pointing)}`).toBe(`nomination/1/${T + POINT_PICK_MS}/{"step":"pick"}`);
+    expect(Object.keys(next).includes("messages") || Object.keys(next).includes("extendUsed")).toBe(false);
   });
 
-  it("표가 없는 찬반은 부결(던진 표 0)이라 지목 없이 밤으로 간다 — 마감 T+10000+30000, voteLog 는 rejected", () => {
+  it("고르기 마감에 지목에 머문 채 공개 구간(마감 +6500)이 열린다", () => {
     const T = 100_000;
-    const night = tick({ ...stateIn("discussion", T), day: 1 }, T + VERDICT_MS);
-    expect(`${night.phase}/${night.day}/${night.phaseEndsAt}`).toBe(`night/1/${T + VERDICT_MS + NIGHT_MS}`);
-    expect(night.voteLog).toEqual([{ n: 1, exec: { yes: 0, no: 0, passed: false }, reason: "rejected" }]);
+    const shown = tick(nominationFrom(T), T + POINT_PICK_MS);
+    expect(`${shown.phase}/${shown.pointing?.step}/${shown.phaseEndsAt}`).toBe(`nomination/reveal/${T + NOMINATION_SPAN}`);
   });
 
-  it("표가 없는 지목을 한 번에 따라잡으면(+ nominationMaxMs(4)) 표의 기본 다음 단계(변론)가 아니라 밤으로 간다 — 훅의 next 가 표보다 앞선다 (결정 0060-1, 0063-1)", () => {
+  it("아무도 고르지 않은 지목을 한 번에 따라잡으면 표의 기본 다음 단계(변론)가 아니라 밤으로 간다 — 훅의 next 가 표보다 앞선다", () => {
     const T = 100_000;
     const nomination = nominationFrom(T);
-    const start = T + VERDICT_MS;
-    expect(`${nomination.phase}/${nomination.phaseEndsAt}`).toBe(`nomination/${start + NOMINATION_GATHER_MS}`);
-    expect(PHASE_DEFS.nomination?.next).toBe("defense"); // 표는 데이터만 — 기본 next 는 그대로
-    const end = start + nominationMaxMs(4);
+    const end = T + NOMINATION_SPAN;
+    expect(tick(nomination, end - 1).phase).toBe("nomination");
     const night = tick(nomination, end);
     expect(`${night.phase}/${night.day}/${night.phaseEndsAt}`).toBe(`night/1/${end + NIGHT_MS}`);
-    expect(night.pickTurn).toBeUndefined();
-    // 찬반 마감이 줄을 만들고(passed true), 지목 마감이 cand 와 reason(noVotes)을 더한다 — 줄은 하나다.
-    expect(night.voteLog).toEqual([{ n: 1, exec: { yes: 4, no: 0, passed: true }, cand: {}, reason: "noVotes" }]);
-    // 마지막 마감 직전에는 아직 지목이다(끝 알림 중).
-    expect(tick(nomination, end - 1).phase).toBe("nomination");
+    expect(night.pointing).toBeUndefined();
+    expect(night.voteLog).toEqual([{ n: 1, exec: { yes: 0, no: 0, passed: false }, cand: {}, points: [], reason: "noVotes" }]);
   });
 
-  it("차례를 한 걸음씩 따라가면 마감이 이전 마감 + 그 단계 길이로 이어진다: 모이기 → 차례 8000 → (기권) 사이 900 → 다음 차례 8000 …", () => {
-    const T = 100_000;
-    const start = T + VERDICT_MS;
-    let s = nominationFrom(T);
-    const chain: string[] = [];
-    for (let guard = 0; guard < 20 && s.phase === "nomination"; guard += 1) {
-      chain.push(`${s.pickTurn?.i}@${s.phaseEndsAt! - start}`);
-      s = tick(s, s.phaseEndsAt!);
-    }
-    expect(chain.join(" ")).toBe("-1@3000 0@11000 0@11900 1@19900 1@20800 2@28800 2@29700 3@37700 3@38600 4@40600");
-    expect(s.phase).toBe("night");
-  });
-
-  it("지목 마감에 최다 한 명이면 유언 단계(마감 +10000)로, 동률이면 밤으로 간다", () => {
+  it("지목 공개 마감에 단독 최다면 최후 변론(마감 +15000)으로, 동률이면 밤으로 간다", () => {
     const T = 100_000;
     const nomination = nominationFrom(T);
     const oneEnd = castPoints(nomination, { 0: 2, 1: 2, 2: 3 });
     const one = tick(oneEnd, oneEnd.phaseEndsAt!);
     expect(`${one.phase}/${one.phaseEndsAt}/${JSON.stringify(one.verdict)}`).toBe(
-      `defense/${oneEnd.phaseEndsAt! + DEFENSE_MS}/${JSON.stringify({ passed: true, candidate: 2 })}`,
+      `defense/${oneEnd.phaseEndsAt! + DEFENSE_MS}/${JSON.stringify({ passed: false, candidate: 2 })}`,
     );
-    // 최다가 셋 이상 동점(0→1, 1→2, 2→0 한 표씩)이면 결선 없이 밤 — 정확히 둘 동점은 아래 결선 시험이 맡는다(결정 0066-4)
     const tieEnd = castPoints(nomination, { 0: 1, 1: 2, 2: 0 });
     const tie = tick(tieEnd, tieEnd.phaseEndsAt!);
     expect(`${tie.phase}/${tie.phaseEndsAt}`).toBe(`night/${tieEnd.phaseEndsAt! + NIGHT_MS}`);
-    expect(tie.voteLog?.[0]?.cand?.candidate).toBeUndefined();
-    expect(tie.voteLog?.[0]?.cand).toEqual({}); // 개인 선택(votes)은 저장하지 않는다(22-12 D-25)
+    expect(tie.voteLog?.[0]?.cand).toEqual({});
     expect(tie.voteLog?.[0]?.reason).toBe("tie");
     expect(Object.hasOwn(tie, "verdict")).toBe(false);
   });
@@ -240,36 +192,48 @@ describe("tick (순수 단계 진행)", () => {
     expect(night.voteLog?.[0]?.cand?.candidate).toBeUndefined();
   });
 
-  it("찬반 마감이 부결이면 처형 없이 밤으로 간다: 마감 +NIGHT_MS, 아무도 탈락하지 않고 voteLog 줄이 찬반 마감에서 생긴다 (reason rejected)", () => {
-    const verdict = stateWithVerdict(6, 1, "verdict");
-    const disagree = Object.fromEntries(verdict.players.map((p) => [p.seat, false]));
-    const out = tick(castVerdicts(verdict, disagree), verdict.phaseEndsAt!, seededRandInt(2));
-    expect(`${out.phase}/${out.phaseEndsAt}`).toBe(`night/${verdict.phaseEndsAt! + NIGHT_MS}`);
-    expect(out.players.every((p) => p.alive !== false)).toBe(true);
-    expect(JSON.stringify(out.voteLog?.[0])).toBe(JSON.stringify({ n: 1, exec: { yes: 0, no: 6, passed: false }, reason: "rejected" }));
-    expect(out.execution).toBeUndefined();
+  it("변론 마감에 생사 투표(던지기 +6300)로, 던지기 마감에 공개 구간으로 이어진다 — 통과면 +7500 뒤 처형, 부결이면 +12200 뒤 밤", () => {
+    const defense = stateWithVerdict(6, 1, "defense");
+    const verdict = tick(defense, defense.phaseEndsAt!);
+    expect(`${verdict.phase}/${verdict.phaseEndsAt}`).toBe(`verdict/${defense.phaseEndsAt! + VERDICT_CAST_MS}`);
+    const castEnd = verdict.phaseEndsAt!;
+    const passed = revealVerdict(verdict, unanimous(verdict, true));
+    expect(passed.phaseEndsAt).toBe(castEnd + VERDICT_REVEAL_MS);
+    const execution = tick(passed, passed.phaseEndsAt!);
+    expect(`${execution.phase}/${execution.phaseEndsAt}`).toBe(`execution/${passed.phaseEndsAt! + EXECUTION_MS}`);
+    const spared = revealVerdict(verdict, unanimous(verdict, false));
+    expect(spared.phaseEndsAt).toBe(castEnd + VERDICT_SPARED_MS);
+    const night = tick(spared, spared.phaseEndsAt!);
+    expect(`${night.phase}/${night.phaseEndsAt}/${night.voteLog?.[0]?.reason}`).toBe(`night/${spared.phaseEndsAt! + NIGHT_MS}/rejected`);
+    expect(night.players.every((p) => p.alive !== false)).toBe(true);
+    expect(night.execution).toBeUndefined();
   });
 
-  it("찬반 통과 → 지목(최다 한 명) → 변론 → 처형 진입에서 변론자만 탈락한다", () => {
+  it("처형 진입에서 변론자만 탈락한다", () => {
     const execution = stateWithVerdict(6, 1, "execution");
     const defender = execution.verdict!.candidate!;
-    expect(execution.phase).toBe("execution");
     expect(execution.players.filter((p) => p.alive === false).map((p) => p.seat).join(",")).toBe(String(defender));
     expect(execution.execution?.seat).toBe(defender);
   });
 
-  it("늦은 알람이 지목에서 처형까지 한 번에 따라잡아도 찬반 줄에 지목 결과가 이어 붙고 passed 가 보존된다", () => {
+  it("늦은 알람이 지목 고르기에서 밤까지 한 번에 따라잡아도 마감이 이어지고 기록은 한 줄이다 (안 던진 표는 살린다)", () => {
     const T = 100_000;
     const nomination = nominationFrom(T);
-    const pointed = castPoints(nomination, { 0: 2, 1: 2, 3: 2, 2: 0 });
-    const nominationEnd = pointed.phaseEndsAt!;
-    const late = nominationEnd + DEFENSE_MS + 1;
-    const out = tick(pointed, late, seededRandInt(4));
-    expect(`${out.phase}/${out.phaseEndsAt}`).toBe(`execution/${nominationEnd + DEFENSE_MS + EXECUTION_MS}`);
-    expect(out.voteLog?.length).toBe(1);
-    expect(JSON.stringify(out.voteLog?.[0]?.exec)).toBe('{"yes":4,"no":0,"passed":true}');
-    expect(out.voteLog?.[0]?.cand?.candidate).toBe(2);
-    expect(out.players.find((p) => p.seat === 2)!.alive).toBe(false);
+    const picks = everyoneAt(nomination, 2);
+    const pointed: RoomState = { ...nomination, players: nomination.players.map((p) => ({ ...p, nominate: picks[p.seat]! })) };
+    const end = T + NOMINATION_SPAN + DEFENSE_MS + VERDICT_CAST_MS + VERDICT_SPARED_MS;
+    const out = tick(pointed, end + 1, seededRandInt(4));
+    expect(`${out.phase}/${out.phaseEndsAt}`).toBe(`night/${end + NIGHT_MS}`);
+    expect(out.voteLog).toEqual([
+      {
+        n: 1,
+        exec: { yes: 0, no: 3, passed: false },
+        cand: { candidate: 2 },
+        points: [0, 1, 2, 3].map((seat) => ({ seat, target: picks[seat]! })),
+        votes: [],
+        reason: "rejected",
+      },
+    ]);
   });
 
   it("판 종료(ended)는 마감이 없어 아무리 늦게 불러도 입력 그대로다", () => {
@@ -291,8 +255,8 @@ describe("tick (순수 단계 진행)", () => {
   it("늦은 알람: 토론 마감 뒤 한참 지나 불려도 밤·아침·다음 낮 마감이 이전 마감 연쇄로 계산된다", () => {
     const T = 100_000;
     const s: RoomState = { ...stateIn("discussion", T), day: 1 };
-    // 마감: verdict +VERDICT_MS(0표 부결) → night +NIGHT_MS → morning +MORNING_MS → dayAnnounce +DAY_ANNOUNCE_MS → discussion +DISCUSSION_MS.
-    const toDiscussion = VERDICT_MS + NIGHT_MS + MORNING_MS + DAY_TO_TALK_MS;
+    // 마감: nomination(0표) → night +NIGHT_MS → morning +MORNING_MS → dayAnnounce +DAY_ANNOUNCE_MS → discussion +DISCUSSION_MS.
+    const toDiscussion = NOMINATION_SPAN + NIGHT_MS + MORNING_MS + DAY_TO_TALK_MS;
     const out = tick(s, T + toDiscussion + 3_000, rnd());
     expect(`${out.phase}/${out.day}/${out.phaseEndsAt}`).toBe(`discussion/2/${T + toDiscussion + DISCUSSION_MS}`);
   });
@@ -309,22 +273,22 @@ describe("tick (순수 단계 진행)", () => {
   it("한 바퀴를 한 번에 따라잡아도 일차가 정확히 한 번만 늘어난다 (밤·아침은 일차를 올리지 않는다)", () => {
     const T = 100_000;
     const s: RoomState = { ...stateIn("discussion", T), day: 1 };
-    // 마감: verdict → (0표 부결) night → morning → dayAnnounce → discussion (각 단계 길이를 이어 붙인다).
-    const round = VERDICT_MS + NIGHT_MS + MORNING_MS + DAY_TO_TALK_MS + DISCUSSION_MS;
+    // 마감: nomination → (0표) night → morning → dayAnnounce → discussion (각 단계 길이를 이어 붙인다).
+    const round = NOMINATION_SPAN + NIGHT_MS + MORNING_MS + DAY_TO_TALK_MS + DISCUSSION_MS;
     const next = tick(s, T + round - 5_000, rnd());
     expect(next.phase).toBe("discussion");
     expect(next.day).toBe(2);
     expect(next.phaseEndsAt).toBe(T + round);
-    // 한 바퀴가 정확히 끝나는 순간에는 찬반이 시작되고 일차는 그대로다.
+    // 한 바퀴가 정확히 끝나는 순간에는 지목이 시작되고 일차는 그대로다.
     const vote = tick(s, T + round, rnd());
-    expect(vote.phase).toBe("verdict");
+    expect(vote.phase).toBe("nomination");
     expect(vote.day).toBe(2);
-    expect(vote.phaseEndsAt).toBe(T + round + VERDICT_MS);
+    expect(vote.phaseEndsAt).toBe(T + round + POINT_PICK_MS);
     // 표가 없으면 그 마감에 밤이 시작되고 일차는 그대로다.
-    const night = tick(s, T + round + VERDICT_MS, rnd());
+    const night = tick(s, T + round + NOMINATION_SPAN, rnd());
     expect(night.phase).toBe("night");
     expect(night.day).toBe(2);
-    expect(night.phaseEndsAt).toBe(T + round + VERDICT_MS + NIGHT_MS);
+    expect(night.phaseEndsAt).toBe(T + round + NOMINATION_SPAN + NIGHT_MS);
   });
 
   it("아주 늦게 불리면 여러 단계를 한 번에 따라잡는다", () => {
@@ -350,7 +314,7 @@ describe("tick (순수 단계 진행)", () => {
     }
     const T = 100_000;
     const discussion: RoomState = { ...stateIn("discussion", T), day: 1 };
-    const nightStart = T + VERDICT_MS;
+    const nightStart = T + NOMINATION_SPAN;
     for (const now of [
       T,
       nightStart,
@@ -412,7 +376,7 @@ describe("tick - 늦은 알람의 따라잡기 훅 순서 (밤·아침을 건너
   it("discussion 에서 한 번에 다음 낮 discussion 까지 따라잡아도 낮 시작 훅이 한 번 돌고 claim 계열 키가 생기지 않는다", () => {
     const T = 100_000;
     const s: RoomState = { ...stateIn("discussion", T), day: 1 };
-    const dayAnnounceEnd = T + VERDICT_MS + NIGHT_MS + MORNING_MS + DAY_TO_TALK_MS;
+    const dayAnnounceEnd = T + NOMINATION_SPAN + NIGHT_MS + MORNING_MS + DAY_TO_TALK_MS;
     const out = tick(s, dayAnnounceEnd, rnd());
     expect(`${out.phase}/${out.day}/${out.phaseEndsAt}`).toBe(`discussion/2/${dayAnnounceEnd + DISCUSSION_MS}`);
     for (const key of ["claimOrder", "claimIdx", "claimStart", "claimPick", "claimLog"]) expect(Object.hasOwn(out, key)).toBe(false);
@@ -449,10 +413,11 @@ describe("nextWakeAt (알람 하나로 단계 마감과 방 만료)", () => {
   });
 });
 
-describe("낮 처형 구간 길이 (결정 0060-1, 0063-1)", () => {
-  it("지목 마감부터 처형 마감까지는 인원과 무관하게 고정 26.6초다: 유언 10 + 찬반 10 + 처형 6.6(유언 카드 3 + 처형 3 + 꼬리 0.6). 지목 구간은 산 사람 수에 따라 최대 모이기 3 + 인원 × 8.9 + 끝 알림 2초다", () => {
-    expect(DEFENSE_MS + VERDICT_MS + EXECUTION_MS).toBe(26_600);
-    expect(`${nominationMaxMs(4)}/${nominationMaxMs(8)}`).toBe("40600/76200");
+describe("낮 심판 구간 길이 (결정 0130)", () => {
+  it("지목부터 처형까지는 인원과 무관하게 고정 54.1초이고, 살아난 날은 47.3초 뒤 밤이다 (앞머리 제외)", () => {
+    const toVerdict = NOMINATION_SPAN + DEFENSE_MS + VERDICT_CAST_MS;
+    expect(toVerdict + VERDICT_REVEAL_MS + EXECUTION_MS).toBe(54_100);
+    expect(toVerdict + VERDICT_SPARED_MS).toBe(47_300);
   });
 });
 
@@ -521,32 +486,25 @@ describe("tick: 아침 마감 = 진입 + morningMsOf (MORN-04, 결정 0061-13)",
 // ---- 13-01: 기본판 낮 분기 (결정 0072) ----
 describe("기본판 낮 분기 (결정 0072)", () => {
   const T = 50_000;
-  const marked = (state: RoomState, targetBySeat: Record<number, number>): RoomState => ({
-    ...state,
-    players: state.players.map((p) => (p.seat in targetBySeat ? { ...p, nominate: targetBySeat[p.seat]! } : p)),
+  const pointed = (targets: Record<number, number>): RoomState => ({
+    ...stateIn("nomination", T),
+    day: 1,
+    pointing: { step: "reveal", lines: Object.entries(targets).map(([seat, target]) => ({ seat: Number(seat), target })) },
   });
 
-  it("토론 마감 → 찬반(verdict): 마감 = 마감 + 10000, pickTurn 키 없음", () => {
-    const out = tick({ ...stateIn("discussion", T), day: 1 }, T, seededRandInt(1));
-    expect(`${out.phase}/${out.phaseEndsAt}/${Object.hasOwn(out, "pickTurn")}`).toBe(`verdict/${T + VERDICT_MS}/false`);
+  it("토론 마감 → 지목: 지난 지목 값(nominate)은 모두 지워진다", () => {
+    const base = { ...stateIn("discussion", T), day: 1 };
+    const out = tick({ ...base, players: base.players.map((p) => ({ ...p, nominate: 1 })) }, T, seededRandInt(1));
+    expect(`${out.phase}/${out.players.some((p) => "nominate" in p)}`).toBe("nomination/false");
   });
 
-  it("찬반 마감(통과) → 지목(nomination): 순차 지목 차례가 생기고 지난 nominate 는 모두 지워진다", () => {
-    const base = marked({ ...stateIn("verdict", T), day: 1 }, { 0: 1, 1: 2 });
-    const agreed: RoomState = { ...base, players: base.players.map((p) => ({ ...p, verdictVote: true })) };
-    const out = tick(agreed, T, seededRandInt(1));
-    expect(`${out.phase}/${out.phaseEndsAt}/${out.pickTurn?.i}/${out.players.some((p) => "nominate" in p)}`).toBe(`nomination/${T + NOMINATION_GATHER_MS}/-1/false`);
+  it("지목 공개 마감(최다 한 명) → 변론, 변론자가 정해진다", () => {
+    const out = tick(pointed({ 0: 2, 1: 2, 3: 2, 2: 0 }), T, seededRandInt(1));
+    expect(`${out.phase}/${JSON.stringify(out.verdict)}`).toBe(`defense/${JSON.stringify({ passed: false, candidate: 2 })}`);
   });
 
-  it("지목 마감(최다 한 명) → 변론(defense), 변론자 후보가 정해지고 passed 는 true 로 보존된다", () => {
-    const base = marked({ ...stateIn("nomination", T), day: 1, verdict: { passed: true } }, { 0: 2, 1: 2, 3: 2, 2: 0 });
-    const out = tick({ ...base, pickTurn: { order: [0, 1, 2, 3], i: 4 } }, T, seededRandInt(1));
-    expect(`${out.phase}/${JSON.stringify(out.verdict)}`).toBe(`defense/${JSON.stringify({ passed: true, candidate: 2 })}`);
-  });
-
-  it("지목 마감(2:2 동점)은 결선(runoff) 없이 night 으로 간다", () => {
-    const base = marked({ ...stateIn("nomination", T), day: 1, verdict: { passed: true } }, { 0: 2, 1: 2, 2: 0, 3: 0 });
-    const out = tick({ ...base, pickTurn: { order: [0, 1, 2, 3], i: 4 } }, T, seededRandInt(1));
+  it("지목 공개 마감(2:2 동점)은 결선(runoff) 없이 night 으로 간다", () => {
+    const out = tick(pointed({ 0: 2, 1: 2, 2: 0, 3: 0 }), T, seededRandInt(1));
     expect(`${out.phase}/${out.runoff === undefined}`).toBe("night/true");
   });
 

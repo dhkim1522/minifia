@@ -383,8 +383,8 @@ describe("채팅 — 채널 (CHAT-02·03)", () => {
 });
 
 /**
- * 찬반 → 지목 → 변론 → 처형(22-09 새 낮 순서). 찬반은 산 사람 전원 찬성으로 통과시키고(advanceTo 가 한다), 지목으로 첫 시민을 처형자로 몰고(그는 둘째 시민을 가리킨다) 변론·처형까지 끌고 간다.
- * verdict 단계는 아무도 던지지 않은 찬반 첫 순간이다.
+ * 지목 → 최후 변론 → 생사 투표 → 처형(결정 0130). 지목으로 첫 시민을 변론자로 몰고(그는 둘째 시민을 가리킨다) 변론·처형까지 끌고 간다.
+ * verdict 단계는 아무도 던지지 않은 생사 투표 첫 순간이다.
  */
 async function startedAtVerdictStage(phase: "defense" | "verdict" | "execution"): Promise<Game> {
   if (phase === "verdict") return startedAt("verdict");
@@ -403,7 +403,7 @@ describe("채팅 — 화면 없는 단계도 받는다 (D1, 결정 0044-23)", ()
     expect((await storedRoom(g.code)).phase).toBe(phase);
     const sender = withRole(g, "police")[0]!;
     const got = await observe(g, sender, () => chatSend(sender.sock, "투표 신중하게 해요"));
-    expect(chatReceivers(g, got)).toBe(wantLine(g.actors.map((a) => a.seat), `all/${sender.seat}/1/투표 신중하게 해요`)); // 22-12: 처형 진입 때 찬반 기록 카드가 없어 all 채널 1번부터다
+    expect(chatReceivers(g, got)).toBe(wantLine(g.actors.map((a) => a.seat), `all/${sender.seat}/1/투표 신중하게 해요`)); // 표 기록 카드가 없어 all 채널 1번부터다
   });
 
   it("단계: 유언 단계(defense)에서는 산 사람의 채팅이 거절되고 어느 소켓에도 줄이 가지 않는다(22-11 D-16)", async () => {

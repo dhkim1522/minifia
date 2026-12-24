@@ -15,7 +15,7 @@ import {
   startGame,
 } from "../../shared/game/room";
 import type { RoomState } from "../../shared/game/room";
-import { ASSIGNING_MS, DAY_ANNOUNCE_MS, DISCUSSION_MS, NOMINATION_GATHER_MS, ROLE_REVEAL_MS } from "../../shared/game/phases";
+import { ASSIGNING_MS, DAY_ANNOUNCE_MS, DISCUSSION_MS, POINT_PICK_MS, ROLE_REVEAL_MS } from "../../shared/game/phases";
 import { RULES } from "../../shared/game/ruleset";
 import { tick } from "../../shared/game/tick";
 import type { PhaseId } from "../../shared/protocol";
@@ -688,7 +688,7 @@ describe("normalizeStoredRoom — 저장된 옛 방 (RESEARCH Pattern 6, T-02-14
     expect(String(stored.phase)).toBe("day"); // 입력은 바꾸지 않는다
   });
 
-  it("순차 지목이 기본 규칙이라(22-09): 차례 정보 없이 저장된 옛 투표(nomination) 방은 지금 시각부터 모이기로 다시 시작하고 옛 지목 표는 지워진다 — 차례가 있는 방은 그대로다 (결정 0063-1)", () => {
+  it("지목 단계 정보 없이 저장된 옛 지목 방은 지금 시각부터 고르기로 다시 시작하고 옛 지목 표는 지워진다 — 새 모양은 그대로다 (결정 0130-2)", () => {
     const base = fullRoom([0, 1, 2, 3]);
     const stored: RoomState = {
       ...base,
@@ -699,9 +699,10 @@ describe("normalizeStoredRoom — 저장된 옛 방 (RESEARCH Pattern 6, T-02-14
     };
     const got = normalizeStoredRoom(stored, 5_000);
     expect(got === stored).toBe(false);
-    expect(`${got.phaseEndsAt}/${JSON.stringify(got.pickTurn)}/${got.players.filter((p) => p.nominate === 3).length}`).toBe(`${5_000 + NOMINATION_GATHER_MS}/${JSON.stringify({ order: base.players.map((p) => p.seat).sort((a, b) => a - b), i: -1 })}/0`);
-    const withTurn: RoomState = { ...stored, pickTurn: { order: base.players.map((p) => p.seat), i: 1, endsAt: 80_000 } };
-    expect(normalizeStoredRoom(withTurn, 5_000) === withTurn).toBe(true);
+    expect(`${got.phaseEndsAt}/${JSON.stringify(got.pointing)}/${got.players.filter((p) => p.nominate === 3).length}`).toBe(`${5_000 + POINT_PICK_MS}/{"step":"pick"}/0`);
+    expect(stored.players.filter((p) => p.nominate === 3).length).toBe(2); // 입력은 바꾸지 않는다
+    const fresh: RoomState = { ...stored, pointing: { step: "pick" } };
+    expect(normalizeStoredRoom(fresh, 5_000) === fresh).toBe(true);
   });
 
   it("lobby·roleReveal·discussion 상태는 messages 키가 없으면 같은 객체를 돌려준다", () => {
@@ -772,25 +773,12 @@ describe("normalizeStoredRoom — 저장된 옛 방 (RESEARCH Pattern 6, T-02-14
     expect(normalizeStoredRoom(once, 6_000) === once).toBe(true);
   });
 
-  // 09.1-04(결정 0063-1): 배포 순간 진행 중이던 옛 지목 방(차례 정보 없음)은 지목을 지금 시각부터 다시 시작한다.
-  // 기본판(결정 0072)에서 꺼짐 — 판 규칙의 pickTurn 을 켜면 다시 돈다.
-  it.skipIf(!GAME_RULES.pickTurn)("차례 없는 옛 지목 방은 지목을 다시 시작한다 (결정 0063-1)", () => {
-    const base = { ...fullRoom([0, 1, 2, 3]), phase: "nomination" as PhaseId, phaseEndsAt: 77_000, day: 2 };
-    const stored: RoomState = { ...base, players: base.players.map((p, i) => (i < 2 ? { ...p, nominate: 3 } : p)) };
-    const got = normalizeStoredRoom(stored, 5_000);
-    expect(got === stored).toBe(false);
-    expect(`${got.phase}:${got.phaseEndsAt}:${got.day}`).toBe(`nomination:${5_000 + NOMINATION_GATHER_MS}:2`);
-    const seats = stored.players.map((p) => p.seat).sort((a, b) => a - b);
-    expect(JSON.stringify(got.pickTurn)).toBe(JSON.stringify({ order: seats, i: -1 }));
-    expect(got.players.some((p) => Object.hasOwn(p, "nominate"))).toBe(false);
-    expect(stored.players.filter((p) => p.nominate === 3).length).toBe(2); // 입력은 바꾸지 않는다
-  });
-
-  it("차례가 있는 지목 방과 다른 단계의 방은 같은 객체다 (결정 0063-1)", () => {
+  it("고르기·공개 중인 지목 방과 다른 단계의 방은 같은 객체다 (결정 0130-2)", () => {
     const base = { ...fullRoom([0, 1, 2, 3]), phase: "nomination" as PhaseId, phaseEndsAt: 77_000 };
-    const turned: RoomState = { ...base, pickTurn: { order: [0, 1, 2, 3], i: 1, endsAt: 77_000 } };
+    const picking: RoomState = { ...base, pointing: { step: "pick" } };
+    const revealing: RoomState = { ...base, pointing: { step: "reveal", lines: [{ seat: 0, target: 1 }] } };
     const other: RoomState = { ...base, phase: "defense" };
-    expect([turned, other].map((r) => normalizeStoredRoom(r, 5_000) === r).join(",")).toBe("true,true");
+    expect([picking, revealing, other].map((r) => normalizeStoredRoom(r, 5_000) === r).join(",")).toBe("true,true,true");
   });
 
   it("messages 키가 없고 phase 가 day 가 아니면 같은 객체를 돌려준다", () => {
@@ -972,8 +960,8 @@ describe("normalizeStoredRoom — 옛 투표 단계로 저장된 방 (08-22, DAY
     const once = normalizeStoredRoom(oldVoteRoom("execVote"), NOW);
     expect(normalizeStoredRoom(once, 6_000) === once).toBe(true);
     for (const phase of ["discussion", "nomination", "verdict", "defense", "execution", "night"] as const) {
-      // 지목 방은 차례 정보가 있어야 새 모양이다(없으면 지목을 다시 시작한다, 결정 0063-1).
-      const r = { ...fullRoom([0, 1, 2, 3]), phase, phaseEndsAt: 77_000, day: 2, ...(phase === "nomination" ? { pickTurn: { order: [0, 1, 2, 3], i: -1 } } : {}) };
+      // 지목 방은 고르기·공개 단계가 있어야 새 모양이다(없으면 지목을 다시 시작한다, 결정 0130-2).
+      const r = { ...fullRoom([0, 1, 2, 3]), phase, phaseEndsAt: 77_000, day: 2, ...(phase === "nomination" ? { pointing: { step: "pick" as const } } : {}) };
       expect(normalizeStoredRoom(r, NOW) === r).toBe(true);
     }
   });

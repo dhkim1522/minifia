@@ -132,7 +132,7 @@ describe("밤 분위기 — 맵 조명 night (D-04·D-05)", () => {
     expect(oldLayers(container)).toBe(0);
   });
 
-  it("밤이 아닌 낮 단계(낮 시작·토론·지목·변론·찬반·처형)와 아침의 조명은 night 가 아니다", () => {
+  it("밤이 아닌 낮 단계(낮 시작·토론·지목·변론·생사 투표·처형)와 아침의 조명은 night 가 아니다", () => {
     const seen = (["dayAnnounce", "discussion", "nomination", "defense", "verdict", "execution", "morning"] as PhaseId[]).map((phase) => {
       rt.scenes.length = 0;
       const r = scene(makeView({ phase, role: "citizen", ...(phase === "morning" ? { morning: {} } : {}) }));
@@ -140,7 +140,7 @@ describe("밤 분위기 — 맵 조명 night (D-04·D-05)", () => {
       r.unmount();
       return `${phase}:${l}`;
     });
-    expect(seen.join(",")).toBe("dayAnnounce:talk,discussion:talk,nomination:vote,defense:trial,verdict:talk,execution:trial,morning:morning");
+    expect(seen.join(",")).toBe("dayAnnounce:talk,discussion:talk,nomination:vote,defense:trial,verdict:trial,execution:trial,morning:morning");
   });
 
   it("결과 화면(ended, 같은 night 그림)에는 비네팅이 0개", () => {

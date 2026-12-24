@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { BAR_MASK } from "../../shared/game/map";
-import { DEFENSE_MS, EXECUTION_MS, NOMINATION_END_MS, NOMINATION_GATHER_MS, NOMINATION_MS, PICK_GAP_MS, PICK_TURN_MS, SHOWDOWN_GATHER_MS, SHOWDOWN_POINT_MS, SHOWDOWN_REVEAL_MS, SHOWDOWN_TURN_MS, nominationMaxMs } from "../../shared/game/phases";
+import { DEFENSE_MS, EXECUTION_MS, EXEC_REVEAL_AT, EXEC_VANISH_AT, POINT_PICK_MS, POINT_REVEAL_MS, SHOWDOWN_GATHER_MS, SHOWDOWN_POINT_MS, SHOWDOWN_REVEAL_MS, SHOWDOWN_TURN_MS, VERDICT_CAST_MS, VERDICT_REVEAL_MS, VERDICT_SPARED_MS } from "../../shared/game/phases";
+import { WORD_GAP_MS } from "../../shared/game/showdown";
+import { HEART_AT } from "../../src/audio/script";
 import { MOVE_SPEED } from "../../shared/game/world";
 import { NICKNAME_MAX_GRAPHEMES, countGraphemes } from "../../shared/nickname";
 import { ANNOUNCE_MORNING_AT } from "../../src/game/dayView";
@@ -55,12 +57,10 @@ import { seededRandInt } from "../helpers/seededRandom";
 import { HOST_HIDDEN_PHASES, HOST_LINES, type HostKey } from "../../src/game/hostLine";
 import { ROLE_TEXT } from "../../src/game/roleText";
 import { RESULT_TEXT } from "../../src/game/verdict";
-import { nextPhaseOf, afterDayOf, WILL_REVEAL_MS, PIN_OFF_EXEC_AT, KEYWORD_MS, ANSWER_REVEAL_MS } from "../../shared/game/phases";
+import { nextPhaseOf, afterDayOf, PIN_OFF_EXEC_AT, KEYWORD_MS, ANSWER_REVEAL_MS } from "../../shared/game/phases";
 import { ANSWER_MAX_GRAPHEMES, ANSWER_MIN_GAP_MS } from "../../shared/game/answerRules";
 import { EARLY_GRACE_MS } from "../../shared/game/early";
 import { KEYWORD_BLOCKED_COPY } from "../../src/net/useKeywordAnswer";
-// @ts-expect-error -- 선언 없는 스크립트 모듈
-import * as e2eDay from "../../scripts/e2e/day.mjs";
 // @ts-expect-error -- 선언 없는 스크립트 모듈
 import * as e2eKeyword from "../../scripts/e2e/keyword.mjs";
 
@@ -204,13 +204,12 @@ describe("E2E 채팅 패널 치수 사본과 src/game/chatUi.ts (07-20, 05-05 �
     for (const gone of ["LOG_H_SHORT", "LOG_H_TALL", "LOG_H_KB", "TALL_ROOM_MIN_H", "logHeightFor"]) expect(keys).not.toContain(gone);
   });
 
-  it("GAME_PANEL_EXTRA 의 채팅과 토론은 앱 치수와 같고 찬반은 각각 218·126이다", () => {
+  it("GAME_PANEL_EXTRA 의 채팅과 토론은 앱 치수와 같다", () => {
     const extra = (e2eLib as unknown as { GAME_PANEL_EXTRA: Record<string, number>; gamePanelHeight: (h: number, k: string) => number }).GAME_PANEL_EXTRA;
     const gamePanelHeight = (e2eLib as unknown as { gamePanelHeight: (h: number, k: string) => number }).gamePanelHeight;
     expect(extra.chat).toBe(CHAT_PANEL_EXTRA);
     expect(extra.talk).toBe(DISCUSSION_PANEL_EXTRA);
-    expect(extra.verdictVoter).toBe(218);
-    expect(extra.verdictViewer).toBe(126);
+    expect(Object.keys(extra).sort()).toEqual(["chat", "talk"]);
     // 16-05: 입력줄 단추가 48 원이라 입력칸 48 과 높이가 같다 — 패널 높이에 보정이 없고, 판정은 "기록 칸 + 여분" 이다. CSS 의 단추 크기와도 견준다
     const css = readFileSync(new URL("src/styles/v2.css", new URL("../../", import.meta.url)), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     const rule = (sel: string) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => (m[1] ?? "").split(",").some((x) => x.trim() === sel)).map((m) => m[2] ?? "").join(";");
@@ -267,41 +266,27 @@ describe("9페이즈 E2E 표식·패널(09-21)", () => {
   });
 });
 
-describe("E2E 의 순차 지목 시간 상수와 앱 상수 (09.1-08, 결정 0063-1)", () => {
-  const lib = e2eLib as {
-    NOMINATION_GATHER_MS: number;
-    NOMINATION_MS: number;
-    PICK_TURN_MS: number;
-    PICK_GAP_MS: number;
-    NOMINATION_END_MS: number;
-    nominationMaxMs: (n: number) => number;
-  };
-
-  it("scripts/e2e/lib.mjs 의 네 상수가 shared/game/phases.ts 의 같은 이름 상수와 같다", () => {
-    expect(lib.NOMINATION_GATHER_MS).toBe(NOMINATION_GATHER_MS);
-    expect(lib.PICK_TURN_MS).toBe(PICK_TURN_MS);
-    expect(lib.PICK_GAP_MS).toBe(PICK_GAP_MS);
-    expect(lib.NOMINATION_END_MS).toBe(NOMINATION_END_MS);
+describe("E2E 의 동시 지목·생사 투표 시간 상수와 앱 상수 (결정 0130)", () => {
+  it("scripts/e2e/lib.mjs 의 사본이 shared/game/phases.ts 의 같은 이름 상수와 같다", () => {
+    const lib = e2eLib as Record<string, unknown>;
+    for (const [name, value] of Object.entries({ POINT_PICK_MS, POINT_REVEAL_MS, VERDICT_CAST_MS, VERDICT_REVEAL_MS, VERDICT_SPARED_MS })) expect(lib[name], name).toBe(value);
   });
 
-  it("기본판 투표(동시) 길이 NOMINATION_MS 사본이 앱 상수와 같다 (13-05)", () => {
-    expect(lib.NOMINATION_MS).toBe(NOMINATION_MS);
-  });
-
-  it("nominationMaxMs 가 차례 수 1~8 에서 앱 함수와 같은 값을 낸다", () => {
-    for (let n = 1; n <= 8; n++) expect(lib.nominationMaxMs(n)).toBe(nominationMaxMs(n));
+  it("없어진 차례 지목 상수가 E2E 에도 없다", () => {
+    const keys = Object.keys(e2eLib as Record<string, unknown>);
+    for (const gone of ["NOMINATION_MS", "NOMINATION_GATHER_MS", "PICK_TURN_MS", "PICK_GAP_MS", "NOMINATION_END_MS", "nominationMaxMs"]) expect(keys).not.toContain(gone);
   });
 });
 
 describe("E2E 의 마지막 3인 시간 상수와 앱 상수 (09.1.1-16)", () => {
-  const lib = e2eLib as { SHOWDOWN_GATHER_MS: number; SHOWDOWN_TURN_MS: number; SHOWDOWN_POINT_MS: number; SHOWDOWN_REVEAL_MS: number; PICK_GAP_MS: number };
+  const lib = e2eLib as { SHOWDOWN_GATHER_MS: number; SHOWDOWN_TURN_MS: number; SHOWDOWN_POINT_MS: number; SHOWDOWN_REVEAL_MS: number; WORD_GAP_MS: number };
 
-  it("SHOWDOWN_* 네 상수와 사이 PICK_GAP_MS 가 shared/game/phases.ts 의 같은 이름 상수와 같다", () => {
+  it("SHOWDOWN_* 네 상수와 사이 WORD_GAP_MS 가 앱의 같은 이름 상수와 같다", () => {
     expect(lib.SHOWDOWN_GATHER_MS).toBe(SHOWDOWN_GATHER_MS);
     expect(lib.SHOWDOWN_TURN_MS).toBe(SHOWDOWN_TURN_MS);
     expect(lib.SHOWDOWN_POINT_MS).toBe(SHOWDOWN_POINT_MS);
     expect(lib.SHOWDOWN_REVEAL_MS).toBe(SHOWDOWN_REVEAL_MS);
-    expect(lib.PICK_GAP_MS).toBe(PICK_GAP_MS);
+    expect(lib.WORD_GAP_MS).toBe(WORD_GAP_MS);
   });
 });
 
@@ -587,9 +572,9 @@ describe("12페이즈 판결 타이밍·동작 소리 누설 E2E (12-10)", () =>
     expect(sound).toMatch(/data-emote/);
   });
 
-  it("흐름이 낮추지 못하는 문턱은 sound.mjs 에 숫자로 쓰지 않는다 (announceAt 3000·tolerance 250 은 lib.mjs 에만, 22-12 P22-13)", () => {
-    expect(sound).not.toMatch(/\b2600\b|announceAt/);
-    expect(lib).toMatch(/announceAt: 3000/);
+  it("흐름이 낮추지 못하는 문턱은 sound.mjs 에 숫자로 쓰지 않는다 (fateAt 4000·tolerance 250 은 lib.mjs 에만, 결정 0130)", () => {
+    expect(sound).not.toMatch(/fateAt|vanishAt/);
+    expect(lib).toMatch(/fateAt: 4000/);
   });
 });
 
@@ -705,21 +690,22 @@ describe("서버 계약 소비자 스크립트의 낮 시작 → 토론 흐름 (
     expect(text).toMatch(/const morningWant = 9_000;/);
   });
 
-  it("scripts/smoke.mjs 의 DEFENSE_MS 사본이 서버의 유언 단계 길이(10_000)와 같다 (22-11 D-15)", () => {
+  it("scripts/smoke.mjs 의 낮 길이 사본이 서버 상수와 같다 (결정 0130)", () => {
     const text = scriptText("smoke.mjs");
-    expect(DEFENSE_MS).toBe(10_000);
-    expect(text).toMatch(/const DEFENSE_MS = 10_000;/);
-    expect(text).toMatch(/유언 10초/);
+    for (const [name, value] of Object.entries({ POINT_PICK_MS, POINT_REVEAL_MS, DEFENSE_MS, VERDICT_CAST_MS, VERDICT_REVEAL_MS, EXECUTION_MS })) {
+      expect(text, name).toContain(`const ${name} = ${value.toLocaleString("en-US").replaceAll(",", "_")};`);
+    }
   });
 
-  it("E2E 처형 시간표 사본(EXEC_TIMING·VERDICT_TIMING·day.mjs WILL_REVEAL_MS_COPY)이 서버 상수와 같다 (22-13)", () => {
-    expect(e2eLib.EXEC_TIMING.cardOffAt).toBe(WILL_REVEAL_MS);
-    expect(e2eLib.EXEC_TIMING.announceAt).toBe(WILL_REVEAL_MS);
+  it("E2E 처형 시간표 사본(EXEC_TIMING·VERDICT_TIMING)이 서버·소리 상수와 같다 (결정 0130)", () => {
+    expect(e2eLib.EXEC_TIMING.announceAt).toBe(EXEC_REVEAL_AT);
     expect(e2eLib.EXEC_TIMING.pinOffAt).toBe(PIN_OFF_EXEC_AT);
     expect(e2eLib.EXEC_TIMING.endsBy[0]).toBeLessThanOrEqual(EXECUTION_MS);
     expect(e2eLib.EXEC_TIMING.endsBy[1]).toBeGreaterThanOrEqual(EXECUTION_MS);
-    expect(e2eLib.VERDICT_TIMING.announceAt).toBe(WILL_REVEAL_MS);
-    expect(e2eDay.WILL_REVEAL_MS_COPY).toBe(WILL_REVEAL_MS);
+    expect(e2eLib.VERDICT_TIMING.fateAt).toBe(EXEC_REVEAL_AT);
+    expect(e2eLib.VERDICT_TIMING.vanishAt).toBe(EXEC_VANISH_AT);
+    expect(e2eLib.VERDICT_TIMING.hearts).toBe(HEART_AT.length);
+    expect(e2eLib.VERDICT_TIMING.firstHeartAt).toBe(HEART_AT[0]);
   });
 
   it("키워드 E2E 사본 상수와 단서 수정 안내가 서버·앱과 같다 (23-12)", () => {
@@ -729,13 +715,6 @@ describe("서버 계약 소비자 스크립트의 낮 시작 → 토론 흐름 (
     expect(e2eKeyword.ANSWER_MIN_GAP_MS_COPY).toBe(ANSWER_MIN_GAP_MS);
     expect(e2eKeyword.EARLY_GRACE_MS_COPY).toBe(EARLY_GRACE_MS);
     expect(e2eKeyword.KEYWORD_BLOCKED_COPY).toBe(KEYWORD_BLOCKED_COPY);
-  });
-
-  it("scripts/smoke.mjs 의 EXECUTION_MS 사본이 서버의 처형 단계 길이(6_600, 유언 카드 3.0 + 처형 3.0 + 꼬리 0.6)와 같다 (22-12 P22-13)", () => {
-    const text = scriptText("smoke.mjs");
-    expect(EXECUTION_MS).toBe(6_600);
-    expect(text).toMatch(/const EXECUTION_MS = 6_600;/);
-    expect(text).not.toMatch(/VERDICT_LEAD_MS/);
   });
 
   // smoke.mjs 의 전이 표(PHASE_NEXT)는 판 종류가 없어 하나이고 서버와 같다.
@@ -757,12 +736,12 @@ describe("서버 계약 소비자 스크립트의 낮 시작 → 토론 흐름 (
       if (from === "ended" || from === "lobby") continue; // 방장의 start 가 넘기는 단계라 표의 next 가 없다
       const want = nextPhaseOf(from as PhaseId);
       if (from === "verdict") {
-        // 찬반 마감: 통과면 지목, 부결이면 처형 없이 afterDayOf(state) — 둘째 날부터는 night, 첫날 키워드 판은 answerReveal(Pitfall 7)
-        expect([...nexts].sort(), "verdict").toEqual([afterDayOf({ day: 2 }), afterDayOf({ day: 1, keyword: {} }), "nomination"].sort());
+        // 생사 투표 마감: 과반이 처형이면 처형, 아니면 처형 없이 afterDayOf(state)
+        expect([...nexts].sort(), "verdict").toEqual([afterDayOf({ day: 2 }), afterDayOf({ day: 1, keyword: {} }), "execution"].sort());
         continue;
       }
       if (from === "nomination") {
-        // 지목 마감: 최다 한 명이면 변론(유언), 처형 없이 끝나면 afterDayOf(state) — 둘째 날부터는 night, 첫날 키워드 판은 answerReveal
+        // 지목 마감: 최다 한 명이면 최후 변론, 처형 없이 끝나면 afterDayOf(state) — 둘째 날부터는 night, 첫날 키워드 판은 answerReveal
         expect([...nexts].sort(), "nomination").toEqual([afterDayOf({ day: 2 }), afterDayOf({ day: 1, keyword: {} }), "defense"].sort());
         continue;
       }

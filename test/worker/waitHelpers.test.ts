@@ -134,15 +134,15 @@ describe("editRoom 은 evict 전에 도는 저장이 고친 값을 덮지 못하
 describe("손으로 정한 봇 표를 봇의 남은 계획이 덮지 않는다 (D-26)", () => {
   type Raw = Record<string, unknown>;
 
-  /** 방장 + 연결 손님 1 + 봇 3 테스트 방을 찬반(verdict)까지 끌고 간다. 봇 계획(botPlan)에는 봇마다 찬반 행동이 들어 있다. */
+  /** 방장 + 연결 참가자 1 + 봇 3 테스트 방을 생사 투표(verdict)까지 끌고 간다. 봇 지목을 방장으로 고정해 변론자가 봇이 되지 않게 한다(변론자는 못 던진다). 봇 계획(botPlan)에는 봇마다 던지기 행동이 들어 있다. */
   async function verdictRoom() {
     const r = await seat(1, 0, { testMode: true });
     const socks = [r.host, ...r.guests.map((g) => g.sock)];
     send(r.host, { t: "testBots", count: 3 });
     await nextFrame(r.host, (m) => m.t === "state" && m.view.phase === "lobby" && m.view.players.length === 5);
+    send(r.host, { t: "testBotVote", exec: "yes", pick: "host" });
     send(r.host, { t: "start" });
     for (const s of socks) await nextFrame(s, (m) => m.t === "state" && m.view.phase === "assigning");
-    // 현행 낮 순서에서는 찬반이 지목보다 앞선다. 첫날 찬반에서 경합을 재현한다.
     await skipThrough(r, "verdict");
     return r;
   }

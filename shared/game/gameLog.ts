@@ -47,7 +47,7 @@ export function buildGameRow(state: RoomState, now: number): GameRow | null {
 
   let caughtDay: number | null = null;
   for (const line of state.voteLog ?? []) {
-    const executed = line.cand?.candidate;
+    const executed = line.exec.passed ? line.cand?.candidate : undefined;
     if (executed === undefined || !mafiaSeats.has(executed)) continue;
     if (caughtDay === null || line.n < caughtDay) caughtDay = line.n;
   }

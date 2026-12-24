@@ -32,13 +32,13 @@ afterEach(() => {
 });
 
 describe("공통 판 조작", () => {
-  it("찬반 단계 스킵은 서버 시각이 되면 열리고 전원 동의 수를 표시한다", () => {
+  it("생사 투표 단계 스킵은 서버 시각이 되면 열리고 전원 동의 수를 표시한다", () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     const opensAt = NOW + 3500;
     const view = fixture({ phase: "verdict", phaseSkip: { opensAt, count: 0, total: 4, canVote: true } });
     const send = vi.fn();
-    const node = (room: RoomView) => <GamePhaseHeader title="찬반" view={room} offset={500} extra={null} skipControls={{ send, canSend: true }} />;
+    const node = (room: RoomView) => <GamePhaseHeader title="생사 투표" view={room} offset={500} extra={null} skipControls={{ send, canSend: true }} />;
     const { rerender } = render(node(view));
     expect(screen.queryByRole("button", { name: /스킵/ })).toBeNull();
     act(() => { vi.advanceTimersByTime(3000); });

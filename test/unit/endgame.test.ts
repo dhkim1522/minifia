@@ -219,6 +219,10 @@ function endedByExecution(seed: number): { ended: RoomState; candidate: number }
   return { ended, candidate: exec.verdict!.candidate! };
 }
 
+/** 지목당한 사람을 뺀 전원 찬성 표(좌석 오름차순). */
+const ballotsOf = (s: RoomState, candidate: number) =>
+  s.players.map((p) => p.seat).filter((seat) => seat !== candidate).sort((a, b) => a - b).map((seat) => ({ seat, agree: true }));
+
 /** JSON 을 걸어 내려가며 모든 키 경로를 모은다(배열 칸은 [] 로 접는다). */
 function keyPaths(value: unknown, path = ""): string[] {
   if (Array.isArray(value)) return value.flatMap((v) => keyPaths(v, `${path}[]`));
@@ -230,17 +234,21 @@ function keyPaths(value: unknown, path = ""): string[] {
 
 describe("buildSummary (END-02, D-27, T-04-21)", () => {
   for (const seed of SEEDS) {
-    it(`시드 ${seed}: 처형으로 끝난 판의 마지막 날은 exec 만 있다`, () => {
+    it(`시드 ${seed}: 처형으로 끝난 판의 마지막 날은 exec·points 만 있고 밤이 없다`, () => {
       const { ended, candidate } = endedByExecution(seed);
-      expect(JSON.stringify(buildSummary(ended))).toBe(
-        JSON.stringify([{ n: 1, exec: { yes: 4, no: 0, passed: true, candidate } }]), // 4명 판: 후보 없이 산 사람 4명이 모두 찬성(22-09 D-11)
-      );
+      const [row, ...rest] = buildSummary(ended);
+      expect(rest.length).toBe(0);
+      expect(Object.keys(row!).sort().join(",")).toBe("exec,n,points");
+      expect(row!.exec).toEqual({ yes: 3, no: 0, passed: true, candidate, votes: ballotsOf(ended, candidate) }); // 4명 판: 지목당한 사람을 뺀 셋이 투표한다(결정 0130-4)
+      expect(row!.points).toEqual(ended.voteLog![0]!.points);
     });
-    it(`시드 ${seed}: 아침으로 끝난 판의 마지막 날은 exec 와 night 둘 다 있다`, () => {
+    it(`시드 ${seed}: 아침으로 끝난 판의 마지막 날은 exec·points 와 night 가 모두 있다`, () => {
       const { ended, candidate, victim } = endedByMorning(seed);
-      expect(JSON.stringify(buildSummary(ended))).toBe(
-        JSON.stringify([{ n: 1, exec: { yes: 4, no: 0, passed: true, candidate }, night: { target: victim, died: true } }]),
-      );
+      const [row, ...rest] = buildSummary(ended);
+      expect(rest.length).toBe(0);
+      expect(row!.exec).toEqual({ yes: 3, no: 0, passed: true, candidate, votes: ballotsOf(ended, candidate) });
+      expect(row!.points).toEqual(ended.voteLog![0]!.points);
+      expect(row!.night).toEqual({ target: victim, died: true });
     });
   }
 
@@ -267,6 +275,28 @@ describe("buildSummary (END-02, D-27, T-04-21)", () => {
     const base = endedByExecution(2).ended;
     const state: RoomState = { ...base, voteLog: [], nightLog: [{ n: 1, target: 3, died: false }] };
     expect(JSON.stringify(buildSummary(state))).toBe(JSON.stringify([{ n: 1, night: { target: 3, died: false } }]));
+  });
+
+  it("지목·생사 투표의 표와 의사·경찰의 밤 기록을 그날 줄에 싣고, 역할 이름은 싣지 않는다 (결정 0130-8)", () => {
+    const base = endedByExecution(2).ended;
+    const state: RoomState = {
+      ...base,
+      players: base.players.map((p) => ({
+        ...p,
+        treatments: p.seat === 0 ? [{ n: 1, target: 2 }] : undefined,
+        investigations: p.seat === 1 ? [{ n: 1, target: 3, isMafia: true }] : undefined,
+      })),
+      voteLog: [{ n: 1, exec: { yes: 1, no: 2, passed: false }, cand: { candidate: 3 }, points: [{ seat: 0, target: 3 }], votes: [{ seat: 0, agree: true }, { seat: 1, agree: false }, { seat: 2, agree: false }] }],
+      nightLog: [{ n: 1, target: 2, died: false }],
+    };
+    expect(buildSummary(state)).toEqual([
+      {
+        n: 1,
+        points: [{ seat: 0, target: 3 }],
+        exec: { yes: 1, no: 2, passed: false, candidate: 3, votes: [{ seat: 0, agree: true }, { seat: 1, agree: false }, { seat: 2, agree: false }] },
+        night: { target: 2, died: false, guards: [{ seat: 0, target: 2 }], checks: [{ seat: 1, target: 3, isMafia: true }] },
+      },
+    ]);
   });
 
   it("기록이 없으면 빈 배열이고, 입력 상태를 바꾸지 않으며, 줄은 입력 객체와 같은 참조가 아니다", () => {

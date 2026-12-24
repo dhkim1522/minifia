@@ -28,7 +28,7 @@ import { ROOM_MAP_ID } from "./maps";
 import { enterNight } from "./night";
 import { enterNomination } from "./nomination";
 import type { NoteRow } from "./postit";
-import { afterDayOf, ASSIGNING_MS, DAY_ANNOUNCE_MS, DISCUSSION_MS, NOMINATION_GATHER_MS, PHASE_INTRO_MS, PHASE_INTRO_SWITCH, phaseHasIntro } from "./phases";
+import { afterDayOf, ASSIGNING_MS, DAY_ANNOUNCE_MS, DISCUSSION_MS, PHASE_INTRO_MS, PHASE_INTRO_SWITCH, phaseHasIntro, POINT_PICK_MS } from "./phases";
 import { assignRoles, giveRoleTo, rolesInPlay } from "./roles";
 import { REMATCH_PLAYER_KEYS, REMATCH_ROOM_KEYS, benchAsPlayers } from "./rematch";
 import { RULES } from "./ruleset";
@@ -73,9 +73,9 @@ export interface Player {
   treatments?: TreatmentRecord[];
   // 옛 처형 여부·후보 선택 개인 표 키(execVote·candidateVote)는 08-21 에 지웠다. 옛 저장 방의 잔재는 08-22 정규화가 지운다.
   // ---- 8페이즈 낮 처형 상태(결정 0060). 서버 전용이고 어떤 view 에도 이 키로 실리지 않는다. 모두 optional. ----
-  /** 지목 단계에서 가리킨 seat. 마감 훅(resolveNomination)이 키째 지우고 enterDiscussion 이 한 번 더 지운다. 취소는 없다. */
+  /** 서버 전용(결정 0130-2). 지목 고르기에서 가리킨 seat. 공개로 넘어갈 때 pointing.lines 로 옮기고 키째 지운다. 본인 view(me.point)로만 간다. */
   nominate?: number;
-  /** 찬반 단계의 본인 찬반(찬성 true). 집계 직후 resolveVerdict 가 키째 지우고 enterDiscussion 이 한 번 더 지운다 — 익명을 데이터가 없다는 사실로 지킨다. */
+  /** 서버 전용(결정 0130-4). 생사 투표의 본인 표(처형 true). 공개 마감에 voteLog 만 남기고 키째 지운다. 본인 view(me.verdictVote)로만 간다. */
   verdictVote?: boolean;
   /** 서버 전용(결정 0066-4). 동점 결선에서 본인이 고른 후보 좌석. castRunoffVote 가 쓰고 resolveRunoff·enterDiscussion 이 키째 지운다. 마감 전에는 본인 view(me.ballot)로만 간다. */
   runoffVote?: number;
@@ -108,27 +108,16 @@ export interface Player {
   away?: true;
   /** 판을 떠나 탈락한 사람(결정 0130) — 끊긴 지 DROP_MS 가 지났거나 게임 중에 나갔다. 공개 값(view players[].gone)이고 역할의 함수가 아니다. */
   gone?: true;
+  /** 처형된 사람이 마피아였는지(결정 0130-5) — enterExecution 이 쓴다. 처형 단계가 지난 뒤부터 공개(view players[].wasMafia)이고 직업 이름은 싣지 않는다. */
+  wasMafia?: boolean;
   /** 다시 하기 준비(결정 D-12, 11-08). 결과 단계의 손님이 토글하는 불리언 하나(true 일 때만 키가 있다). 값은 공개(view players[].ready)이고 끊기면 키째 지운다. 방장·봇은 이 키 없이도 준비로 센다(rematch.isReady). */
   ready?: true;
   /** 쉬었다가 결과 단계에 합류한 사람(결정 D-13, 11-08). 역할이 없고 결과 명단·칭호에서 빠진다. 공개(view players[].sat). */
   sat?: true;
 }
 
-/**
- * 서버 전용(결정 0063-1). 지목 차례 진행. enterNomination 이 만들고 resolveNomination·enterDiscussion 이 지운다.
- * 공개 모양은 view 의 day.turn(필드별 복사). i: -1 모이는 중 · 0..order.length-1 차례 · order.length 끝 알림.
- */
-export interface PickTurn {
-  /** 차례 순서 — 지목 시작 때 산 사람 좌석 오름차순(결정 0063-4). */
-  order: number[];
-  i: number;
-  /** 이번 차례 마감(차례 중에만). */
-  endsAt?: number;
-  /** 이번 차례가 확정된 시각(지목했거나 기권 처리됨). */
-  doneAt?: number;
-  /** 시간 안에 못 골라 기권으로 확정됐다. */
-  skip?: true;
-}
+/** 서버 전용(결정 0130-2). 지목의 두 구간 — 고르기, 그리고 줄을 굳혀 모두에게 보여 주는 공개. */
+export type Pointing = { step: "pick" } | { step: "reveal"; lines: PointLine[] };
 
 /**
  * 서버 전용(결정 0066-4). 동점 결선 진행. resolveNomination(startRunoff)이 만들고 resolveRunoff·enterDiscussion 이 지운다.
@@ -190,14 +179,15 @@ export interface RoomState {
   /** 서버 전용(결정 0061-14). 암살 현장 분필 자국(고정소수점) — 방 DO 가 채우고 enterNight 가 지운다(09-14). */
   chalk?: { x: number; z: number };
   // ---- 4페이즈 처형·승패 상태(결정 0034). 모두 optional 이고 서버 전용이다. 뷰에는 허용 목록으로만 실린다. ----
-  /** 이번 낮 찬반 결과(분기 근거). resolveVerdict 가 쓰고 enterDiscussion 이 지운다. */
+  /** 이번 낮 심판. 지목 마감이 변론자(candidate)를 세우고, 던지기 마감이 count 를 굳혀 공개 구간을 연다. enterDiscussion 이 지운다. */
   verdict?: {
     passed: boolean;
     candidate?: number;
+    count?: { yes: number; no: number; passed: boolean };
   };
-  /** 날짜별 서버 저장 투표 기록(D-08, 22-12 D-25: 개인 선택 없음, view 에도 없다). resolveNomination 이 줄을 더하고 resolveVerdict 가 채우며 판 내내 쌓인다. */
+  /** 날짜별 지목·생사 투표 기록(결정 0130-8). 서버 전용이고 끝난 뒤 요약으로만 나간다. */
   voteLog?: VoteLogEntry[];
-  /** 처형 발표(seat·문구). enterDiscussion 이 지운다. */
+  /** 처형 발표(좌석과 마피아였는지). enterDiscussion 이 지운다. */
   execution?: ExecutionView;
   /** 밤별 지목·사망 기록(판 요약 재료). 서버 전용이고 종료 전에는 어디에도 싣지 않는다. */
   nightLog?: NightLogEntry[];
@@ -261,8 +251,8 @@ export interface RoomState {
   testBotVote?: { exec?: "yes" | "no"; pick?: "host" | "other" };
   /** 서버 전용(결정 0024). 지금 단계의 봇 행동 계획(단계:마감 키 + 행동 시각 목록). 단계가 바뀌면 낡아 버려진다. 어떤 view 에도 싣지 않는다. */
   botPlan?: BotPlan;
-  /** 서버 전용(결정 0063-1). 지목 차례 진행. enterNomination 이 만들고 resolveNomination·enterDiscussion 이 지운다. 공개 모양은 view 의 day.turn(필드별 복사). i: -1 모이는 중 · 0..order.length-1 차례 · order.length 끝 알림. */
-  pickTurn?: PickTurn;
+  /** 서버 전용(결정 0130-2). 지금 지목 구간. enterNomination 이 만들고 resolveNomination·enterDiscussion 이 지운다. */
+  pointing?: Pointing;
   /** 서버 전용(결정 0066-4). 동점 결선 진행. resolveNomination 이 세우고 resolveRunoff·enterDiscussion 이 지운다. 공개 모양은 view 의 day.runoff(필드별 복사). */
   runoff?: RunoffState;
   /** 서버 전용(결정 0066-5). 마지막 3인 결전 진행. dayAnnounce 마감 훅이 세우고 resolveShowdown·enterDiscussion 이 지운다. 공개 모양은 view 의 day.showdown(필드별 복사). */
@@ -557,18 +547,18 @@ function normalizeExperimentalRoom(stored: RoomState, now: number): RoomState {
   if (room.phase === "verdict") {
     const target = firstBallotOutcome?.result?.target;
     const candidate = room.players.find((player) => player.seat === target && isAlive(player));
-    // 공개된 실험 표결은 다음 정상 단계에서 이어 간다. 공개 전 표는 일반 찬반 표로 해석할 수 없다.
-    const phase: PhaseId = candidate ? "defense" : target === null ? afterDayOf(room) : "verdict";
+    // 공개된 실험 표결은 다음 정상 단계에서 이어 간다. 공개 전 표는 후보가 없어 생사 투표로 해석할 수 없으므로 지목부터 다시 한다(결정 0130-1).
+    const phase: PhaseId = candidate ? "defense" : target === null ? afterDayOf(room) : "nomination";
     delete room.botPlan;
     delete room.earlyFrom;
     delete room.phaseSkipVotes;
     delete room.phaseStartsAt;
-    if (candidate) room.verdict = { passed: true, candidate: candidate.seat };
+    if (candidate) room.verdict = { passed: false, candidate: candidate.seat };
     else delete room.verdict;
-    if (phase === "verdict") {
+    if (phase === "nomination") {
       room.players = room.players.map(({ verdictVote: _vote, ...player }) => player);
     }
-    const resumed = phase === "night" ? enterNight({ ...room, phase }) : { ...room, phase };
+    const resumed = phase === "night" ? enterNight({ ...room, phase }) : phase === "nomination" ? enterNomination({ ...room, phase }) : { ...room, phase };
     const startsAt = PHASE_INTRO_SWITCH.on && phaseHasIntro(phase, false) ? now + PHASE_INTRO_MS : now;
     if (startsAt !== now) resumed.phaseStartsAt = startsAt;
     resumed.phaseEndsAt = startsAt + phaseDurationOf(resumed)!;
@@ -598,7 +588,7 @@ function normalizeExperimentalRoom(stored: RoomState, now: number): RoomState {
  * - 옛 투표 단계(execVote·candidateVote·candidateVoteReveal)로 저장된 방은 discussion 으로 옮기고 마감을 now + DISCUSSION_MS 로 둔다. 일차와 지난 날 투표 기록(voteLog)은 그대로이고,
  *   그날의 verdict·execution·오늘 일차 voteLog 줄(있으면)과 개인 키(execVote·candidateVote·nominate·verdictVote·endVote)를 키째 뺀다(결정 0060-12, RESEARCH A9 — 진행 중이던 판이 토론으로 되돌아가는 것은 배포 순간 한 번뿐인 수용 가능한 이전이다).
  *   호출하는 쪽(DO 생성자)은 마감이 바뀌면 알람을 다시 건다.
- * - 차례 정보(pickTurn) 없이 저장된 지목(nomination) 방은 enterNomination 으로 지목을 다시 시작하고 마감을 now + NOMINATION_GATHER_MS(모이기)로 둔다(결정 0063-1, 그날 지목 표는 지워진다). 호출하는 쪽은 마감이 바뀌면 알람을 다시 건다.
+ * - 구간 정보(pointing) 없이 저장된 지목 방은 지금부터 고르기를 다시 연다. 호출하는 쪽은 마감이 바뀌면 알람을 다시 건다.
  * - 옛 투표 개인 키(execVote·candidateVote)와 방 키 lastExecPhrase(처형 문구 번호, 08-22 에 없어짐)는 어느 단계에 있든 키째 뺀다.
  * - 방 상태의 주장 키 다섯(claimOrder·claimIdx·claimStart·claimPick·claimLog)은 어느 단계에 있든 키째 뺀다.
  * - 모든 플레이어에서 옛 주장 필드 넷을 키째 뺀다.
@@ -619,9 +609,7 @@ export function normalizeStoredRoom(stored: RoomState, now: number): RoomState {
   const isLegacyReveal = phase === LEGACY_PHASES.claimReveal;
   const isLegacyClaim = phase === LEGACY_PHASES.claim;
   const isLegacyVote = LEGACY_VOTE_PHASES.includes(phase);
-  // 순차 지목이 켜진 판(저장된 방의 판 규칙)일 때만 — 동시 투표 방은 그대로 둔다(DO 재기동마다 투표를 다시 시작하던 결함 방지).
-  // 09.1-04(결정 0063-1): 차례 정보 없이 저장된 지목 방(배포 순간 진행 중이던 판)은 지목을 지금 시각부터 다시 시작한다 — 그날 지목 표는 지워진다(공개 정보, 한 번뿐).
-  const isLegacyNomination = RULES.pickTurn && stored.phase === "nomination" && stored.pickTurn === undefined;
+  const isLegacyNomination = stored.phase === "nomination" && stored.pointing === undefined;
   const hasOldVoteRoomKey = Object.hasOwn(stored, "lastExecPhrase");
   const hasOldVotePlayerKeys = stored.players.some((p) => LEGACY_VOTE_PLAYER_KEYS.some((key) => Object.hasOwn(p, key)));
   const hasOldClaimState = LEGACY_CLAIM_STATE_KEYS.some((key) => Object.hasOwn(stored, key));
@@ -689,7 +677,7 @@ export function normalizeStoredRoom(stored: RoomState, now: number): RoomState {
   }
   if (isLegacyDay) return { ...next, phase: "dayAnnounce", phaseEndsAt: now + DAY_ANNOUNCE_MS, day: 1 };
   if (isLegacyReveal || isLegacyClaim) return { ...next, phase: "discussion", phaseEndsAt: now + DISCUSSION_MS };
-  if (isLegacyNomination) return { ...enterNomination(next), phaseEndsAt: now + NOMINATION_GATHER_MS };
+  if (isLegacyNomination) return { ...enterNomination(next), phaseEndsAt: now + POINT_PICK_MS };
   return next;
 }
 

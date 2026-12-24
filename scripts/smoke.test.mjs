@@ -123,7 +123,7 @@ test("전이 표: 첫날에는 낮 시작 발표와 토론 사이에 정답을 �
   assert.deepEqual(g.keyword, ["dayAnnounce"]);
   assert.deepEqual(g.dayAnnounce.slice().sort(), ["answerReveal", "discussion"]);
   assert.deepEqual(g.nomination.slice().sort(), ["answerReveal", "defense", "night"]); // 첫날 처형 없는 낮은 정답 공개(23-05, D-02)
-  assert.deepEqual(g.verdict.slice().sort(), ["answerReveal", "night", "nomination"]);
+  assert.deepEqual(g.verdict.slice().sort(), ["answerReveal", "execution", "night"]);
   assert.deepEqual(g.execution.slice().sort(), ["answerReveal", "ended", "night"]);
   assert.deepEqual(g.answerReveal.slice().sort(), ["discussion", "night"]);
   assert.deepEqual(g.morning.slice().sort(), ["dayAnnounce", "ended"]);

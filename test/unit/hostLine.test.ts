@@ -34,8 +34,10 @@ interface Spec {
   durationMs?: number | null;
   /** 이번 판의 맵(view.map) */
   map?: "bar" | "plaza";
-  /** 순차 지목 차례(day.turn). order 기본 0~3, 차례 중이면 endsAt 이 있다 */
-  turn?: { i: number; order?: number[]; doneAt?: number };
+  /** 지목 고르기 구간(day.picked: 고른 사람 수). 없으면 공개 구간 */
+  picked?: number;
+  /** 생사 투표 공개 구간(day.verdictCount) */
+  counted?: boolean;
   /** 키워드 단계에서 본인이 쓰던 글(me.answer, 23-09) */
   answer?: { text: string; final: boolean };
   /** 공개된 정답(day.keyword.answer, 23-11) */
@@ -70,11 +72,8 @@ function makeView(o: Spec): RoomView {
   if (o.keywordAnswer !== undefined) day.keyword = { genre: "영화", answer: o.keywordAnswer };
   if (o.passed === true) day.execution = { seat: o.candidate ?? 1 };
   if (o.morning !== undefined) day.morning = o.morning;
-  if (o.turn !== undefined) {
-    const order = o.turn.order ?? [0, 1, 2, 3];
-    const inTurn = o.turn.i >= 0 && o.turn.i < order.length;
-    day.turn = { order, i: o.turn.i, ...(inTurn ? { endsAt: 1_700_000_008_000 } : {}), ...(o.turn.doneAt !== undefined ? { doneAt: o.turn.doneAt } : {}) };
-  }
+  if (o.picked !== undefined) day.picked = { count: o.picked, total: 4 };
+  if (o.counted === true) day.verdictCount = { yes: 2, no: 1, passed: true };
   if (o.noise) Object.assign(day, { roles: ["mafia", "police", "citizen"], points: [{ seat: 1, target: 2 }], voteLog: [{ seat: 1, target: 2 }] });
   const endsAt = o.endsAt === undefined ? 1_700_000_090_000 : o.endsAt;
   const view: Record<string, unknown> = {
@@ -106,14 +105,15 @@ describe("사회자 문구 표 (D-03, UI-SPEC)", () => {
     ["낮 시작 유령", { phase: "dayAnnounce", ghost: true }, "지켜봐 주세요", "dayAnnounce.ghost"],
     ["토론 산 사람", { phase: "discussion" }, "의심 가는 사람을 이야기해 주세요", "discussion.act"],
     ["토론 유령", { phase: "discussion", ghost: true }, "유령끼리 이야기할 수 있습니다", "discussion.ghost"],
-    ["지목 산 사람", { phase: "nomination" }, "차례대로 한 명을 골라요", "nomination.act"],
+    ["지목 산 사람", { phase: "nomination", picked: 1 }, "의심되는 한 명을 골라요", "nomination.act"],
     ["지목 유령", { phase: "nomination", ghost: true }, "지켜봐 주세요", "nomination.ghost"],
-    ["유언 처형자", { phase: "defense", candidate: 0 }, "마지막 한마디", "defense.act"],
-    ["유언 남", { phase: "defense", candidate: 1 }, "마지막 한마디를 들어요", "defense.wait"],
-    ["유언 유령", { phase: "defense", candidate: 1, ghost: true }, "지켜봐 주세요", "defense.ghost"],
-    ["찬반 산 사람", { phase: "verdict" }, "처형할까요?", "verdict.act"],
-    ["찬반 산 사람(투표 전·후 같음)", { phase: "verdict", noise: true }, "처형할까요?", "verdict.act"],
-    ["찬반 유령", { phase: "verdict", ghost: true }, "지켜봐 주세요", "verdict.ghost"],
+    ["최후 변론 변론자", { phase: "defense", candidate: 0 }, "마지막 변론을 해요", "defense.act"],
+    ["최후 변론 남", { phase: "defense", candidate: 1 }, "마지막 변론을 들어요", "defense.wait"],
+    ["최후 변론 유령", { phase: "defense", candidate: 1, ghost: true }, "지켜봐 주세요", "defense.ghost"],
+    ["생사 투표 산 사람", { phase: "verdict", candidate: 1 }, "살릴까요, 처형할까요?", "verdict.act"],
+    ["생사 투표 산 사람(투표 전·후 같음)", { phase: "verdict", candidate: 1, noise: true }, "살릴까요, 처형할까요?", "verdict.act"],
+    ["생사 투표 변론자", { phase: "verdict", candidate: 0 }, "모두가 결정하고 있어요", "verdict.wait"],
+    ["생사 투표 유령", { phase: "verdict", candidate: 1, ghost: true }, "지켜봐 주세요", "verdict.ghost"],
     ["처형 통과", { phase: "execution", candidate: 1, passed: true }, "", "execution.passed"],
     ["처형 통과 유령(같은 문장)", { phase: "execution", candidate: 1, passed: true, ghost: true }, "", "execution.passed"],
     ["처형자 없음(이상한 값)", { phase: "execution", candidate: 1 }, HOST_FALLBACK, "fallback"],
@@ -135,25 +135,23 @@ describe("사회자 문구 표 (D-03, UI-SPEC)", () => {
     expect(hostLineOf(view, local)).toBe(line);
   });
 
-  it("22-11 D-23: 유언 단계 띠에 '변론'·'해명'·'최후' 가 없고 역할을 읽지 않는다 — 처형자·남·유령 세 문장뿐", () => {
-    const lines = (["defense.act", "defense.wait", "defense.ghost"] as const).map((k) => HOST_LINES[k]);
-    expect(lines.join("|")).toBe("마지막 한마디|마지막 한마디를 들어요|지켜봐 주세요");
-    for (const l of lines) expect(/변론|해명|최후/.test(l)).toBe(false);
+  it("최후 변론 띠는 역할을 읽지 않는다 — 변론자·남·유령 세 문장뿐", () => {
     for (const role of ["mafia", "police", "doctor", "citizen"] as const) {
-      expect(hostLineOf(makeView({ phase: "defense", candidate: 1, role }))).toBe("마지막 한마디를 들어요");
+      expect(hostLineOf(makeView({ phase: "defense", candidate: 1, role }))).toBe("마지막 변론을 들어요");
+      expect(hostLineOf(makeView({ phase: "defense", candidate: 0, role }))).toBe("마지막 변론을 해요");
     }
   });
 
-  it("18.1-12: 변론·찬반·처형 줄에 닉네임이 없다 — 이름이 8자여도 같은 문장이고 변론자를 못 찾아도 문장이 나온다 (0083-8)", () => {
+  it("18.1-12: 최후 변론·생사 투표·처형 줄에 닉네임이 없다 — 이름이 8자여도 같은 문장이고 변론자를 못 찾아도 문장이 나온다 (0083-8)", () => {
     const spec = { phase: "defense" as const, candidate: 1 };
     const named = makeView(spec);
     const longName = makeView(spec);
     longName.players = longName.players.map((p) => (p.seat === 1 ? { ...p, nickname: LONG_NAME } : p));
     expect(hostLineOf(longName)).toBe(hostLineOf(named));
-    expect(hostLineOf(named)).toBe("마지막 한마디를 들어요");
+    expect(hostLineOf(named)).toBe("마지막 변론을 들어요");
     expect(hostLineOf(makeView({ phase: "defense", ghost: true }))).toBe("지켜봐 주세요");
-    expect(hostLineOf(makeView({ phase: "defense", candidate: 9 }))).toBe("마지막 한마디를 들어요");
-    expect(hostLineOf(makeView({ phase: "verdict", candidate: 9 }))).toBe("처형할까요?");
+    expect(hostLineOf(makeView({ phase: "defense", candidate: 9 }))).toBe("마지막 변론을 들어요");
+    expect(hostLineOf(makeView({ phase: "verdict", candidate: 9 }))).toBe("살릴까요, 처형할까요?");
     expect(hostLineOf(makeView({ phase: "execution", passed: true }))).toBe("");
   });
 
@@ -283,26 +281,24 @@ describe("빛남 대상 callTargetsOf (HOST-03·04)", () => {
     expect(callTargetsOf(makeView({ phase: "discussion", ghost: true }))).toBeNull();
   });
 
-  it("지목(순차): 내 차례에만 나와 죽은 사람을 뺀 산 사람 이름표(좌석 오름차순)가 빛나고, 차례 밖·유령은 null (P22-17)", () => {
-    expect(callTargetsOf(makeView({ phase: "nomination", turn: { i: 0 } }))).toEqual(tag(1, 2, 3));
-    expect(callTargetsOf(makeView({ phase: "nomination", seat: 3, dead: [1], turn: { i: 3 } }))).toEqual(tag(0, 2));
-    // 남의 차례·모이는 중·끝 알림·확정 직후·day.turn 없음 → 빛남 없음
-    for (const turn of [{ i: 1 }, { i: -1 }, { i: 4 }, { i: 0, doneAt: 1_700_000_001_000 }]) {
-      expect(callTargetsOf(makeView({ phase: "nomination", turn })), JSON.stringify(turn)).toBeNull();
-    }
+  it("동시 지목: 고르는 동안 나와 죽은 사람을 뺀 이름표(좌석 오름차순)가 빛나고, 공개 구간·유령은 null", () => {
+    expect(callTargetsOf(makeView({ phase: "nomination", picked: 0 }))).toEqual(tag(1, 2, 3));
+    expect(callTargetsOf(makeView({ phase: "nomination", seat: 3, dead: [1], picked: 2 }))).toEqual(tag(0, 2));
     expect(callTargetsOf(makeView({ phase: "nomination" }))).toBeNull();
-    expect(callTargetsOf(makeView({ phase: "nomination", ghost: true, turn: { i: 0 } }))).toBeNull();
+    expect(callTargetsOf(makeView({ phase: "nomination", ghost: true, picked: 0 }))).toBeNull();
   });
 
-  it("최후 변론: 변론자 본인 → will, 남·유령 → null", () => {
-    expect(callTargetsOf(makeView({ phase: "defense", candidate: 0 }))).toEqual(tool("will"));
+  it("최후 변론: 변론자 본인만 입력칸(chat), 남·유령 → null", () => {
+    expect(callTargetsOf(makeView({ phase: "defense", candidate: 0 }))).toEqual(tool("chat"));
     expect(callTargetsOf(makeView({ phase: "defense", candidate: 1 }))).toBeNull();
     expect(callTargetsOf(makeView({ phase: "defense", candidate: 1, ghost: true }))).toBeNull();
   });
 
-  it("찬반: 산 사람 전원 → verdict(후보 개념 없음), 유령 → null", () => {
-    for (const seat of [0, 1, 3]) expect(callTargetsOf(makeView({ phase: "verdict", seat }))).toEqual(tool("verdict"));
-    expect(callTargetsOf(makeView({ phase: "verdict", ghost: true }))).toBeNull();
+  it("생사 투표: 던지는 동안 변론자를 뺀 산 사람 → verdict, 변론자·유령·공개 구간 → null", () => {
+    for (const seat of [0, 2, 3]) expect(callTargetsOf(makeView({ phase: "verdict", seat, candidate: 1 }))).toEqual(tool("verdict"));
+    expect(callTargetsOf(makeView({ phase: "verdict", seat: 1, candidate: 1 }))).toBeNull();
+    expect(callTargetsOf(makeView({ phase: "verdict", candidate: 1, ghost: true }))).toBeNull();
+    expect(callTargetsOf(makeView({ phase: "verdict", candidate: 1, counted: true }))).toBeNull();
   });
 
   it("밤: 의사만 자신을 포함하고 시민은 얼굴 칸을 강조하지 않는다", () => {
@@ -403,14 +399,9 @@ const ALLOWED_EXACT: ReadonlySet<string> = new Set([
   "players[].connected",
   "day",
   "day.candidate",
-  "day.execution",
+  "day.execution", "day.picked", "day.verdictCount",
   "day.morning",
-  // 22-10(P22-17): 순차 지목에서 내 차례를 가르는 공개 값
-  "day.turn",
-  "day.turn.i",
-  "day.turn.order",
-  "day.turn.order[]",
-  "day.turn.doneAt",
+  // 지목·생사 투표가 아직 고르는·던지는 구간인지 가르는 공개 값(있는지만 본다)
   // 답안 발표 여부만 읽고 답안·제시어 값은 읽지 않는다.
   "day.keyword",
   "day.keyword.presentation",
@@ -447,7 +438,7 @@ const MATRIX_PHASES: readonly PhaseId[] = ["lobby", "assigning", "roleReveal", "
 function matrixSpecs(): Spec[] {
   const out: Spec[] = [];
   for (const phase of MATRIX_PHASES) {
-    const base: Spec = { phase, candidate: 1, passed: true, morning: { eliminated: 2 }, ...(phase === "nomination" ? { turn: { i: 0 } } : {}) };
+    const base: Spec = { phase, candidate: 1, passed: true, morning: { eliminated: 2 }, ...(phase === "nomination" ? { picked: 1 } : {}) };
     for (const role of ["mafia", "police", "doctor", "citizen"] as RoleId[]) out.push({ ...base, role });
     out.push({ ...base, ghost: true });
     out.push({ ...base, host: true });
@@ -633,26 +624,11 @@ describe("사회자 줄은 판 종류를 읽지 않는다 (19-02, E-3, 22-07: �
   });
 });
 
-describe("찬반·지목 띠 문장 (22-10, P22-1·D-23)", () => {
-  it("문구: 찬반 '처형할까요?'·지목 '차례대로 한 명을 골라요'·유령 '지켜봐 주세요', verdict.wait 키는 없다", () => {
-    expect(HOST_LINES["verdict.act"]).toBe("처형할까요?");
-    expect(HOST_LINES["verdict.ghost"]).toBe("지켜봐 주세요");
-    expect(HOST_LINES["nomination.act"]).toBe("차례대로 한 명을 골라요");
-    expect(HOST_LINES["nomination.ghost"]).toBe("지켜봐 주세요");
-    expect(Object.keys(HOST_LINES)).not.toContain("verdict.wait");
-  });
-
+describe("지목·생사 투표 띠 문장 (결정 0130)", () => {
   it("공백 포함 19자 이하·마침표 없음", () => {
-    for (const key of ["verdict.act", "verdict.ghost", "nomination.act", "nomination.ghost"] as const) {
+    for (const key of ["nomination.act", "nomination.ghost", "defense.act", "defense.wait", "verdict.act", "verdict.wait", "verdict.ghost"] as const) {
       expect([...HOST_LINES[key]].length, key).toBeLessThanOrEqual(19);
       expect(HOST_LINES[key], key).not.toMatch(/[.。]/);
-    }
-  });
-
-  it("찬반은 처형 후보 값(day.candidate)을 읽지 않는다 — 누구 시점이든 같은 키", () => {
-    for (const seat of [0, 1, 2]) {
-      expect(hostKeyOf(makeView({ phase: "verdict", seat, candidate: 0 }))).toBe("verdict.act");
-      expect(hostKeyOf(makeView({ phase: "verdict", seat }))).toBe("verdict.act");
     }
   });
 });

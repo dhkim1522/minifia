@@ -1,37 +1,42 @@
-// 찬반 규칙. 순수 모듈이다 — 현재 시각·난수를 읽지 않고, 입력 상태는 바꾸지 않는다(결정 0089-18 D-10·D-11, 옛 DAY-06·결정 0053·0060-4).
-// 찬반은 낮 토론 바로 뒤에 오고 후보가 없다("오늘 처형할까?" — 지목은 통과한 뒤에 한다). 유권자는 산 사람 전원이다.
-// 분모 규칙(D-11): 던진 표의 과반이 찬성이면 통과한다(찬성 × 2 > 찬성 + 반대 ⟺ 찬성 > 반대). 못 던진 사람은 분모에 없고, 0표·동수는 부결이다
-// (옛 규칙은 "변론자를 뺀 유권자 수가 분모, 못 던진 사람도 분모" 였다).
-// 찬반 진행 중에는 집계 수(찬성·반대)만 모두에게 공개하고(day.verdictCount, 번복도 방송) 던진 좌석은 싣지 않는다(D-26). 개인 표(Player.verdictVote)는
-// 서버 전용이고 뷰 허용 목록에 없다(본인 me.verdictVote 만 예외). 마감 훅(resolveVerdict)이 집계 직후 키째 지운다 — 진행 중 비공개를 뷰 코드가 아니라 "데이터가 없다" 는 사실로 지킨다.
-// 마감 뒤에는 누가 찬성·반대했는지 어디에도 남지 않는다(22-12 D-14) — 판정 결과(passed)와 집계 수(voteLog exec)뿐이다.
-// 순수 castVerdict·집계는 마감 시각을 건드리지 않는다. 산 사람 전원이 던지면 마지막 표 뒤 1.5초로 줄이고 번복은 연장하는 것은 방 DO 의 maybeAdvanceEarly 다(0089-26, shared/game/early.ts).
+// 생사 투표 규칙(결정 0130-4). 순수 모듈이다 — 현재 시각·난수를 읽지 않고, 입력 상태는 바꾸지 않는다.
+// 두 구간이다: 던지기 → 공개. 마감 훅 stepVerdict 가 던지기 마감에 집계를 굳혀(verdict.count) 공개로 넘기고, 공개 마감에 처형이나 밤으로 보낸다.
+// 변론자와 탈락자, 자리 비움은 유권자가 아니다. 유권자의 과반이 처형을 골라야 통과하고, 누르지 않은 사람은 살리는 쪽으로 센다.
+// 던지는 동안에는 던진 좌석만 공개하고(votedSeatsOf), 표 수는 공개 구간에만, 누가 무엇을 던졌는지는 판이 끝난 뒤에만 나간다.
 import { isAlive } from "./alive";
-import { afterDayOf } from "./phases";
+import { afterDayOf, VERDICT_CAST_MS, VERDICT_REVEAL_MS, VERDICT_SPARED_MS } from "./phases";
+import { majorityOf } from "./nomination";
 import type { Player, RoomState } from "./room";
 import type { DeadlineResult } from "./tick";
 import type { VoteError } from "./discussion";
 
-/** 유권자: 산 사람 전원이다(후보가 없다, D-11). */
+/** 던질 수 있는 사람: 변론자를 뺀 산 사람. 잠깐 끊긴 사람도 돌아와서 던질 수 있다. */
 export function verdictVotersOf(state: RoomState): Player[] {
-  return state.players.filter(isAlive);
+  return state.players.filter((p) => isAlive(p) && p.seat !== state.verdict?.candidate);
+}
+
+/** 분모에 드는 사람: 던질 수 있는 사람 중 자리 비움이 아닌 사람. */
+function countedVotersOf(state: RoomState): Player[] {
+  return verdictVotersOf(state).filter((p) => p.away !== true);
+}
+
+/** 지금이 표를 던지는 구간인가. */
+export function verdictOpen(state: RoomState): boolean {
+  return state.phase === "verdict" && state.verdict?.count === undefined;
 }
 
 /**
- * 찬반 한 표(찬성 true / 반대 false). 마지막 값이 유효하다(번복 가능).
- * 검사 순서가 계약이다: 단계(verdict 아니면 누구든 WRONG_PHASE) → 행위자(방에 있고 산 사람, 아니면 BAD_MESSAGE)
- * → 값(불리언, 아니면 BAD_MESSAGE) → 같은 값이면 입력 상태 그대로 ok
- * → 그 사람의 verdictVote 만 바뀐 새 상태.
+ * 생사 투표 한 표(처형 true / 살린다 false). 마감 전까지 바꿀 수 있다.
+ * 검사 순서가 계약이다: 구간(던지기가 아니면 WRONG_PHASE) → 행위자(변론자가 아닌 산 사람, 아니면 BAD_MESSAGE)
+ * → 값(불리언, 아니면 BAD_MESSAGE) → 같은 값이면 입력 그대로.
  */
 export function castVerdict(
   state: RoomState,
   actorId: string,
   agree: boolean,
 ): { ok: true; state: RoomState } | { ok: false; error: VoteError } {
-  if (state.phase !== "verdict") return { ok: false, error: "WRONG_PHASE" };
-  const actor = state.players.find((p) => p.id === actorId);
-  if (!actor || !isAlive(actor)) return { ok: false, error: "BAD_MESSAGE" };
-  if (typeof agree !== "boolean") return { ok: false, error: "BAD_MESSAGE" };
+  if (!verdictOpen(state)) return { ok: false, error: "WRONG_PHASE" };
+  const actor = verdictVotersOf(state).find((p) => p.id === actorId);
+  if (!actor || typeof agree !== "boolean") return { ok: false, error: "BAD_MESSAGE" };
   if (actor.verdictVote === agree) return { ok: true, state };
   return {
     ok: true,
@@ -39,44 +44,62 @@ export function castVerdict(
   };
 }
 
-/** 산 사람 안의 찬성·반대 수. 유령의 남은 값과 못 던진 사람(undefined)은 어느 쪽에도 세지 않는다 — 분모는 던진 표(찬성 + 반대)다. */
-export function verdictTallyOf(state: RoomState): { yes: number; no: number } {
-  let yes = 0;
-  let no = 0;
-  for (const p of verdictVotersOf(state)) {
-    if (p.verdictVote === true) yes += 1;
-    else if (p.verdictVote === false) no += 1;
-  }
-  return { yes, no };
+/** 던진 좌석(오름차순). 무엇을 던졌는지는 없다. */
+export function votedSeatsOf(state: RoomState): number[] {
+  return verdictVotersOf(state).filter((p) => p.verdictVote !== undefined).map((p) => p.seat).sort((a, b) => a - b);
 }
 
-/**
- * verdict 마감 훅(결정 0089-18, D-11). 판정: 던진 표의 과반이 찬성이면 통과, 아니면 부결(0표·동수 포함).
- * 이 마감이 그날 voteLog 줄 {n, exec:{yes, no, passed}} 을 만든다(같은 날 줄이 이미 있으면 exec 만 채운다). 부결이면 줄에 reason "rejected" 를 남긴다 —
- * 밤에 도착했을 때 noExecutionOf 가 이 줄에서 이유를 읽는다. 지목 마감(resolveNomination)이 같은 줄에 cand 를 더한다.
- * verdict 상태는 {passed} 다 — 후보는 지목 마감이 더한다. 집계 직후 모든 플레이어의 verdictVote 키를 구조 분해로 지운다.
- * 다음 단계: 통과는 표의 기본(nomination), 부결은 처형 없는 낮이라 afterDayOf(state)(night, 첫날 키워드 판은 answerReveal).
- */
-export function resolveVerdict(state: RoomState): DeadlineResult {
-  const { yes, no } = verdictTallyOf(state);
-  // 던진 표의 과반 찬성(= yes > no). 0표·동수는 부결 — D-11
-  const passed = yes * 2 > yes + no;
+/** 집계: yes 는 처형, no 는 살린다(누르지 않은 사람 포함). 처형이 유권자의 과반이어야 통과한다. 유권자가 없으면 부결이다. */
+export function verdictTallyOf(state: RoomState): { yes: number; no: number; passed: boolean } {
+  const voters = countedVotersOf(state);
+  const yes = voters.filter((p) => p.verdictVote === true).length;
+  return { yes, no: voters.length - yes, passed: voters.length > 0 && yes >= majorityOf(voters.length) };
+}
+
+/** 지금 구간의 길이(ms). 살아난 날은 "살았다" 를 보여 줄 시간이 더 붙는다. */
+export function verdictStepMs(state: RoomState): number {
+  const count = state.verdict?.count;
+  if (count === undefined) return VERDICT_CAST_MS;
+  return count.passed ? VERDICT_REVEAL_MS : VERDICT_SPARED_MS;
+}
+
+/** 그날 기록 줄을 바꾼다. 줄이 없으면(단위 시험의 중간 진입) 새로 만든다. */
+function patchLog(state: RoomState, patch: Partial<NonNullable<RoomState["voteLog"]>[number]>): NonNullable<RoomState["voteLog"]> {
+  const n = state.day ?? 1;
+  const log = state.voteLog ?? [];
+  const at = log.map((entry) => entry.n).lastIndexOf(n);
+  if (at >= 0) return log.map((entry, i) => (i === at ? { ...entry, ...patch } : entry));
+  const candidate = state.verdict?.candidate;
+  return [...log, { n, exec: { yes: 0, no: 0, passed: false }, cand: candidate === undefined ? {} : { candidate }, ...patch }];
+}
+
+/** 마감 훅: 던지기 마감이면 집계를 굳히고 기록한 뒤 공개로(stay), 공개 마감이면 통과는 처형(표의 기본), 부결은 밤으로. */
+export function stepVerdict(state: RoomState): DeadlineResult {
+  const count = state.verdict?.count;
+  if (count === undefined) {
+    const { yes, no, passed } = verdictTallyOf(state);
+    const votes = countedVotersOf(state)
+      .filter((p) => p.verdictVote !== undefined)
+      .map((p) => ({ seat: p.seat, agree: p.verdictVote! }))
+      .sort((a, b) => a.seat - b.seat);
+    const voteLog = patchLog(state, { exec: { yes, no, passed }, votes, ...(passed ? {} : { reason: "rejected" as const }) });
+    return { state: { ...state, voteLog, verdict: { ...state.verdict, passed, count: { yes, no, passed } } }, stay: true };
+  }
   const players = state.players.map((p) => {
     const { verdictVote: _verdictVote, ...kept } = p;
     return kept;
   });
-  const day = state.day ?? 1;
-  const log = state.voteLog ?? [];
-  const at = log.map((entry) => entry.n).lastIndexOf(day);
-  const exec = { yes, no, passed };
-  const reason = passed ? {} : { reason: "rejected" as const };
-  const voteLog =
-    at < 0 ? [...log, { n: day, exec, ...reason }] : log.map((entry, i) => (i === at ? { ...entry, exec, ...reason } : entry));
-  const next: RoomState = {
-    ...state,
-    players,
-    voteLog,
-    verdict: { passed },
-  };
-  return passed ? { state: next, stay: false } : { state: next, stay: false, next: afterDayOf(state) };
+  const { count: _count, ...verdict } = state.verdict!;
+  const next: RoomState = { ...state, players, verdict };
+  return count.passed ? { state: next, stay: false } : { state: next, stay: false, next: afterDayOf(state) };
+}
+
+/** 변론자가 떠나 심판이 무효가 됐다(결정 0130-10). 기록의 처형을 지운다 — 떠난 사람은 처형된 것이 아니다. */
+export function voidTrial(state: RoomState): RoomState {
+  const { verdict: _verdict, ...rest } = state;
+  const players = state.players.map((p) => {
+    const { verdictVote: _verdictVote, ...kept } = p;
+    return kept;
+  });
+  return { ...rest, players, voteLog: patchLog(state, { exec: { yes: 0, no: 0, passed: false } }) };
 }

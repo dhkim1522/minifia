@@ -2,7 +2,7 @@
 // flows.mjs 가 이미 3천 줄이라 흐름 본문은 이 파일에 둔다. flows.mjs 의 도우미는 `makeSoundFlows(helpers)` 로 받는다(avatar.mjs·politics.mjs 와 같은 모양 — 서로 import 하지 않는다).
 // helpers: { recorder, attempt, startHost, openGame, closeGame, nightScenario } (sound-script 는 startHost, sound-night-parity·sound-result 는 openGame·closeGame 을 쓴다)
 // 판정 문턱은 lib.mjs 의 순수 검사 함수(soundRenderChecks, SOUND_RENDER_LIMITS)에만 있고 여기서는 낮추지 않는다 (T-12-22).
-import { chooseRole, chooseVerdict, closeSheet, dropSockets, leaveLobby, openTableDockPane, openTestSheet, reconnectInit, SetupError, setBotVote, setBots, settle, showPeopleTarget, skipTo, sleep, startGame } from "./browser.mjs";
+import { chooseRole, closeSheet, dropSockets, leaveLobby, openTableDockPane, openTestSheet, reconnectInit, SetupError, setBotVote, setBots, settle, showPeopleTarget, skipTo, sleep, startGame, tapTurnPick } from "./browser.mjs";
 import { SOUND_RENDER_LIMITS, SOUND_SCRIPT_STEPS, soundButtonChecks, soundEmoteLeakChecks, soundNightParityChecks, soundRenderChecks, soundResultChecks, soundSequenceChecks, soundVerdictTimingChecks } from "./lib.mjs";
 import { readTimedResult } from "./result.mjs";
 
@@ -30,10 +30,10 @@ const PARITY_MORNING_WAIT_MS = 42000;
 /** 아침 진입 뒤 아침 소리(morning.dawn · 400/700ms 분기 · kill.slash +50ms)가 로그에 쌓이도록 기다리는 시간(ms) */
 const PARITY_MORNING_SETTLE_MS = 3000;
 
-/** 처형 진입 뒤 로그를 읽기까지 기다리는 시간(ms): 결과 소리(첫 심장 박동 +3.0초)와 떠오름이 로그에 쌓이고 처형 단계(6.6초)가 끝나기 전 */
-const EXECUTION_WATCH_MS = 4000;
-/** 찬반 단계로 넘긴 뒤 판결 핀이 올라오기를 기다리는 시간(ms) — 로그를 비우기 전에 pin.on 이 찍히게 한다 */
-const VERDICT_PIN_SETTLE_MS = 1200;
+/** 처형 진입 뒤 로그를 읽기까지 기다리는 시간(ms): 먼지로 사라지는 소리(9.2초)까지 쌓이고 처형 단계(11.5초)가 끝나기 전 */
+const EXECUTION_WATCH_MS = 10_200;
+/** 부결 판에서 공개 소리(verdict.reject)를 기다리는 상한(ms): 던지기 7.5초 + 공개 5.7초 + 여유 */
+const REJECT_WAIT_MS = 16_000;
 /** 낮 동작 소리·밤 동작 소리가 로그에 도착하기를 기다리는 상한(ms) */
 const EMOTE_ARRIVE_MS = 6000;
 /** 동작 칸이 풀리기를 기다리며 판을 여닫는 횟수(등장 걷기가 끝나야 칸이 눌린다) */
@@ -41,7 +41,7 @@ const EMOTE_OPEN_TRIES = 12;
 
 export function makeSoundFlows({ recorder, attempt, startHost, openGame, closeGame, nightScenario }) {
   /**
-   * sound-render: 방 없이 새 컨텍스트(GAME_SIZE)로 시험 페이지를 열고 [전부 계산] → 55개 렌더 결과를 순수 판정 함수로 확인한다.
+   * sound-render: 방 없이 새 컨텍스트(GAME_SIZE)로 시험 페이지를 열고 [전부 계산] → 56개 렌더 결과를 순수 판정 함수로 확인한다.
    * 소리 출력은 없다(OfflineAudioContext). 서버 호출도 없다.
    */
   async function soundRenderFlow(ctx) {
@@ -248,7 +248,7 @@ export function makeSoundFlows({ recorder, attempt, startHost, openGame, closeGa
   const clearLog = (page) => page.evaluate(() => window.__mfSound?.clear());
 
   /**
-   * sound-script (D-21): 테스트 방 + 봇 3 + testSkip 으로 로비 → 시작 → 역할 확인 → 낮 → 찬반 → 지목 → 유언을 지나며
+   * sound-script (D-21): 테스트 방 + 봇 3 + testSkip 으로 로비 → 시작 → 역할 확인 → 토론 → 지목 → 최후 변론 → 생사 투표를 지나며
    * 단계마다 훅 로그(window.__mfSound.log)에 기대 id 가 순서대로 있는지 본다(구간은 clear() 로 나눈다, 기대는 lib.mjs SOUND_SCRIPT_STEPS).
    * 마지막에 새로고침 직후 로그에 현재 단계 침대 요청만 있고 일회성 소리가 없음을 확인한다(LS-10). 소리 출력은 보지 않는다 — 요청 로그만 읽는다.
    * 밤·아침(12-09)은 새로고침 뒤 testSkip 으로 이어서 본다. 처형·결과는 12-10·12-11 이 같은 표와 이 흐름에 단계를 더한다.
@@ -307,44 +307,29 @@ export function makeSoundFlows({ recorder, attempt, startHost, openGame, closeGa
       await sleep(500);
       judge("sound-script/day", "SC5", await readLog(hp));
 
-      // ⑤ 찬반(22페이즈 D-10, 토론 바로 뒤): 진입에 bed.vote 한 번. 진입 소리 phase.vote 와 차례 소리는 없다
-      await clearLog(hp);
-      await skipTo(hp, ht, "verdict");
-      await ht.waitFor((v) => v.phase === "verdict", 5000, "찬반 진입").catch(() => {});
-      await sleep(800);
-      judge("sound-script/verdict", "SC6", await readLogWith(hp, "bed.vote"));
-
-      // ⑥ 찬반 마지막 5초 timer.tick 이 초마다, 새 침대 요청 없음.
-      // 23페이즈(D-11): 산 사람 전원이 던지면 마지막 표 뒤 1.5초로 마감이 줄어 틱 구간이 없어진다 — 그래서 방장이 던지기 전에(마감 2.4초 전까지) 틱을 먼저 본다.
-      await clearLog(hp);
-      const tickUntil = (ht.last().phaseEndsAt ?? Date.now() + 7600) - 2400;
-      await sleep(Math.max(0, tickUntil - Date.now()));
-      judge("sound-script/verdict", "SC9", await readLog(hp));
-
-      // ⑦ 방장이 [찬성]을 누른다: 로컬 vote.cast 한 번, 새 침대도 차례 소리도 없다
-      await clearLog(hp);
-      const picked = await attempt(async () => {
-        await chooseVerdict(hp, true);
-        await sleep(500);
-      });
-      rec("sound-script/verdict", "SC7w", "방장이 [찬성]을 눌러 눌림 표시가 선다", picked.ok, picked.detail);
-      if (!picked.ok) return;
-      judge("sound-script/verdict", "SC7", await readLogWith(hp, "vote.cast"));
-
-      // ⑧ 지목: 진입 phase.vote 한 번, 새 침대 없음
+      // ⑤ 지목: 진입에 bed.vote 와 phase.vote 한 번씩
       await clearLog(hp);
       await skipTo(hp, ht, "nomination");
-      await ht.waitFor((v) => v.phase === "nomination", 5000, "지목 진입").catch(() => {});
-      await sleep(800);
-      judge("sound-script/nomination", "SC8", await readLogWith(hp, "phase.vote"));
+      judge("sound-script/nomination", "SC6", await readLogWith(hp, "phase.vote"));
 
-      // 유언: 봇이 방장을 가리켜 처형자가 되어 유언 단계에 닿는다(testSkip 이 봇 차례를 마무리한다)
-      const defense = await attempt(async () => {
-        await skipTo(hp, ht, "defense");
-        await sleep(500);
-      });
-      rec("sound-script/defense", "SC8w", "지목을 넘겨 유언 단계에 닿는다", defense.ok, defense.detail);
-      if (!defense.ok) return;
+      // ⑥ 방장이 봇을 가리킨다: 로컬 vote.cast 한 번. 모두 고르면 마감이 2.5초 앞으로 당겨지므로 로그를 바로 읽는다
+      await clearLog(hp);
+      const target = ht.last().players.find((p) => p.alive && p.seat !== ht.last().me.seat)?.seat;
+      const picked = await attempt(() => tapTurnPick(hp, target));
+      rec("sound-script/nomination", "SC7w", "방장이 봇을 가리킨다", picked.ok, picked.detail);
+      if (!picked.ok) return;
+      judge("sound-script/nomination", "SC7", await readLogWith(hp, "vote.cast"));
+
+      // ⑦ 공개: 다 같이 가리키는 소리 → 조명 → 심장
+      judge("sound-script/nomination", "SC8", await readLogWith(hp, "verdict.heart", 8000));
+
+      // ⑧ 최후 변론을 지나 생사 투표: 마감 전 초침. 지목당한 방장은 던지지 않으므로 봇이 다 던지면 마감이 당겨진다
+      await skipTo(hp, ht, "defense");
+      await clearLog(hp);
+      await skipTo(hp, ht, "verdict");
+      const ticks = await attempt(() => hp.waitForFunction(() => (window.__mfSound?.log ?? []).filter((e) => e.id === "timer.tick").length >= 2, null, { timeout: 8000, polling: 30 }));
+      rec("sound-script/verdict", "SC9w", "생사 투표 마감 전에 초침이 두 번 이상 난다", ticks.ok, ticks.detail);
+      judge("sound-script/verdict", "SC9", await readLog(hp));
 
       // ⑨ 낮 중간 새로고침: 첫 스냅샷은 현재 단계 침대만
       await hp.reload({ waitUntil: "domcontentloaded" });
@@ -371,12 +356,12 @@ export function makeSoundFlows({ recorder, attempt, startHost, openGame, closeGa
   }
 
   /**
-   * 처형 판결 순간(12-10, D-13 → 22-12 P22-13 으로 바뀜): kind "pass" 는 방장 + 봇 3 이 방장을 처형자로 세워 찬반 → 지목 → 유언 → 처형에 들어서고, 처형 진입 뒤 실제 시간으로 훅 로그를 읽는다.
-   * kind "none" 은 봇 전원 반대(찬반 부결)라 처형 단계 없이 밤으로 가고, 그 사이의 훅 로그를 읽는다. 두 로그를 lib.mjs soundVerdictTimingChecks 가 판정한다(문턱은 거기에만).
+   * 정체 공개 순간(결정 0130-4·5): kind "pass" 는 방장 + 봇 3 이 방장을 가리키고 [처형]에 던져 처형에 들어서고, 처형 진입 뒤 실제 시간으로 훅 로그를 읽는다.
+   * kind "none" 은 봇 전원이 [살린다]에 던진 부결 판이라 생사 투표를 실제 시간으로 흘려 밤에 닿기까지의 로그를 읽는다. 두 로그를 lib.mjs soundVerdictTimingChecks 가 판정한다(문턱은 거기에만).
    */
   async function soundVerdictWatch(ctx, rec, kind) {
     const sc = `sound-script/execution-${kind}`;
-    const game = await openGame(ctx, "sound-script", { guests: 0, bots: 3, role: "citizen", vote: { exec: kind === "pass" ? "yes" : "no", pick: "host" }, to: "verdict" });
+    const game = await openGame(ctx, "sound-script", { guests: 0, bots: 3, role: "citizen", vote: { exec: kind === "pass" ? "yes" : "no", pick: "host" }, to: "nomination" });
     try {
       const { hp, ht, hostSeat } = game;
       const hooked = await attempt(async () => {
@@ -384,22 +369,20 @@ export function makeSoundFlows({ recorder, attempt, startHost, openGame, closeGa
       });
       rec(sc, "SV0", "방장 페이지에 소리 훅이 있다(?e2e=1 세션 플래그)", hooked.ok, hooked.detail);
       if (!hooked.ok) return null;
-      if (kind === "none") {
-        await clearLog(hp);
-        await skipTo(hp, ht, "night");
-        await sleep(1500);
-        const atNight = ht.last().phase === "night";
-        const log = await readLog(hp);
-        rec(sc, "SV2", "찬반 부결로 처형 단계 없이 밤에 닿았고 로그를 읽었다", atNight && log !== null, atNight ? (log === null ? "훅 로그 없음" : `로그 ${log.length}줄`) : `단계 ${ht.last().phase}`);
-        return atNight ? log : null;
-      }
-      await skipTo(hp, ht, "nomination");
       await skipTo(hp, ht, "defense");
       const condemned = ht.last().day?.candidate === hostSeat;
-      rec(sc, "SV1", "봇이 방장을 가리켜 방장이 처형자(유언 단계)다", condemned, `후보 ${ht.last().day?.candidate} · 방장 ${hostSeat}`);
+      rec(sc, "SV1", "봇이 방장을 가리켜 방장이 지목당했다(최후 변론)", condemned, `후보 ${ht.last().day?.candidate} · 방장 ${hostSeat}`);
       if (!condemned) return null;
-      // 판결 핀(pin.on)이 올라오는 중에 로그를 비우면 pin.on 이 처형 쪽 로그 앞머리에 들어가는 판과 아닌 판이 갈린다 — 올라온 뒤에 비운다
-      await sleep(VERDICT_PIN_SETTLE_MS);
+      if (kind === "none") {
+        await clearLog(hp);
+        await skipTo(hp, ht, "verdict");
+        const heard = await attempt(() => hp.waitForFunction(() => (window.__mfSound?.log ?? []).some((e) => e.id === "verdict.reject"), null, { timeout: REJECT_WAIT_MS, polling: 50 }));
+        const night = await attempt(() => ht.waitFor((v) => v.phase === "night", 8000, "부결 뒤 밤"));
+        const log = await readLog(hp);
+        rec(sc, "SV2", "부결 소리가 나고 처형 단계 없이 밤에 닿았다", heard.ok && night.ok && log !== null, [heard.detail, night.detail].filter(Boolean).join("; "));
+        return log;
+      }
+      await skipTo(hp, ht, "verdict");
       await clearLog(hp);
       await skipTo(hp, ht, "execution");
       await sleep(EXECUTION_WATCH_MS);
@@ -415,7 +398,7 @@ export function makeSoundFlows({ recorder, attempt, startHost, openGame, closeGa
   async function soundScriptFlow(ctx) {
     const rec = recorder(ctx);
     await soundScriptSteps(ctx, rec);
-    // 12-10 → 22-13: 처형 순간을 실제 시간으로 — 처형 판과 처형 없는 판(찬반 부결)의 로그를 같은 순수 판정 함수에 넣는다
+    // 정체 공개 순간을 실제 시간으로 — 처형 판과 부결 판의 로그를 같은 순수 판정 함수에 넣는다
     const pass = await soundVerdictWatch(ctx, rec, "pass");
     const none = await soundVerdictWatch(ctx, rec, "none");
     for (const line of soundVerdictTimingChecks({ pass, none })) recOne(rec, "sound-script/execution", line);
@@ -425,8 +408,8 @@ export function makeSoundFlows({ recorder, attempt, startHost, openGame, closeGa
       return heart && hit ? Math.round(hit.at - heart.at) : null;
     };
     const hearts = (log) => log?.filter((e) => e.id === "verdict.heart").length ?? 0;
-    infoRow(rec, "sound-script/execution-info", "SVi-1", `참고: 통과 판 verdict.heart ${hearts(pass)}개 · gavel 간격 ${gap(pass, "execution.gavel")}ms · rise 간격 ${gap(pass, "execution.rise")}ms`);
-    infoRow(rec, "sound-script/execution-info", "SVi-2", `참고: 처형 없는 판 로그 ${none?.length ?? "없음"}줄 · verdict.heart ${hearts(none)}개`);
+    infoRow(rec, "sound-script/execution-info", "SVi-1", `참고: 통과 판 verdict.heart ${hearts(pass)}개 · 정체 소리 간격 ${gap(pass, "fate.red") ?? gap(pass, "fate.cold")}ms · rise 간격 ${gap(pass, "execution.rise")}ms`);
+    infoRow(rec, "sound-script/execution-info", "SVi-2", `참고: 부결 판 로그 ${none?.length ?? "없음"}줄 · verdict.flip ${none?.filter((e) => e.id === "verdict.flip").length ?? 0}개`);
   }
 
   /** 동작 칸을 눌러 보낸다(등장 걷기·앞 동작이 끝나 칸이 풀릴 때까지 판을 여닫으며 기다린다) */
@@ -574,11 +557,11 @@ export function makeSoundFlows({ recorder, attempt, startHost, openGame, closeGa
     await ht.waitFor((v) => v.phase === "ended", 8000, "종료 도달");
   }
 
-  /** 새 판(방장 마피아 + 봇 3, 방장이 처형되어 시민 승)을 유언 단계까지 몰아 간다(결과 도달은 toEndedLogged). 방장이 처형자가 되도록 봇은 방장을 가리킨다 */
+  /** 새 판(방장 마피아 + 봇 3, 방장이 처형되어 시민 승)을 생사 투표까지 몰아 간다(결과 도달은 toEndedLogged). 방장이 처형자가 되도록 봇은 방장을 가리킨다 */
   const openResultGame = (ctx) => openGame(ctx, "sound-result", { guests: 0, bots: 3, role: "mafia", vote: { exec: "yes", pick: "host" }, to: "nomination" });
   async function toExecution(game) {
     const { hp, ht } = game;
-    await skipTo(hp, ht, "defense"); // 토론 → 찬반(봇 찬성) → 지목(봇이 방장) 은 openGame 이 지나왔다(22페이즈 D-10)
+    await skipTo(hp, ht, "verdict");
   }
 
   /** 결과 진입 시 승패, 전원 역할 공개 시 뒤집기, 새로고침 시 나머지 역할 화면과 BGM을 확인한다. */
