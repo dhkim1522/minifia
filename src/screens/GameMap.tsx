@@ -44,6 +44,7 @@ import { WorldStage } from "../components/WorldStage";
 import type { WorldPick, WorldStageProps } from "../components/WorldStage";
 import { firstGameGuideSteps } from "../game/firstGameGuide";
 import { keywordPresentationOf } from "../game/keywordView";
+import { useAnswerFocus } from "../net/useAnswerFocus";
 import { nightDarkOf } from "../game/nightDark";
 import { BADGE_TEXT, chipsOf, claimLook, floatLabel } from "../game/badgeView";
 import { WHISPER_TEXT } from "../game/whisperView";
@@ -226,8 +227,11 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const inOpening = opening !== undefined;
   const inEnding = ending !== undefined;
   const presentation = keywordPresentationOf(view);
-  const speaker = presentation === undefined ? undefined : view.players.find((player) => player.seat === presentation.seat);
-  const speakerMarked = speaker !== undefined && view.me.suspectTo === speaker.seat;
+  const answerFocus = useAnswerFocus(view, offset);
+  const answerRows = presentation === undefined ? [] : [
+    { order: presentation.order, seat: presentation.seat, text: presentation.text },
+    ...(presentation.second === undefined ? [] : [{ order: presentation.order + 1, ...presentation.second }]),
+  ];
   const [resultStage, setResultStage] = useState<WorldStageProps>();
   const activeResultStage = inEnding && resultStage?.view.round === view.round ? resultStage : undefined;
   const tableCameraOn = view.map === "bar" && !camera && !panelless;
@@ -461,7 +465,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const whisper = useWhisper({ view, send, canSend, rejected: whisperRejects, guard: sendGuard });
   // [의심](24-03, D-10): 모드·근처 판정(서버 구간)·보내기는 useSuspect 가 쥔다. 귓속말 모드와 동시에 켜지지 않는다(D-24) — 한쪽 단추가 먼저 다른 쪽을 끈다.
   const suspect = useSuspect({ view, store, offset, send, canSend: connected, guard: sendGuard });
-  const canSuspectSpeaker = canSend && !suspect.disabled && speaker !== undefined && suspect.targets.has(speaker.seat);
+  const canSuspectAnswer = (seat: number): boolean => canSend && !suspect.disabled && suspect.targets.has(seat);
   const [guideSuspectRequest, setGuideSuspectRequest] = useState<{ id: "answer-suspect" | "hold-suspect"; target: number | undefined }>();
   const [guideSuspectDone, setGuideSuspectDone] = useState<ReadonlySet<string>>(() => new Set());
   const changeSuspect = (seat: number, id?: "answer-suspect" | "hold-suspect") => {
@@ -475,10 +479,10 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
     setGuideSuspectDone((done) => new Set([...done, guideSuspectRequest.id]));
     setGuideSuspectRequest(undefined);
   }, [firstGameGuide, guideSuspectRequest, view.me.suspectTo]);
-  const suspectSpeaker = (): void => {
-    if (!canSuspectSpeaker || speaker === undefined) return;
+  const suspectAnswer = (seat: number): void => {
+    if (!canSuspectAnswer(seat)) return;
     if (view.phaseEndsAt !== null && Date.now() + offset >= view.phaseEndsAt) return;
-    changeSuspect(speaker.seat, "answer-suspect");
+    changeSuspect(seat, "answer-suspect");
   };
   // 받은 순간 위 알림 "{A} 님의 귓속말"(본문 없음). 라이브로 받은 줄만 번호가 바뀐다 — 재접속 복원 줄·내가 보낸 줄은 알림이 없다. 처음 마운트 때의 번호는 지난 일이다
   const whisperInNonce = liveWhisperIn?.nonce ?? 0;
@@ -666,14 +670,14 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
     return out;
   }, [suspectStack, view.me.seat, tableOn]);
   const stageTagProps = useMemo<WorldTagProps | undefined>(() => {
-    if (!whisper.mode && suspectChips.size === 0 && presentation === undefined) return claimTagProps;
+    if (!whisper.mode && suspectChips.size === 0 && answerFocus === undefined) return claimTagProps;
     return (seat) => ({
       ...(claimTagProps?.(seat) ?? {}),
-      ...(presentation?.seat === seat ? { ring: "turn", turn: true } : {}),
+      ...(answerFocus?.seat === seat ? { ring: "turn", turn: true } : {}),
       ...(whisper.mode && whisper.targets.has(seat) ? { blink: true } : {}),
       ...(suspectChips.has(seat) ? { suspect: suspectChips.get(seat) } : {}),
     });
-  }, [whisper.mode, whisper.targets, suspectChips, presentation, claimTagProps]);
+  }, [whisper.mode, whisper.targets, suspectChips, answerFocus?.seat, claimTagProps]);
   // E2E 표식 data-suspects="좌석:장수,…"(0장 생략, 공개 값). ?e2e=1 문맥에서만(recordCue 와 같은 판정) — 3D 종이는 DOM 이 아니라서 이것으로 거울을 본다
   const suspectsMirror = useMemo(
     () => (recordCue === undefined || suspectStack.size === 0 ? undefined : [...suspectStack].sort((a, b) => a[0] - b[0]).map(([seat, from]) => `${seat}:${from.length}`).join(",")),
@@ -724,10 +728,10 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
     (dayScene?.stage === "pointed" && !dayScene.focus);
   // 동시에 가리킨 순간에는 탁자 전체를 보고, 1.7초 뒤 가장 많이 지목된 사람에게 다가간다. 지목당한 본인은 자기 자리에서 자신을 가리키는 손가락들을 본다.
   const pointedSeat = dayScene?.stage === "pointed" && dayScene.focus ? dayScene.seat : undefined;
-  const phaseSeat = presentation?.seat ?? pointedSeat ?? (view.phase === "defense" || view.phase === "verdict" ? view.day?.candidate : undefined);
+  const phaseSeat = answerFocus?.seat ?? pointedSeat ?? (view.phase === "defense" || view.phase === "verdict" ? view.day?.candidate : undefined);
   const pointedAt = pointedSeat === undefined ? null : sceneStartOf(view);
-  const phaseFocusAt = presentation !== undefined && view.phaseEndsAt !== null && view.phaseDurationMs !== null
-    ? view.phaseEndsAt - view.phaseDurationMs
+  const phaseFocusAt = answerFocus !== undefined
+    ? answerFocus.at
     : pointedAt !== null ? pointedAt + POINT_FOCUS_AT : view.phaseStartsAt;
   const chooseManually = tableFocusAt !== undefined && (phaseSeat === undefined || (phaseFocusAt !== undefined && tableFocusAt >= phaseFocusAt));
   const preferredSeat = executionSeat ?? (chooseManually ? tableFocus : phaseSeat);
@@ -818,7 +822,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const guideVote = !dockSuspect && canPick;
   const guideNight = nighting && meAlive && (!nightWithoutExecution || nightIntroSummary !== undefined);
   const guideGhost = ghost && view.me.chat === "ghost" && view.phase !== "execution" && !moment.active && letter === null && !killStillPlaying && shownAnnounce === null;
-  const guideAnswerSuspect = canSuspectSpeaker && !speakerMarked && !guideSuspectDone.has("answer-suspect");
+  const guideAnswerSuspect = answerRows.some((row) => canSuspectAnswer(row.seat)) && !answerRows.some((row) => row.seat === view.me.suspectTo) && !guideSuspectDone.has("answer-suspect");
   const guideHoldSuspect = view.phase === "discussion" && suspectHold !== undefined && !dockSuspect && !guideSuspectDone.has("hold-suspect");
   const guideSteps = useMemo(() => firstGameGuideSteps(view, {
     blocked: guideBlocked,
@@ -1000,8 +1004,8 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
           kbOpen={kbOpen}
           veiled={veiled}
           answerPresentation={presentation !== undefined ? (
-            <AnswerPresentation turn={presentation} player={speaker} mySeat={view.me.seat} marked={speakerMarked}
-              canSuspect={canSuspectSpeaker} {...(timeless ? {} : { onSuspect: suspectSpeaker })} />
+            <AnswerPresentation rows={answerRows} total={presentation.total} speaking={answerFocus?.seat} players={view.players} mySeat={view.me.seat}
+              marked={view.me.suspectTo} canSuspect={canSuspectAnswer} {...(timeless ? {} : { onSuspect: suspectAnswer })} />
           ) : undefined}
           tableControls={!tableDock && standaloneRoster ? <TableControls {...standaloneRoster} players={standalonePlayers ?? standaloneRoster.players} /> : undefined}
           dock={tableDock ? { chatStore: chat, roster: tableRoster, ...(dockAction ? { peopleAction: dockAction } : {}) } : undefined}

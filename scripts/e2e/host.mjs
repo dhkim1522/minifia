@@ -178,7 +178,7 @@ export function makeHostFlows({ recorder, attempt, startHost, openGuest, closeGa
         (phase === "lobby" ? header.announcement === "" : header.announcement !== "") &&
         (phase !== "dayAnnounce" || header.announcement === (presenting ? "답안 공개" : `${round}라운드 토론 시작`)) &&
         (phase !== "answerReveal" || header.announcement === "제시어 공개") &&
-        (phase !== "night" || header.announcement.includes(`${round}라운드 비공개 행동. `)) &&
+        (phase !== "night" || header.announcement.includes(`${round}라운드 소등. `)) &&
         (phase !== "morning" || header.announcement.startsWith("결과 발표. "));
       const correctGuide = header.guideCount === 1 && header.guideReady && (!GUIDED_PHASES.includes(phase) || header.guideAccessible);
       rec(sc, "HB", `헤더와 화면 읽기 안내가 현재 단계에 맞는다 (${phase})`,

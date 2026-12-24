@@ -322,10 +322,10 @@ describe("headerFor — 단계표의 제목·안내 (UI-SPEC)", () => {
   it("처형·아침은 제목만, 역할이 없는 산 사람의 밤은 시민 안내", () => {
     same(hdr(executionView()), { title: "처형" });
     same(hdr(viewOf("morning")), { title: "결과 발표" });
-    same(hdr(viewOf("night")), { title: "비공개 행동", hint: "가장 의심되는 사람을 골라요" });
+    same(hdr(viewOf("night")), { title: "소등", hint: "가장 의심되는 사람을 골라요" });
   });
 
-  it("유령은 같은 제목에 '모두의 직업이 보여요'(밤은 '모두의 직업과 비공개 행동이 보여요')", () => {
+  it("유령은 같은 제목에 '모두의 직업이 보여요'(밤은 '모두의 직업과 움직임이 보여요')", () => {
     const g = { players: ghostPlayers, mySeat: 0 };
     same(hdr(viewOf("discussion", g)), { title: "토론", hint: "모두의 직업이 보여요" });
     same(hdr(nominationOf([], g)), { title: "지목", hint: "모두의 직업이 보여요" });
@@ -333,17 +333,17 @@ describe("headerFor — 단계표의 제목·안내 (UI-SPEC)", () => {
     same(hdr(verdictView(g)), { title: "생사 투표", hint: "모두의 직업이 보여요" });
     same(hdr(executionView(false, g)), { title: "처형", hint: "모두의 직업이 보여요" });
     same(hdr(viewOf("morning", g)), { title: "결과 발표", hint: "모두의 직업이 보여요" });
-    same(hdr(viewOf("night", g)), { title: "비공개 행동", hint: "모두의 직업과 비공개 행동이 보여요" });
+    same(hdr(viewOf("night", g)), { title: "소등", hint: "모두의 직업과 움직임이 보여요" });
   });
 
   it("밤 안내는 역할마다 한 줄: 마피아 '대상에게 다가가요', 경찰 '조사할 사람을 골라요', 의사 '지킬 사람을 골라요', 시민 '가장 의심되는 사람을 골라요'", () => {
     const night = (role: "mafia" | "police" | "doctor" | "citizen"): RoomView => ({ ...viewOf("night"), me: { seat: 0, isHost: false, role } });
-    same(hdr(night("mafia")), { title: "비공개 행동", hint: "대상에게 다가가요" });
-    same(hdr(night("police")), { title: "비공개 행동", hint: "조사할 사람을 골라요" });
-    same(hdr(night("doctor")), { title: "비공개 행동", hint: "지킬 사람을 골라요" });
-    same(hdr(night("citizen")), { title: "비공개 행동", hint: "가장 의심되는 사람을 골라요" });
+    same(hdr(night("mafia")), { title: "소등", hint: "대상에게 다가가요" });
+    same(hdr(night("police")), { title: "소등", hint: "조사할 사람을 골라요" });
+    same(hdr(night("doctor")), { title: "소등", hint: "지킬 사람을 골라요" });
+    same(hdr(night("citizen")), { title: "소등", hint: "가장 의심되는 사람을 골라요" });
     const ghost = { ...viewOf("night", { players: ghostPlayers, mySeat: 0 }), me: { seat: 0, isHost: false, role: "mafia" as const } };
-    same(hdr(ghost), { title: "비공개 행동", hint: "모두의 직업과 비공개 행동이 보여요" });
+    same(hdr(ghost), { title: "소등", hint: "모두의 직업과 움직임이 보여요" });
   });
 
   it("낮 틀이 아닌 단계는 빈 제목", () => {
@@ -657,9 +657,9 @@ describe("headerFor — 단계 제목 (22-04: 원인 흐름 제목을 지웠다,
     same(headerFor(viewOf("morning")), { title: "결과 발표" });
   });
 
-  it("토론과 비공개 행동은 단계 이름을 표시한다", () => {
+  it("토론과 소등은 단계 이름을 표시한다", () => {
     same(headerFor(viewOf("discussion")), { title: "토론", hint: "이야기하며 마피아를 찾아요" });
-    same(headerFor(viewOf("night")).title, "비공개 행동");
+    same(headerFor(viewOf("night")).title, "소등");
   });
 });
 

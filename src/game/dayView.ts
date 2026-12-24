@@ -65,7 +65,7 @@ export const DAY_COPY = {
   sureLine: (name: string): string => `${name} · 확정`,
   goneLine: (name: string): string => `${name} · 판을 떠났어요`,
   ghostHint: "모두의 직업이 보여요",
-  ghostNightHint: "모두의 직업과 비공개 행동이 보여요",
+  ghostNightHint: "모두의 직업과 움직임이 보여요",
 } as const;
 
 // ---- 결과 알림 시간표 (표시 시간이며 서버 단계를 넘기지 않는다) ----
@@ -326,8 +326,8 @@ export function dayEvents(prev: RoomView | null, cur: RoomView, opts: { reset?: 
 /**
  * 단계 머리(제목 24px + 안내 한 줄): UI-SPEC 단계표 그대로. 안내는 단계 시작 뒤 약 2.5초만 보이고 접히는 것은 화면 몫이다.
  * 지목·최후 변론·생사 투표는 제목만이다(안내는 띠와 장면이 말한다).
- * 유령(내 alive 가 false)은 같은 제목에 '모두의 직업이 보여요'(밤은 '모두의 직업과 비공개 행동이 보여요').
- * 비공개 행동은 생존자의 역할에 맞는 한 줄을 안내하고, 결과 발표는 제목을 표시한다.
+ * 유령(내 alive 가 false)은 같은 제목에 '모두의 직업이 보여요'(밤은 '모두의 직업과 움직임이 보여요').
+ * 소등은 생존자의 역할에 맞는 한 줄을 안내하고, 결과 발표는 제목을 표시한다.
  */
 export function headerFor(view: RoomView): { title: string; hint?: string } {
   const title = DAY_COPY.titles[view.phase];

@@ -341,7 +341,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
           return (
             <button key={tab} ref={(node) => { tabs.current[tab] = node; }} type="button" data-dock-tab={tab} data-dock-vote={vote ? "" : undefined}
               data-dock-pending={pending ? "" : undefined}
-              disabled={!contents[tab] || (paused && tab !== "people")} aria-label={vote ? "지목" : pending ? "비공개 행동 대상 선택" : count > 0 ? `${label}, 읽지 않은 메시지 ${count}개` : label}
+              disabled={!contents[tab] || (paused && tab !== "people")} aria-label={vote ? "지목" : pending ? "대상 선택" : count > 0 ? `${label}, 읽지 않은 메시지 ${count}개` : label}
               aria-expanded={pane === tab} aria-controls={pane === tab ? id : undefined}
               onPointerDown={(event) => {
                 holdInputUntilTap(event);

@@ -8,30 +8,40 @@ import { V2Icon } from "./v2/V2Icon";
 import "../styles/answer-presentation.css";
 
 interface AnswerPresentationProps {
-  turn: KeywordAnswerRow & { total: number };
-  player: RoomView["players"][number] | undefined;
+  rows: readonly KeywordAnswerRow[]; // 한 줄, 6인부터 두 줄(결정 0134)
+  total: number;
+  speaking: number | undefined; // 지금 카메라가 보는 자리
+  players: RoomView["players"];
   mySeat: number;
-  marked: boolean;
-  canSuspect: boolean;
-  onSuspect?: () => void;
+  marked: number | undefined; // 내가 의심 고깔을 씌운 자리
+  canSuspect: (seat: number) => boolean;
+  onSuspect?: (seat: number) => void;
 }
 
-export function AnswerPresentation({ turn, player, mySeat, marked, canSuspect, onSuspect }: AnswerPresentationProps) {
-  const name = player?.nickname ?? `${turn.seat + 1}번 자리`;
+export function AnswerPresentation({ rows, total, speaking, players, mySeat, marked, canSuspect, onSuspect }: AnswerPresentationProps) {
+  const pair = rows.length > 1;
   return (
-    <div className="mf-answer-presentation" data-answer-presentation="" data-answer-seat={turn.seat} data-answer-order={turn.order}>
-      <div className="mf-answer-presentation__answer" aria-live="polite" aria-atomic="true">
-        <div className="mf-answer-presentation__speaker">
-          <PlayerPortrait seat={turn.seat} animal={player?.animal} className="mf-answer-presentation__portrait" />
-          <span data-answer-speaker=""><PlayerName seat={player?.seat}>{name}</PlayerName>{turn.seat === mySeat ? " (나)" : ""}</span>
-          <span className="mf-answer-presentation__order" aria-label={`${turn.total}명 중 ${turn.order}번째`}>{turn.order}/{turn.total}</span>
-        </div>
-        <p className="mf-answer-presentation__text" data-answer-content="" data-answer-none={turn.text === null ? "" : undefined}>{turn.text ?? "미제출"}</p>
-      </div>
-      {onSuspect !== undefined ? (
-        <AnswerSuspectAction turnKey={`${turn.order}:${turn.seat}`} name={name} canSuspect={canSuspect} marked={marked}
-          onSuspect={turn.seat === mySeat ? undefined : onSuspect} />
-      ) : null}
+    <div className="mf-answer-presentation" data-answer-presentation="" data-answer-order={rows[0]?.order} data-answer-pair={pair ? "" : undefined}>
+      {rows.map((turn) => {
+        const player = players.find((p) => p.seat === turn.seat);
+        const name = player?.nickname ?? `${turn.seat + 1}번 자리`;
+        return (
+          <div key={pair ? turn.seat : "single"} className="mf-answer-presentation__row" data-answer-seat={turn.seat} data-answer-speaking={pair && speaking === turn.seat ? "" : undefined}>
+            <div className="mf-answer-presentation__answer" aria-live="polite" aria-atomic="true">
+              <div className="mf-answer-presentation__speaker">
+                <PlayerPortrait seat={turn.seat} animal={player?.animal} className="mf-answer-presentation__portrait" />
+                <span data-answer-speaker=""><PlayerName seat={player?.seat}>{name}</PlayerName>{turn.seat === mySeat ? " (나)" : ""}</span>
+                <span className="mf-answer-presentation__order" aria-label={`${total}명 중 ${turn.order}번째`}>{turn.order}/{total}</span>
+              </div>
+              <p className="mf-answer-presentation__text" data-answer-content="" data-answer-none={turn.text === null ? "" : undefined}>{turn.text ?? "미제출"}</p>
+            </div>
+            {onSuspect !== undefined ? (
+              <AnswerSuspectAction turnKey={`${turn.order}:${turn.seat}`} name={name} canSuspect={canSuspect(turn.seat)} marked={marked === turn.seat}
+                onSuspect={turn.seat === mySeat ? undefined : () => onSuspect(turn.seat)} />
+            ) : null}
+          </div>
+        );
+      })}
     </div>
   );
 }

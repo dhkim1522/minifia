@@ -488,9 +488,9 @@ describe("밤·아침 라우팅과 안내 (UI-SPEC C5·접근성, RESEARCH A6)",
     expect(liveRegion(r.container).textContent).toBe("결과 발표. 아무 일도 없었습니다");
   });
 
-  it("night view, 마피아(allies [2]) 생존 → 안내 '1라운드 비공개 행동. 함께 지목하세요'", () => {
+  it("night view, 마피아(allies [2]) 생존 → 안내 '1라운드 소등. 함께 지목하세요'", () => {
     const r = renderRoom(night({ role: "mafia", allies: [2] }));
-    expect(liveRegion(r.container).textContent).toBe("1라운드 비공개 행동. 함께 지목하세요");
+    expect(liveRegion(r.container).textContent).toBe("1라운드 소등. 함께 지목하세요");
   });
 
   it("night view, 경찰·의사·시민 → 역할별 안내, 일차는 view.day.n 을 따른다", () => {
@@ -500,22 +500,22 @@ describe("밤·아침 라우팅과 안내 (UI-SPEC C5·접근성, RESEARCH A6)",
       cleanup();
       return text;
     };
-    expect(say({ role: "police" })).toBe("1라운드 비공개 행동. 조사할 사람을 고르세요");
-    expect(say({ role: "doctor" })).toBe("1라운드 비공개 행동. 지킬 사람을 고르세요");
-    expect(say({ role: "citizen" })).toBe("1라운드 비공개 행동. 가장 의심되는 사람을 골라요");
-    expect(say({ role: "police", day: 2 })).toBe("2라운드 비공개 행동. 조사할 사람을 고르세요");
+    expect(say({ role: "police" })).toBe("1라운드 소등. 조사할 사람을 고르세요");
+    expect(say({ role: "doctor" })).toBe("1라운드 소등. 지킬 사람을 고르세요");
+    expect(say({ role: "citizen" })).toBe("1라운드 소등. 가장 의심되는 사람을 골라요");
+    expect(say({ role: "police", day: 2 })).toBe("2라운드 소등. 조사할 사람을 고르세요");
   });
 
-  it("night view 에서 내 자리 players[].alive 가 false 면 역할과 무관하게 '1라운드 비공개 행동. 탈락했어요, 관전 중'", () => {
+  it("night view 에서 내 자리 players[].alive 가 false 면 역할과 무관하게 '1라운드 소등. 탈락했어요, 관전 중'", () => {
     const say = (role: RoleId) => {
       const r = renderRoom(night({ role, allies: role === "mafia" ? [2] : undefined, meAlive: false }));
       const text = liveRegion(r.container).textContent;
       cleanup();
       return text;
     };
-    expect(say("mafia")).toBe("1라운드 비공개 행동. 탈락했어요, 관전 중");
-    expect(say("police")).toBe("1라운드 비공개 행동. 탈락했어요, 관전 중");
-    expect(say("citizen")).toBe("1라운드 비공개 행동. 탈락했어요, 관전 중");
+    expect(say("mafia")).toBe("1라운드 소등. 탈락했어요, 관전 중");
+    expect(say("police")).toBe("1라운드 소등. 탈락했어요, 관전 중");
+    expect(say("citizen")).toBe("1라운드 소등. 탈락했어요, 관전 중");
   });
 
   it("phase 가 알 수 없는 문자열('vote')인 view 를 받으면 예외 없이 '연결 중…' 을 그리고 안내 영역은 빈 문자열이다 (A6)", () => {

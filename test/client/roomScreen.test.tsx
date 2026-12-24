@@ -927,6 +927,23 @@ describe("RoomScreen: 첫날 답안 발표", () => {
     expect(stage.props?.scene?.table).toMatchObject({ mode: "eye", focus: 7, focusAt: 36_000 });
   });
 
+  it("두 명을 함께 열면 절반에 옆 사람을 바라보고, 각 줄에서 따로 의심한다", () => {
+    const send = vi.fn(() => true);
+    const pair = { ...first, second: { seat: 2, text: "빗자루" } };
+    connectionMock.current = conn({ view: { ...play("dayAnnounce", pair), phaseEndsAt: 8_000, phaseDurationMs: 7_000 }, send });
+    const { container } = render(ui());
+    const rows = () => [...container.querySelectorAll("[data-answer-seat]")];
+    expect(container.querySelectorAll("[data-answer-presentation]")).toHaveLength(1);
+    expect(rows().map((row) => row.querySelector("[data-answer-content]")?.textContent)).toEqual(["<b>안경</b>", "빗자루"]);
+    expect(rows().map((row) => row.hasAttribute("data-answer-speaking"))).toEqual([true, false]);
+    expect(stage.props?.scene?.table).toMatchObject({ mode: "eye", focus: 1, focusAt: 1_000 });
+    act(() => vi.advanceTimersByTime(3_500));
+    expect(rows().map((row) => row.hasAttribute("data-answer-speaking"))).toEqual([false, true]);
+    expect(stage.props?.scene?.table).toMatchObject({ mode: "eye", focus: 2, focusAt: 4_500 });
+    fireEvent.click(rows()[1]!.querySelector("[data-answer-suspect]")!);
+    expect(send).toHaveBeenLastCalledWith({ t: "suspect", target: 2 });
+  });
+
   it("현재 발표자를 의심 대상으로 표시하거나 해제하고 자기 답에는 단추가 없다", () => {
     const send = vi.fn(() => true);
     connectionMock.current = conn({ view: play("dayAnnounce", first), send });

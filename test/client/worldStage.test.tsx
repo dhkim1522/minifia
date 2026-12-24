@@ -1674,17 +1674,18 @@ describe("맵 상태 카드: 실패 (E1 error)", () => {
     expect(screen.queryByText("맵을 불러오지 못했어요")).toBeNull();
   });
 
-  it("렌더러를 만들 수 없으면 '열 수 없어요' 카드와 [나가기] — v1.0 고정 테이블로 몰래 대체하지 않는다", async () => {
+  it("3D 를 열 수 없는 기기는 막는 카드 없이 초상 격자로 같은 판을 한다(결정 0134)", async () => {
     const world = makeWorld();
     world.createThreeRenderer.mockRejectedValue(new UnsupportedRendererError("no webgl"));
-    const s = await open({ loadModules: world.loadModules });
-    expect(screen.getByText("이 기기에서는 맵을 열 수 없어요")).toBeTruthy();
-    expect(screen.getByText("다른 브라우저로 열어 주세요")).toBeTruthy();
+    const onPick = vi.fn();
+    const onReady = vi.fn();
+    const s = await open({ loadModules: world.loadModules, onReady, pick: { seats: new Set([1]), label: (n) => `${n} 님 가리키기`, onPick, group: "지목할 사람" } });
     expect(s.utils.container.querySelector("canvas")).toBeNull();
-    expect(s.utils.container.querySelector("[class*='mf-table']")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "나가기" }));
-    expect(s.props.onLeave).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("button", { name: "다시 시도" })).toBeNull();
+    expect(s.utils.container.querySelector(".mf-mapcard")).toBeNull();
+    expect(s.utils.container.querySelectorAll("[data-flat-seat]")).toHaveLength(2);
+    expect(onReady).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: /가리키기/ }));
+    expect(onPick).toHaveBeenCalledWith(1);
   });
 
   it("불러오는 중에 컨텍스트를 잃으면 불러오기 실패로 가고 렌더러를 정리한다", async () => {
@@ -1754,7 +1755,7 @@ describe("WebGL 컨텍스트 소실·복구 (MAP-05)", () => {
     expect(screen.queryByText("화면을 다시 그리는 중…")).toBeNull();
   });
 
-  it("소실 5초가 지나도 못 그리면 '다시 그리지 못했어요' 카드와 [새로 고침] 이고 누르면 reload 가 불린다", async () => {
+  it("소실 5초가 지나도 못 그리면 초상 격자로 잇고, [새로 고침] 을 누르면 reload 가 불린다", async () => {
     const reload = vi.fn();
     const s = await open({ reload });
     const r = s.world.renderers[0]!;
@@ -1762,7 +1763,7 @@ describe("WebGL 컨텍스트 소실·복구 (MAP-05)", () => {
     r.lost = true;
     act(() => r.emit({ t: "lost" }));
     frames(5100);
-    expect(screen.getByText("화면을 다시 그리지 못했어요")).toBeTruthy();
+    expect(s.utils.container.querySelectorAll("[data-flat-seat]")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "새로 고침" }));
     expect(reload).toHaveBeenCalledTimes(1);
     expect(r.recreate).toHaveBeenCalledTimes(1);

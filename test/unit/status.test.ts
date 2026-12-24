@@ -252,9 +252,6 @@ describe("MAP_STATUS_COPY (UI-SPEC Copywriting Contract, 글자 그대로)", () 
   it("맵을 불러오지 못했어요 / 네트워크를 확인해 주세요 / 다시 시도", () => {
     expect(MAP_STATUS_COPY.loadFailed).toEqual({ title: "맵을 불러오지 못했어요", body: "네트워크를 확인해 주세요", action: "다시 시도" });
   });
-  it("이 기기에서는 맵을 열 수 없어요 / 다른 브라우저로 열어 주세요 / 나가기", () => {
-    expect(MAP_STATUS_COPY.unsupported).toEqual({ title: "이 기기에서는 맵을 열 수 없어요", body: "다른 브라우저로 열어 주세요", action: "나가기" });
-  });
   it("화면을 다시 그리는 중…", () => {
     expect(MAP_STATUS_COPY.redrawing).toEqual({ title: "화면을 다시 그리는 중…" });
   });

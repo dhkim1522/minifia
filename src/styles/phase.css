@@ -54,6 +54,8 @@
 .mf-pregame--seated .mf-pregame__content { display: flex; flex-direction: column; }
 .mf-pregame__phase { flex: 1; min-height: 0; }
 .mf-pregame__participants { position: relative; z-index: 2; padding: 0 8px max(8px, env(safe-area-inset-bottom)); }
+/* 위의 어두운 막(.mf-reveal__dim)은 이 줄 위에서 끝난다. 넓은 화면에서 밝은 띠가 남지 않게 같은 색을 잇는다 */
+.mf-pregame__participants::before { content: ""; position: absolute; z-index: -1; inset: 0 -100vmax; background: color-mix(in srgb, var(--noir-inset) 76%, transparent); pointer-events: none; }
 .mf-pregame__participants .mf-game-dock__pane { position: absolute; inset: auto 8px 100%; }
 /* 역할 배정·확인 무대는 꾸밈이라 3D 이름표 층을 보이지 않게 한다 — 제목·띠·소리 단추·카드와 겹쳤다(18.1 P181-1). DOM 은 남겨 런타임 측정·AP7 이 그대로 돈다 */
 .mf-pregame .mf-world__tags { visibility: hidden; }

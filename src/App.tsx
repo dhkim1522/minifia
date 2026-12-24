@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { isRoomCode } from "../shared/roomCode";
 import { Backdrop } from "./components/Backdrop";
+import { UpdateNotice } from "./components/UpdateNotice";
 import { getPreview, testModeFromPath } from "./net/api";
 import { exitReasonText } from "./net/copy";
 import { clearSession, loadSession, saveSession } from "./net/session";
@@ -128,5 +129,10 @@ export function App() {
   if (current.screen === "join") {
     return <JoinByLink code={current.code} notice={current.notice} onEnterRoom={enterRoom} onHome={goHome} />;
   }
-  return <Home onEnterRoom={enterRoom} />;
+  return (
+    <>
+      <UpdateNotice idle />
+      <Home onEnterRoom={enterRoom} />
+    </>
+  );
 }

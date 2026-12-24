@@ -7,7 +7,7 @@ import { keywordPresentationOf } from "./keywordPresentation";
 import { nominationStepMs } from "./nomination";
 import { runoffStepMs } from "./runoff";
 import { showdownStepMs } from "./showdown";
-import { ANSWER_REVEAL_MS, FIRST_ANSWER_TURN_MS, MORNING_MAX_MS, MORNING_MS, MORNING_NOTE_MS, MORNING_VICTIM_MS, MORNING_WILL_MS, NO_EXECUTION_MS, PHASE_DEFS } from "./phases";
+import { ANSWER_REVEAL_MS, FIRST_ANSWER_PAIR_MS, FIRST_ANSWER_TURN_MS, MORNING_MAX_MS, MORNING_MS, MORNING_NOTE_MS, MORNING_VICTIM_MS, MORNING_WILL_MS, NO_EXECUTION_MS, PHASE_DEFS } from "./phases";
 import type { RoomState } from "./room";
 import { verdictStepMs } from "./verdict";
 
@@ -37,7 +37,8 @@ export function morningMsOf(state: RoomState): number {
 export function phaseDurationOf(state: RoomState): number | null {
   // 배포 전에 이미 결과에서 기다리던 방은 기존 다시 하기 경로를 쓴다.
   if (state.phase === "ended" && state.phaseEndsAt === null) return null;
-  if (keywordPresentationOf(state) !== undefined) return FIRST_ANSWER_TURN_MS;
+  const presentation = keywordPresentationOf(state);
+  if (presentation !== undefined) return presentation.second === undefined ? FIRST_ANSWER_TURN_MS : FIRST_ANSWER_PAIR_MS;
   if (state.phase === "morning") return morningMsOf(state);
   // 배포 전에 첫날 토론을 시작한 판에는 기존 저녁 연출을 끝까지 보여 준다.
   if (state.phase === "answerReveal" && noExecutionOf(state) !== undefined) {

@@ -1,7 +1,7 @@
 // 12-05: 소리 엔진 — AudioContext 하나, 버스, 보이스 풀. 소리 부수효과는 여기만 닿는다 (D-2, D-7, D-8, D-16, D-22).
 // 컨텍스트·시계·타이머·저장소·문서·내비게이터는 모두 deps 로 받는다(시험은 가짜를 넘긴다). 서버·네트워크 API 는 쓰지 않는다.
 // 엔진은 DOM 이벤트를 듣지 않는다: 제스처 연결과 가시성 연결은 화면(useSound, 12-07)이 하고 엔진은 메서드만 둔다.
-import { loadSoundPref, saveSoundPref } from "./prefs";
+import { loadSoundPref, loadVolumes, saveSoundPref, saveVolumes, type SoundVolumes } from "./prefs";
 import {
   BEDS,
   BUS_GAIN,
@@ -62,6 +62,11 @@ export interface SoundEngine {
   state(): EngineState;
   isOn(): boolean;
   setOn(on: boolean): void;
+  volumes(): SoundVolumes;
+  /** 배경음·효과음 크기(0~1)를 바꾸고 저장한다. 울리는 소리에도 바로 반영된다 */
+  setVolumes(next: Partial<SoundVolumes>): void;
+  /** 크기를 고른 뒤 지금 효과음 크기를 한 번 들려준다(설정) */
+  sampleSfx(): void;
   play(id: SfxId, opts?: PlayOpts): void;
   /** 침대 버스를 db 만큼 내렸다가 holdMs 뒤 releaseMs(기본 250)에 걸쳐 복귀한다 */
   duckBed(db: number, holdMs: number, releaseMs?: number): void;
@@ -153,6 +158,7 @@ export function createEngine(deps: EngineDeps = {}): SoundEngine {
   let failed = false;
   let forcedLocked = false;
   let on = loadSoundPref(deps.storage);
+  let volumes = loadVolumes(deps.storage);
   let bed: BedId | null = null;
   let hiddenFlag = false;
   let hiddenTimer: unknown = null;
@@ -264,6 +270,9 @@ export function createEngine(deps: EngineDeps = {}): SoundEngine {
       ctx = made;
       try {
         graph = buildMixGraph(made, masterTrim);
+        graph.buses.bgm.gain.value = bgmLevel();
+        graph.buses.sfx.gain.value = BUS_GAIN.sfx * volumes.sfx;
+        graph.buses.ui.gain.value = BUS_GAIN.ui * volumes.sfx;
         noiseBufferFor(made);
         made.addEventListener("statechange", onCtxState);
       } catch {
@@ -320,18 +329,21 @@ export function createEngine(deps: EngineDeps = {}): SoundEngine {
 
   const bgmParam = (): AudioParam | null => (graph === null ? null : graph.buses.bgm.gain);
 
+  /** 침대 버스의 평소 이득 — 덕킹도 이 값에서 내리고 이 값으로 돌아온다 */
+  const bgmLevel = (): number => BUS_GAIN.bgm * volumes.bgm;
+
   const releaseDuck = (): void => {
     const d = duck;
     duck = null;
     const p = bgmParam();
     if (d === null || p === null || ctx === null) return;
-    p.setTargetAtTime(BUS_GAIN.bgm, ctx.currentTime, d.returnMs / 1000);
+    p.setTargetAtTime(bgmLevel(), ctx.currentTime, d.returnMs / 1000);
   };
 
   const duckBed = (db: number, holdMs: number, releaseMs = 250): void => {
     const p = bgmParam();
     if (p === null || ctx === null || computeState() !== "running") return;
-    const target = BUS_GAIN.bgm * dbToLin(db);
+    const target = bgmLevel() * dbToLin(db);
     const releaseAt = now() + holdMs;
     if (duck === null) {
       duck = { target, releaseAt, returnMs: releaseMs, timer: null };
@@ -551,6 +563,22 @@ export function createEngine(deps: EngineDeps = {}): SoundEngine {
     notify();
   };
 
+  const setVolumes = (next: Partial<SoundVolumes>): void => {
+    const before = volumes;
+    saveVolumes({ ...volumes, ...next }, deps.storage);
+    volumes = { ...volumes, ...next };
+    if (ctx === null || graph === null) return;
+    const t = ctx.currentTime;
+    if (volumes.bgm !== before.bgm) {
+      // 덕킹 중이면 풀릴 때 새 크기로 돌아온다
+      if (duck === null) graph.buses.bgm.gain.setTargetAtTime(bgmLevel(), t, 0.03);
+    }
+    if (volumes.sfx !== before.sfx) {
+      graph.buses.sfx.gain.setTargetAtTime(BUS_GAIN.sfx * volumes.sfx, t, 0.03);
+      graph.buses.ui.gain.setTargetAtTime(BUS_GAIN.ui * volumes.sfx, t, 0.03);
+    }
+  };
+
   // ───────────── 잠금 해제·숨김·복귀 ─────────────
 
   const resume = async (): Promise<boolean> => (ctx === null ? false : resumeCtx(ctx));
@@ -629,6 +657,9 @@ export function createEngine(deps: EngineDeps = {}): SoundEngine {
     state: computeState,
     isOn: () => on,
     setOn,
+    volumes: () => volumes,
+    setVolumes,
+    sampleSfx: () => play("ui.toggle", { variant: "on" }),
     play,
     duckBed,
     setBed,

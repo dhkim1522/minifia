@@ -19,6 +19,8 @@ import type { RoleCardTab } from "../components/RoleCardSheet";
 import { Sheet } from "../components/Sheet";
 import { TestToolsButton, TestToolsSheet } from "../components/TestTools";
 import { HostBand, HostDock } from "../components/v2/HostBand";
+import { UpdateNotice } from "../components/UpdateNotice";
+import { SettingsSheet } from "../components/SettingsSheet";
 import { SoundButton } from "../components/v2/SoundButton";
 import { V2Icon } from "../components/v2/V2Icon";
 import { DAY_COPY } from "../game/dayView";
@@ -97,7 +99,7 @@ function morningAnnounce(view: RoomView): string {
   return `${RESULT_ANNOUNCEMENT_TITLE}. ${morningText(morning, nicknameOf).text}`;
 }
 
-// 라운드와 비공개 행동 단계 뒤에 내 조작이나 관전 상태를 읽는다.
+// 라운드와 소등 단계 뒤에 내 조작이나 관전 상태를 읽는다.
 // 처형 없음으로 온 밤이면 그 앞에 `처형 없음. ` 을 붙인다(22-10 P22-4 — 이유별 문구 없음). 큰 글은 시각 알림이고 이 문구가 읽는다.
 function nightAnnounce(view: RoomView): string {
   const noExecution = view.day?.noExecution;
@@ -332,7 +334,7 @@ export function RoomScreen({ code, token, onExit, practice = false }: RoomScreen
   // 역할 카드 시트(결정 0026): 열림·선택 탭과 "카드가 앞면이 된 적이 있는가" 는 단계 switch 밖에서 쥔다 —
   // 단계 화면이 바뀌어도 시트가 살아 있어야 한다(Pitfall 19 ⑧, UI-SPEC D).
   const [roleCard, setRoleCard] = useState<{ open: boolean; tab: RoleCardTab }>({ open: false, tab: "role" });
-  const [gameMenu, setGameMenu] = useState<"menu" | "leave" | null>(null);
+  const [gameMenu, setGameMenu] = useState<"menu" | "settings" | "leave" | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const returnToMenu = useRef(false);
   const [seenFront, setSeenFront] = useState(false);
@@ -460,6 +462,7 @@ export function RoomScreen({ code, token, onExit, practice = false }: RoomScreen
         <HostDock sound={sound} />
       ) : null}
       <div className="mf-room__body">{renderBody()}</div>
+      <UpdateNotice idle={shown?.phase === "lobby" || shown?.phase === "ended"} />
       {menuAvailable && gameMenu === "menu" ? (
         <Sheet label="게임 메뉴" centered showClose className="mf-room-menu" onClose={() => setGameMenu(null)}>
           <div className="mf-room-menu__header">
@@ -475,12 +478,16 @@ export function RoomScreen({ code, token, onExit, practice = false }: RoomScreen
                 <span>내 역할</span><V2Icon name="chevronRight" size={18} />
               </Button>
             ) : null}
+            <Button variant="secondary" className="mf-room-menu__row" data-game-menu-settings="" icon={<V2Icon name="more" size={22} />} onClick={() => setGameMenu("settings")}>
+              <span>설정</span><V2Icon name="chevronRight" size={18} />
+            </Button>
             <Button variant="secondary" className="mf-room-menu__row" data-game-menu-leave="" icon={<Icon name="exit" size={22} />} onClick={() => setGameMenu("leave")}>
               <span>방 나가기</span><V2Icon name="chevronRight" size={18} />
             </Button>
           </div>
         </Sheet>
       ) : null}
+      {menuAvailable && gameMenu === "settings" ? <SettingsSheet sound={sound} onClose={() => setGameMenu("menu")} /> : null}
       {menuAvailable && gameMenu === "leave" ? (
         <ConfirmSheet title={dropsOut ? "나가면 탈락이에요" : "방에서 나갈까요?"} confirmLabel="나가기" centered keepBackdrop className="mf-room-menu" confirmDisabled={!connection.canSend} onClose={() => setGameMenu(null)} onConfirm={() => {
           if (connection.send({ t: "leave" }) !== false) onExit("left");

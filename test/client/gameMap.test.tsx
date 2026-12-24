@@ -710,7 +710,7 @@ describe("GameMap — 단계 제목과 남은 시간", () => {
     ["defense", "최후 변론"],
     ["verdict", "생사 투표"],
     ["execution", "처형"],
-    ["night", "비공개 행동"],
+    ["night", "소등"],
     ["morning", "결과 발표"],
   ] as const)("%s 단계에는 제목 %s만 표시한다", (phase, title) => {
     const { container } = mount(makeView({ phase, candidate: 1 }));

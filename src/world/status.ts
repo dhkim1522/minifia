@@ -2,7 +2,7 @@
 // 효과(타이머·렌더러 재생성·location.reload)는 06-13 런타임이 한다. 이 파일은 판정만.
 //
 // 흐름(RESEARCH R3): loading → ready ⇄ lost → (restored → ready | 3초 뒤 recreating → recreated → ready | 5초 뒤 failed)
-//   loading → loadFailed → [다시 시도](retry) → loading,   loading → unsupported(끝: 몰래 다른 화면으로 대체하지 않는다)
+//   loading → loadFailed → [다시 시도](retry) → loading,   loading → unsupported(끝: 화면이 초상 그림으로 판을 잇는다, 결정 0134)
 
 export type MapStatus = "loading" | "ready" | "lost" | "recreating" | "failed" | "loadFailed" | "unsupported";
 export interface MapStatusState {
@@ -95,10 +95,9 @@ export function isSoftwareRenderer(rendererName: string): boolean {
 }
 
 /** 상태 카드 문구(UI-SPEC Copywriting Contract). action 은 버튼 글자이고 대괄호는 붙이지 않는다 */
-export const MAP_STATUS_COPY: Readonly<Record<"loading" | "loadFailed" | "unsupported" | "redrawing" | "failed", { title: string; body?: string; action?: string }>> = {
+export const MAP_STATUS_COPY: Readonly<Record<"loading" | "loadFailed" | "redrawing" | "failed", { title: string; body?: string; action?: string }>> = {
   loading: { title: "맵을 불러오는 중…" },
   loadFailed: { title: "맵을 불러오지 못했어요", body: "네트워크를 확인해 주세요", action: "다시 시도" },
-  unsupported: { title: "이 기기에서는 맵을 열 수 없어요", body: "다른 브라우저로 열어 주세요", action: "나가기" },
   redrawing: { title: "화면을 다시 그리는 중…" },
   failed: { title: "화면을 다시 그리지 못했어요", action: "새로 고침" },
 };

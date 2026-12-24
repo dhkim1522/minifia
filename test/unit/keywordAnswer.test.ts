@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { closeKeyword, submitAnswer } from "../../shared/game/keywordAnswer";
 import { GENRES } from "../../shared/game/keywords";
 import { ANSWER_MAX_GRAPHEMES } from "../../shared/game/answerRules";
-import { DAY_ANNOUNCE_MS, FIRST_ANSWER_TURN_MS } from "../../shared/game/phases";
+import { DAY_ANNOUNCE_MS, FIRST_ANSWER_PAIR_MS, FIRST_ANSWER_TURN_MS } from "../../shared/game/phases";
 import type { RoomState } from "../../shared/game/room";
 import { tick } from "../../shared/game/tick";
 import { buildView } from "../../shared/game/view";
@@ -257,5 +257,25 @@ describe("tick: keyword 마감 훅", () => {
     const oldAnnouncement = { ...old, phaseEndsAt: now + DAY_ANNOUNCE_MS };
     expect(buildView(oldAnnouncement, idOf(s, 0), now).day?.keyword).toBeUndefined();
     expect(tick(oldAnnouncement, now + DAY_ANNOUNCE_MS, () => 0).phase).toBe("answerReveal");
+  });
+
+  it.each([[6, [2, 2, 2]], [7, [2, 2, 2, 1]], [8, [2, 2, 2, 2]]] as const)("%i명은 옆자리 두 명씩 묶어 발표하고 모든 답을 한 번씩 연다", (count, sizes) => {
+    let s: RoomState = { ...startedAt(count, 3, "keyword"), keyword: { genre: GENRES[0]!.id, word: WORD } };
+    let now = s.phaseEndsAt!;
+    const seen: number[] = [];
+    for (const size of sizes) {
+      s = tick(s, now, () => 0);
+      const view = buildView(s, idOf(s, 0), now);
+      const turn = view.day!.keyword!.presentation!;
+      expect(turn.order).toBe(seen.length + 1);
+      seen.push(turn.seat, ...(turn.second === undefined ? [] : [turn.second.seat]));
+      expect(turn.second !== undefined).toBe(size === 2);
+      expect(view.phaseDurationMs).toBe(size === 2 ? FIRST_ANSWER_PAIR_MS : FIRST_ANSWER_TURN_MS);
+      expect(view.day!.keyword!.answers).toBeUndefined();
+      now = s.phaseEndsAt!;
+    }
+    expect(seen).toEqual(s.keywordAnswers!.map((row) => row.seat));
+    expect(new Set(seen).size).toBe(count);
+    expect(tick(s, now, () => 0).phase).toBe("answerReveal");
   });
 });

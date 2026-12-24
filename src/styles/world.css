@@ -92,3 +92,32 @@
 /* 소실·재생성 중의 작은 카드: 문구 한 줄 */
 .mf-mapcard--small { padding: var(--space-sm) var(--space-md); border-radius: var(--noir-control-radius); background: var(--noir-panel); border: 1px solid var(--noir-line); }
 .mf-mapcard--small .mf-mapcard__title { color: var(--gray-50); }
+
+/* 3D 를 열 수 없는 기기(결정 0134): 이름표 층을 초상 격자로 놓는다. 런타임이 쓴 위치·투명도는 무시한다 */
+.mf-world.is-flat { background: radial-gradient(ellipse at 50% 30%, #3a2a1f, var(--night-950) 75%); }
+.mf-world.is-flat .mf-world__canvas { visibility: hidden; }
+.mf-world.is-flat .mf-world__tags {
+  top: var(--flat-top);
+  bottom: var(--flat-bottom);
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: var(--space-md) var(--space-xs);
+  max-width: 560px;
+  margin-inline: auto;
+  overflow: hidden auto;
+  clip-path: none;
+}
+.mf-world.is-flat .mf-world__tag { position: relative; transform: none !important; opacity: 1 !important; pointer-events: auto; }
+.mf-world.is-flat .mf-world__tag > button { position: static; width: auto; height: auto; }
+.mf-flat { display: flex; flex-direction: column-reverse; align-items: center; gap: var(--space-xs); width: clamp(68px, 21vw, 96px); }
+.mf-flat .mv-head, .mf-flat .mv-tag { max-width: 100%; min-width: 0; }
+.mf-flat .mv-tag__bot { position: absolute; z-index: 1; left: 50%; top: calc(100% + 6px); translate: -40px 0; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--noir-panel); }
+.mf-flat .mv-tag__name { overflow: hidden; text-overflow: ellipsis; }
+.mf-flat__face { position: relative; width: clamp(44px, min(18vw, 8.6dvh), 80px); aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--noir-line); background: var(--noir-panel); }
+.mf-flat__face .mf-player-portrait { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: top; }
+.mf-flat[data-spot] .mf-flat__face, .mf-world__tag[data-turn] .mf-flat__face { border-color: var(--light-lamp); box-shadow: 0 0 18px color-mix(in srgb, var(--light-lamp) 55%, transparent); }
+.mf-world__tag[data-ghost-seat] .mf-flat__face { opacity: .5; }
+.mf-flat__cones { position: absolute; right: -8px; bottom: -4px; display: flex; align-items: center; padding: 1px 5px; border-radius: 9px; background: var(--noir-panel); color: var(--light-lamp); font: var(--type-label); }
+.mf-world__reopen { position: absolute; z-index: var(--z-tags); top: calc(var(--flat-top, 62px) + var(--space-sm)); right: var(--space-sm); }

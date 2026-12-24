@@ -1238,11 +1238,11 @@ export function pcCenterChecks(p, { w }) {
   return result("UX2-PC", label, bad);
 }
 
-export function roomWidthChecks({ viewport, room, canvas, rails = [], contents = [] } = {}) {
-  const stageLabel = "방과 3D 무대는 최대 960px로 가운데에 있다";
+export function roomWidthChecks({ viewport, height, room, canvas, rails = [], contents = [] } = {}) {
+  const stageLabel = "방과 3D 무대는 화면을 채우고, 960px 와 16:9 중 큰 폭에서 멈춘다";
   const controlsLabel = "상·하단 조작부는 최대 480px로, 작은 화면에서는 가용 폭으로 맞춘다";
   if (!isNum(viewport) || viewport <= 0) return [noMeasure("RW-STAGE", stageLabel, "화면 폭"), noMeasure("RW-CONTROLS", controlsLabel, "화면 폭")];
-  const stageWidth = Math.min(960, viewport);
+  const stageWidth = Math.min(Math.max(960, isNum(height) ? height * 1.78 : 0), viewport);
   const railsWidth = Math.min(480, viewport);
   const centered = (rect, width) => rect && allNum(rect.left, rect.width) && width > 0
     && Math.abs(rect.width - width) <= 1 && Math.abs(rect.left - (viewport - width) / 2) <= 1;
@@ -2769,9 +2769,9 @@ export const HOST_ACT_LINES = {
 };
 /** 역할 카드 문구 사본 — src/game/roleText.ts ROLE_TEXT[role].desc, 할 일 한 문장(줄바꿈 없음, 2026-11-12 첫 문장 제거). e2eContract 가 같음을 고정한다. */
 export const ROLE_LINES = {
-  mafia: "비공개 행동에서 노릴 사람을 고르세요.",
-  police: "비공개 행동에서 한 사람을 조사하세요.",
-  doctor: "비공개 행동에서 지킬 사람을 고르세요.",
+  mafia: "불이 꺼지면 노릴 사람을 고르세요.",
+  police: "불이 꺼지면 한 사람을 조사하세요.",
+  doctor: "불이 꺼지면 지킬 사람을 고르세요.",
   citizen: "단서와 행동을 살펴 마피아를 찾으세요.",
 };
 const isStr = (x) => typeof x === "string";

@@ -164,6 +164,8 @@ export function closeKeyword(state: RoomState): DeadlineResult {
 /** 발표할 답이 남았을 때만 같은 단계에서 다음 자리로 넘어간다. */
 export function stepKeywordPresentation(state: RoomState): DeadlineResult | undefined {
   const presentation = keywordPresentationOf(state);
-  if (presentation === undefined || presentation.order >= presentation.total) return undefined;
-  return { state: { ...state, keywordPresentationIndex: presentation.order }, stay: true };
+  if (presentation === undefined) return undefined;
+  const shown = presentation.order + (presentation.second === undefined ? 0 : 1);
+  if (shown >= presentation.total) return undefined;
+  return { state: { ...state, keywordPresentationIndex: shown }, stay: true };
 }

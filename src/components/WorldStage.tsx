@@ -5,18 +5,23 @@ import { phaseKey } from "../../shared/game/audience";
 import { DEFAULT_LOOK } from "../../shared/game/look";
 import type { ClientMessage, EmoteId, MapId, PublicPlayer, RoomView } from "../../shared/protocol";
 import { MOVE_COORD_LIMIT } from "../../shared/protocol";
+import { devicePrefs, useDevicePrefs } from "../net/devicePrefs";
 import { useReducedMotion } from "../net/useReducedMotion";
 import { HEADER_BOTTOM, PANEL_HEIGHT } from "../world/camera";
 import { createTapTracker, TAP_SLOP_PX } from "../world/input";
 import { createWorldRuntime, EXIT_CURTAIN_MS, EXIT_MS, ringKindAttr } from "../world/runtime";
 import type { RingKind, WorldModules, WorldRuntime } from "../world/runtime";
 import type { SceneLook } from "../world/presence";
-import { initialMapStatus } from "../world/status";
+import { DEFAULT_BUDGET_STEP } from "../world/renderer";
+import { initialMapStatus, MAP_STATUS_COPY } from "../world/status";
 import type { MapStatusState } from "../world/status";
 import type { WorldStore } from "../world/store";
 import type { TurnTagLayout } from "../world/tagOrder";
 import { installCameraHook, installEmotesHook, installGhostsHook, installLooksHook, installMapHook, installPinHook, installWorldTestHooks, worldTestHooksEnabled } from "../world/testHooks";
 import { MapStatusCard } from "./MapStatusCard";
+import { PlayerPortrait } from "./PlayerPortrait";
+import { Button } from "./Button";
+import { V2Icon } from "./v2/V2Icon";
 import { HeadStack } from "./v2/HeadStack";
 import type { HeadStackProps } from "./v2/HeadStack";
 import "../styles/world.css";
@@ -62,6 +67,9 @@ function swallowDismissClick(x: number, y: number): void {
   const timer = window.setTimeout(off, DISMISS_CLICK_MS);
   window.addEventListener("click", onClick, true);
 }
+
+/** 자동 강등이 내린 단계. 맵이 바뀌어 장면을 새로 만들어도 이 탭에서는 같은 단계로 시작한다 */
+let rememberedStep = DEFAULT_BUDGET_STEP;
 
 const SCENE_LABEL = "지하 재즈 바 로비. 바닥을 누르면 그쪽으로 걸어가요";
 
@@ -168,6 +176,8 @@ export function WorldStage(props: WorldStageProps) {
   // 손가락을 대는 순간 입력칸에 포커스가 있었던 포인터(D4). 떼는 순간에 정하지 않는 이유: 마우스는 누르는 동안 브라우저가 포커스를 옮긴다.
   const downWhileTyping = useRef(new Set<number>());
   const [mapStatus, setMapStatus] = useState<MapStatusState>(initialMapStatus);
+  // 3D 를 열 수 없는 기기(결정 0134): 같은 이름표 층을 초상 그림 격자로 놓아 끝까지 같은 판을 한다
+  const flat = mapStatus.status === "unsupported" || mapStatus.status === "failed";
   const readyReported = useRef(false);
 
   // 방을 나간 사람의 이름표는 퇴장 연출(180ms) 동안 남겨 둔다. view 가 바뀐 같은 렌더에서 계산해 한 프레임도 비지 않게 한다.
@@ -240,6 +250,11 @@ export function WorldStage(props: WorldStageProps) {
       onZoom: pinHook?.setZoom,
       onCamera: (state) => cameraHook?.set(state),
       allowSoftware: hooksOn,
+      budgetStep: rememberedStep,
+      lightGraphics: devicePrefs().lightGraphics,
+      onBudgetStep: (step) => {
+        rememberedStep = step;
+      },
       loadModules: live.current.props.loadModules,
       mapId: () => mapId,
       compactBar: mapId === "bar",
@@ -263,10 +278,10 @@ export function WorldStage(props: WorldStageProps) {
 
   // 맵이 처음 열리면 한 번 알린다(06-15 가 PhaseHeader 안내를 접는 데 쓴다)
   useEffect(() => {
-    if (mapStatus.status !== "ready" || readyReported.current) return;
+    if ((mapStatus.status !== "ready" && !flat) || readyReported.current) return;
     readyReported.current = true;
     live.current.props.onReady?.();
-  }, [mapStatus.status]);
+  }, [mapStatus.status, flat]);
 
   // 나가기: night-900 으로 420ms 덮은 뒤 렌더러·캐릭터 자원을 해제하고 알린다. 걷던 캐릭터는 그 자리에서 멈춘다.
 
@@ -289,6 +304,14 @@ export function WorldStage(props: WorldStageProps) {
   useLayoutEffect(() => {
     if (measuresTurnTags) runtimeRef.current?.invalidateTagSizes();
   }, [measuresTurnTags, props.typingSeats, props.tagProps]);
+
+  const { lightGraphics } = useDevicePrefs();
+  const lightShown = useRef(lightGraphics);
+  useEffect(() => {
+    if (lightShown.current === lightGraphics) return; // 처음 값은 런타임을 만들 때 건넸다
+    lightShown.current = lightGraphics;
+    runtimeRef.current?.setLightGraphics(lightGraphics);
+  }, [lightGraphics]);
 
   // 장면 상태가 바뀌면 런타임에 건넨다(그리기 전에)
   useLayoutEffect(() => {
@@ -375,12 +398,13 @@ export function WorldStage(props: WorldStageProps) {
   const shown = (seat: number): boolean => scene === undefined || scene.seats[seat]?.show === true;
   const nightTable = scene?.nightTable !== undefined;
   // 보이지 않는 좌석은 이름표도 만들지 않는다(T-08-30)
-  const roster = scene?.spectator || nightTable ? [] : [...view.players, ...leaving.filter((p) => !here.has(p.seat))]
+  const spotSeat = scene?.focusSeat ?? scene?.table?.focus;
+  const roster = !flat && (scene?.spectator || nightTable) ? [] : [...view.players, ...leaving.filter((p) => !here.has(p.seat))]
     .filter((p) => shown(p.seat));
   const canKick = view.me.isHost && props.canSend && props.onKick !== undefined;
   const pick = props.pick;
 
-  const stateClass = exiting ? "is-exiting" : mapStatus.status === "ready" ? "is-open" : mapStatus.status === "lost" || mapStatus.status === "recreating" ? "is-redrawing" : "";
+  const stateClass = exiting ? "is-exiting" : flat ? "is-open is-flat" : mapStatus.status === "ready" ? "is-open" : mapStatus.status === "lost" || mapStatus.status === "recreating" ? "is-redrawing" : "";
 
   return (
     <div ref={rootRef} className={stateClass ? `mf-world ${stateClass}` : "mf-world"} data-world-stage data-table-night={nightTable ? "" : undefined} data-table-camera={scene?.table?.mode ?? (nightTable ? "eye" : undefined)} aria-hidden={props.decorative || undefined}>
@@ -437,6 +461,7 @@ export function WorldStage(props: WorldStageProps) {
       {props.underlay}
       <div
         ref={tagRef}
+        style={flat ? ({ "--flat-top": `${props.stageInsets?.top ?? HEADER_BOTTOM}px`, "--flat-bottom": `${props.stageInsets?.bottom ?? PANEL_HEIGHT}px` } as CSSProperties) : undefined}
         className="mf-world__tags"
         data-chalk={scene?.chalk === undefined ? undefined : `${scene.chalk.x.toFixed(2)},${scene.chalk.z.toFixed(2)}`}
         role={pick && !scene?.table ? "group" : undefined}
@@ -459,7 +484,8 @@ export function WorldStage(props: WorldStageProps) {
           // 탈락 표식은 GameMap에서 관전자에게만 준다.
           const ghostSeat = extra.ghost === true;
           const hideTyping = !isAlive(p) && !ghostSeat;
-          const stack = (
+          const cones = scene?.notes?.[p.seat]?.length ?? 0;
+          const tag = (
             <HeadStack
               name={p.nickname}
               seat={p.seat}
@@ -472,6 +498,15 @@ export function WorldStage(props: WorldStageProps) {
               {...extra}
             />
           );
+          const stack = flat ? (
+            <span className="mf-flat" data-flat-seat={p.seat} data-spot={spotSeat === p.seat ? "" : undefined}>
+              <span className="mf-flat__face">
+                <PlayerPortrait seat={p.seat} animal={p.animal} variant="participant" />
+                {cones > 0 ? <span className="mf-flat__cones"><V2Icon name="postitFilled" size={14} />{cones}</span> : null}
+              </span>
+              {tag}
+            </span>
+          ) : tag;
           return (
             <div
               key={p.seat}
@@ -487,6 +522,7 @@ export function WorldStage(props: WorldStageProps) {
               data-ring-kind={ring === undefined ? undefined : ringKindAttr(ring)}
               aria-hidden={kickable || (pickable && !scene?.table) ? undefined : true}
               style={TAG_INITIAL_STYLE}
+              onClick={flat && scene?.table && props.onTableSeat ? () => props.onTableSeat?.(p.seat) : undefined}
             >
               {pickable && !scene?.table ? (
                 <button
@@ -518,12 +554,16 @@ export function WorldStage(props: WorldStageProps) {
           );
         })}
       </div>
+      {mapStatus.status === "failed" && !props.decorative ? (
+        // 도중에 그림이 끊긴 기기는 새로 고침으로 3D 가 돌아올 수 있다. 판은 초상으로 이어지므로 누르지 않아도 된다
+        <Button variant="secondary" className="mf-world__reopen" onClick={() => (props.reload ?? (() => window.location.reload()))()}>
+          {MAP_STATUS_COPY.failed.action}
+        </Button>
+      ) : null}
       <div className="mf-world__veil">
         <MapStatusCard
           status={mapStatus.status}
           onRetry={() => void runtimeRef.current?.retry()}
-          onLeave={() => live.current.props.onLeave()}
-          onReload={() => (live.current.props.reload ?? (() => window.location.reload()))()}
         />
       </div>
     </div>

@@ -23,7 +23,7 @@
 }
 
 /* 화면 폭에 맞춰 무대와 조작을 넓힌다. 터치 화면에도 같은 폭을 적용한다. */
-#root:has(> .mf-room) { max-width: 960px; }
+#root:has(> .mf-room) { max-width: max(960px, 178dvh); }
 
 .mf-room :is(
   .mf-lobby__header, .mf-lobby__panel,

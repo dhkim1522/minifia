@@ -2,6 +2,7 @@ import { execSync } from "node:child_process";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { cloudflare } from "@cloudflare/vite-plugin";
+import { reducedMotionSwitch } from "./scripts/reducedMotionSwitch";
 import { WORKER_NAME } from "./scripts/deploy-target.mjs";
 
 // 빌드 버전: UTC 시각(초 단위) + 짧은 커밋 해시. /api/health 의 version 으로 보인다.
@@ -38,5 +39,6 @@ const define = {
 export default defineConfig({
   plugins: [decodeAtSign(), react(), cloudflare({ viteEnvironment: { name: "worker" } })],
   define,
+  css: { postcss: { plugins: [reducedMotionSwitch()] } },
   environments: { worker: { define, build: { sourcemap: true } } },
 });

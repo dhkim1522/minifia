@@ -91,8 +91,12 @@ export function PhaseGauge({ seconds, ratio, tone, clock }: { seconds: number; r
   }, [endsAt, duration, offset, reduced]);
 
   return (
-    <span className="mf-phase-gauge" data-phase-gauge="" data-tone={tone} role="timer" aria-label={`남은 시간 ${seconds}초`}>
-      <span ref={fill} className="mf-phase-gauge__fill" aria-hidden="true" style={{ transform: `scaleX(${ratio})` }} />
-    </span>
+    <>
+      <span className="mf-phase-gauge" data-phase-gauge="" data-tone={tone} role="timer" aria-label={`남은 시간 ${seconds}초`}>
+        <span ref={fill} className="mf-phase-gauge__fill" aria-hidden="true" style={{ transform: `scaleX(${ratio})` }} />
+      </span>
+      {/* 막대가 색을 바꾸는 마지막 10초에만 숫자를 함께 센다(결정 0134). 읽어 주는 값은 막대 하나다. */}
+      {tone !== "calm" && seconds > 0 ? <span key={seconds} className="mf-phase-seconds" data-phase-seconds="" data-tone={tone} aria-hidden="true">{seconds}</span> : null}
+    </>
   );
 }

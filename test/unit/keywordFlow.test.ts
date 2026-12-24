@@ -349,7 +349,7 @@ describe("정답은 answerReveal 진입 프레임부터 모두에게 같은 값�
       if (s.phase === "dayAnnounce") orders.push(buildView(s, s.players[0]!.id, s.phaseEndsAt! - 1).day!.keyword!.presentation!.order);
       s = tick(s, s.phaseEndsAt!, seededRandInt(9));
     }
-    expect(orders).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(orders).toEqual([1, 3, 5]); // 6인부터 두 명씩(결정 0134)
     expect(s.phase).toBe("answerReveal");
     expect(phaseDurationOf(s)).toBe(ANSWER_REVEAL_MS);
     expect(tick(s, s.phaseEndsAt!, seededRandInt(9)).phase).toBe("discussion");

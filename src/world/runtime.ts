@@ -16,8 +16,8 @@ import { positionAt, segmentEndsAt } from "../../shared/game/world";
 import type { Segment } from "../../shared/game/world";
 import { NETWORK_TEXT } from "../net/copy";
 import { EXECUTION_DUST_MS } from "../game/dayView";
-import { BAR_FOLLOW_SHARE, BAR_TABLE_CAMERA, BAR_WALK_CAMERA, barNameTagFoot, barSeatAt, barSeatYaw, barTableZoom, cameraScale, clampTarget, DEFAULT_CAMERA, DEFAULT_TARGET, eyeTableCamera, followStep, gatherView, NAMETAG_GAP, NAMETAG_H, NAMETAG_MAX_W, PAN_BOX, RESIZE_SETTLE_MS, stageOffsetY, TABLE_EYE_FOV, tableAim, tableEyeAt, tableHeadPitch, tableYaw, WIDE_TABLE_CAMERA } from "./camera";
-import type { TableCamera, V3 } from "./camera";
+import { BAR_FOLLOW_SHARE, BAR_TABLE_CAMERA, BAR_WALK_CAMERA, barNameTagFoot, barSeatAt, barSeatYaw, barTableZoom, cameraScale, clampTarget, DEFAULT_CAMERA, DEFAULT_TARGET, eyeTableCamera, followStep, gatherView, NAMETAG_GAP, NAMETAG_H, NAMETAG_MAX_W, PAN_BOX, RESIZE_SETTLE_MS, stageOffsetY, TABLE_EYE_FOV, tableAim, tableEyeAt, tableFramingWidth, tableHeadPitch, tableYaw, WIDE_TABLE_CAMERA } from "./camera";
+import type { Canvas, TableCamera, V3 } from "./camera";
 import { figForSeat } from "./characterData";
 import type { OutfitId } from "./characterData";
 import { admitEmote, EMOTE_RENDER_MAX, emoteDurationMs } from "./emoteCap";
@@ -76,11 +76,16 @@ export const AUTO_WINDOW_MS = 10_000;
 /** 이보다 긴 프레임 간격은 탭이 숨었다 돌아온 것으로 보고 평균에 넣지 않는다(ms) */
 const AUTO_GAP_MS = 500;
 
+/** 사람이 고른 가벼운 화질의 사다리 단계: 무대 위 점광원만, 먼 소품 없음 */
+export const LIGHT_STEP = 4;
+
 export interface AutoDegrade {
   /** 한 프레임의 간격(ms)을 알린다 */
   frame(deltaMs: number): void;
   /** 지금 사다리 단계 */
   step(): number;
+  /** 사람이 고른 가벼운 화질(결정 0134). 켜면 LIGHT_STEP 까지 내리고, 끄면 스스로 정한 단계로 돌아간다 */
+  setLight(on: boolean): void;
 }
 
 /**
@@ -88,13 +93,15 @@ export interface AutoDegrade {
  * 4단계 이상은 사람이 결정한다(nextLadderStep). 꺼져 있으면(성능 스파이크 측정 중) 아무것도 하지 않는다.
  * 창은 판정마다 비운다 — 내린 직후 10초는 새 단계의 값으로만 잰다.
  */
-export function createAutoDegrade(o: { enabled: boolean; step: number; setBudget(step: number): void }): AutoDegrade {
+export function createAutoDegrade(o: { enabled: boolean; step: number; light?: boolean; setBudget(step: number): void; onStep?(step: number): void }): AutoDegrade {
   let step = o.step;
+  let light = o.light === true;
+  const shown = (): number => (light ? Math.max(step, LIGHT_STEP) : step);
   let sum = 0;
   let count = 0;
   return {
     frame(deltaMs) {
-      if (!o.enabled || !(deltaMs > 0) || deltaMs > AUTO_GAP_MS) return;
+      if (light || !o.enabled || !(deltaMs > 0) || deltaMs > AUTO_GAP_MS) return;
       sum += deltaMs;
       count += 1;
       if (sum < AUTO_WINDOW_MS) return;
@@ -104,10 +111,16 @@ export function createAutoDegrade(o: { enabled: boolean; step: number; setBudget
       if (next !== step) {
         step = next;
         o.setBudget(step);
+        o.onStep?.(step);
       }
     },
-    step() {
-      return step;
+    step: shown,
+    setLight(on) {
+      if (on === light) return;
+      light = on;
+      sum = 0;
+      count = 0;
+      o.setBudget(shown());
     },
   };
 }
@@ -191,6 +204,10 @@ export interface WorldRuntimeDeps {
   onNotice(text: string): void;
   allowSoftware: boolean;
   budgetStep?: number;
+  /** 사람이 고른 가벼운 화질로 시작할지. 뒤에 바뀌면 setLightGraphics */
+  lightGraphics?: boolean;
+  /** 스스로 내린 사다리 단계 — 다음 장면이 같은 단계로 시작하게 부르는 쪽이 기억한다 */
+  onBudgetStep?(step: number): void;
   /** 10초 평균 45fps 미만이면 사다리 1~3단계를 한 단계씩 자동으로 내린다. 기본 true — 성능 스파이크(?perf=1)는 false 로 측정 중 단계를 고정한다 */
   autoDegrade?: boolean;
   /** 프레임마다 render 호출·이름표 투영·쓰기에 걸린 CPU 시간(ms). 있을 때만 잰다 — 제품은 넘기지 않는다(06-14 HUD 의 p95) */
@@ -244,6 +261,7 @@ export interface WorldRuntime {
   deny(seat: number): void;
   /** 재생 중인 사람 동작을 모두 부드럽게 끝낸다 — 단계가 바뀔 때 밤 → 아침으로 동작이 이어져 보이지 않게(10-03, T-10-10) */
   stopAllEmotes(): void;
+  setLightGraphics(on: boolean): void;
   /** seat 이 놀란 표정(surprise)만 한 번 짓는다 — 손사래 없음. 암살당한 본인의 0.7초 연출(09-20, NIGHT-11). 그릴 캐릭터가 없으면 아무것도 하지 않는다 */
   surprise(seat: number): void;
   /**
@@ -416,7 +434,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
   let interactiveAt: number | null = null;
   let visibilityBound = false;
 
-  const degrade = createAutoDegrade({ enabled: deps.autoDegrade !== false, step: deps.budgetStep ?? DEFAULT_BUDGET_STEP, setBudget: (n) => renderer?.setBudget(n) });
+  const degrade = createAutoDegrade({ enabled: deps.autoDegrade !== false, step: deps.budgetStep ?? DEFAULT_BUDGET_STEP, light: deps.lightGraphics, setBudget: (n) => renderer?.setBudget(n), onStep: deps.onBudgetStep });
 
   let look: SceneLook | null = null;
   /** 렌더러에 마지막으로 보낸 조명 단계·긴장 키·확대(바뀔 때만 다시 보낸다) */
@@ -1152,7 +1170,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
 
   function aimTable(
     r: WorldRenderer, table: SceneLook["table"], local: ReturnType<typeof tablePosition>,
-    serverNow: number, dt: number, immediate: boolean, offsetY: number, width: number, roomAbove: number, film: TableCamera | null,
+    serverNow: number, dt: number, immediate: boolean, offsetY: number, size: Canvas, roomAbove: number, film: TableCamera | null,
   ): void {
     if (!table || !local) {
       r.setTableView?.(film, offsetY);
@@ -1204,7 +1222,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       let pitch = tableView.goalPitch;
       const actor = table.mode === "eye" && !centerTable && table.focus !== undefined ? actors.get(table.focus) : undefined;
       if (actor && actor.barSeat !== undefined && actor.barSeat !== local.slot && !actor.ghost && actor.exit === null) {
-        pitch = Math.max(pitch, tableHeadPitch(eye, { ...actor.pos, y: actor.headY }, width, roomAbove, tableView.horizontalFov));
+        pitch = Math.max(pitch, tableHeadPitch(eye, { ...actor.pos, y: actor.headY }, tableFramingWidth(size), roomAbove, tableView.horizontalFov));
       }
       tableView.yaw = mix(tableView.yaw, tableView.goalYaw, blend);
       tableView.pitch = mix(tableView.pitch, pitch, blend);
@@ -1571,7 +1589,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
     }
     offsetCur ??= offsetGoal;
     r.setView(cam, offsetCur, rig);
-    aimTable(r, table, localTable, sNow, dt, reduced || resync, offsetCur, s.w, s.h / 2 - offsetCur - rect.top, film);
+    aimTable(r, table, localTable, sNow, dt, reduced || resync, offsetCur, s, s.h / 2 - offsetCur - rect.top, film);
     if (zoomCur !== zoomSent) {
       zoomSent = zoomCur;
       r.setZoom?.(zoomCur);
@@ -1942,6 +1960,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       if (disposed) return;
       if (startEmote(seat, id)) emitEmotes();
     },
+    setLightGraphics: degrade.setLight,
     stopAllEmotes() {
       if (emotePlaying.length === 0) return;
       for (const p of emotePlaying) stopHandleEmote(p.seat);

@@ -153,12 +153,17 @@ describe("1명과 무작위 봇 7명의 첫날", () => {
       await sendAndSettle(room.host, { t: "answer", final: true, text: "가" });
       await skipUntil(room, "dayAnnounce");
       const first = lastView(room.host).day?.keyword?.presentation;
-      expect(first).toEqual({ order: 1, total: 8, ...queued[0] });
-      const rows = [first!];
-      for (let i = 1; i < 8; i += 1) {
+      // 6인부터 옆자리와 둘씩 연다(결정 0134) — 아직 차례가 아닌 답은 오지 않는다.
+      expect(first).toEqual({ order: 1, total: 8, ...queued[0], second: { seat: expect.any(Number), text: expect.any(String) } });
+      const rows: Array<{ order: number; seat: number; text: string | null }> = [];
+      const collect = ({ total: _total, second, ...row }: NonNullable<typeof first>): void => {
+        rows.push(row, { order: row.order + 1, ...second! });
+      };
+      collect(first!);
+      for (const order of [3, 5, 7]) {
         send(room.host, { t: "testSkip" });
-        await nextFrame(room.host, (m) => m.t === "state" && m.view.day?.keyword?.presentation?.order === i + 1);
-        rows.push(lastView(room.host).day!.keyword!.presentation!);
+        await nextFrame(room.host, (m) => m.t === "state" && m.view.day?.keyword?.presentation?.order === order);
+        collect(lastView(room.host).day!.keyword!.presentation!);
       }
       expect(rows).toHaveLength(8);
       expect(new Set(rows.map(({ text }) => text)).size).toBe(8);
@@ -166,7 +171,7 @@ describe("1명과 무작위 봇 7명의 첫날", () => {
       await skipUntil(room, "answerReveal");
       const revealed = lastView(room.host).day?.keyword;
       expect(revealed?.answer).toEqual(expect.any(String));
-      expect(revealed?.answers).toEqual(rows.map(({ total: _total, ...row }) => row));
+      expect(revealed?.answers).toEqual(rows);
       await skipUntil(room, "discussion");
       expect(lastView(room.host).day?.keyword).toEqual(revealed);
     } finally {

@@ -1005,11 +1005,11 @@ test("pcCenterChecks UX2-PC: left 0 실패·폭 1280 실패·측정값 없음 �
 });
 
 test("roomWidthChecks: 작은 화면은 가용 폭, 768px과 1280px는 가운데 조작부 480px", () => {
-  for (const viewport of [320, 390, 430, 768, 1280]) {
+  for (const [viewport, height] of [[320, 568], [390, 844], [430, 932], [768, 1024], [1280, 800], [1920, 800]]) {
     const bounds = (width) => ({ width, left: (viewport - width) / 2 });
-    const stageWidth = Math.min(viewport, 960);
+    const stageWidth = viewport === 1920 ? 1424 : viewport;
     const railWidth = Math.min(viewport, 480);
-    const checks = roomWidthChecks({ viewport, room: bounds(stageWidth), canvas: bounds(stageWidth),
+    const checks = roomWidthChecks({ viewport, height, room: bounds(stageWidth), canvas: bounds(stageWidth),
       rails: [{ name: "헤더", rect: bounds(railWidth) }, { name: "하단", rect: bounds(railWidth) }],
       contents: [{ name: "채팅", rect: bounds(railWidth - 16) }] });
     assert.deepEqual(checks.map((check) => [check.id, check.ok]), [["RW-STAGE", true], ["RW-CONTROLS", true]], `${viewport}`);

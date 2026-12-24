@@ -313,7 +313,7 @@ describe("행동 대상 목록과 시민의 완료", () => {
       expect(pickSeats(container)).toEqual([]);
       expect(container.querySelector("[data-chat-panel]")).toBeNull();
       expect(container.querySelectorAll("[data-face][data-call]"), `seat ${mySeat}: 빛남`).toHaveLength(6 - disabledCount);
-      expect(titleText(container)).toBe("비공개 행동");
+      expect(titleText(container)).toBe("소등");
       cleanup();
     }
   });

@@ -380,6 +380,23 @@ describe("침대 버스 덕킹 (D-16)", () => {
   });
 });
 
+describe("소리 크기 (결정 0134)", () => {
+  const bgmOf = (rig: ReturnType<typeof makeRig>): FakeGain => graphOf(rig.fake.ctx()).bgm;
+
+  it("배경음을 줄이면 바로 낮아지고, 덕킹 중에 바꾼 크기는 풀릴 때 적용된다", () => {
+    const rig = unlocked();
+    rig.engine.setVolumes({ bgm: 0.5 });
+    expect(bgmOf(rig).gain.of("target").at(-1)!.value).toBeCloseTo(BUS_GAIN.bgm * 0.5, 6);
+    rig.engine.duckBed(-8, 500);
+    expect(bgmOf(rig).gain.of("target").at(-1)!.value).toBeCloseTo(BUS_GAIN.bgm * 0.5 * 10 ** (-8 / 20), 6);
+    const ducked = bgmOf(rig).gain.of("target").length;
+    rig.engine.setVolumes({ bgm: 0.2 });
+    expect(bgmOf(rig).gain.of("target")).toHaveLength(ducked);
+    rig.fake.clock.advance(501);
+    expect(bgmOf(rig).gain.of("target").at(-1)!.value).toBeCloseTo(BUS_GAIN.bgm * 0.2, 6);
+  });
+});
+
 describe("끄기/켜기 (D-5, B-1)", () => {
   it("setOn(false): 활성 보이스에 120ms 페이드아웃, 이후 요청은 기록만 하고 played 거짓", () => {
     const rig = unlocked();

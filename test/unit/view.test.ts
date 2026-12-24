@@ -4,7 +4,7 @@ import { channelOf } from "../../shared/game/audience";
 import { answerOpenOf } from "../../shared/game/keywordAnswer";
 import { pickTarget } from "../../shared/game/night";
 import { castPoint } from "../../shared/game/nomination";
-import { ANSWER_REVEAL_MS, DISCUSSION_MS, FIRST_ANSWER_TURN_MS, MORNING_MS, NIGHT_MS, PHASE_DEFS, POINT_PICK_MS, POINT_REVEAL_MS } from "../../shared/game/phases";
+import { ANSWER_PAIR_MIN_PLAYERS, ANSWER_REVEAL_MS, DISCUSSION_MS, FIRST_ANSWER_TURN_MS, MORNING_MS, NIGHT_MS, PHASE_DEFS, POINT_PICK_MS, POINT_REVEAL_MS } from "../../shared/game/phases";
 import { ROOM_TTL_MS, attachConnection, createRoomState, joinRoom, roundOf, startGame } from "../../shared/game/room";
 import type { Player, RoomState } from "../../shared/game/room";
 import { rolesInPlay } from "../../shared/game/roles";
@@ -380,13 +380,14 @@ function phaseKeyViolations(s: RoomState, viewer: Player, view: RoomView, phase:
   const row = phase === "dayAnnounce" && day.n === 1 && s.keyword !== undefined && view.serverNow < (s.phaseEndsAt ?? 0)
     ? s.keywordAnswers?.[answerIndex]
     : undefined;
+  const second = (s.keywordAnswers?.length ?? 0) >= ANSWER_PAIR_MIN_PLAYERS ? s.keywordAnswers?.[answerIndex + 1] : undefined;
   const wantDayKeyword = (phase === "keyword" && s.keyword !== undefined) || answerOpen || row !== undefined;
   const wantKeywordKeys = ["genre", ...(answerOpen ? ["answer", "answers"] : []), ...(row ? ["presentation"] : [])].sort().join(",");
   if (("keyword" in day) !== wantDayKeyword) out.push(`${tag}: day.keyword presence ${"keyword" in day}`);
   else if (wantDayKeyword && keysOf(day.keyword) !== wantKeywordKeys) out.push(`${tag}: day.keyword keys ${keysOf(day.keyword)} want ${wantKeywordKeys}`);
   else if (answerOpen && day.keyword?.answer !== s.keyword?.word) out.push(`${tag}: day.keyword.answer value`);
   else if (answerOpen && flat(day.keyword?.answers) !== flat(s.keywordAnswers ?? [])) out.push(`${tag}: day.keyword.answers value`);
-  else if (row && flat(day.keyword?.presentation) !== flat({ order: row.order, total: s.keywordAnswers?.length, seat: row.seat, text: row.text })) out.push(`${tag}: day.keyword.presentation value`);
+  else if (row && flat(day.keyword?.presentation) !== flat({ order: row.order, total: s.keywordAnswers?.length, seat: row.seat, text: row.text, ...(second ? { second: { seat: second.seat, text: second.text } } : {}) })) out.push(`${tag}: day.keyword.presentation value`);
   const hiddenSeat = s.keyword?.hiddenCitizenSeats?.includes(viewer.seat) === true;
   const wantMeKeyword = phase === "keyword" && s.keyword !== undefined && isAlive(viewer) && viewer.role !== undefined && viewer.role !== "mafia" && !hiddenSeat;
   if (("keyword" in view.me) !== wantMeKeyword) out.push(`${tag}: me.keyword presence ${"keyword" in view.me}`);

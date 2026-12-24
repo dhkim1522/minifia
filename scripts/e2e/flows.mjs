@@ -1662,10 +1662,10 @@ async function seatedOpeningFlow(ctx) {
   const presenting = await tracker.waitFor(v => v.day?.keyword?.presentation?.order === 1, 4000, "첫 답 발표");
   await page.locator("[data-answer-presentation]").waitFor({ state: "visible", timeout: 4500 });
   await eye();
-  rec(`${id}/answers`, "SO4B", `${total}인 발표 첫 차례에도 같은 좌석과 눈높이로 한 답만 본다`, await sameStage() && await atOwnChair()
-    && presenting.day.keyword.presentation.total === total && await page.locator("[data-answer-content]").count() === 1);
+  rec(`${id}/answers`, "SO4B", `${total}인 발표 첫 차례에도 같은 좌석과 눈높이로 이번 차례의 답만 본다`, await sameStage() && await atOwnChair()
+    && presenting.day.keyword.presentation.total === total && await page.locator("[data-answer-content]").count() === (total >= 6 ? 2 : 1));
   await skipOnce(page, tracker);
-  const second = await tracker.waitFor(v => v.day?.keyword?.presentation?.order === 2, 3500, "두 번째 발표 차례");
+  const second = await tracker.waitFor(v => v.day?.keyword?.presentation?.order > 1, 3500, "두 번째 발표 차례");
   rec(`${id}/answers`, "SO-INTRO-TURN", "두 번째 발표자에게 넘어갈 때는 배너를 다시 띄우지 않는다",
     (second.phaseStartsAt === undefined || second.phaseStartsAt <= second.serverNow) && await banner.count() === 0);
 
@@ -1676,7 +1676,7 @@ async function seatedOpeningFlow(ctx) {
     && await page.locator("[data-table-view]").count() === 0);
   await checkRoomWidth(ctx, `${id}/discussion`, page, [".mf-game__header", ".mf-game__panel"], ['[data-dock-pane="chat"]']);
 
-  for (const [phase, title, projection] of [["nomination", "지목", "shot"], ["defense", "최후 변론", "shot"], ["verdict", "생사 투표", "shot"], ["execution", "처형", "shot"], ["night", "비공개 행동", "eye"]]) {
+  for (const [phase, title, projection] of [["nomination", "지목", "shot"], ["defense", "최후 변론", "shot"], ["verdict", "생사 투표", "shot"], ["execution", "처형", "shot"], ["night", "소등", "eye"]]) {
     let sameChair;
     if (phase === "execution") {
       await skipTo(page, tracker, phase);
@@ -3652,7 +3652,7 @@ async function checkRoomWidth(ctx, state, page, railSelectors, contentSelectors 
       return rect ? { left: rect.left, width: rect.width } : null;
     };
     const columns = (selectors) => selectors.map((name) => ({ name, rect: bounds(name) }));
-    return { viewport: window.innerWidth, room: bounds(".mf-room"), canvas: bounds(".mf-world__canvas canvas"), rails: columns(railSelectors), contents: columns(contentSelectors) };
+    return { viewport: window.innerWidth, height: window.innerHeight, room: bounds(".mf-room"), canvas: bounds(".mf-world__canvas canvas"), rails: columns(railSelectors), contents: columns(contentSelectors) };
   }, { railSelectors, contentSelectors });
   recMany(recorder(ctx), state, roomWidthChecks(measured));
 }

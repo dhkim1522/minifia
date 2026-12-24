@@ -5,18 +5,19 @@ import { Button } from "./Button";
 
 // 맵 상태 카드(MAP-05, UI-SPEC 연결·복귀 상태의 WebGL 행). 문구는 status.ts 의 MAP_STATUS_COPY 가 정본이다(같은 글자를 다시 쓰지 않는다).
 // 준비되면(ready) 아무것도 그리지 않는다. 소실·재생성 중(redrawing)은 문구 한 줄뿐인 작은 카드이고, 가림막(40%)은 WorldStage 가 깐다.
-// 흰·검은 화면이 남지 않게 모든 실패 상태에 문구와 갈 길(다시 시도·나가기·새로 고침)이 있다.
+// 흰·검은 화면이 남지 않게 불러오기 실패에는 [다시 시도]가 있고, 3D 를 못 쓰는 기기는 초상으로 판을 잇는다.
 
 export interface MapStatusCardProps {
   status: MapStatus;
   onRetry(): void;
-  onLeave(): void;
-  onReload(): void;
 }
 
-export function MapStatusCard({ status, onRetry, onLeave, onReload }: MapStatusCardProps): ReactElement | null {
+export function MapStatusCard({ status, onRetry }: MapStatusCardProps): ReactElement | null {
   switch (status) {
     case "ready":
+    // 3D 를 못 쓰는 기기는 WorldStage 가 초상 격자로 이어 그린다(결정 0134). 막는 카드가 없다
+    case "unsupported":
+    case "failed":
       return null;
     case "lost":
     case "recreating":
@@ -33,10 +34,6 @@ export function MapStatusCard({ status, onRetry, onLeave, onReload }: MapStatusC
       );
     case "loadFailed":
       return <ActionCard copy={MAP_STATUS_COPY.loadFailed} onAction={onRetry} />;
-    case "unsupported":
-      return <ActionCard copy={MAP_STATUS_COPY.unsupported} onAction={onLeave} />;
-    case "failed":
-      return <ActionCard copy={MAP_STATUS_COPY.failed} onAction={onReload} />;
   }
 }
 

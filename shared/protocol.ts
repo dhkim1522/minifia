@@ -141,6 +141,7 @@ export interface KeywordAnswerRow {
 }
 export interface KeywordPresentation extends KeywordAnswerRow {
   total: number;
+  second?: Pick<KeywordAnswerRow, "seat" | "text">; // 6인부터 함께 발표하는 옆자리(결정 0134)
 }
 export interface KeywordView {
   genre: string; // 장르 라벨(예: "영화")

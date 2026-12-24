@@ -68,6 +68,21 @@ describe("재즈 바 착석 카메라", () => {
     expect(screenY(1.42)).toBeLessThan(bottom);
   });
 
+  it("넓은 화면은 위아래를 자르지 않고 양옆을 더 보여 준다(결정 0134)", () => {
+    const eye = tableEyeAt({ x: 0, z: 2.04 });
+    const face = tableAim(eye, { x: 0, y: 1.11, z: -2 });
+    const spanOf = (w: number, h: number) => {
+      const camera = createTableCamera();
+      configureTableCamera(camera, eyeTableCamera(eye, face.yaw, face.pitch), { w, h }, 0);
+      const vertical = camera.fov * Math.PI / 180;
+      return { vertical, horizontal: 2 * Math.atan(Math.tan(vertical / 2) * w / h) };
+    };
+    const [phone, pc, wide] = [spanOf(390, 844), spanOf(960, 800), spanOf(1920, 1080)];
+    expect(phone.horizontal).toBeCloseTo(58 * Math.PI / 180, 5);
+    expect(wide.vertical).toBeCloseTo(pc.vertical, 5);
+    expect(wide.horizontal).toBeGreaterThan(pc.horizontal);
+  });
+
   it("어느 의자에서도 시선 투영과 탭 방향이 일치하고 카메라 뒤는 프러스텀에서 빠진다", () => {
     const camera = createTableCamera();
     const ray = new Raycaster();

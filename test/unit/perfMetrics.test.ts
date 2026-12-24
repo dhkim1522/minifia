@@ -162,6 +162,19 @@ describe("createAutoDegrade (제품 런타임의 자동 강등)", () => {
   it("창은 10초다", () => {
     expect(AUTO_WINDOW_MS).toBe(10_000);
   });
+  it("가벼운 화질을 켜면 가장 낮은 4단계로 두고, 끄면 재어 둔 단계로 돌아온다", () => {
+    const setBudget = vi.fn();
+    const onStep = vi.fn();
+    const g = createAutoDegrade({ enabled: true, step: 0, setBudget, onStep });
+    feed(g, 1000 / 44, AUTO_WINDOW_MS + 100);
+    g.setLight(true);
+    expect(g.step()).toBe(4);
+    feed(g, 1000 / 44, AUTO_WINDOW_MS * 3);
+    g.setLight(false);
+    expect(setBudget.mock.calls).toEqual([[1], [4], [1]]);
+    expect(onStep.mock.calls).toEqual([[1]]);
+    expect(createAutoDegrade({ enabled: true, step: 1, light: true, setBudget }).step()).toBe(4);
+  });
   it("10초 평균 44fps 면 한 단계씩 1 → 2 → 3 으로 내리고 그 뒤로는 그대로다", () => {
     const setBudget = vi.fn();
     const g = createAutoDegrade({ enabled: true, step: 0, setBudget });

@@ -73,7 +73,7 @@ export const HOST_LINES: Readonly<Record<HostKey, string>> = {
   "night.police": "조사할 사람의 얼굴을 눌러 주세요",
   "night.doctor": "지킬 사람의 얼굴을 눌러 주세요",
   "night.citizen": "의심되는 사람의 얼굴을 눌러 주세요",
-  "night.ghost": "비공개 행동을 지켜봐 주세요",
+  "night.ghost": "어둠 속을 지켜봐 주세요",
   // 큰 글(아침 결과)이 말한다
   morning: "",
   ended: "게임이 끝났습니다. 다음 판을 준비해 주세요.",

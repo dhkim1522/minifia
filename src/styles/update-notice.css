@@ -1,0 +1,16 @@
+.mf-update {
+  position: fixed;
+  z-index: var(--z-modal);
+  top: calc(env(safe-area-inset-top, 0px) + 68px);
+  left: 50%;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-md);
+  border: 1px solid var(--light-lamp);
+  border-radius: var(--radius-pill);
+  background: var(--noir-panel);
+  color: var(--noir-paper);
+  font: var(--type-body);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.mf-update strong { color: var(--light-lamp); }

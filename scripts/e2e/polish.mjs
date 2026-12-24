@@ -37,7 +37,7 @@ export const MAP_PHASE_TITLES = Object.freeze({
   verdict: "생사 투표",
   execution: "처형",
   answerReveal: "제시어",
-  night: "비공개 행동",
+  night: "소등",
   morning: "결과 발표",
 });
 

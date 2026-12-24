@@ -104,6 +104,9 @@ export type TableCamera = {
 
 export const TABLE_PAN_LIMIT = 66 * Math.PI / 180;
 export const TABLE_EYE_FOV = 58 * Math.PI / 180;
+/** 탁자 시점의 가로 화각은 이 비율까지만 화면 폭에 맞춘다. 더 넓은 화면은 위아래를 자르지 않고 양옆을 더 보여 준다(결정 0134) */
+export const TABLE_ASPECT_MAX = 1.2;
+export const tableFramingWidth = (c: Canvas): number => Math.min(c.w, c.h * TABLE_ASPECT_MAX);
 
 /** 좌석 중심에서 탁자 쪽으로 8cm, 보는 사람 오른쪽으로 4cm 옮긴 눈높이. */
 export function tableEyeAt(seat: { x: number; z: number }): V3 {

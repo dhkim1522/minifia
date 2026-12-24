@@ -5,8 +5,14 @@ import "./styles/base.css";
 import "./styles/ds.css";
 import { App } from "./App";
 import { ScreenGuard } from "./components/ScreenGuard";
+import { devicePrefs } from "./net/devicePrefs";
+import { recoverMissingChunks } from "./net/appUpdate";
 import { initPerfDebug } from "./debug/perfProbe";
 import { initSheetDebug } from "./debug/sheetProbe";
+
+// 첫 그림부터 저장된 움직임 설정을 따른다(루트 표식)
+devicePrefs();
+recoverMissingChunks();
 
 // ?sheetdebug=1 탭에서만 시트 계측 본체를 지연 로드한다(G-01-9 진단). 꺼져 있으면 아무 일도 하지 않는다.
 void initSheetDebug();

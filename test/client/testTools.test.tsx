@@ -255,7 +255,7 @@ describe("게임 중: 버튼 자리와 두 동작 (U-03, U-04)", () => {
     connectionMock.current = conn(makeView({ phase: "night", testMode: true }));
     const { rerender } = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
     fireEvent.click(testBtn() as HTMLElement);
-    expect(within(sheet()).getByText("지금: 비공개 행동").textContent).toBe("지금: 비공개 행동");
+    expect(within(sheet()).getByText("지금: 소등").textContent).toBe("지금: 소등");
     connectionMock.current = conn(makeView({ phase: "morning", testMode: true }));
     rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(within(sheet()).getByText("지금: 결과 발표").textContent).toBe("지금: 결과 발표");

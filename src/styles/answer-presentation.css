@@ -119,3 +119,26 @@
   width: min(calc(100% - 32px), 352px);
 }
 .mf-answer-presentation [data-player-name] { color: var(--noir-ink) !important; }
+
+/* 6인부터 두 사람의 답을 한 장에 나란히 놓는다. 이름과 답은 왼쪽, 의심은 오른쪽이다. */
+.mf-answer-presentation[data-answer-pair] { padding: 12px 18px; justify-content: center; }
+.mf-answer-presentation[data-answer-pair] .mf-answer-presentation__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 64px;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+.mf-answer-presentation[data-answer-pair] .mf-answer-presentation__row + .mf-answer-presentation__row { border-top: 1px solid #b99c6e; }
+.mf-answer-presentation[data-answer-pair] .mf-answer-presentation__row[data-answer-speaking] { background: rgb(185 156 110 / 24%); }
+.mf-answer-presentation[data-answer-pair] .mf-answer-presentation__speaker {
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  padding-bottom: 0;
+  border-bottom: 0;
+  font: var(--type-label);
+}
+.mf-answer-presentation[data-answer-pair] .mf-answer-presentation__portrait { width: 24px; height: 24px; }
+.mf-answer-presentation[data-answer-pair] .mf-answer-presentation__text { min-block-size: 0; margin-top: 2px; font: var(--type-body-strong); }
+.mf-answer-presentation[data-answer-pair] .mf-answer-presentation__action:empty { display: none; }
