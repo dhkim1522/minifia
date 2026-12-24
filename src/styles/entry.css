@@ -158,3 +158,18 @@
     mask: linear-gradient(transparent, black 8%, black 92%, transparent) center / 100% min(100%, 150vw) no-repeat;
   }
 }
+
+/* 약관·개인정보 안내(결정 0135): 손가락 폭은 지키고 눈에는 작게 */
+.mf-home__legal {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.mf-home__legal a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--noir-silver);
+  font-size: 13px;
+}

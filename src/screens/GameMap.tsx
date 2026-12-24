@@ -332,11 +332,11 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const pointSent = useRef<{ target: number; at: number } | null>(null);
   useEffect(() => {
     return onEvent?.((e, meta) => {
-      if (e.t === "chat" && e.ch === "all" && e.k === undefined && meta.phase?.endsWith(":discussion")) {
+      if (e.t === "chat" && e.ch === "all" && e.k === undefined && meta.phase?.endsWith(":discussion") && !chat.isMuted(e.seat)) {
         setLiveTableVoice({ phase: meta.phase, epoch: meta.epoch, seat: e.seat, at: e.at });
       }
     });
-  }, [onEvent]);
+  }, [onEvent, chat]);
   useEffect(() => {
     if (!onEvent) return;
     return onEvent((e) => {

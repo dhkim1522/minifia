@@ -13,7 +13,7 @@ export interface TextFieldProps {
   trailing?: ReactNode;
 }
 
-const CODE_LENGTH = 4;
+const CODE_LENGTH = 6;
 // 닉네임은 9글자 이상도 일단 입력되게 두고(오류 문장으로 알린다) 극단적으로 긴 붙여넣기만 막는다.
 const NICKNAME_INPUT_MAX = 32;
 

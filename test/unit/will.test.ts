@@ -12,7 +12,7 @@ const START_AT = 10_000;
 
 function lobbyOf(n: number): RoomState {
   const created = createRoomState({
-    code: "0420",
+    code: "000420",
     hostId: "player-id-0000-aaaa",
     hostToken: "token-secret-0000-aaaa-0123456789",
     hostNickname: "이름0",

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildRoomLink, buildShareText, canWebShare, copyLink, shareOnly, shareRoom, type ShareNavigator } from "../../src/net/share";
 
-const data = { title: "마피아", text: "민수님의 마피아 방에 들어오세요 (코드 0123)", url: "https://minifia.x.workers.dev/r/0123" };
+const data = { title: "마피아", text: "민수님의 마피아 방에 들어오세요 (코드 000123)", url: "https://minifia.x.workers.dev/r/000123" };
 
 function rejection(name: string): Error {
   return Object.assign(new Error(name), { name });
@@ -68,7 +68,7 @@ describe("shareRoom", () => {
 
 describe("buildRoomLink", () => {
   it("{origin}/r/{코드} 형식이다", () => {
-    expect(buildRoomLink("https://minifia.x.workers.dev", "0123")).toBe("https://minifia.x.workers.dev/r/0123");
+    expect(buildRoomLink("https://minifia.x.workers.dev", "000123")).toBe("https://minifia.x.workers.dev/r/000123");
   });
 
   it("토큰이나 쿼리 문자열이 붙지 않는다", () => {
@@ -78,7 +78,7 @@ describe("buildRoomLink", () => {
 
 describe("buildShareText", () => {
   it("방장 닉네임과 코드만 들어간다", () => {
-    expect(buildShareText("민수", "0123")).toBe("민수님의 마피아 방에 들어오세요 (코드 0123)");
+    expect(buildShareText("민수", "000123")).toBe("민수님의 마피아 방에 들어오세요 (코드 000123)");
   });
 });
 

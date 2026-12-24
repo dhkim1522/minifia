@@ -27,6 +27,7 @@ import { barChairAssignment } from "./map";
 import { ROOM_MAP_ID } from "./maps";
 import { enterNight } from "./night";
 import { enterNomination } from "./nomination";
+import type { ExpelVote } from "./expel";
 import type { GuessRow } from "./guess";
 import type { NoteRow } from "./postit";
 import { afterDayOf, ASSIGNING_MS, DAY_ANNOUNCE_MS, DISCUSSION_MS, PHASE_INTRO_MS, PHASE_INTRO_SWITCH, phaseHasIntro, POINT_PICK_MS } from "./phases";
@@ -36,7 +37,7 @@ import { RULES } from "./ruleset";
 import type { RoleId } from "./roles";
 
 export const ROOM_TTL_MS = 3 * 60 * 60 * 1000;
-/** 만든 뒤 아무도 접속(hello)하지 않은 방의 수명. 방 만들기 HTTP 를 쏟아부어 4자리 코드를 말리는 공격의 효과를 줄인다(WR-05). */
+/** 만든 뒤 아무도 접속(hello)하지 않은 방의 수명. 방 만들기 HTTP 를 쏟아부어 6자리 코드를 말리는 공격의 효과를 줄인다(WR-05). */
 export const UNCONNECTED_ROOM_TTL_MS = 10 * 60 * 1000;
 
 /** 밤 기록 한 줄(판 요약 재료, D-27): 그 밤 마피아 팀의 최종 지목 seat(없으면 키 없음)과 그 사람이 죽었는지. */
@@ -190,6 +191,8 @@ export interface RoomState {
   voteLog?: VoteLogEntry[];
   /** 밤 의심과 탈락자 예측(결정 0131). 서버 전용이고 placeGuess 만 쓴다. 본인 view(me.guess·me.guessTally)로만 간다. 새 판은 비운다. */
   guesses?: GuessRow[];
+  /** 게임 중 내보내기 투표(결정 0135). 서버 전용이고 voteExpel 만 쓴다. 본인 view(me.expel)로 수만 간다. 새 판은 비운다. */
+  expelVotes?: ExpelVote[];
   /** 처형 발표(좌석과 마피아였는지). enterDiscussion 이 지운다. */
   execution?: ExecutionView;
   /** 밤별 지목·사망 기록(판 요약 재료). 서버 전용이고 종료 전에는 어디에도 싣지 않는다. */
@@ -393,7 +396,7 @@ export function leaveRoom(
 
 export type KickError = "NOT_HOST" | "CANNOT_KICK";
 
-/** 방장만, 대기실에서, 연결이 끊긴 다른 사람에게만 통한다. 연결 중인 사람·방장 자신·빈 자리·시작 뒤는 CANNOT_KICK. */
+/** 방장만, 대기실에서, 다른 사람에게만 통한다. 방장 자신·봇·빈 자리·시작 뒤는 CANNOT_KICK(결정 0135). */
 export function kickPlayer(
   state: RoomState,
   actorId: string,
@@ -402,7 +405,7 @@ export function kickPlayer(
   if (actorId !== state.hostId) return { ok: false, error: "NOT_HOST" };
   if (state.phase !== "lobby") return { ok: false, error: "CANNOT_KICK" };
   const target = state.players.find((p) => p.seat === targetSeat);
-  if (!target || target.id === state.hostId || target.connected) return { ok: false, error: "CANNOT_KICK" };
+  if (!target || target.id === state.hostId || target.isBot === true) return { ok: false, error: "CANNOT_KICK" };
   return {
     ok: true,
     state: { ...state, players: state.players.filter((p) => p.id !== target.id) },
@@ -480,7 +483,7 @@ export function beginGame(
   const {
     keyword: _prevKeyword, answerSubmits: _prevSubmits, keywordAnswers: _prevAnswers,
     keywordPresentationIndex: _prevPresentation, keywordReveal: _prevReveal, notes: _prevNotes, notesCarryFrom: _prevNotesCarryFrom,
-    barChairs: _prevChairs, phaseSkipVotes: _prevSkip, guesses: _prevGuesses, ...rest
+    barChairs: _prevChairs, phaseSkipVotes: _prevSkip, guesses: _prevGuesses, expelVotes: _prevExpel, ...rest
   } = state;
   const keyword = pickKeyword !== undefined ? pickKeyword(randInt) : undefined;
   const hiddenCitizenSeats: number[] = [];

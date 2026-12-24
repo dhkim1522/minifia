@@ -26,7 +26,7 @@ function viewOf(specs: Spec[], over: { me: number; round?: number; min?: number 
     ...(s.sat ? { sat: true as const } : {}),
   }));
   return {
-    code: "0042",
+    code: "000042",
     phase: "ended",
     ...(over.round !== undefined ? { round: over.round } : {}),
     phaseEndsAt: null,

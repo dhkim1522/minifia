@@ -12,6 +12,7 @@ import { nightDarkOf } from "../game/nightDark";
 import { Button } from "../components/Button";
 import { ConfirmSheet } from "../components/ConfirmSheet";
 import { Icon } from "../components/Icon";
+import { PeopleSheet, otherPeople } from "../components/PeopleSheet";
 import { PhaseIntro } from "../components/PhaseIntro";
 import { ReconnectBanner } from "../components/ReconnectBanner";
 import { RoleCardSheet } from "../components/RoleCardSheet";
@@ -19,6 +20,7 @@ import type { RoleCardTab } from "../components/RoleCardSheet";
 import { Sheet } from "../components/Sheet";
 import { TestToolsButton, TestToolsSheet } from "../components/TestTools";
 import { HostBand, HostDock } from "../components/v2/HostBand";
+import { TopToast, useTopToast } from "../components/v2/TopToast";
 import { UpdateNotice } from "../components/UpdateNotice";
 import { SettingsSheet } from "../components/SettingsSheet";
 import { SoundButton } from "../components/v2/SoundButton";
@@ -33,6 +35,7 @@ import { noExecutionPrefix, winnerText } from "../game/verdict";
 import { preloadDuskAssets, preloadRoleAssets } from "../net/assets";
 import { ownAnimalOf } from "../game/playerIdentity";
 import { ChatStore } from "../net/chatStore";
+import { useMutedPeople } from "../net/mutedPeople";
 import { usePhaseArrival } from "../net/phaseArrival";
 import { usePendingServerTime } from "../net/usePendingServerTime";
 import { useFixedRoomHeight } from "../net/useFixedRoomHeight";
@@ -190,6 +193,9 @@ export function RoomScreen({ code, token, onExit, practice = false }: RoomScreen
   // 같은 구독 하나로 world 와 채팅 프레임을 나눠 먹인다. 시각은 저장소가 읽지 않고 받은 때를 넘긴다.
   const [chat] = useState(() => new ChatStore());
   const { onEvent } = connection;
+  // 신고·차단(결정 0135)
+  const muted = useMutedPeople(code, view?.players, chat);
+  const { props: peopleToast, show: showPeopleToast } = useTopToast();
   // world snap 이 도착한 횟수. 판 번호가 바뀐 view 를 그리기 전에 새 판 snap 이 먼저 와 있으면 월드 저장소를 비우지 않는다(방금 받은 위치를 지우지 않는다, 11-12)
   const worldSnaps = useRef(0);
   // 낮 연출(채팅 시스템 줄·결과 알림): 서버 view 두 개의 공개 정보 차이로만 만든다. 낮 시작은 역할 확인·밤에서 들어오므로 맵 화면이 아니라 방 화면이 직전 view 를 쥐어야 한다.
@@ -206,6 +212,7 @@ export function RoomScreen({ code, token, onExit, practice = false }: RoomScreen
           if (e.k === "snap") worldSnaps.current += 1;
           store.applyFrame(e, meta.epoch);
         }
+        else if (e.t === "reported") showPeopleToast(e.ok ? "신고했어요" : "신고하지 못했어요. 다시 해 주세요", e.ok ? "check" : undefined);
         else if (e.t === "emote") {
           store.applyEmote(e, meta.epoch); // 동작은 채팅 저장소로 보내지 않는다(10-03)
           // 12-10: 몸 동작을 재생하는 바로 그 자리에서 소리 신호 하나. 받지 못한 프레임·옛 연결 번호의 프레임(저장소가 버리는 것)은 신호도 없다(LS-4)
@@ -221,8 +228,18 @@ export function RoomScreen({ code, token, onExit, practice = false }: RoomScreen
           }
         }
       }),
-    [onEvent, store, chat],
+    [onEvent, store, chat, showPeopleToast],
   );
+  // 내보내기 투표가 늘면 한 번 알린다. 대상에게는 서버가 투표가 있다는 것도 보내지 않는다
+  const expel = view?.me.expel;
+  const expelSeen = useRef<ReadonlyMap<number, number>>(new Map());
+  useEffect(() => {
+    const before = expelSeen.current;
+    expelSeen.current = new Map(expel?.map((v) => [v.seat, v.n]));
+    const grown = expel?.find((v) => v.mine !== true && v.n > (before.get(v.seat) ?? 0));
+    const name = grown && view?.players.find((p) => p.seat === grown.seat)?.nickname;
+    if (grown && name !== undefined) showPeopleToast(`${name}님 내보내기 투표 ${grown.n}/${grown.need}`, "deny", 3000);
+  }, [expel, view?.players, showPeopleToast]);
 
   // 게임이 시작되어 로비를 떠날 때: 마지막 로비 view 로 Lobby 를 EXIT_CURTAIN_MS(dur-med) 동안 더 그려 맵을 night-900 으로 덮은 뒤 v1.0 단계 화면으로 넘어간다.
   // 모션 줄이기면 가림막 없이 바로 넘어간다. 대기실로 돌아오거나 로비 밖에서 로비 밖으로 가는 전환에는 없다.
@@ -334,7 +351,7 @@ export function RoomScreen({ code, token, onExit, practice = false }: RoomScreen
   // 역할 카드 시트(결정 0026): 열림·선택 탭과 "카드가 앞면이 된 적이 있는가" 는 단계 switch 밖에서 쥔다 —
   // 단계 화면이 바뀌어도 시트가 살아 있어야 한다(Pitfall 19 ⑧, UI-SPEC D).
   const [roleCard, setRoleCard] = useState<{ open: boolean; tab: RoleCardTab }>({ open: false, tab: "role" });
-  const [gameMenu, setGameMenu] = useState<"menu" | "settings" | "leave" | null>(null);
+  const [gameMenu, setGameMenu] = useState<"menu" | "people" | "settings" | "leave" | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const returnToMenu = useRef(false);
   const [seenFront, setSeenFront] = useState(false);
@@ -481,6 +498,11 @@ export function RoomScreen({ code, token, onExit, practice = false }: RoomScreen
             <Button variant="secondary" className="mf-room-menu__row" data-game-menu-settings="" icon={<V2Icon name="more" size={22} />} onClick={() => setGameMenu("settings")}>
               <span>설정</span><V2Icon name="chevronRight" size={18} />
             </Button>
+            {otherPeople(shown).length > 0 ? (
+              <Button variant="secondary" className="mf-room-menu__row" data-game-menu-people="" icon={<V2Icon name="users" size={22} />} onClick={() => setGameMenu("people")}>
+                <span>신고·차단</span><V2Icon name="chevronRight" size={18} />
+              </Button>
+            ) : null}
             <Button variant="secondary" className="mf-room-menu__row" data-game-menu-leave="" icon={<Icon name="exit" size={22} />} onClick={() => setGameMenu("leave")}>
               <span>방 나가기</span><V2Icon name="chevronRight" size={18} />
             </Button>
@@ -488,6 +510,10 @@ export function RoomScreen({ code, token, onExit, practice = false }: RoomScreen
         </Sheet>
       ) : null}
       {menuAvailable && gameMenu === "settings" ? <SettingsSheet sound={sound} onClose={() => setGameMenu("menu")} /> : null}
+      {menuAvailable && gameMenu === "people" ? (
+        <PeopleSheet view={shown} canSend={connection.canSend} send={connection.send} muted={muted.seats} onMute={muted.toggle} onClose={() => setGameMenu(null)} />
+      ) : null}
+      {peopleToast.text !== "" ? <TopToast {...peopleToast} /> : null}
       {menuAvailable && gameMenu === "leave" ? (
         <ConfirmSheet title={dropsOut ? "나가면 탈락이에요" : "방에서 나갈까요?"} confirmLabel="나가기" centered keepBackdrop className="mf-room-menu" confirmDisabled={!connection.canSend} onClose={() => setGameMenu(null)} onConfirm={() => {
           if (connection.send({ t: "leave" }) !== false) onExit("left");

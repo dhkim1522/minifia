@@ -25,7 +25,7 @@ function player(i: number, extra: Partial<Player> = {}): Player {
 
 function room(phase: PhaseId, n = 6, edit: (p: Player) => Player = (p) => p, day = 2): RoomState {
   return {
-    code: "0420",
+    code: "000420",
     createdAt: 0,
     expiresAt: ROOM_TTL_MS,
     phase,

@@ -49,7 +49,7 @@ function viewOf(phase: PhaseId, opts: ViewOpts = {}): RoomView {
     ...(dead.has(seat) ? { alive: false } : {}),
   }));
   return {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: null,
     phaseDurationMs: null,

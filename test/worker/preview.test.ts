@@ -18,11 +18,10 @@ describe("GET /api/rooms/{code} 미리보기", () => {
     expect(raw).not.toContain(token);
     expect(JSON.parse(raw)).toEqual({
       code,
-      hostNickname: "방장",
       playerCount: 1,
       maxPlayers: 8,
       phase: "lobby",
-      players: [{ seat: 0, nickname: "방장", animal: expect.stringMatching(new RegExp(`^(${ANIMAL_IDS.join("|")})$`)) }],
+      players: [{ seat: 0, animal: expect.stringMatching(new RegExp(`^(${ANIMAL_IDS.join("|")})$`)) }],
     });
   });
 
@@ -33,12 +32,12 @@ describe("GET /api/rooms/{code} 미리보기", () => {
     const body = (await (await getPreview(code)).json()) as RoomPreview;
     expect(body.playerCount).toBe(3);
     expect(body.players.map((p) => p.seat)).toEqual([0, a.seat, b.seat]);
-    for (const p of body.players) expect(Object.keys(p).sort()).toEqual(["animal", "nickname", "seat"]);
+    for (const p of body.players) expect(Object.keys(p).sort()).toEqual(["animal", "seat"]);
     expect(new Set(body.players.map((p) => p.animal)).size).toBe(3);
   });
 
   it("없는 방은 404 ROOM_NOT_FOUND", async () => {
-    const res = await getPreview("0000");
+    const res = await getPreview("000000");
     expect(res.status).toBe(404);
     expect(((await res.json()) as { error: string }).error).toBe("ROOM_NOT_FOUND");
   });

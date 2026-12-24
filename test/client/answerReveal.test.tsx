@@ -45,7 +45,7 @@ function makeView(o: Opts = {}): RoomView {
   const phase = o.phase ?? "answerReveal";
   const left = o.left ?? 12000;
   return {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: NOW + left,
     phaseDurationMs: 12000,
@@ -70,7 +70,7 @@ function conn(view: RoomView, over: Partial<RoomConnection> = {}): RoomConnectio
 
 const mount = (view: RoomView) => {
   connectionMock.current = conn(view);
-  const ui = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={() => {}} />;
+  const ui = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={() => {}} />;
   const r = render(ui());
   return {
     ...r,

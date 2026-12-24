@@ -241,7 +241,7 @@ describe("useSound: 시험 훅 (D-22)", () => {
 function roomView(phase: PhaseId, over: Partial<RoomView> = {}, count = 4): RoomView {
   const players: PublicPlayer[] = Array.from({ length: count }, (_, seat) => ({ seat, nickname: `p${seat}`, connected: true, isHost: seat === 0 }));
   return {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: null,
     phaseDurationMs: null,

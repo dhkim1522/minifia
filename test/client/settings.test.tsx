@@ -42,7 +42,7 @@ describe("설정 시트(결정 0134)", () => {
     expect(screen.getByTestId("reduced").textContent).toBe("true");
     expect(document.documentElement.hasAttribute("data-reduced-motion")).toBe(true);
     fireEvent.click(screen.getByRole("switch", { name: "가벼운 화질" }));
-    expect(JSON.parse(localStorage.getItem(DEVICE_PREFS_KEY)!)).toEqual({ reduceMotion: true, lightGraphics: true });
+    expect(JSON.parse(localStorage.getItem(DEVICE_PREFS_KEY)!)).toEqual({ reduceMotion: true, lightGraphics: true, softWords: true });
   });
 
   it("움직임 줄이기 규칙마다 루트 표식용 규칙이 하나 더 생긴다", () => {

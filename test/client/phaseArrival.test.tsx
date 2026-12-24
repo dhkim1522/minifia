@@ -85,7 +85,7 @@ describe("usePhaseArrival", () => {
 describe("단계 도착 — 맵 화면(GameMap)은 재마운트 없이 단계만 따라간다 (DAY-07, 08-27)", () => {
   const NOW = 1_700_000_000_000;
   const view = (phase: PhaseId): RoomView => ({
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: NOW + 15_000,
     phaseDurationMs: 15_000,
@@ -112,7 +112,7 @@ describe("단계 도착 — 맵 화면(GameMap)은 재마운트 없이 단계만
 
   it("역할 확인에서 낮 시작으로 들어오면 맵 화면이 한 번 마운트되고, 낮 시작 → 토론 → 지목 → 밤으로 가도 같은 노드다", () => {
     connectionMock.current = conn(view("roleReveal"), 1);
-    const ui = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={() => {}} />;
+    const ui = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={() => {}} />;
     const r = render(ui());
     expect(r.container.querySelector("main.mf-game")).toBeNull();
     connectionMock.current = conn(view("dayAnnounce"), 1);
@@ -131,7 +131,7 @@ describe("단계 도착 — 맵 화면(GameMap)은 재마운트 없이 단계만
 
   it("재접속(epoch 변화)으로 낮 시작에 바로 들어와도 맵 화면이 그려지고 도착 단계에 기대지 않는다", () => {
     connectionMock.current = conn(view("roleReveal"), 1);
-    const ui = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={() => {}} />;
+    const ui = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={() => {}} />;
     const r = render(ui());
     connectionMock.current = conn(view("dayAnnounce"), 2);
     r.rerender(ui());

@@ -311,7 +311,7 @@ async function stageCreate(url) {
   });
   if (created.status !== 201) fail(`POST /api/rooms 상태 ${created.status}`);
   const { code, token } = await created.json();
-  if (!/^\d{4}$/.test(String(code))) fail("방 코드가 4자리 숫자가 아님");
+  if (!/^\d{6}$/.test(String(code))) fail("방 코드가 6자리 숫자가 아님");
   if (typeof token !== "string" || token.length === 0) fail("token 이 문자열이 아님");
 
   // (5) WebSocket hello → 첫 state
@@ -526,7 +526,7 @@ async function stageFull(url, args) {
   const created = await http(0, "POST", "/api/rooms", { nickname: host.nickname });
   if (created.status !== 201) fail(`POST /api/rooms 상태 ${created.status}`);
   const code = String(created.data?.code);
-  if (!/^\d{4}$/.test(code)) fail("방 코드가 4자리 숫자가 아님");
+  if (!/^\d{6}$/.test(code)) fail("방 코드가 6자리 숫자가 아님");
   host.token = created.data.token;
   host.seat = created.data.seat;
   if (typeof host.token !== "string" || host.token.length === 0) fail("방장 token 이 문자열이 아님");

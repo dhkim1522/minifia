@@ -31,7 +31,7 @@ function makeView(o: Opt = {}): RoomView {
     ...(o.dead?.includes(seat) ? { alive: false } : {}),
   }));
   return {
-    code: "0042",
+    code: "000042",
     phase: o.phase ?? "discussion",
     phaseEndsAt: NOW + 90_000,
     phaseDurationMs: 90_000,
@@ -127,7 +127,7 @@ describe("suspectTargets (D-25: 서버 구간 · 켜는 문턱 92% · 끄는 문
       connected: true,
       connId: `c${i}`,
     }));
-    const state = { code: "0420", createdAt: 0, expiresAt: ROOM_TTL_MS, phase: "discussion", phaseEndsAt: NOW + 1000, day: 2, hostId: "p0", nextJoinSeq: 6, players, map: "plaza" } as RoomState;
+    const state = { code: "000420", createdAt: 0, expiresAt: ROOM_TTL_MS, phase: "discussion", phaseEndsAt: NOW + 1000, day: 2, hostId: "p0", nextJoinSeq: 6, players, map: "plaza" } as RoomState;
     let included = 0;
     for (let k = 0; k < 200; k++) {
       const segBySeat: Record<number, Segment> = {};

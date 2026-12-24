@@ -253,7 +253,7 @@ export function lightRankVerdict(means) {
 
 /** 열 주소: 대상 + 스파이크 쿼리 */
 export function targetUrl(o, origin) {
-  const q = new URLSearchParams({ perf: "1", scene: o.scene, minutes: String(o.minutes), dpr: String(o.dpr), seed: String(o.seed), budget: String(o.budget) });
+  const q = new URLSearchParams({ e2e: "1", perf: "1", scene: o.scene, minutes: String(o.minutes), dpr: String(o.dpr), seed: String(o.seed), budget: String(o.budget) });
   if (o.outfits !== "coat") q.set("outfits", o.outfits);
   if (o.burst > 1) q.set("burst", String(o.burst));
   if (o.notes > 0) q.set("notes", String(o.notes));
@@ -388,12 +388,12 @@ async function interactiveOnce(browser, o, origin, index) {
     const diag = page
       ? await page
           .evaluate(() => ({
-            path: location.pathname.replace(/\d{4}/g, "####"),
+            path: location.pathname.replace(/\d{6}/g, "######"),
             hook: !!window.__mfWorld,
             status: window.__mfWorld?.status?.() ?? null,
             e2eFlag: (() => { try { return sessionStorage.getItem("minifia:e2e"); } catch { return "읽기 실패"; } })(),
             marks: performance.getEntriesByType("mark").map((m) => m.name),
-            text: (document.body?.innerText ?? "").replace(/\d{4}/g, "####").slice(0, 120),
+            text: (document.body?.innerText ?? "").replace(/\d{6}/g, "######").slice(0, 120),
           }))
           .catch(() => null)
       : null;
@@ -558,7 +558,7 @@ async function chatloadOnce(browser, o, origin, chrome) {
     await page.locator(".mf-nick-sheet input").fill(INTERACTIVE_NICK);
     await page.getByRole("button", { name: "만들기", exact: true }).click();
     await page.waitForFunction(() => window.__mfWorld?.interactiveMs?.() != null, null, { timeout: INTERACTIVE_STEP_MS, polling: 50 });
-    const code = /\/r\/(\d{4})/.exec(new URL(page.url()).pathname)?.[1];
+    const code = /\/r\/(\d{6})/.exec(new URL(page.url()).pathname)?.[1];
     if (!code) throw new Error("방 코드를 주소에서 읽지 못함");
     await waitWorldReady(page, 1);
 

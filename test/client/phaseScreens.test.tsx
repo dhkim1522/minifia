@@ -68,7 +68,7 @@ function makeView(o: ViewOpts): RoomView {
         };
   return {
     ...day,
-    code: "0042",
+    code: "000042",
     phase: o.phase,
     phaseEndsAt: o.endsIn == null ? null : NOW + o.endsIn,
     phaseDurationMs: o.durationMs ?? (o.endsIn == null ? null : 15_000),
@@ -106,7 +106,7 @@ function conn(view: RoomView, over: Partial<RoomConnection> = {}): RoomConnectio
 
 function renderRoom(view: RoomView, over: Partial<RoomConnection> = {}, onExit = vi.fn()) {
   connectionMock.current = conn(view, over);
-  return render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={onExit} />);
+  return render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={onExit} />);
 }
 
 function advance(ms: number) {
@@ -308,7 +308,7 @@ function liveRegion(container: HTMLElement): HTMLElement {
 
 function rerenderRoom(rerender: (ui: React.ReactElement) => void, view: RoomView, over: Partial<RoomConnection> = {}) {
   connectionMock.current = conn(view, over);
-  rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+  rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
 }
 
 describe("S-04 역할 배정 (GAME-01, D-12, R11, E7, T-01-44)", () => {

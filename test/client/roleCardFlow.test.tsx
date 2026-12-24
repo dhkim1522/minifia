@@ -26,7 +26,7 @@ vi.mock("../../src/net/assets", async (importOriginal) => ({
 const { RoomScreen } = await import("../../src/screens/RoomScreen");
 
 const NOW = 1_700_000_000_000;
-const KEY = "minifia:records:0042";
+const KEY = "minifia:records:000042";
 
 interface ViewOpts {
   phase?: PhaseId;
@@ -48,7 +48,7 @@ function makeView(o: ViewOpts = {}): RoomView {
   const names = ["지우", "하윤", "민지", "도현"];
   const roleReveal = phase === "roleReveal";
   return {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: roleReveal ? NOW + 15_000 : NOW + 20_000,
     phaseDurationMs: roleReveal ? 15_000 : phase === "morning" ? 5_000 : 30_000,
@@ -90,13 +90,13 @@ function conn(view: RoomView, over: Partial<RoomConnection> = {}): RoomConnectio
 
 function renderRoom(view: RoomView, over: Partial<RoomConnection> = {}) {
   connectionMock.current = conn(view, over);
-  return render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+  return render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
 }
 
 // 같은 RoomScreen 에 새 view 를 준다(연결 mock 의 값을 바꾸고 다시 그린다)
 function feed(r: ReturnType<typeof renderRoom>, view: RoomView, over: Partial<RoomConnection> = {}) {
   connectionMock.current = conn(view, over);
-  r.rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+  r.rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
 }
 
 const advance = (ms: number): void => {
@@ -270,7 +270,7 @@ describe("앰버 점과 읽음 (D-11)", () => {
     const savedKeys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
     expect(savedKeys.filter((key) => key !== FIRST_GAME_GUIDE_KEY)).toEqual([KEY]);
     expect(/^\d+$/.test(storage.getItem(KEY) ?? "")).toBe(true);
-    expect(JSON.parse(storage.getItem(FIRST_GAME_GUIDE_KEY) ?? "null")).toEqual({ code: "0042", round: 1, seen: [] });
+    expect(JSON.parse(storage.getItem(FIRST_GAME_GUIDE_KEY) ?? "null")).toEqual({ code: "000042", round: 1, seen: [] });
   });
 
   it("재마운트(새로고침): 읽은 뒤에는 점이 없고, 안 읽고 나가면 점이 그대로 복원된다", () => {

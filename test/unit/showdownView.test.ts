@@ -9,7 +9,7 @@ const pl = (seat: number, alive = true): PublicPlayer => ({ seat, nickname: NAME
 
 function view(showdown: ShowdownView | undefined, o: { mySeat?: number; phase?: RoomView["phase"]; dead?: number[] } = {}): RoomView {
   return {
-    code: "0042",
+    code: "000042",
     phase: o.phase ?? "showdown",
     phaseEndsAt: null,
     phaseDurationMs: null,

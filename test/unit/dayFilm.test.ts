@@ -10,7 +10,7 @@ const END = 1_000_000;
 const SEATS = [0, 1, 2, 3, 4, 5];
 function viewOf(phase: PhaseId, day: Partial<DayView>, o: { dead?: number[]; me?: Partial<RoomView["me"]>; ms?: number } = {}): RoomView {
   return {
-    code: "0042", phase, phaseEndsAt: END, phaseDurationMs: o.ms ?? null, phaseStartsAt: END - 15_000, serverNow: 0, minPlayers: 4, maxPlayers: 8,
+    code: "000042", phase, phaseEndsAt: END, phaseDurationMs: o.ms ?? null, phaseStartsAt: END - 15_000, serverNow: 0, minPlayers: 4, maxPlayers: 8,
     players: SEATS.map((seat) => ({ seat, nickname: `p${seat}`, connected: true, isHost: seat === 0, ...(o.dead?.includes(seat) ? { alive: false } : {}) })),
     me: { seat: 0, isHost: false, ...o.me },
     day: { n: 1, roles: [], ...day },

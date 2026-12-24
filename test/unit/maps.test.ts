@@ -10,7 +10,7 @@ import { seededRandInt } from "../helpers/seededRandom";
 const HOST = "player-id-0000-aaaa";
 
 function lobby(n = 4): RoomState {
-  const created = createRoomState({ code: "0420", hostId: HOST, hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: "이름0", now: 0 });
+  const created = createRoomState({ code: "000420", hostId: HOST, hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: "이름0", now: 0 });
   if (!created.ok) throw new Error("createRoomState failed");
   let state = attachConnection(created.state, HOST, "conn-0");
   for (let i = 1; i < n; i += 1) {

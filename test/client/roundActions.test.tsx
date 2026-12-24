@@ -12,7 +12,7 @@ const binding = { messages: [], value: "", onChange: () => {}, onSend: () => {} 
 
 function fixture(overrides: Partial<RoomView>): RoomView {
   return {
-    code: "0042",
+    code: "000042",
     phase: "discussion",
     phaseEndsAt: NOW + 150_000,
     phaseDurationMs: 150_000,

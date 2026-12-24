@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { CLOSE_CODES, MAX_FRAME_BYTES } from "../shared/protocol";
-import type { AnimalId, ApiErrorCode, BadgeId, BotVoteExec, BotVotePick, ChatChannel, ChatRejectWhy, ClientMessage, EmoteId, OutfitId, RemovedReason, RoomPreview, ServerMessage, WorldFrame, WsErrorCode } from "../shared/protocol";
+import type { AnimalId, ApiErrorCode, BadgeId, BotVoteExec, BotVotePick, ChatChannel, ChatRejectWhy, ClientMessage, EmoteId, OutfitId, RemovedReason, ReportReason, RoomPreview, ServerMessage, WorldFrame, WsErrorCode } from "../shared/protocol";
 import { ANIMAL_PICK_MIN_GAP_MS, normalizeAnimalRoster, setAnimal } from "../shared/game/animalRoster";
 import { botMafiaTarget, botWakeAt, isBot, syncBotPlan, takeDueBotSteps } from "../shared/game/bots";
 import type { BotStep } from "../shared/game/bots";
@@ -8,6 +8,7 @@ import { soloBotDiscussion, useSoloBotStrategy } from "../shared/game/botStrateg
 import { isAlive } from "../shared/game/alive";
 import { audience, channelOf, phaseKey, worldVisibleTo } from "../shared/game/audience";
 import { applyAbsence, leaveGame } from "../shared/game/absence";
+import { voteExpel } from "../shared/game/expel";
 import { emptyGameCloseAt, inGame, pruneBench, pruneLobby, resolveHost } from "../shared/game/continuity";
 import { CHAT_KEY_PREFIX, appendLine, appendWhisperPair, chatKey, clearSeat, emptyChatLog, replayFor, restoreChatLog, seatMask, toWire } from "../shared/game/chatLog";
 import type { ChatLog } from "../shared/game/chatLog";
@@ -38,6 +39,7 @@ import { attachBenchConnection, detachBenchConnection, findAnyByToken, allAgain,
 import { buildGameRow, buildPlayRow, playLeftCount } from "../shared/game/gameLog";
 import type { GameRow } from "../shared/game/gameLog";
 import { countFault, finishPlay, insertGame, insertPlay } from "./gameLog";
+import { REPORT_LINES, insertReport, reportLines } from "./reports";
 import { sendWhisper } from "../shared/game/whisper";
 import { SUSPECT_MIN_GAP_MS, stickNote } from "../shared/game/postit";
 import { ANSWER_MIN_GAP_MS } from "../shared/game/answerRules";
@@ -100,6 +102,8 @@ function jsonError(error: ApiErrorCode, status: number): Response {
 // 연결당 속도 제한: 1000ms 창에 20개를 넘으면 처리하지 않고 창마다 한 번만 알린다.
 const RATE_WINDOW_MS = 1000;
 const RATE_MAX_MESSAGES = 20;
+/** 여덟 자리와 쉬는 사람, 다시 접속하는 동안 겹치는 연결까지 넉넉히 본 수(결정 0135). */
+const MAX_SOCKETS = 24;
 
 const PHASE_INPUT = new Set<ClientMessage["t"]>([
   "roleReady", "nightDone", "guess", "pick", "endDiscussion", "phaseSkip", "point",
@@ -132,7 +136,7 @@ interface RateWindow {
   warned: boolean;
 }
 
-// 방 하나 = Durable Object 하나(이름 = 4자리 코드). 상태는 단일 키 "room" 에 영속하고,
+// 방 하나 = Durable Object 하나(이름 = 6자리 코드). 상태는 단일 키 "room" 에 영속하고,
 // 소켓은 하이버네이션 API(acceptWebSocket)로 받는다.
 export class Room extends DurableObject<Env> {
   private room: RoomState | null = null;
@@ -305,11 +309,22 @@ export class Room extends DurableObject<Env> {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return new Response("Expected a WebSocket upgrade", { status: 426 });
     }
+    if (!this.makeRoomForSocket()) return jsonError("TOO_MANY", 429);
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     // 하이버네이션 API: ws.accept() 를 직접 쓰지 않는다.
     this.ctx.acceptWebSocket(server!);
     return new Response(null, { status: 101, webSocket: client! });
+  }
+
+  /** 방 하나가 여는 연결 수의 상한. 넘으면 인사(hello)하지 않은 연결 하나를 닫아 자리를 내고, 그것도 없으면 받지 않는다. */
+  private makeRoomForSocket(): boolean {
+    const open = this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN);
+    if (open.length < MAX_SOCKETS) return true;
+    const silent = open.find((ws) => ws.deserializeAttachment() === null);
+    if (silent === undefined) return false;
+    silent.close(1013, "busy");
+    return true;
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
@@ -365,6 +380,12 @@ export class Room extends DurableObject<Env> {
         return;
       case "kick":
         await this.handleKick(ws, msg.seat);
+        return;
+      case "expel":
+        await this.handleExpel(ws, msg.seat, msg.on);
+        return;
+      case "report":
+        await this.handleReport(ws, msg.seat, msg.reason);
         return;
       case "start":
         await this.handleStart(ws);
@@ -548,13 +569,13 @@ export class Room extends DurableObject<Env> {
 
   // 쉬는 사람 나가기(11-08): 대기실이라면 동물 예약의 해제만 공개한다.
   // 게임 중 나가기(결정 0130): 탈락시키고 승패를 다시 본다. 사람이 아무도 남지 않으면 방을 지운다.
-  private async leaveMidGame(playerId: string): Promise<void> {
+  private async leaveMidGame(playerId: string, reason: "left" | "kicked" = "left"): Promise<void> {
     const prev = this.room;
     if (!prev) return;
     const now = Date.now();
     const result = leaveGame(prev, playerId, now, cryptoRandInt);
     if (!result.ok) return;
-    this.closePlayerSockets(playerId, "left");
+    this.closePlayerSockets(playerId, reason);
     if (result.state === null) {
       await this.eraseRoom();
       return;
@@ -638,6 +659,53 @@ export class Room extends DurableObject<Env> {
     this.world = despawnPlayer(this.world, result.removedId);
     await this.persistAndBroadcast();
     await this.flushWorld();
+  }
+
+  // 게임 중 내보내기 투표(결정 0135). 과반이 차면 스스로 나간 것과 같은 길로 보낸다. 수가 바뀐 것은 대상을 뺀 사람들에게만 보낸다.
+  private async handleExpel(ws: WebSocket, seat: number, on: boolean): Promise<void> {
+    const att = this.attachmentOf(ws);
+    if (!att || !this.room) {
+      this.sendTo(ws, { t: "error", code: "BAD_MESSAGE" });
+      return;
+    }
+    const result = voteExpel(this.room, att.playerId, seat, on);
+    if (!result.ok) {
+      this.sendRejection(ws, att.playerId, result.error);
+      return;
+    }
+    const changed = result.state !== this.room;
+    this.room = result.state;
+    if (result.passed) {
+      await this.leaveMidGame(result.targetId, "kicked");
+      return;
+    }
+    if (!changed) return;
+    await this.ctx.storage.put("room", this.room);
+    this.sendViewTo(this.room.players.filter((p) => p.id !== result.targetId).map((p) => p.id));
+  }
+
+  // 신고(결정 0135): 신고한 사람이 볼 수 있던 최근 채팅을 서버가 붙인다. 저장했는지만 그 소켓에 답한다.
+  private async handleReport(ws: WebSocket, seat: number, reason: ReportReason): Promise<void> {
+    const att = this.attachmentOf(ws);
+    const room = this.room;
+    const me = room?.players.find((p) => p.id === att?.playerId);
+    const target = room?.players.find((p) => p.seat === seat);
+    if (!room || !me || !target || target.id === me.id || target.isBot === true) {
+      this.sendTo(ws, { t: "error", code: "BAD_MESSAGE" });
+      return;
+    }
+    const names = new Map(room.players.map((p) => [p.seat, p.nickname]));
+    const ok = await this.logQuietly((db) => insertReport(db, {
+      id: `${me.id}:${target.id}`,
+      createdAt: Date.now(),
+      reason,
+      room: room.code,
+      phase: room.phase,
+      targetName: target.nickname,
+      reporterName: me.nickname,
+      lines: reportLines(replayFor(this.chatLog, me.seat, REPORT_LINES), names),
+    }));
+    this.sendTo(ws, { t: "reported", ok });
   }
 
   // 시작: 판정은 서버 상태와 소켓 첨부의 playerId 로만 한다(연결자 4명 이상, 방장만).
@@ -1539,13 +1607,15 @@ export class Room extends DurableObject<Env> {
     if (id !== undefined) await this.logQuietly((db) => countFault(db, id));
   }
 
-  private async logQuietly(write: (db: D1Database) => Promise<void>): Promise<void> {
+  private async logQuietly(write: (db: D1Database) => Promise<void>): Promise<boolean> {
     const db: D1Database | undefined = this.env.DB;
-    if (db === undefined) return;
+    if (db === undefined) return false;
     try {
       await write(db);
+      return true;
     } catch {
-      console.error("play log failed");
+      console.error("d1 write failed");
+      return false;
     }
   }
 

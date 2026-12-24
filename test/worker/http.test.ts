@@ -4,7 +4,7 @@ import { CLOSE_CODES, MAX_BODY_BYTES, MAX_FRAME_BYTES } from "../../shared/proto
 import type { CreateRoomResponse, ServerMessage } from "../../shared/protocol";
 
 // 테스트마다 서로 다른 방을 쓴다: 코드는 POST /api/rooms 가 무작위로 새로 뽑고,
-// 직접 호출 테스트만 고정 코드(9001)를 쓴다.
+// 직접 호출 테스트만 고정 코드(900001)를 쓴다.
 
 function postRooms(raw: string): Promise<Response> {
   return exports.default.fetch("http://x/api/rooms", {
@@ -55,20 +55,20 @@ async function openSocket(code: string): Promise<TestSocket> {
 }
 
 describe("POST /api/rooms", () => {
-  it("201 과 {code, token, seat:0} 을 돌려준다 (코드는 앞자리 0 허용 4자리 숫자)", async () => {
+  it("201 과 {code, token, seat:0} 을 돌려준다 (코드는 앞자리 0 허용 6자리 숫자)", async () => {
     const res = await postRooms(JSON.stringify({ nickname: "민수" }));
     expect(res.status).toBe(201);
     const body = (await res.json()) as CreateRoomResponse;
-    expect(body.code).toMatch(/^\d{4}$/);
+    expect(body.code).toMatch(/^\d{6}$/);
     expect(body.token.length).toBeGreaterThanOrEqual(43);
     expect(body.seat).toBe(0);
   });
 
   it("같은 코드의 방이 살아 있으면 createRoom 은 덮어쓰지 않고 CODE_TAKEN 을 돌려준다", async () => {
-    const stub = env.ROOM.getByName("9001");
-    const first = await stub.createRoom({ code: "9001", nickname: "가", now: Date.now() });
+    const stub = env.ROOM.getByName("900001");
+    const first = await stub.createRoom({ code: "900001", nickname: "가", now: Date.now() });
     expect(first.ok).toBe(true);
-    const second = await stub.createRoom({ code: "9001", nickname: "나", now: Date.now() });
+    const second = await stub.createRoom({ code: "900001", nickname: "나", now: Date.now() });
     expect(second).toEqual({ ok: false, error: "CODE_TAKEN" });
   });
 
@@ -145,7 +145,7 @@ describe("GET /api/rooms/{code}/ws", () => {
   });
 
   it("없는 방의 /ws 요청은 101 이 아니라 404 ROOM_NOT_FOUND", async () => {
-    const res = await exports.default.fetch("http://x/api/rooms/0000/ws", {
+    const res = await exports.default.fetch("http://x/api/rooms/000000/ws", {
       headers: { Upgrade: "websocket" },
     });
     expect(res.status).toBe(404);

@@ -27,7 +27,7 @@ const json = (v: unknown): string => JSON.stringify(v);
 /** n 명이 모두 연결된 대기실(seat 0~n-1). */
 function lobbyOf(n: number): RoomState {
   const created = createRoomState({
-    code: "0420",
+    code: "000420",
     hostId: "player-id-0000-aaaa",
     hostToken: "token-secret-0000-aaaa-0123456789",
     hostNickname: "이름0",

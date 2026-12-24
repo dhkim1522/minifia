@@ -64,7 +64,7 @@ function remove(key: string, storage: StorageLike): void {
   }
 }
 
-// 저장된 값은 믿지 않는다: 모양(코드 4자리, 토큰 길이)이 이상하면 없는 것으로 본다(T-01-20).
+// 저장된 값은 믿지 않는다: 모양(코드 6자리, 토큰 길이)이 이상하면 없는 것으로 본다(T-01-20).
 // 위조된 토큰은 서버 hello 가 4003 으로 거부한다.
 export function loadSession(storage: StorageLike = browserStorage()): StoredSession | null {
   const raw = read(SESSION_KEY, storage);

@@ -34,7 +34,7 @@ function makeView(role: RoleId | null, o: { allies?: number[]; records?: RoleRec
   if (o.allies !== undefined) me.allies = o.allies;
   if (o.records !== undefined) me.records = o.records;
   return {
-    code: "0042",
+    code: "000042",
     phase: "night",
     phaseEndsAt: 1_700_000_020_000,
     phaseDurationMs: 30_000,

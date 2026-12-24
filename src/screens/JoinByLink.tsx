@@ -7,10 +7,10 @@ import { Backdrop } from "../components/Backdrop";
 import { Button } from "../components/Button";
 import { Figure } from "../components/Figure";
 import { InAppNotice } from "../components/InAppNotice";
-import { PlayerName } from "../components/PlayerName";
 import { TextField } from "../components/TextField";
 import { Toast, useToast } from "../components/Toast";
 import { getPreview, joinRoom } from "../net/api";
+import type { ApiFailure } from "../net/api";
 import { messageForApiError, nicknameErrorText } from "../net/copy";
 import { loadLastNickname, saveLastNickname } from "../net/session";
 import { useEntryKeyboard } from "../net/useEntryKeyboard";
@@ -38,7 +38,7 @@ const BLOCK_ERROR: Record<BlockReason, ApiErrorCode> = {
   full: "ROOM_FULL",
 };
 
-function blockReasonForError(error: ApiErrorCode | "NETWORK"): BlockReason | null {
+function blockReasonForError(error: ApiFailure): BlockReason | null {
   switch (error) {
     case "ROOM_NOT_FOUND":
       return "not_found";
@@ -214,9 +214,6 @@ export function JoinByLink({ code, notice, onEnterRoom, onHome }: JoinByLinkProp
             {seated.map((p) => (
               <li key={p.seat} className="mf-tag">
                 <Figure seat={p.seat} animal={p.animal} />
-                <span className="mf-tag__name" title={p.nickname}>
-                  <PlayerName seat={p.seat}>{p.nickname}</PlayerName>
-                </span>
               </li>
             ))}
           </ul>

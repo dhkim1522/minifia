@@ -27,7 +27,7 @@ const NAMES = ["서연", "민준", "도윤", "지호", "하윤"];
 const pl = (seat: number, alive = true): PublicPlayer => ({ seat, nickname: NAMES[seat]!, connected: true, isHost: seat === 0, ...(alive ? {} : { alive: false }) });
 function viewOf(phase: PhaseId, opts: { mySeat?: number; dead?: number[]; day?: Partial<DayView>; me?: Partial<RoomView["me"]> } = {}): RoomView {
   return {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: null,
     phaseDurationMs: null,

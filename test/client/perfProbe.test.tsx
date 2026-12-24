@@ -76,6 +76,14 @@ describe("initPerfDebug: 지연 로드", () => {
     expect(spy.mounted[0]!.root).toBe(document.body);
     expect(spy.mounted[0]!.q).toBe("perf=1&scene=vote&seed=3");
   });
+  it("공개된 주소에서는 ?perf=1·?chat-mock=1 만으로 열리지 않고 ?e2e=1 이 함께 있어야 열린다(결정 0135)", async () => {
+    const env = { storage: null, dev: false };
+    expect(initPerfDebug("?perf=1", env)).toBe(false);
+    expect(initPerfDebug("?chat-mock=1", env)).toBe(false);
+    expect(spy.loaded + spy.chatLoaded).toBe(0);
+    expect(initPerfDebug("?perf=1&e2e=1", env)).toBe(true);
+    await vi.waitFor(() => expect(spy.mounted.length).toBe(1));
+  });
   it("?chat-mock=1 이면 chatMock 만 불러 mount 한다", async () => {
     expect(initPerfDebug("?chat-mock=1")).toBe(true);
     await vi.waitFor(() => expect(spy.chatMounted.length).toBe(1));

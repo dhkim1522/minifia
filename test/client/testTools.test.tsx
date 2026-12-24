@@ -48,7 +48,7 @@ function makeView(o: Opts = {}): RoomView {
   if (o.testBotVote) me.testBotVote = o.testBotVote;
   const inDay = phase !== "lobby" && phase !== "assigning" && phase !== "roleReveal";
   return {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: phase === "lobby" ? null : NOW + 15_000,
     phaseDurationMs: phase === "lobby" ? null : 15_000,
@@ -81,7 +81,7 @@ function conn(view: RoomView, over: Partial<RoomConnection> = {}): RoomConnectio
 function open(o: Opts = {}, over: Partial<RoomConnection> = {}) {
   const c = conn(makeView(o), over);
   connectionMock.current = c;
-  const utils = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+  const utils = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
   return { ...utils, conn: c };
 }
 
@@ -172,12 +172,12 @@ describe("대기실: 시트의 내 직업 칸 (U-12)", () => {
   it("새 view 가 오면 낙관적 선택을 버리고 서버 값을 따른다", () => {
     const first = conn(makeView({ testMode: true }));
     connectionMock.current = first;
-    const { rerender } = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    const { rerender } = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     fireEvent.click(testBtn() as HTMLElement);
     fireEvent.click(chipOf("경찰"));
     expect(chipOf("경찰").getAttribute("aria-pressed")).toBe("true");
     connectionMock.current = conn(makeView({ testMode: true, testRole: "citizen" }));
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(["경찰", "시민"].map((n) => chipOf(n).getAttribute("aria-pressed")).join(",")).toBe("false,true");
   });
 
@@ -253,11 +253,11 @@ describe("게임 중: 버튼 자리와 두 동작 (U-03, U-04)", () => {
 
   it("단계가 바뀌어도 열린 시트는 닫히지 않고 아랫줄이 새 단계로 바뀐다", () => {
     connectionMock.current = conn(makeView({ phase: "night", testMode: true }));
-    const { rerender } = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    const { rerender } = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     fireEvent.click(testBtn() as HTMLElement);
     expect(within(sheet()).getByText("지금: 소등").textContent).toBe("지금: 소등");
     connectionMock.current = conn(makeView({ phase: "morning", testMode: true }));
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(within(sheet()).getByText("지금: 결과 발표").textContent).toBe("지금: 결과 발표");
   });
 });
@@ -278,7 +278,7 @@ describe("Home: 테스트방 만들기 (U-01)", () => {
 
   async function createWith(url: string): Promise<string> {
     window.history.replaceState({}, "", url);
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ code: "0042", token: TOKEN, seat: 0 }), { status: 201 }));
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ code: "000042", token: TOKEN, seat: 0 }), { status: 201 }));
     vi.stubGlobal("fetch", fetchMock);
     const onEnter = vi.fn();
     render(<Home onEnterRoom={onEnter} />);
@@ -459,12 +459,12 @@ describe("대기실: 시트의 봇 생사 투표·봇 지목 (P-13)", () => {
 
   it("새 view 객체가 오면 낙관적 선택을 버리고 서버 값을 따른다", () => {
     connectionMock.current = conn(makeView({ testMode: true }));
-    const { rerender } = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    const { rerender } = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     fireEvent.click(testBtn() as HTMLElement);
     fireEvent.click(execChip("모두 처형"));
     expect(pressed(execChip("모두 처형"))).toBe("true");
     connectionMock.current = conn(makeView({ testMode: true, testBotVote: { exec: "no", pick: "other" } }));
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(EXEC_NAMES.map((n) => pressed(execChip(n))).join(",")).toBe("false,false,true");
     expect(PICK_NAMES.map((n) => pressed(pickChip(n))).join(",")).toBe("false,false,true");
   });

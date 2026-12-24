@@ -23,7 +23,7 @@ interface Opts {
 
 function view(o: Opts = {}): RoomView {
   const v: RoomView = {
-    code: "0042",
+    code: "000042",
     phase: o.phase ?? "nomination",
     phaseEndsAt: null,
     phaseDurationMs: null,

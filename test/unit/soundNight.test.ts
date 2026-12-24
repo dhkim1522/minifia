@@ -75,7 +75,7 @@ describe("nightDarkOf: 시민 편 밤 어둠 판정 (GameMap 의 nightDark 와 �
     [0, 1, 2, 3].map((seat) => ({ seat, nickname: `p${seat}`, connected: true, isHost: seat === 0, ...(seat === deadSeat ? { alive: false } : {}) }));
   const view = (phase: PhaseId, role: RoleId | undefined, deadSeat?: number): RoomView =>
     ({
-      code: "0042",
+      code: "000042",
       phase,
       phaseEndsAt: null,
       phaseDurationMs: null,
@@ -152,7 +152,7 @@ describe("밤 진입: night.fall + bed.night + 큐 (소리 전용 갈래 / 시�
 describe("LS-2: 밤 동안 서버 프레임이 소리를 만들지 않는다", () => {
   const players: PublicPlayer[] = [0, 1, 2, 3, 4].map((seat) => ({ seat, nickname: `p${seat}`, connected: true, isHost: seat === 0 }));
   const nightView = (): RoomView => ({
-    code: "0042",
+    code: "000042",
     phase: "night",
     round: 1,
     phaseEndsAt: NOW + NIGHT_MS,
@@ -403,7 +403,7 @@ describe("아침 진입: morning.dawn + bed.dawn 는 결과와 무관하고 분�
 
   it("아침 view 의 공개 모양: eliminated 존재·saved 여부만 읽는다 (누구인지는 읽지 않는다)", () => {
     const base = {
-      code: "0042", phase: "morning" as const, phaseEndsAt: null, phaseDurationMs: null, serverNow: 0, minPlayers: 4, maxPlayers: 8,
+      code: "000042", phase: "morning" as const, phaseEndsAt: null, phaseDurationMs: null, serverNow: 0, minPlayers: 4, maxPlayers: 8,
       players: [0, 1, 2, 3].map((seat) => ({ seat, nickname: `p${seat}`, connected: true, isHost: seat === 0 })),
       me: { seat: 1, isHost: false },
     };

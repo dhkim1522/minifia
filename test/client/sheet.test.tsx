@@ -262,17 +262,17 @@ describe("ShareSheet — C-03 친구 초대하기 (ROOM-01, R10)", () => {
     });
   const setup = (nav: ShareNavigator, over: Partial<Parameters<typeof ShareSheet>[0]> = {}) => {
     const onClose = vi.fn();
-    const utils = render(<ShareSheet code="0042" hostNickname="민수" full={false} onClose={onClose} origin="https://x" nav={nav} {...over} />);
+    const utils = render(<ShareSheet code="000042" hostNickname="민수" full={false} onClose={onClose} origin="https://x" nav={nav} {...over} />);
     return { onClose, ...utils };
   };
   const linkInput = () => screen.getByLabelText("초대 링크") as HTMLInputElement;
 
-  it("제목 '친구 초대하기', 방 코드 0042, 읽기 전용 링크 칸에 https://x/r/0042 (토큰·쿼리 없음)", () => {
+  it("제목 '친구 초대하기', 방 코드 000042, 읽기 전용 링크 칸에 https://x/r/000042 (토큰·쿼리 없음)", () => {
     setup({});
     expect(screen.getByRole("heading", { name: "친구 초대하기" })).toBeTruthy();
-    expect(screen.getByText("0042")).toBeTruthy();
+    expect(screen.getByText("000042")).toBeTruthy();
     expect(linkInput().readOnly).toBe(true);
-    expect(linkInput().value).toBe("https://x/r/0042");
+    expect(linkInput().value).toBe("https://x/r/000042");
     expect(linkInput().value).not.toMatch(/[?#]|token/i);
   });
 
@@ -286,7 +286,7 @@ describe("ShareSheet — C-03 친구 초대하기 (ROOM-01, R10)", () => {
     setup({ share });
     fireEvent.click(screen.getByRole("button", { name: "공유하기" }));
     expect(share).toHaveBeenCalledTimes(1);
-    expect(share).toHaveBeenCalledWith({ title: "Minifia", text: buildShareText("민수", "0042"), url: "https://x/r/0042" });
+    expect(share).toHaveBeenCalledWith({ title: "Minifia", text: buildShareText("민수", "000042"), url: "https://x/r/000042" });
   });
 
   it("공유를 취소해도(AbortError) 아무 표시도 없고 시트는 그대로다", async () => {
@@ -311,7 +311,7 @@ describe("ShareSheet — C-03 친구 초대하기 (ROOM-01, R10)", () => {
     const { onClose } = setup({ clipboard: { writeText } });
     fireEvent.click(screen.getByRole("button", { name: "링크 복사" }));
     expect(writeText).toHaveBeenCalledTimes(1);
-    expect(writeText).toHaveBeenCalledWith("https://x/r/0042");
+    expect(writeText).toHaveBeenCalledWith("https://x/r/000042");
     await flush();
     expect(screen.getByRole("button", { name: "복사했어요" })).toBeTruthy();
     advance(1999);
@@ -549,7 +549,7 @@ describe("G-01-9 Sheet 안전장치", () => {
 
   it.each([
     ["ConfirmSheet", () => <ConfirmSheet title="방에서 나갈까요?" confirmLabel="나가기" onConfirm={() => {}} onClose={() => {}} />],
-    ["ShareSheet", () => <ShareSheet code="0042" hostNickname="민수" full={false} onClose={() => {}} origin="https://x" nav={{}} />],
+    ["ShareSheet", () => <ShareSheet code="000042" hostNickname="민수" full={false} onClose={() => {}} origin="https://x" nav={{}} />],
   ])("G-01-9: %s 도 같은 틀이라 열린 직후엔 진입 전 상태이고 두 프레임 뒤 열림 클래스가 붙는다", (_name, make) => {
     const { runFrame } = stubFrames();
     const { container } = render(make());

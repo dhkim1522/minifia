@@ -1,12 +1,14 @@
 import type { ZodError } from "zod";
 import { APP_VERSION } from "../shared/version";
 import { MAX_BODY_BYTES } from "../shared/protocol";
-import type { ApiErrorCode, CreateRoomResponse, JoinRoomResponse } from "../shared/protocol";
+import type { ApiError, ApiErrorCode, CreateRoomResponse, JoinRoomResponse } from "../shared/protocol";
 import { testFeaturesEnabled } from "../shared/testMode";
 import { isRoomCode } from "../shared/roomCode";
 import { CreateRoomBodySchema, JoinRoomBodySchema } from "../shared/schemas";
 import { allocateRoom } from "./allocate";
+import { humanCheckKey, humanVerified, overLimit, sameOrigin, underMaintenance } from "./guard";
 import { cryptoRandInt } from "./random";
+import { deleteOldReports } from "./reports";
 
 export { Room } from "./room";
 
@@ -16,6 +18,7 @@ function json(body: unknown, status = 200): Response {
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
     },
   });
 }
@@ -30,12 +33,12 @@ const JOIN_PATH = /^\/api\/rooms\/([^/]+)\/join$/;
 const FAULT_PATH = /^\/api\/rooms\/([^/]+)\/fault$/;
 
 /** 본문을 상한 안에서 읽어 JSON 으로 파싱한다. 상한 초과·JSON 아님은 null. */
-async function readJsonBody(request: Request): Promise<unknown | null> {
+async function readJsonBody(request: Request, limit = MAX_BODY_BYTES): Promise<unknown | null> {
   // 본문은 상한을 넘으면 읽지 않고 거절한다(선언된 길이), 읽은 뒤에도 바이트 수를 다시 확인한다.
   const declared = Number(request.headers.get("content-length") ?? "0");
-  if (declared > MAX_BODY_BYTES) return null;
+  if (declared > limit) return null;
   const text = await request.text();
-  if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) return null;
+  if (new TextEncoder().encode(text).byteLength > limit) return null;
   try {
     return JSON.parse(text);
   } catch {
@@ -50,10 +53,16 @@ function isNicknameTooBig(error: ZodError): boolean {
 }
 
 async function handleCreateRoom(request: Request, env: Env): Promise<Response> {
-  const raw = await readJsonBody(request);
+  if (underMaintenance(env)) return apiError("MAINTENANCE", 503);
+  const siteKey = humanCheckKey(env);
+  // 사람 확인 값은 2KB 까지라 확인을 켰을 때만 본문을 더 받는다.
+  const raw = await readJsonBody(request, siteKey === null ? MAX_BODY_BYTES : 4 * MAX_BODY_BYTES);
   if (raw === null) return apiError("BAD_REQUEST", 400);
   const parsed = CreateRoomBodySchema.safeParse(raw);
   if (!parsed.success) return apiError(isNicknameTooBig(parsed.error) ? "NICKNAME_INVALID" : "BAD_REQUEST", 400);
+  if (siteKey !== null && !(parsed.data.human !== undefined && (await humanVerified(env, parsed.data.human)))) {
+    return json({ error: "HUMAN_CHECK", siteKey } satisfies ApiError, 403);
+  }
 
   const result = await allocateRoom(
     (code) => env.ROOM.getByName(code),
@@ -112,11 +121,19 @@ export default {
     if (pathname === "/api/health" && request.method === "GET") {
       return json({ ok: true, version: APP_VERSION });
     }
+    // 다른 사이트의 화면이 보낸 요청은 받지 않는다(결정 0135).
+    if (pathname.startsWith("/api/") && !sameOrigin(request)) return apiError("BAD_REQUEST", 403);
     if (pathname === "/api/rooms" && request.method === "POST") {
+      if (await overLimit(env.CREATE_LIMIT, request)) return apiError("TOO_MANY", 429);
       return handleCreateRoom(request, env);
     }
     const join = JOIN_PATH.exec(pathname);
-    if (join && request.method === "POST") return handleJoin(join[1]!, request, env);
+    if (join && request.method === "POST") {
+      if (await overLimit(env.JOIN_LIMIT, request)) return apiError("TOO_MANY", 429);
+      return handleJoin(join[1]!, request, env);
+    }
+    // 나머지 방 주소(미리보기·연결·오류 신고)는 한 묶음으로 센다.
+    if (pathname.startsWith("/api/rooms/") && (await overLimit(env.ROOM_LIMIT, request))) return apiError("TOO_MANY", 429);
     // 화면 오류 신고: 본문을 읽지 않고 그 방 지금 판의 오류 수만 올린다(결정 0130).
     const fault = FAULT_PATH.exec(pathname);
     if (fault && request.method === "POST") {
@@ -137,5 +154,9 @@ export default {
     }
     // /api/* 밖은 정적 에셋이 먼저 처리한다. 여기까지 오면 에셋이 없다는 뜻이다.
     return apiError("NOT_FOUND", 404);
+  },
+  // 하루 한 번(wrangler.jsonc triggers): 보관 기간이 지난 신고를 지운다.
+  async scheduled(_event: ScheduledController, env: Env): Promise<void> {
+    await deleteOldReports(env.DB, Date.now());
   },
 } satisfies ExportedHandler<Env>;

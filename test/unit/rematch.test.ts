@@ -55,7 +55,7 @@ function dirtyPlayer(i: number, over: Partial<Player> = {}): Player {
 /** 4명(방장 p0 + 손님 p1~p3)이 모두 준비한 끝난 판. 방과 사람에 이전 판의 모든 게임 필드가 달려 있다. */
 function endedRoom(players: Player[], over: Record<string, unknown> = {}): RoomState {
   const base = {
-    code: "0420",
+    code: "000420",
     createdAt: T0,
     expiresAt: T0 + 30 * 60 * 1000,
     everConnected: true,

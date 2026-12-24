@@ -139,3 +139,15 @@
   background: var(--noir-ink, #15110d);
   transform: translateX(20px);
 }
+
+/* 신고·차단(결정 0135): 켜 둔 줄은 고른 얼굴 칸과 같은 면 */
+.mf-btn.mf-room-menu__row[aria-pressed="true"] {
+  border-color: var(--noir-paper);
+  background: var(--noir-control-on);
+}
+
+.mf-human-check {
+  display: grid;
+  place-items: center;
+  min-height: 70px;
+}

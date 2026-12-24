@@ -104,7 +104,7 @@ describe("G-01-1b 첫 화면 입력 글자 대비", () => {
 
   it("G-01-1b: 입력칸 힌트는 gray-300 불투명도 1 이고 면 위 7:1 이상이다", () => {
     render(<Home onEnterRoom={vi.fn()} />);
-    expect(screen.getByPlaceholderText("4자리 숫자").classList.contains("mf-field__input")).toBe(true);
+    expect(screen.getByPlaceholderText("6자리 숫자").classList.contains("mf-field__input")).toBe(true);
     const selector = ".mf-field__input::placeholder";
     const { name, rgb } = tokenColor(selector, "color");
     expect(name).toBe("gray-300");

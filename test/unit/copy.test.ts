@@ -51,7 +51,7 @@ describe("nicknameErrorText", () => {
 
 describe("exitReasonText", () => {
   it.each([
-    ["kicked", "방장이 방에서 내보냈어요"],
+    ["kicked", "방에서 내보내졌어요"],
     ["room_closed", "방이 닫혔어요"],
     ["invalid_token", "이 방의 입장 정보가 없어요. 다시 들어와 주세요"],
   ] as const)("%s → %s", (reason, text) => {

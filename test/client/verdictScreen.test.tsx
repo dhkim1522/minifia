@@ -114,7 +114,7 @@ function makeView(o: ViewOpts = {}): RoomView {
     player(seat, { ...(o.dead?.includes(seat) ? { alive: false } : {}), ...(o.nicknames?.[seat] !== undefined ? { nickname: o.nicknames[seat]! } : {}) }),
   );
   return {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: NOW + (o.left ?? spanOf(o)),
     phaseDurationMs: phase === "verdict" && o.tally === undefined ? VERDICT_CAST_MS : spanOf(o),
@@ -157,7 +157,7 @@ function conn(view: RoomView, over: Partial<RoomConnection> = {}): RoomConnectio
 
 const mount = (view: RoomView, over: Partial<RoomConnection> = {}) => {
   connectionMock.current = conn(view, over);
-  const ui = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={() => {}} />;
+  const ui = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={() => {}} />;
   const r = render(ui());
   return {
     ...r,

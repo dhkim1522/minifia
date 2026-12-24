@@ -69,7 +69,7 @@ function conn(view: RoomView): RoomConnection {
 
 function renderRoom(view: RoomView) {
   connectionMock.current = conn(view);
-  return render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+  return render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
 }
 
 /** lobby·discussion 용 간단한 view: n 명, 모두 접속, 0번이 방장이자 나. 닉네임은 5글자 NAMES */
@@ -78,7 +78,7 @@ function simpleView(phase: PhaseId, n: number, role?: RoleId): RoomView {
   if (role !== undefined) me.role = role;
   if (role === "mafia") me.allies = [1];
   return {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: phase === "lobby" ? null : NOW + 15_000,
     phaseDurationMs: phase === "lobby" ? null : 15_000,
@@ -181,19 +181,18 @@ describe("CHAR-01: 결과 — 3D 무대 위 자리마다 이름표(자리 색 �
 });
 
 describe("CHAR-01: 링크 참가 — 미리보기 7명", () => {
-  it("li.mf-tag 7개, 각각 그림과 그 자리 닉네임이 있고 그림은 자리 번호 인물이다", async () => {
+  it("li.mf-tag 7개, 닉네임 없이 그림만 있고 그림은 자리 번호 인물이다", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     installMemoryStorage();
     const preview: RoomPreview = {
-      code: "0042",
-      hostNickname: NAMES[0]!,
+      code: "000042",
       playerCount: 7,
       maxPlayers: 8,
       phase: "lobby",
-      players: Array.from({ length: 7 }, (_, seat) => ({ seat, nickname: NAMES[seat]! })),
+      players: Array.from({ length: 7 }, (_, seat) => ({ seat })),
     };
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(preview), { status: 200 })));
-    const { container } = render(<JoinByLink code="0042" notice={null} onEnterRoom={vi.fn()} onHome={vi.fn()} />);
+    const { container } = render(<JoinByLink code="000042" notice={null} onEnterRoom={vi.fn()} onHome={vi.fn()} />);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
@@ -203,7 +202,7 @@ describe("CHAR-01: 링크 참가 — 미리보기 7명", () => {
     const srcs = tags.map((li, seat) => {
       const img = li.querySelector<HTMLImageElement>("img.mf-figure")!;
       expect(img.getAttribute("src"), `자리 ${seat}`).toBe(figureSrc(seat).src);
-      expect(li.querySelector(".mf-tag__name")!.textContent).toBe(NAMES[seat]);
+      expect(li.textContent).toBe("");
       return img.getAttribute("src");
     });
     expect(new Set(srcs).size).toBe(7);

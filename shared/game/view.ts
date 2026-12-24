@@ -31,6 +31,7 @@ import { phaseDurationOf } from "./discussion";
 import { buildSummary } from "./endgame";
 import { noExecutionOf } from "./execution";
 import { answerOpenOf, keywordAnswerBlocked, knowsKeyword } from "./keywordAnswer";
+import { expelViewOf } from "./expel";
 import { guessKindOf, guessOf, guessTallyOf } from "./guess";
 import { keywordPresentationOf } from "./keywordPresentation";
 import { genreLabelOf } from "./keywords";
@@ -46,7 +47,7 @@ import { activeNotes, noteAllowedNow, type NoteRow } from "./postit";
 import { RULES } from "./ruleset";
 import { isReady } from "./rematch";
 import { rolesInPlay } from "./roles";
-import { hostOf, roundOf } from "./room";
+import { roundOf } from "./room";
 import type { Player, RoomState } from "./room";
 import { verdictVotersOf, votedSeatsOf } from "./verdict";
 import { WHISPER_PER_DAY, whisperUsedToday } from "./whisper";
@@ -149,7 +150,7 @@ function buildDay(state: RoomState, presentation: KeywordPresentation | undefine
 }
 
 /**
- * 비인증 미리보기(4자리 코드만 알면 받는 응답). 객체 리터럴 허용 목록으로만 만든다 — Player 를 펼쳐 복사하지 않는다.
+ * 비인증 미리보기(6자리 코드만 알면 받는 응답). 객체 리터럴 허용 목록으로만 만든다 — Player 를 펼쳐 복사하지 않는다.
  * 앉은 사람 목록은 대기실에서만 채우고, 그 밖의 단계에서는 빈 배열이다. 역할·토큰·내부 id·연결 상태는 어디에도 싣지 않는다.
  */
 export function buildPreview(state: RoomState): RoomPreview {
@@ -157,13 +158,11 @@ export function buildPreview(state: RoomState): RoomPreview {
     state.phase === "lobby"
       ? [...state.players].sort((a, b) => a.seat - b.seat).map((p) => ({
           seat: p.seat,
-          nickname: p.nickname,
           ...(p.animal === undefined ? {} : { animal: p.animal }),
         }))
       : [];
   return {
     code: state.code,
-    hostNickname: hostOf(state).nickname,
     playerCount: state.players.length,
     maxPlayers: MAX_PLAYERS,
     phase: state.phase,
@@ -314,6 +313,10 @@ export function buildView(state: RoomState, playerId: string, now: number): Room
   }
   const guessTally = guessTallyOf(state, me);
   if (guessTally !== undefined && (state.phase === "ended" || !isAlive(me))) myInfo.guessTally = guessTally;
+
+  // 진행 중인 내보내기 투표(결정 0135)는 수만, 대상이 아닌 사람에게만.
+  const expel = expelViewOf(state, me);
+  if (expel !== undefined) myInfo.expel = expel;
 
   // 마피아 집계(결정 0061-7, L8)는 밤에 산 마피아 본인에게만: 앉은 산 비마피아별 산 마피아 선택 수(seat 오름차순, 본인 포함)와 전원 일치로 확정된 대상.
   // 누가 골랐는지는 싣지 않는다(D-07). 다른 신분·유령·낮·아침 view 에는 두 키 자체가 없다. 저장된 선택은 집계 때 다시 검증한다(탈락자·마피아는 세지 않는다).

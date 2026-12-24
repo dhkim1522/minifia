@@ -71,7 +71,7 @@ function curtainView(o: CurtainViewOpts): RoomView {
     ...(o.dead && seat === 0 ? { alive: false } : {}),
   }));
   return {
-    code: "0042",
+    code: "000042",
     phase: o.phase,
     phaseEndsAt: NOW + (o.endsIn ?? 30_000),
     phaseDurationMs: 30_000,
@@ -274,7 +274,7 @@ function screenView(o: ScreenViewOpts = {}): RoomView {
   const allies = JOBS.flatMap((j, s) => (j === "mafia" && s !== mySeat && s < 6 ? [s] : []));
   const chat = meDead ? "ghost" : phase === "night" ? (role === "mafia" ? "mafia" : undefined) : "all";
   const view = {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: NOW + (o.endsIn ?? 30_000),
     phaseDurationMs: 30_000,
@@ -315,7 +315,7 @@ function connOf(view: RoomView, over: Partial<RoomConnection> = {}): RoomConnect
 
 const mount = (view: RoomView, over: Partial<RoomConnection> = {}) => {
   connectionMock.current = connOf(view, over);
-  const ui = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={() => {}} />;
+  const ui = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={() => {}} />;
   const r = render(ui());
   return {
     ...r,

@@ -32,7 +32,7 @@ const NAMES = ["민수", "영희", "서준", "지아"];
 function makeView(): RoomView {
   const players: PublicPlayer[] = NAMES.map((nickname, seat) => ({ seat, nickname, connected: true, isHost: seat === 0 }));
   return {
-    code: "0042",
+    code: "000042",
     phase: "discussion",
     phaseEndsAt: NOW + 90_000,
     phaseDurationMs: 90_000,

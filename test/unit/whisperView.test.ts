@@ -25,7 +25,7 @@ function makeView(o: Opt = {}): RoomView {
     ...(o.dead?.includes(seat) ? { alive: false } : {}),
   }));
   return {
-    code: "0042",
+    code: "000042",
     phase: o.phase ?? "discussion",
     phaseEndsAt: 1_700_000_090_000,
     phaseDurationMs: 90_000,

@@ -11,7 +11,7 @@ const COUNTS = [4, 5, 6, 7, 8] as const;
 
 function lobby(n: number): RoomState {
   return {
-    code: "0420",
+    code: "000420",
     createdAt: 0,
     expiresAt: 10_800_000,
     phase: "lobby",

@@ -49,7 +49,7 @@ interface ViewOpts {
 /** 다섯 명(서연·민준·도윤·지호·하윤, seat 0~4)이 앉은 낮 view. day 는 n=1 에 덮어쓴다. */
 function viewOf(phase: PhaseId, opts: ViewOpts = {}): RoomView {
   return {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: null,
     phaseDurationMs: null,

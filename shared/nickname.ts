@@ -4,7 +4,10 @@
 // 이름은 이 게임의 유일한 공개 식별자라, 눈에 보이지 않는 문자로 같은 이름을 위장하지 못하게 한다(CR-01).
 // - 채움 문자(U+115F U+1160 U+3164 U+FFA0 U+2800)는 화면에 빈칸으로 보여 이름을 위장하므로 어디에 있든 거부한다.
 // - ZWJ·변형 선택자·결합 문자는 이모지 표시에 필요해 표시 이름에는 남기고, 비교 키에서만 뺀다.
+// - 거친 말이 든 이름은 모두에게 계속 보이므로 받지 않는다(채팅은 각자 설정에 따라 가린다).
 // 소스의 특수 문자는 모두 중괄호 코드 포인트 이스케이프로 쓴다. 눈에 보이지 않는 리터럴을 두지 않는다(IN-07).
+
+import { isRude } from "./rude";
 
 // 머리 위 이름표는 자리 폭 제약이 없어 8자(결정 0052-1, 0017-4 의 5자를 대체)
 export const NICKNAME_MAX_GRAPHEMES = 8;
@@ -12,7 +15,7 @@ export const NICKNAME_MAX_GRAPHEMES = 8;
 // 11 단위(8 개면 88) 이상일 수 있으므로 자소 규칙 앞에서 유효한 이름을 막지 않을 만큼 넉넉하게 잡는다(06 리뷰 WR-03).
 // validateNickname 도 이 길이를 넘으면 TOO_LONG 으로 돌려, 클라이언트가 서버 스키마에 걸릴 값을 미리 거른다.
 export const NICKNAME_MAX_UTF16 = 256;
-export type NicknameError = "EMPTY" | "TOO_LONG" | "INVALID_CHARS";
+export type NicknameError = "EMPTY" | "TOO_LONG" | "INVALID_CHARS" | "RUDE";
 
 const segmenter = new Intl.Segmenter("ko", { granularity: "grapheme" });
 
@@ -74,5 +77,6 @@ export function validateNickname(
   const key = nicknameKey(nickname);
   if (key.length === 0) return { ok: false, reason: "INVALID_CHARS" };
   if (nickname.length > NICKNAME_MAX_UTF16 || countGraphemes(nickname) > NICKNAME_MAX_GRAPHEMES) return { ok: false, reason: "TOO_LONG" };
+  if (isRude(nickname)) return { ok: false, reason: "RUDE" };
   return { ok: true, nickname, key };
 }

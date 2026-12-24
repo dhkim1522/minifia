@@ -1,0 +1,15 @@
+/* 이용약관·개인정보 안내(결정 0135). 앱 번들과 따로 열리는 글 화면이라 토큰 값을 그대로 적는다. */
+body {
+  margin: 0;
+  background: #101927;
+  color: #f8f0e3;
+  font: 16px/1.7 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  word-break: keep-all;
+}
+main { max-width: 640px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 24px; margin: 24px 0 8px; }
+h2 { font-size: 18px; margin: 32px 0 8px; }
+p, ul { margin: 8px 0; }
+ul { padding-left: 20px; }
+a { color: inherit; }
+nav a { display: inline-block; padding: 10px 16px 10px 0; }

@@ -52,7 +52,7 @@ function makeView(o: Opt = {}): RoomView {
   }));
   const meDead = o.dead?.includes(mySeat) === true;
   const view = {
-    code: "0042",
+    code: "000042",
     phase: o.phase ?? "discussion",
     phaseEndsAt: NOW + 90_000,
     phaseDurationMs: 90_000,
@@ -96,7 +96,7 @@ const wireLine = (k: "whisper" | "whispered", from: number, to: number, seq: num
 
 const mount = (view: RoomView, over: Partial<RoomConnection> = {}) => {
   connectionMock.current = conn(view, over);
-  const ui = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={() => {}} />;
+  const ui = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={() => {}} />;
   const r = render(ui());
   return {
     ...r,

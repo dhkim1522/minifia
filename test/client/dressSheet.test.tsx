@@ -151,7 +151,7 @@ describe("잠긴 옷 (P18-2·3, D-02)", () => {
 // ── 로비 통합 ──
 const player = (seat: number, nickname: string, extra: Partial<PublicPlayer> = {}): PublicPlayer => ({ seat, nickname, connected: true, isHost: seat === 0, ...extra });
 const makeView = (players: PublicPlayer[], mySeat = 0): RoomView => ({
-  code: "0042",
+  code: "000042",
   phase: "lobby",
   phaseEndsAt: null,
   phaseDurationMs: null,

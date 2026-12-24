@@ -44,7 +44,7 @@ class FakeSocket extends EventTarget {
 }
 
 const view: RoomView = {
-  code: "0042",
+  code: "000042",
   phase: "lobby",
   phaseEndsAt: null,
   phaseDurationMs: null,
@@ -64,7 +64,7 @@ function setup(checkRoomImpl?: () => Promise<"alive" | "gone" | "unknown">) {
   };
   const checkRoom = vi.fn(checkRoomImpl ?? (async () => "alive" as const));
   const hook = renderHook(() =>
-    useRoomConnection("0042", "t".repeat(43), { createSocket, random: () => 0, checkRoom }),
+    useRoomConnection("000042", "t".repeat(43), { createSocket, random: () => 0, checkRoom }),
   );
   return { sockets, hook, checkRoom };
 }
@@ -103,7 +103,7 @@ describe("useRoomConnection: 연결·핸드셰이크", () => {
   it("열리면 hello{token} 을 보내고, 토큰은 주소에 없다", () => {
     const { sockets } = setup();
     const s = sockets[0]!;
-    expect(s.url).toMatch(/\/api\/rooms\/0042\/ws$/);
+    expect(s.url).toMatch(/\/api\/rooms\/000042\/ws$/);
     expect(s.url).not.toContain("t".repeat(43));
     act(() => s.open());
     expect(JSON.parse(s.sent[0]!)).toEqual({ t: "hello", token: "t".repeat(43) });
@@ -122,7 +122,7 @@ describe("useRoomConnection: 연결·핸드셰이크", () => {
     act(() => sockets[0]!.open());
     expect(hook.result.current.offset).toBe(0);
     act(() => sockets[0]!.message({ t: "state", view: { ...view, serverNow: Date.now() + 5000 } }));
-    expect(hook.result.current.view?.code).toBe("0042");
+    expect(hook.result.current.view?.code).toBe("000042");
     expect(hook.result.current.status).toBe("open");
     // pong 이 하나도 오기 전: 0 이 아니라 view.serverNow - 로컬시각 으로 추정한다
     expect(Math.abs(hook.result.current.offset - 5000)).toBeLessThan(50);
@@ -350,7 +350,7 @@ describe("useRoomConnection: 낡은 세션 확인 (Pitfall 22)", () => {
     const { sockets, hook, checkRoom } = setup(async () => "gone");
     failThrice(sockets);
     expect(checkRoom).toHaveBeenCalledTimes(1);
-    expect(checkRoom).toHaveBeenCalledWith("0042");
+    expect(checkRoom).toHaveBeenCalledWith("000042");
     await flush();
     expect(hook.result.current.status).toBe("removed");
     expect(hook.result.current.removedReason).toBe("room_closed");
@@ -391,7 +391,7 @@ describe("useRoomConnection: 낡은 세션 확인 (Pitfall 22)", () => {
     vi.stubGlobal("fetch", fetchMock);
     const sockets: FakeSocket[] = [];
     const hook = renderHook(() =>
-      useRoomConnection("0042", "t".repeat(43), {
+      useRoomConnection("000042", "t".repeat(43), {
         createSocket: (url) => {
           const s = new FakeSocket(url);
           sockets.push(s);
@@ -403,7 +403,7 @@ describe("useRoomConnection: 낡은 세션 확인 (Pitfall 22)", () => {
     failThrice(sockets);
     await flush();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe("/api/rooms/0042");
+    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe("/api/rooms/000042");
     expect(hook.result.current.status).toBe("removed");
     expect(hook.result.current.removedReason).toBe("room_closed");
     vi.unstubAllGlobals();
@@ -413,7 +413,7 @@ describe("useRoomConnection: 낡은 세션 확인 (Pitfall 22)", () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
     const sockets: FakeSocket[] = [];
     const hook = renderHook(() =>
-      useRoomConnection("0042", "t".repeat(43), {
+      useRoomConnection("000042", "t".repeat(43), {
         createSocket: (url) => {
           const s = new FakeSocket(url);
           sockets.push(s);
@@ -440,7 +440,7 @@ describe("useRoomConnection + Lobby: 재연결 직후 토스트 (WR-03)", () => 
     const store = new WorldStore();
     const chat = new ChatStore();
     function Harness() {
-      const c = useRoomConnection("0042", "t".repeat(43), { createSocket, random: () => 0, checkRoom: async () => "alive" });
+      const c = useRoomConnection("000042", "t".repeat(43), { createSocket, random: () => 0, checkRoom: async () => "alive" });
       return c.view ? <Lobby view={c.view} store={store} chat={chat} send={c.send} canSend={c.canSend} epoch={c.epoch} /> : null;
     }
     const withPlayers = (names: string[]): RoomView => ({
@@ -471,7 +471,7 @@ describe("useRoomConnection + Lobby: 재연결 직후 토스트 (WR-03)", () => 
     const store = new WorldStore();
     const chat = new ChatStore();
     function Harness() {
-      const c = useRoomConnection("0042", "t".repeat(43), { createSocket, random: () => 0, checkRoom: async () => "alive" });
+      const c = useRoomConnection("000042", "t".repeat(43), { createSocket, random: () => 0, checkRoom: async () => "alive" });
       return c.view ? <Lobby view={c.view} store={store} chat={chat} send={c.send} canSend={c.canSend} epoch={c.epoch} bannerVisible={c.banner !== "hidden"} /> : null;
     }
     const withPlayers = (names: string[]): RoomView => ({

@@ -8,7 +8,7 @@ import type { Player, RoomState } from "../../shared/game/room";
 
 function lobby(): RoomState {
   const created = createRoomState(
-    { code: "0123", hostId: "host", hostToken: "host-token", hostNickname: "방장", now: 0 },
+    { code: "000123", hostId: "host", hostToken: "host-token", hostNickname: "방장", now: 0 },
     (n) => n - 1,
   );
   if (!created.ok) throw new Error(created.error);

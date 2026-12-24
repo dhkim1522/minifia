@@ -41,7 +41,7 @@ describe("Home 첫 화면 (S-01, 결정 0014)", () => {
     expect(screen.getByRole("heading", { name: "미니피아" })).toBeTruthy();
     expect(screen.getByText("우리 중 누가 마피아일까?")).toBeTruthy();
     expect(createRoomButton()).toBeTruthy();
-    expect(codeInput().getAttribute("placeholder")).toBe("4자리 숫자");
+    expect(codeInput().getAttribute("placeholder")).toBe("6자리 숫자");
     expect(codeInput().getAttribute("inputmode")).toBe("numeric");
     expect(joinCodeButton()).toBeTruthy();
     expect(screen.queryByLabelText("닉네임")).toBeNull();
@@ -67,19 +67,19 @@ describe("Home 첫 화면 (S-01, 결정 0014)", () => {
     expect(submitCreate().disabled).toBe(true);
   });
 
-  it("코드가 4자리가 되어야 [참가]가 켜진다. 닉네임은 묻지 않고 켜진다", () => {
+  it("코드가 6자리가 되어야 [참가]가 켜진다. 닉네임은 묻지 않고 켜진다", () => {
     render(<Home onEnterRoom={vi.fn()} />);
     expect(joinCodeButton().disabled).toBe(true);
     type(codeInput(), "004");
     expect(joinCodeButton().disabled).toBe(true);
-    type(codeInput(), "0042");
+    type(codeInput(), "000042");
     expect(joinCodeButton().disabled).toBe(false);
   });
 
-  it("4자리를 넘는 입력은 잘리고 숫자가 아닌 글자는 버려진다", () => {
+  it("6자리를 넘는 입력은 잘리고 숫자가 아닌 글자는 버려진다", () => {
     render(<Home onEnterRoom={vi.fn()} />);
-    type(codeInput(), "00421");
-    expect(codeInput().value).toBe("0042");
+    type(codeInput(), "0000421");
+    expect(codeInput().value).toBe("000042");
     type(codeInput(), "12ab");
     expect(codeInput().value).toBe("12");
   });
@@ -110,14 +110,14 @@ describe("Home 방 만들기 시트", () => {
   });
 
   it("닉네임을 넣고 [만들기]를 누르면 POST /api/rooms 결과로 방에 들어가고 닉네임이 기억된다", async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ code: "0042", token: TOKEN, seat: 0 }), { status: 201 }));
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ code: "000042", token: TOKEN, seat: 0 }), { status: 201 }));
     vi.stubGlobal("fetch", fetchMock);
     const onEnter = vi.fn();
     render(<Home onEnterRoom={onEnter} />);
     fireEvent.click(createRoomButton());
     type(nicknameInput(), "민수");
     fireEvent.click(submitCreate());
-    await waitFor(() => expect(onEnter).toHaveBeenCalledWith("0042", TOKEN));
+    await waitFor(() => expect(onEnter).toHaveBeenCalledWith("000042", TOKEN));
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/api/rooms");
@@ -206,7 +206,7 @@ describe("Home 방 만들기 시트", () => {
     await waitFor(() => expect(button.disabled).toBe(true));
     fireEvent.click(button);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    resolve(new Response(JSON.stringify({ code: "0042", token: TOKEN, seat: 0 }), { status: 201 }));
+    resolve(new Response(JSON.stringify({ code: "000042", token: TOKEN, seat: 0 }), { status: 201 }));
     await waitFor(() => expect(button.disabled).toBe(false));
   });
 
@@ -221,7 +221,7 @@ describe("Home 방 만들기 시트", () => {
 });
 
 describe("Home 코드 참가 시트", () => {
-  const openJoinSheet = (nickname = "민수", code = "0042") => {
+  const openJoinSheet = (nickname = "민수", code = "000042") => {
     type(codeInput(), code);
     fireEvent.click(joinCodeButton());
     type(nicknameInput(), nickname);
@@ -229,7 +229,7 @@ describe("Home 코드 참가 시트", () => {
 
   it("[참가]를 누르면 닉네임 시트가 [참가하기] 버튼으로 열린다", () => {
     render(<Home onEnterRoom={vi.fn()} />);
-    type(codeInput(), "0042");
+    type(codeInput(), "000042");
     fireEvent.click(joinCodeButton());
     expect(nicknameInput()).toBeTruthy();
     expect(submitJoin()).toBeTruthy();
@@ -243,9 +243,9 @@ describe("Home 코드 참가 시트", () => {
     render(<Home onEnterRoom={onEnter} />);
     openJoinSheet(" 민수 ");
     fireEvent.click(submitJoin());
-    await waitFor(() => expect(onEnter).toHaveBeenCalledWith("0042", TOKEN));
+    await waitFor(() => expect(onEnter).toHaveBeenCalledWith("000042", TOKEN));
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("/api/rooms/0042/join");
+    expect(url).toBe("/api/rooms/000042/join");
     expect(init.method).toBe("POST");
     expect(init.body).toBe(JSON.stringify({ nickname: "민수" }));
     expect(loadLastNickname()).toBe("민수");
@@ -253,7 +253,7 @@ describe("Home 코드 참가 시트", () => {
 
   it("닉네임이 유효하지 않으면 [참가하기]가 꺼진다", () => {
     render(<Home onEnterRoom={vi.fn()} />);
-    type(codeInput(), "0042");
+    type(codeInput(), "000042");
     fireEvent.click(joinCodeButton());
     expect(submitJoin().disabled).toBe(true);
     type(nicknameInput(), "민수");
@@ -264,13 +264,13 @@ describe("Home 코드 참가 시트", () => {
     vi.stubGlobal("fetch", apiError("ROOM_NOT_FOUND", 404));
     const onEnter = vi.fn();
     render(<Home onEnterRoom={onEnter} />);
-    openJoinSheet("민수", "4827");
+    openJoinSheet("민수", "482700");
     fireEvent.click(submitJoin());
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("방을 찾을 수 없어요. 코드를 다시 확인해 주세요");
     expect(screen.queryByLabelText("닉네임")).toBeNull();
     expect(codeInput().getAttribute("aria-invalid")).toBe("true");
-    expect(codeInput().value).toBe("4827");
+    expect(codeInput().value).toBe("482700");
     expect(onEnter).not.toHaveBeenCalled();
     type(codeInput(), "4828");
     expect(screen.queryByRole("alert")).toBeNull();
@@ -308,18 +308,18 @@ describe("Home 코드 참가 시트", () => {
     fireEvent.click(submitJoin());
     expect((await screen.findByRole("status")).textContent).toBe("연결이 불안정해요. 다시 시도해 주세요");
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(codeInput().value).toBe("0042");
+    expect(codeInput().value).toBe("000042");
   });
 
   it("저장된 입장 정보의 코드와 같은 코드로 [참가]하면 시트도 요청도 없이 바로 그 방으로 간다", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    saveSession({ code: "0042", token: TOKEN });
+    saveSession({ code: "000042", token: TOKEN });
     const onEnter = vi.fn();
     render(<Home onEnterRoom={onEnter} />);
-    type(codeInput(), "0042");
+    type(codeInput(), "000042");
     fireEvent.click(joinCodeButton());
-    expect(onEnter).toHaveBeenCalledWith("0042", TOKEN);
+    expect(onEnter).toHaveBeenCalledWith("000042", TOKEN);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.queryByLabelText("닉네임")).toBeNull();
   });
@@ -338,7 +338,7 @@ describe("Home 코드 참가 시트", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     render(<Home onEnterRoom={vi.fn()} />);
-    type(codeInput(), "0042");
+    type(codeInput(), "000042");
     fireEvent.submit(codeInput().closest("form") as HTMLFormElement);
     expect(submitJoin()).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -355,7 +355,7 @@ describe("Home 닉네임 시트 키패드 대응 (폰)", () => {
   it("코드 참가에서 마지막 닉네임이 미리 채워지고 포커스가 제출 버튼에 간다", async () => {
     saveLastNickname("민수");
     render(<Home onEnterRoom={vi.fn()} />);
-    type(codeInput(), "0042");
+    type(codeInput(), "000042");
     fireEvent.click(joinCodeButton());
     expect(nicknameInput().value).toBe("민수");
     await waitFor(() => expect(document.activeElement).toBe(submitJoin()));
@@ -429,7 +429,7 @@ describe("Home 월드 청크 미리 받기·room-enter 표식 (06-21, 3초 측�
   });
 
   it("방 만들기가 성공하면 onEnterRoom 바로 앞에서 room-enter 표식을 한 번 찍는다", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ code: "0042", token: TOKEN, seat: 0 }), { status: 201 })));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ code: "000042", token: TOKEN, seat: 0 }), { status: 201 })));
     const mark = vi.spyOn(performance, "mark");
     const onEnter = vi.fn();
     render(<Home onEnterRoom={onEnter} />);
@@ -448,7 +448,7 @@ describe("Home 월드 청크 미리 받기·room-enter 표식 (06-21, 3초 측�
     const mark = vi.spyOn(performance, "mark");
     const onEnter = vi.fn();
     render(<Home onEnterRoom={onEnter} />);
-    type(codeInput(), "0042");
+    type(codeInput(), "000042");
     fireEvent.click(joinCodeButton());
     type(nicknameInput(), "민수");
     fireEvent.click(submitJoin());
@@ -471,7 +471,7 @@ describe("Home 월드 청크 미리 받기·room-enter 표식 (06-21, 3초 측�
     unmount();
     vi.stubGlobal("fetch", apiError("ROOM_NOT_FOUND", 404));
     render(<Home onEnterRoom={onEnter} />);
-    type(codeInput(), "4827");
+    type(codeInput(), "482700");
     fireEvent.click(joinCodeButton());
     type(nicknameInput(), "민수");
     fireEvent.click(submitJoin());
@@ -482,13 +482,13 @@ describe("Home 월드 청크 미리 받기·room-enter 표식 (06-21, 3초 측�
   });
 
   it("저장된 토큰으로 바로 들어가는 길은 표식을 찍지 않는다(응답을 기다리지 않아 3초 측정 대상이 아니다)", () => {
-    saveSession({ code: "0042", token: TOKEN });
+    saveSession({ code: "000042", token: TOKEN });
     const mark = vi.spyOn(performance, "mark");
     const onEnter = vi.fn();
     render(<Home onEnterRoom={onEnter} />);
-    type(codeInput(), "0042");
+    type(codeInput(), "000042");
     fireEvent.click(joinCodeButton());
-    expect(onEnter).toHaveBeenCalledWith("0042", TOKEN);
+    expect(onEnter).toHaveBeenCalledWith("000042", TOKEN);
     expect(roomEnterMarks(mark).length).toBe(0);
     mark.mockRestore();
   });

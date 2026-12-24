@@ -457,7 +457,7 @@ describe("생사 투표 (결정 0130-4)", () => {
 describe("pin.on 은 조명이 새 사람·새 점으로 옮겨 가는 순간에 난다 (C-2, D-3, 결정 0130-2)", () => {
   const players: PublicPlayer[] = [0, 1, 2, 3].map((seat) => ({ seat, nickname: `p${seat}`, connected: true, isHost: seat === 0 }));
   const view = (phase: PhaseId, day: Partial<DayView>, endsAt = NOW + 60_000): RoomView => ({
-    code: "0042", phase, phaseEndsAt: endsAt, phaseDurationMs: null, serverNow: NOW, minPlayers: 4, maxPlayers: 8, players,
+    code: "000042", phase, phaseEndsAt: endsAt, phaseDurationMs: null, serverNow: NOW, minPlayers: 4, maxPlayers: 8, players,
     me: { seat: 1, isHost: false }, day: { n: 1, roles: [], ...day },
   });
   const O3 = [0, 1, 3];
@@ -690,7 +690,7 @@ describe("audioViewOf: 허용 필드만 (LS-6, T-12-27)", () => {
     { seat: 2, nickname: "다", connected: true, isHost: false },
   ];
   const baseView = (): RoomView => ({
-    code: "0042",
+    code: "000042",
     phase: "nomination",
     round: 2,
     phaseEndsAt: 123_456,
@@ -799,7 +799,7 @@ describe("기본판 낮에 꺼진 장치 소리 없음 (D-05)", () => {
   const OFF_IDS = ["runoff.intro", "runoff.reveal", "showdown.reveal"];
   const pls: PublicPlayer[] = [0, 1, 2, 3, 4].map((seat) => ({ seat, nickname: `p${seat}`, connected: true, isHost: seat === 0 }));
   const rv = (phase: PhaseId, day: Partial<DayView> = {}, mySeat = 0): RoomView => ({
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: NOW + 15_000,
     phaseDurationMs: 15_000,

@@ -17,8 +17,8 @@
 //
 // 사용법:
 //   node scripts/bots.mjs <방 코드> [--count N] [--chat <초>] [--prod | <기준 주소>] [--quiet]
-//   예: node scripts/bots.mjs 4821 --count 7 --prod      (8명 방)
-//   예: node scripts/bots.mjs 4821 --count 7 --chat 2     (로비에서 봇마다 약 2초 간격으로 채팅)
+//   예: node scripts/bots.mjs 482175 --count 7 --prod      (8명 방)
+//   예: node scripts/bots.mjs 482175 --count 7 --chat 2     (로비에서 봇마다 약 2초 간격으로 채팅)
 // Ctrl+C 로 끝내면 봇이 모두 방을 나간다. Node 22.12+ 내장 fetch·WebSocket 만 쓴다.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -51,7 +51,7 @@ function parseArgs(argv) {
     else if (!a.startsWith("--") && args.base === null) args.base = a;
     else die(`알 수 없는 인자: ${a}`);
   }
-  if (!/^\d{4}$/.test(args.code ?? "")) die("방 코드(숫자 4자리)를 첫 인자로 주세요. 예: node scripts/bots.mjs 4821 --count 7 --prod");
+  if (!/^\d{6}$/.test(args.code ?? "")) die("방 코드(숫자 6자리)를 첫 인자로 주세요. 예: node scripts/bots.mjs 482175 --count 7 --prod");
   if (!Number.isInteger(args.count) || args.count < 1 || args.count > NAMES.length) die(`--count 는 1~${NAMES.length} 정수`);
   if (args.chat !== 0 && !(args.chat >= CHAT_LOAD_MIN_S && args.chat <= CHAT_LOAD_MAX_S)) die(`--chat 는 ${CHAT_LOAD_MIN_S}~${CHAT_LOAD_MAX_S} 초 (봇마다 이 간격으로 로비 채팅)`);
   return args;

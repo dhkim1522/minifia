@@ -97,7 +97,7 @@ function makeView(o: ViewOpts = {}): RoomView {
   const allies = JOBS.flatMap((j, s) => (j === "mafia" && s !== mySeat && s < count ? [s] : []));
   const chat = meDead ? "ghost" : phase === "night" ? (role === "mafia" ? "mafia" : undefined) : "all";
   const view: RoomView = {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: NOW + 30_000,
     phaseDurationMs: 30_000,
@@ -152,7 +152,7 @@ function conn(view: RoomView, over: Partial<RoomConnection> = {}): RoomConnectio
 
 const mount = (view: RoomView, over: Partial<RoomConnection> = {}) => {
   connectionMock.current = conn(view, over);
-  const ui = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={() => {}} />;
+  const ui = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={() => {}} />;
   const r = render(ui());
   return {
     ...r,

@@ -9,7 +9,7 @@ import { visibleSeats } from "../../src/world/presence";
 afterEach(() => cleanup());
 
 const viewOf = (phase: PhaseId, n: number, dead: number[], executed?: number): RoomView => ({
-  code: "0042",
+  code: "000042",
   phase,
   phaseEndsAt: Date.now() + EXECUTION_MS,
   phaseDurationMs: EXECUTION_MS,

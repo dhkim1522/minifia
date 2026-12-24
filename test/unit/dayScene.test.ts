@@ -44,7 +44,7 @@ interface Opts {
 
 function viewOf(phase: PhaseId, day: Partial<DayView> = {}, o: Opts = {}): RoomView {
   return {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: o.endsAt === undefined ? END : o.endsAt,
     phaseDurationMs: null,

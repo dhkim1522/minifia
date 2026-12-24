@@ -33,7 +33,7 @@ function player(i: number, over: Partial<Player> = {}): Player {
 const T0 = 1_000_000;
 function room(players: Player[], over: Partial<RoomState> = {}, phase: PhaseId = "lobby"): RoomState {
   return {
-    code: "0420",
+    code: "000420",
     createdAt: 0,
     expiresAt: ROOM_TTL_MS,
     phase,

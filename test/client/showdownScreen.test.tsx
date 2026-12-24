@@ -81,7 +81,7 @@ function makeShowdown(o: ShowdownOpts = {}): RoomView {
   const mySeat = o.mySeat ?? 0;
   const i = o.i ?? 0;
   return {
-    code: "0042",
+    code: "000042",
     phase: "showdown",
     phaseEndsAt: NOW + (o.left ?? TURN_MS),
     phaseDurationMs: TURN_MS,
@@ -126,7 +126,7 @@ function conn(view: RoomView, over: Partial<RoomConnection> = {}): RoomConnectio
 
 const mount = (view: RoomView, over: Partial<RoomConnection> = {}) => {
   connectionMock.current = conn(view, over);
-  const ui = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={() => {}} />;
+  const ui = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={() => {}} />;
   const r = render(ui());
   return {
     ...r,

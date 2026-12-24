@@ -4,7 +4,7 @@ import { setDevicePrefs, useDevicePrefs, type DevicePrefs } from "../net/deviceP
 import { Sheet } from "./Sheet";
 import "../styles/room-menu.css";
 
-// 설정(결정 0134): 배경음·효과음 크기, 움직임 줄이기, 가벼운 화질. 이 기기에만 저장되고 서버로 가지 않는다.
+// 설정(결정 0134): 배경음·효과음 크기, 움직임 줄이기, 가벼운 화질, 거친 말 가리기. 이 기기에만 저장되고 서버로 가지 않는다.
 // 설명 문장 없이 바로 만지고 바로 듣는다 — 효과음 크기는 손을 떼면 한 번 들려준다.
 
 const STEP = 0.1;
@@ -35,6 +35,7 @@ export function SettingsSheet({ sound, onClose }: SettingsSheetProps) {
         ) : null}
         <Toggle label="움직임 줄이기" name="reduceMotion" on={prefs.reduceMotion} />
         <Toggle label="가벼운 화질" name="lightGraphics" on={prefs.lightGraphics} />
+        <Toggle label="거친 말 가리기" name="softWords" on={prefs.softWords} />
       </div>
     </Sheet>
   );

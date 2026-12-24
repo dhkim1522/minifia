@@ -1,6 +1,12 @@
 # 정적 그림 캐시 규칙 (Cloudflare Workers 정적 에셋). 규칙은 최대 100개.
 # 인물·배경 그림은 주소 끝 ?v= 값(src/net/assets.ts ASSET_VERSION)을 바꾸면 바로 새 그림을 받는다.
 # 배경은 npm run backdrops 가 만드는 .webp 7개다(결정 0030). /backgrounds/* 규칙이 그대로 적용된다.
+# 모든 화면의 보안 헤더(결정 0135). 밖에서 오는 것은 사람 확인 창(challenges.cloudflare.com)뿐이다. /api/* 는 worker/index.ts 가 붙인다.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' data: blob:; connect-src 'self' wss: data: blob:; worker-src 'self' blob:; frame-src https://challenges.cloudflare.com; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
 /characters/*
   Cache-Control: public, max-age=86400
 /backgrounds/*

@@ -123,7 +123,7 @@ describe("POST /api/rooms/{code}/join", () => {
   });
 
   it("없는 방과 코드 모양이 아닌 경로는 404 ROOM_NOT_FOUND", async () => {
-    for (const code of ["0000", "12ab"]) {
+    for (const code of ["000000", "12ab"]) {
       const res = await joinRoom(code, "철수");
       expect(res.status).toBe(404);
       expect(await errorOf(res)).toBe("ROOM_NOT_FOUND");
@@ -203,7 +203,7 @@ describe("kick", () => {
     expect(flat(await nextFrame(g, (m) => m.t === "error"))).toBe(JSON.stringify({ t: "error", code: "NOT_HOST" }));
   });
 
-  it("방장이 연결된 사람을 kick 하면 CANNOT_KICK", async () => {
+  it("대기실의 방장은 연결된 사람도 내보내고 그 소켓은 kicked 로 닫힌다(결정 0135)", async () => {
     const { code, token } = await createRoom("방장");
     const guest = await joinOk(code, "철수");
     const host = await connect(code);
@@ -212,7 +212,8 @@ describe("kick", () => {
     await hello(g, guest.token);
 
     send(host, { t: "kick", seat: guest.seat });
-    expect(flat(await nextFrame(host, (m) => m.t === "error"))).toBe(JSON.stringify({ t: "error", code: "CANNOT_KICK" }));
+    expect(await closed(g)).toMatch(/kicked/);
+    await nextFrame(host, (m) => m.t === "state" && m.view.players.length === 1);
   });
 
   it("방장이 HTTP 로만 참가한 미연결 사람을 kick 하면 그 자리가 빠진 state 가 방송된다", async () => {

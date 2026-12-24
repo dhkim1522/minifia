@@ -84,7 +84,7 @@ function makeView(o: ViewOpts = {}): RoomView {
   const alive = count - (o.dead?.length ?? 0);
   const canVote = !o.dead?.includes(mySeat);
   return {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: o.noClock ? null : NOW + (o.phase === "execution" ? EXECUTION_MS : 90_000),
     phaseDurationMs: o.noClock ? null : o.phase === "execution" ? EXECUTION_MS : 90_000,
@@ -122,7 +122,7 @@ function conn(view: RoomView, over: Partial<RoomConnection> = {}): RoomConnectio
 
 const mount = (view: RoomView, over: Partial<RoomConnection> = {}, onExit: (r: string) => void = () => {}) => {
   connectionMock.current = conn(view, over);
-  const ui = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={onExit} />;
+  const ui = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={onExit} />;
   const r = render(ui());
   return {
     ...r,

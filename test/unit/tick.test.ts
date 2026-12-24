@@ -46,7 +46,7 @@ function stateIn(
 ): RoomState {
   const connected = opts.connected ?? true;
   return {
-    code: "0420",
+    code: "000420",
     createdAt: 0,
     expiresAt: opts.expiresAt ?? ROOM_TTL_MS,
     phase,

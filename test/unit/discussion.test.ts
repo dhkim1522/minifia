@@ -23,7 +23,7 @@ function player(i: number): Player {
 /** 5명 방, 방장은 p0. */
 function room(phase: PhaseId, phaseEndsAt: number | null, extra: Record<string, unknown> = {}): RoomState {
   return {
-    code: "0420",
+    code: "000420",
     createdAt: 0,
     expiresAt: ROOM_TTL_MS,
     phase,

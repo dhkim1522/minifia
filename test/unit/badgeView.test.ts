@@ -28,7 +28,7 @@ function makeView(o: Opt = {}): RoomView {
     ...(o.swapped?.includes(seat) ? { badgeSwapped: true as const } : {}),
   }));
   return {
-    code: "0042",
+    code: "000042",
     phase: o.phase ?? "discussion",
     phaseEndsAt: 1_700_000_090_000,
     phaseDurationMs: 90_000,

@@ -14,7 +14,7 @@ const START_AT = 10_000;
 /** n 명이 모두 연결된 대기실(seat 0~n-1, id 는 player-id-000i-aaaa). */
 function lobbyOf(n: number): RoomState {
   const created = createRoomState({
-    code: "0420",
+    code: "000420",
     hostId: "player-id-0000-aaaa",
     hostToken: "token-secret-0000-aaaa-0123456789",
     hostNickname: "이름0",

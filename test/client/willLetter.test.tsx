@@ -29,7 +29,7 @@ const WILL = "현우 님 말투가 이상해요";
 function viewOf(phase: PhaseId, o: { dead?: number[]; eliminated?: number; saved?: boolean } = {}): RoomView {
   const players: PublicPlayer[] = NAMES.map((nickname, seat) => ({ seat, nickname, connected: true, isHost: seat === 0, ...(o.dead?.includes(seat) ? { alive: false } : {}) }));
   return {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: NOW + 30_000,
     phaseDurationMs: 30_000,
@@ -67,7 +67,7 @@ function setup(opts: { reduce?: boolean } = {}) {
     retry: vi.fn(),
   });
   connectionMock.current = conn(night());
-  const ui = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={() => {}} />;
+  const ui = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={() => {}} />;
   const r = render(ui());
   const show = (v: RoomView) => {
     connectionMock.current = conn(v);
@@ -224,7 +224,7 @@ describe("유언 편지 — 암살 아침 (0063-3, C-1·C-2)", () => {
       reconnect: vi.fn(),
       retry: vi.fn(),
     } satisfies RoomConnection;
-    const first = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={() => {}} />);
+    const first = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={() => {}} />);
     act(() => void vi.advanceTimersByTime(7000));
     expect(letterOf(first.container)).toBeNull();
   });

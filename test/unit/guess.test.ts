@@ -19,7 +19,7 @@ function until(from: RoomState, phase: PhaseId): RoomState {
 
 function gameAt(phase: PhaseId, n = 7): RoomState {
   const id = (i: number) => `player-id-000${i}-aaaa`;
-  const made = createRoomState({ code: "0420", hostId: id(0), hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: "이름0", now: 0 });
+  const made = createRoomState({ code: "000420", hostId: id(0), hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: "이름0", now: 0 });
   if (!made.ok) throw new Error("create");
   let state = attachConnection(made.state, id(0), "conn-0");
   for (let i = 1; i < n; i += 1) {

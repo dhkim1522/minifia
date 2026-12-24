@@ -7,7 +7,7 @@ const NOW = 1_700_000_000_000;
 
 function fixture(overrides: Partial<RoomView> = {}): RoomView {
   return {
-    code: "0042",
+    code: "000042",
     phase: "discussion",
     phaseEndsAt: NOW + 20_000,
     phaseDurationMs: 20_000,

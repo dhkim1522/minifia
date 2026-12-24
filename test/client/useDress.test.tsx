@@ -10,7 +10,7 @@ import { DRESS_REVERT_MS, DRESS_SEND_GAP_MS, useDress } from "../../src/net/useD
 const T0 = 1_000_000;
 const player = (seat: number, look?: OutfitId): PublicPlayer => ({ seat, nickname: `p${seat}`, connected: true, isHost: seat === 0, ...(look ? { look } : {}) });
 const viewOf = (myLook?: OutfitId): RoomView => ({
-  code: "0042",
+  code: "000042",
   phase: "lobby",
   phaseEndsAt: null,
   phaseDurationMs: null,

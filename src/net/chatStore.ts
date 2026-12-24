@@ -78,6 +78,8 @@ export class ChatStore {
   private rev = 0;
   private views = new Map<ChatChannel, readonly ChatStoreLine[]>();
   private listeners = new Set<ChatStoreListener>();
+  /** 이 기기에서 채팅을 가린 좌석(결정 0135). 방에 있는 동안 이어지므로 reset 이 지우지 않는다 */
+  private muted: ReadonlySet<number> = new Set();
   private resultDraft: { code: string; seat: number; lobbyRound: number; text: string } | null = null;
 
   /** 결과에서 대기실로 화면이 바뀔 때만 이어 쓰는 입력이다. 서버 줄이나 재접속 기록과 섞이지 않는다. */
@@ -191,13 +193,29 @@ export class ChatStore {
     this.bump();
   }
 
+  setMuted(seats: ReadonlySet<number>): void {
+    if (seats.size === this.muted.size && [...seats].every((s) => this.muted.has(s))) return;
+    this.muted = new Set(seats);
+    this.bump();
+  }
+
+  /** 이 기기에서 채팅을 가린 자리인지. 말하는 사람을 비추는 연출도 함께 멈춘다 */
+  isMuted(seat: number): boolean {
+    return this.muted.has(seat);
+  }
+
+  /** 가린 사람이 쓴 줄인지. 유언·쪽지 같은 게임 기록과 안내 줄은 가리지 않는다 */
+  private hides(l: ChatStoreLine): boolean {
+    return (l.kind === "player" || l.kind === "whisper") && l.seat !== undefined && this.muted.has(l.seat);
+  }
+
   lines(): readonly ChatStoreLine[] {
     return this.all;
   }
 
   unreadCount(channel: ChatChannel, mySeat: number): number {
     let count = 0;
-    for (const seat of this.unread.get(channel)?.values() ?? []) if (seat !== mySeat) count++;
+    for (const seat of this.unread.get(channel)?.values() ?? []) if (seat !== mySeat && !this.muted.has(seat)) count++;
     return count;
   }
 
@@ -265,15 +283,11 @@ export class ChatStore {
    */
   visibleLines(channel: ChatChannel | null, now?: number): readonly ChatStoreLine[] {
     const ch: ChatChannel = channel ?? "all";
-    let v: readonly ChatStoreLine[];
-    if (ch === "ghost") v = this.all;
-    else {
-      let cached = this.views.get(ch);
-      if (!cached) {
-        cached = this.all.filter((l) => l.scope === ch);
-        this.views.set(ch, cached);
-      }
-      v = cached;
+    let v = this.views.get(ch);
+    if (v === undefined) {
+      const every = ch === "ghost";
+      v = every && this.muted.size === 0 ? this.all : this.all.filter((l) => (every || l.scope === ch) && !this.hides(l));
+      this.views.set(ch, v);
     }
     if (now === undefined || !v.some((l) => l.revealAt !== undefined && l.revealAt > now)) return v;
     return v.filter((l) => l.revealAt === undefined || l.revealAt <= now);
@@ -295,7 +309,7 @@ export class ChatStore {
   /** now 에 켜져 있는 좌석(만료 시각이 now 이하인 좌석은 꺼진 것) */
   typingSeats(now: number): ReadonlySet<number> {
     const on = new Set<number>();
-    for (const [seat, until] of this.typing) if (until > now) on.add(seat);
+    for (const [seat, until] of this.typing) if (until > now && !this.muted.has(seat)) on.add(seat);
     return on;
   }
 

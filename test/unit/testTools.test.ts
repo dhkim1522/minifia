@@ -28,7 +28,7 @@ const HOST_ID = "player-id-0000-aaaa";
 /** n 명이 모두 연결된 대기실. testMode 가 true 면 테스트 방이다. */
 function lobbyOf(n: number, testMode = true): RoomState {
   const created = createRoomState({
-    code: "0420",
+    code: "000420",
     hostId: HOST_ID,
     hostToken: "token-secret-0000-aaaa-0123456789",
     hostNickname: "이름0",
@@ -80,7 +80,7 @@ describe("createRoomState testMode", () => {
   });
   it("testMode false 를 주면 testMode 키가 없다", () => {
     const created = createRoomState({
-      code: "0420",
+      code: "000420",
       hostId: HOST_ID,
       hostToken: "token-secret-0000-aaaa-0123456789",
       hostNickname: "이름0",

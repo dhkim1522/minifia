@@ -40,7 +40,7 @@ interface ViewOpts {
 function makeView(o: ViewOpts): RoomView {
   const endsIn = o.endsIn === undefined ? 90_000 : o.endsIn;
   return {
-    code: "0042",
+    code: "000042",
     phase: o.phase,
     phaseEndsAt: endsIn === null ? null : NOW + endsIn,
     phaseDurationMs: endsIn === null ? null : (o.durationMs ?? endsIn),
@@ -78,7 +78,7 @@ function conn(over: Partial<RoomConnection>): RoomConnection {
 
 function renderRoom(view: RoomView, over: Partial<RoomConnection> = {}) {
   connectionMock.current = conn({ view, ...over });
-  return render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+  return render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
 }
 
 beforeEach(() => {
@@ -138,7 +138,7 @@ describe("자막 띠 트레이서 (HOST-01, TOOL-02)", () => {
 
   it("view 가 없는 연결 중 화면에는 띠가 없다", () => {
     connectionMock.current = conn({ status: "connecting", view: null, canSend: false });
-    const { container } = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    const { container } = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(bands(container)).toHaveLength(0);
   });
 
@@ -287,7 +287,7 @@ describe("띠 아래 자리 (U-1·U-6·U-8)", () => {
     const { rerender } = renderRoom(makeView({ phase: "discussion" }));
     expect(roomVar("--mf-host-top")).toBe("70px");
     connectionMock.current = conn({ view: makeView({ phase: "discussion", resting: true }) });
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(document.querySelector("[data-host-band]")).toBeNull();
     expect(roomVar("--mf-host-top")).toBe("");
     expect(roomVar("--mf-host-bottom")).toBe("");
@@ -318,7 +318,7 @@ describe("띠 아래 자리 (U-1·U-6·U-8)", () => {
 
 // ---- 23-11: 조기 진행 — 마감이 줄어든 단계는 막대·초·머리 링이 calm 으로 고정된다(P23-23, SC8) ----
 describe("조기 진행 타이머 표시 (23-11, P23-23·24)", () => {
-  const AGAIN = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />;
+  const AGAIN = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />;
   const bandOf = (c: HTMLElement) => c.querySelector<HTMLElement>("[data-host-band]")!;
   const time = (c: HTMLElement) => c.querySelector<HTMLElement>("[data-phase-gauge]")!;
   const fill = (c: HTMLElement) => c.querySelector<HTMLElement>(".mf-phase-gauge__fill")!;

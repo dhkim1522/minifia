@@ -72,7 +72,7 @@ const HOST_ID = "player-id-0000-aaaa";
 /** n 명이 모두 연결된 대기실. testMode 가 true 면 테스트 방이다. */
 function lobbyOf(n: number, testMode = true): RoomState {
   const created = createRoomState({
-    code: "0420",
+    code: "000420",
     hostId: HOST_ID,
     hostToken: "token-secret-0000-aaaa-0123456789",
     hostNickname: "이름0",
@@ -256,7 +256,7 @@ describe("setBotCount 추가·제거", () => {
 
   it("사람이 짧은 봇 이름 후보를 쓰면 같은 길이의 다른 완성형 이름을 고른다", () => {
     const created = createRoomState({
-      code: "0420", hostId: HOST_ID, hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: "콩떡", now: 0, testMode: true,
+      code: "000420", hostId: HOST_ID, hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: "콩떡", now: 0, testMode: true,
     });
     if (!created.ok) throw new Error("createRoomState failed");
     // 봇 3명의 긴 이름을 고른 뒤, randInt 0 이면 가장 짧은 빈 길이부터 고른다.
@@ -308,7 +308,7 @@ describe("setBotCount 추가·제거", () => {
 
   it("사람이 8자 이름 후보를 쓰고 있어도 봇 닉네임의 비교 키가 겹치지 않는다", () => {
     const created = createRoomState({
-      code: "0420", hostId: HOST_ID, hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: "귓속말은작게해요", now: 0, testMode: true,
+      code: "000420", hostId: HOST_ID, hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: "귓속말은작게해요", now: 0, testMode: true,
     });
     if (!created.ok) throw new Error("createRoomState failed");
     const next = withBots(created.state, 3);

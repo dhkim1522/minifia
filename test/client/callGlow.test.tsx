@@ -179,7 +179,7 @@ function mapView(o: MapOpts): RoomView {
   const meDead = o.dead?.includes(mySeat) === true;
   const night = o.phase === "night";
   return {
-    code: "0042",
+    code: "000042",
     phase: o.phase,
     phaseEndsAt: NOW + 30_000,
     phaseDurationMs: 30_000,
@@ -227,7 +227,7 @@ function conn(view: RoomView, over: Partial<RoomConnection> = {}): RoomConnectio
 
 const mount = (view: RoomView, over: Partial<RoomConnection> = {}) => {
   connectionMock.current = conn(view, over);
-  const ui = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={() => {}} />;
+  const ui = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={() => {}} />;
   const r = render(ui());
   return {
     ...r,

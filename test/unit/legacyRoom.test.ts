@@ -8,7 +8,7 @@ import { seededRandInt } from "../helpers/seededRandom";
 const HOST = "player-id-0000-aaaa";
 
 function lobby(n = 4): RoomState {
-  const created = createRoomState({ code: "0420", hostId: HOST, hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: "이름0", now: 0 });
+  const created = createRoomState({ code: "000420", hostId: HOST, hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: "이름0", now: 0 });
   if (!created.ok) throw new Error("createRoomState failed");
   let state = attachConnection(created.state, HOST, "conn-0");
   for (let i = 1; i < n; i += 1) {
@@ -37,7 +37,7 @@ describe("normalizeStoredRoom — 옛 튜토리얼 방 (D-03·D-29, T-22-03)", (
     const out = normalizeStoredRoom(stored, 5000);
     const people = out.players.map((p) => `${p.id}/${p.seat}/${p.nickname}/${p.token}`).join(",");
     const want = stored.players.map((p) => `${p.id}/${p.seat}/${p.nickname}/${p.token}`).join(",");
-    expect(`${out.phase}/${out.code}/${out.hostId}/${out.mapChoice}/${people === want}`).toBe("lobby/0420/player-id-0000-aaaa/plaza/true");
+    expect(`${out.phase}/${out.code}/${out.hostId}/${out.mapChoice}/${people === want}`).toBe("lobby/000420/player-id-0000-aaaa/plaza/true");
   });
 
   it("되돌린 대기실에는 판 진행 키(day·voteLog·winner·phaseEndsAt 마감)와 역할이 없다", () => {
@@ -84,7 +84,7 @@ describe("normalizeStoredRoom — 옛 원인 흐름 방 (22-04, D-03, T-22-06)",
   it("등불 키(lamps)가 있는 판 중 방은 대기실로 되돌아가고 등불 키는 없다", () => {
     const stored = { ...started(4), phase: "night", day: 2, lamps: [true, false, true, false, true, false, true, false] } as unknown as RoomState;
     const out = normalizeStoredRoom(stored, 5000);
-    expect(`${out.phase}/${Object.hasOwn(out, "lamps")}/${out.code}`).toBe("lobby/false/0420");
+    expect(`${out.phase}/${Object.hasOwn(out, "lamps")}/${out.code}`).toBe("lobby/false/000420");
   });
 
   it("아침 현장 키(scene)가 있는 판 중 방은 대기실로 되돌아간다", () => {
@@ -113,7 +113,7 @@ describe("normalizeStoredRoom — 옛 마을 방 (22-05, D-03·D-29, T-22-08)", 
   it("map 이 town 인 판 중 방은 대기실로 되돌아간다", () => {
     const stored = { ...started(4), phase: "discussion", day: 1, map: "town" } as unknown as RoomState;
     const out = normalizeStoredRoom(stored, 5000);
-    expect(`${out.phase}/${Object.hasOwn(out, "map")}/${out.code}/${out.hostId}`).toBe("lobby/false/0420/player-id-0000-aaaa");
+    expect(`${out.phase}/${Object.hasOwn(out, "map")}/${out.code}/${out.hostId}`).toBe("lobby/false/000420/player-id-0000-aaaa");
   });
 
   it("map 이 town 인 끝난 방(ended)도 대기실로 되돌아간다", () => {
@@ -150,7 +150,7 @@ describe("normalizeStoredRoom — 옛 심부름 방 (22-06, D-04·D-03, T-22-10)
     const out = normalizeStoredRoom(stored, 5000);
     const people = out.players.map((p) => `${p.id}/${p.seat}`).join(",");
     const want = stored.players.map((p) => `${p.id}/${p.seat}`).join(",");
-    expect(`${out.phase}/${out.code}/${out.hostId}/${people === want}/${out.phaseEndsAt}/${Object.hasOwn(out, "errandTickAt")}`).toBe("lobby/0420/player-id-0000-aaaa/true/null/false");
+    expect(`${out.phase}/${out.code}/${out.hostId}/${people === want}/${out.phaseEndsAt}/${Object.hasOwn(out, "errandTickAt")}`).toBe("lobby/000420/player-id-0000-aaaa/true/null/false");
   });
 
   it("심부름 개인 키(errandPlaces·errandDone·errandNear·errandSeen·errandFake)를 가진 판 중 방은 각각 대기실로 되돌아가고 그 키는 남지 않는다", () => {
@@ -189,7 +189,7 @@ describe("normalizeStoredRoom — 옛 판 종류 방 (22-07, D-01·D-03·D-29, T
     const out = normalizeStoredRoom(stored, 5000);
     const people = out.players.map((p) => `${p.id}/${p.seat}`).join(",");
     const want = stored.players.map((p) => `${p.id}/${p.seat}`).join(",");
-    expect(`${out.phase}/${out.code}/${out.hostId}/${people === want}/${out.phaseEndsAt}/${Object.hasOwn(out, "mode")}`).toBe("lobby/0420/player-id-0000-aaaa/true/null/false");
+    expect(`${out.phase}/${out.code}/${out.hostId}/${people === want}/${out.phaseEndsAt}/${Object.hasOwn(out, "mode")}`).toBe("lobby/000420/player-id-0000-aaaa/true/null/false");
   });
 
   it("mode 가 extended 로 저장된 끝난 방(ended)도 대기실로 되돌아간다", () => {

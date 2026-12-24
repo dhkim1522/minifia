@@ -49,7 +49,7 @@ interface ViewOpts {
 function makeView(o: ViewOpts): RoomView {
   const endsIn = o.endsIn === undefined ? 90_000 : o.endsIn;
   return {
-    code: "0042",
+    code: "000042",
     phase: o.phase,
     phaseEndsAt: endsIn === null ? null : NOW + endsIn,
     phaseDurationMs: endsIn === null ? null : (o.durationMs ?? endsIn),
@@ -87,7 +87,7 @@ function conn(over: Partial<RoomConnection>): RoomConnection {
 
 function renderRoom(view: RoomView, over: Partial<RoomConnection> = {}) {
   connectionMock.current = conn({ view, ...over });
-  return render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+  return render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
 }
 
 beforeEach(() => {
@@ -105,7 +105,7 @@ const bands = (c: HTMLElement) => c.querySelectorAll<HTMLElement>("[data-host-ba
 
 function rerenderRoom(r: ReturnType<typeof renderRoom>, view: RoomView, over: Partial<RoomConnection> = {}) {
   connectionMock.current = conn({ view, ...over });
-  r.rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+  r.rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
 }
 
 describe("사회자 알림음 발신 (HOST-02, 14-03)", () => {

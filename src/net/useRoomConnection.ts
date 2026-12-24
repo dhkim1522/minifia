@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { phaseKey } from "../../shared/game/audience";
 import type { ClientMessage, RemovedReason, RoomView, ServerMessage } from "../../shared/protocol";
+import { softenText } from "../../shared/rude";
 import { getPreview } from "./api";
 import type { ClockSample } from "./clock";
 import { estimateOffset } from "./clock";
+import { devicePrefs } from "./devicePrefs";
 import type { BannerMode, LinkEvent, LinkState, LinkStatus } from "./linkReducer";
 import { initialLinkState, linkReducer, RESTORED_MS, retryDelayMs, STALE_CHECK_AFTER } from "./linkReducer";
 
@@ -14,7 +16,7 @@ export type ConnectionStatus = LinkStatus;
  *  typing(입력 중, 07-10)·emote(동작, 10-03)도 같다 — 상태를 바꾸지 않고 구독자에게만 흘리며, 끝난 연결의 늦은 프레임은 버린다.
  *  chat(새 줄 모양)·chatReject·chatLog(07-11, 자유 채팅)도 같다 — 줄은 구독자(채팅 저장소)가 쌓고 연결 상태·view 는 바꾸지 않는다.
  */
-export type RoomEvent = Extract<ServerMessage, { t: "error" | "chat" | "chatReject" | "chatLog" | "world" | "typing" | "emote" }>;
+export type RoomEvent = Extract<ServerMessage, { t: "error" | "chat" | "chatReject" | "chatLog" | "world" | "typing" | "emote" | "reported" }>;
 type RoomEventMeta = { epoch: number; phase?: string };
 
 export interface RoomConnection {
@@ -65,11 +67,31 @@ export function roomSocketUrl(loc: { protocol: string; host: string }, code: str
   return `${scheme}://${loc.host}/api/rooms/${code}/ws`;
 }
 
+/** 받은 것 안의 글(text)만 제자리에서 바꾼다. 갓 파싱한 값이라 아무도 들고 있지 않다. */
+function softenIn(value: unknown): void {
+  if (typeof value !== "object" || value === null) return;
+  for (const [key, inner] of Object.entries(value)) {
+    if (key === "text" && typeof inner === "string") (value as { text: string }).text = softenText(inner);
+    else softenIn(inner);
+  }
+}
+
+/** 거친 말 가리기(결정 0135): 켜져 있으면 화면이 받기 전에 가린다. 내가 쓰는 중인 글(view.me)은 건드리지 않는다. */
+function soften(msg: ServerMessage): ServerMessage {
+  if (!devicePrefs().softWords) return msg;
+  if (msg.t === "chat" || msg.t === "chatLog") softenIn(msg);
+  else if (msg.t === "state") {
+    softenIn(msg.view.day);
+    softenIn(msg.view.result);
+  }
+  return msg;
+}
+
 function parseServerMessage(data: unknown): ServerMessage | null {
   if (typeof data !== "string") return null;
   try {
     const v = JSON.parse(data) as { t?: unknown };
-    if (v && (v.t === "state" || v.t === "pong" || v.t === "error" || v.t === "chat" || v.t === "chatReject" || v.t === "chatLog" || v.t === "world" || v.t === "typing" || v.t === "emote")) return v as ServerMessage;
+    if (v && (v.t === "state" || v.t === "pong" || v.t === "error" || v.t === "chat" || v.t === "chatReject" || v.t === "chatLog" || v.t === "world" || v.t === "typing" || v.t === "emote" || v.t === "reported")) return soften(v as ServerMessage);
   } catch {
     // 서버가 보낸 것이 아닌 프레임은 무시한다.
   }
@@ -215,7 +237,7 @@ export function useRoomConnection(code: string, token: string, options?: RoomCon
           }
         } else if (msg?.t === "pong") {
           onPong(msg.c, msg.serverNow);
-        } else if (msg?.t === "chat" || msg?.t === "chatReject" || msg?.t === "chatLog" || msg?.t === "error" || msg?.t === "world" || msg?.t === "typing" || msg?.t === "emote") {
+        } else if (msg?.t === "chat" || msg?.t === "chatReject" || msg?.t === "chatLog" || msg?.t === "error" || msg?.t === "world" || msg?.t === "typing" || msg?.t === "emote" || msg?.t === "reported") {
           // world·typing·채팅 줄은 연결 상태·view 를 바꾸지 않는다(CONN-04). 끝난 연결(replaced·removed)의 늦은 프레임은 구독자에게 보내지 않는다.
           if ((msg.t === "world" || msg.t === "typing" || msg.t === "emote" || msg.t === "chat" || msg.t === "chatReject" || msg.t === "chatLog") && isTerminal(linkRef.current.status)) return;
           const meta: RoomEventMeta = {

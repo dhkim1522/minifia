@@ -4,7 +4,7 @@ import type { RoomState } from "../../shared/game/room";
 import { buildPreview, buildView } from "../../shared/game/view";
 
 function newRoom(nickname = "민수"): RoomState {
-  const r = createRoomState({ code: "0420", hostId: "h1", hostToken: "token-host-0123456789", hostNickname: nickname, now: 1000 });
+  const r = createRoomState({ code: "000420", hostId: "h1", hostToken: "token-host-0123456789", hostNickname: nickname, now: 1000 });
   if (!r.ok) throw new Error("expected ok");
   return r.state;
 }
@@ -16,17 +16,16 @@ function withJoin(state: RoomState, id: string, nickname: string): RoomState {
 }
 
 describe("buildPreview (대기실)", () => {
-  it("링크로 들어온 사람이 자리 순 {seat, nickname, animal} 으로 미리보기에 나타난다", () => {
+  it("링크로 들어온 사람이 자리 순 {seat, animal} 으로(닉네임 없이) 미리보기에 나타난다", () => {
     const s = withJoin(newRoom("민수"), "p2", "서준");
     expect(buildPreview(s)).toEqual({
-      code: "0420",
-      hostNickname: "민수",
+      code: "000420",
       playerCount: 2,
       maxPlayers: 8,
       phase: "lobby",
       players: [
-        { seat: 0, nickname: "민수", animal: "rabbit" },
-        { seat: 1, nickname: "서준", animal: "elephant" },
+        { seat: 0, animal: "rabbit" },
+        { seat: 1, animal: "elephant" },
       ],
     });
   });
@@ -59,16 +58,16 @@ describe("buildPreview 누출 검사", () => {
   for (const phase of ["lobby", "assigning", "roleReveal", "dayAnnounce", "discussion"] as const) {
     it(`${phase} 단계: 토큰·내부 id·역할·연결 상태 문자열이 직렬화에 없다`, () => {
       const text = JSON.stringify(buildPreview(leakyRoom(phase)));
-      for (const secret of ["token-secret-", "id-zero-aaa", "id-two-bbb", "id-one-ccc", "id-three-ddd", "conn-", ...SECRET_WORDS]) {
+      for (const secret of ["token-secret-", "id-zero-aaa", "id-two-bbb", "id-one-ccc", "id-three-ddd", "conn-", "민수", "서준", "지아", "하준", ...SECRET_WORDS]) {
         expect(text, `"${secret}" 가 미리보기에 있다`).not.toContain(secret);
       }
     });
   }
 
-  it("대기실: players 항목은 정확히 nickname·seat 두 키이고 seat 오름차순이다", () => {
+  it("대기실: players 항목은 정확히 seat 한 키이고(동물은 고른 사람만) seat 오름차순이다", () => {
     const players = buildPreview(leakyRoom("lobby")).players;
     expect(players.map((p) => p.seat)).toEqual([0, 1, 2, 3]);
-    for (const p of players) expect(Object.keys(p).sort()).toEqual(["nickname", "seat"]);
+    for (const p of players) expect(Object.keys(p).sort()).toEqual(["seat"]);
   });
 
   it("대기실 밖 단계: 앉은 사람 목록을 공개하지 않지만 playerCount 는 끊긴 사람을 포함한 자리 수다", () => {
@@ -83,7 +82,6 @@ describe("buildPreview 누출 검사", () => {
   it("미리보기 최상위 키는 허용 목록뿐이다", () => {
     expect(Object.keys(buildPreview(leakyRoom("lobby"))).sort()).toEqual([
       "code",
-      "hostNickname",
       "maxPlayers",
       "phase",
       "playerCount",

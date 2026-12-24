@@ -2,14 +2,14 @@
 import { z } from "zod";
 import { ANIMAL_IDS } from "./game/animals";
 import { NICKNAME_MAX_UTF16 } from "./nickname";
-import { CHAT_TEXT_MAX_UTF16, EMOTE_IDS, MAP_CHOICES, MAX_TEST_BOTS, MOVE_COORD_LIMIT, OUTFIT_IDS, PHASE_KEY_MAX } from "./protocol";
+import { CHAT_TEXT_MAX_UTF16, EMOTE_IDS, MAP_CHOICES, MAX_TEST_BOTS, MOVE_COORD_LIMIT, OUTFIT_IDS, PHASE_KEY_MAX, REPORT_REASONS } from "./protocol";
 import type { AnswerSendMessage, ChatSendMessage, ClientMessage, CreateRoomBody, EmoteSendMessage, JoinRoomBody, MoveMessage, NoteSendMessage, TypingSendMessage, WillSendMessage } from "./protocol";
 
 // 상한은 UTF-16 길이다. 제품 규칙(8 자소)은 validateNickname 이 판정한다 — 여기서 64 처럼 낮게 잡으면
 // 자소 8 개짜리 유효 이름(가족 이모지 88 단위)이 스키마에서 먼저 400 으로 막힌다(06 리뷰 WR-03).
 const nickname = z.string().max(NICKNAME_MAX_UTF16);
 
-export const CreateRoomBodySchema = z.object({ nickname, testMode: z.boolean().optional() }) satisfies z.ZodType<CreateRoomBody>;
+export const CreateRoomBodySchema = z.object({ nickname, testMode: z.boolean().optional(), human: z.string().max(2048).optional() }) satisfies z.ZodType<CreateRoomBody>;
 export const JoinRoomBodySchema = z.object({ nickname }) satisfies z.ZodType<JoinRoomBody>;
 
 // 로비 이동 입력(결정 0044-17): 목적지 두 정수뿐이다. 속도·경로·시각·신원(seat·v·t0 등)이 덧붙으면 거부한다(T-06-09).
@@ -72,6 +72,8 @@ export const ClientMessageSchema = z.discriminatedUnion("t", [
   z.strictObject({ t: z.literal("start") }),
   z.object({ t: z.literal("leave") }),
   z.object({ t: z.literal("kick"), seat: z.number().int().min(0).max(7) }),
+  z.strictObject({ t: z.literal("expel"), seat: z.number().int().min(0).max(7), on: z.boolean() }),
+  z.strictObject({ t: z.literal("report"), seat: z.number().int().min(0).max(7), reason: z.enum(REPORT_REASONS) }),
   // 빠른 메시지(say)는 07-11, 텍스트 이모티콘(emoji)은 07-12 에 없어졌다 — 옛 번들이 보내도 유니온에 없어 BAD_MESSAGE 다(CHAT-06). 자유 채팅은 아래 ChatMessageSchema.
   // 2페이즈 변형은 strictObject 다: 알 수 없는 키가 있으면 거부한다(T-02-15, D-16).
   // 밤 행동은 대상 seat 하나뿐이다. 행동 종류는 보내지 않는다 — 서버 저장 역할이 정한다(T-03-06).

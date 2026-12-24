@@ -4,6 +4,7 @@ import { Backdrop } from "./components/Backdrop";
 import { UpdateNotice } from "./components/UpdateNotice";
 import { getPreview, testModeFromPath } from "./net/api";
 import { exitReasonText } from "./net/copy";
+import { markKicked } from "./net/kicked";
 import { clearSession, loadSession, saveSession } from "./net/session";
 import { ErrorScreen } from "./screens/ErrorScreen";
 import { Home } from "./screens/Home";
@@ -62,11 +63,14 @@ export function App() {
           goHome();
           return;
         case "kicked":
-        case "room_closed":
+        case "room_closed": {
+          const session = loadSession();
+          if (reason === "kicked" && session !== null) markKicked(session.code);
           clearSession();
           window.history.replaceState(null, "", "/");
           setCurrent({ screen: "error", message: exitReasonText(reason) });
           return;
+        }
         case "invalid_token":
           clearSession();
           setCurrent((prev) =>

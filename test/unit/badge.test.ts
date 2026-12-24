@@ -27,7 +27,7 @@ function player(i: number, extra: Partial<Player> = {}): Player {
 /** n명 방(방장 p0). 기본 6명(의사 있음). */
 function room(phase: PhaseId, n = 6, edit: (p: Player) => Player = (p) => p): RoomState {
   return {
-    code: "0420",
+    code: "000420",
     createdAt: 0,
     expiresAt: ROOM_TTL_MS,
     phase,

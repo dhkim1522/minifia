@@ -30,14 +30,13 @@ const TOKEN = "t".repeat(43);
 
 function preview(overrides: Partial<RoomPreview> = {}): RoomPreview {
   return {
-    code: "0042",
-    hostNickname: "민수",
+    code: "000042",
     playerCount: 2,
     maxPlayers: 8,
     phase: "lobby",
     players: [
-      { seat: 0, nickname: "민수" },
-      { seat: 1, nickname: "서준" },
+      { seat: 0 },
+      { seat: 1 },
     ],
     ...overrides,
   };
@@ -62,7 +61,7 @@ beforeEach(() => {
   preloadWorldMock.mockClear();
   vi.stubGlobal("WebSocket", FakeWebSocket);
   installMemoryStorage();
-  window.history.replaceState(null, "", "/r/0042");
+  window.history.replaceState(null, "", "/r/000042");
 });
 
 afterEach(() => {
@@ -80,16 +79,15 @@ describe("링크 참가 화면 (S-02) 트레이서", () => {
 
     await see("2 / 8명이 모였어요");
     expect(screen.getByText("미니피아 초대장")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "방 0042" })).toBeTruthy();
-    expect(screen.getByText("민수")).toBeTruthy();
-    expect(screen.getByText("서준")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "방 000042" })).toBeTruthy();
+    expect(document.querySelectorAll("ul.mf-join__seated li.mf-tag")).toHaveLength(2);
     expect(screen.getByText("2 / 8명이 모였어요")).toBeTruthy();
     expect(screen.getByLabelText("닉네임")).toBeTruthy();
     expect(screen.getByRole("button", { name: "참가하기" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "다른 방 코드로 참가" })).toBeTruthy();
 
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit | undefined];
-    expect(url).toBe("/api/rooms/0042");
+    expect(url).toBe("/api/rooms/000042");
     expect(init?.method ?? "GET").toBe("GET");
   });
 
@@ -104,7 +102,7 @@ describe("링크 참가 화면 (S-02) 트레이서", () => {
   it("앉은 사람의 인물은 자리별 세트 C 그림(72×96)으로 그려진다", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => json(preview())));
     const { container } = render(<App />);
-    await see("서준");
+    await see("2 / 8명이 모였어요");
     const img = container.querySelector('img[src*="fig2_boy_black_default%402x.png"]') as HTMLImageElement | null;
     expect(img).not.toBeNull();
     expect(img?.getAttribute("width")).toBe("72");
@@ -125,11 +123,11 @@ describe("링크 참가 화면 (S-02) 트레이서", () => {
 
     await see("연결 중…");
     const post = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "POST") as unknown as [string, RequestInit];
-    expect(post[0]).toBe("/api/rooms/0042/join");
+    expect(post[0]).toBe("/api/rooms/000042/join");
     expect(post[1].body).toBe(JSON.stringify({ nickname: "하윤" }));
 
-    expect(JSON.parse(localStorage.getItem("minifia:session") ?? "null")).toEqual({ code: "0042", token: TOKEN });
-    expect(window.location.pathname).toBe("/r/0042");
+    expect(JSON.parse(localStorage.getItem("minifia:session") ?? "null")).toEqual({ code: "000042", token: TOKEN });
+    expect(window.location.pathname).toBe("/r/000042");
     expect(window.location.search).toBe("");
     expect(window.location.href).not.toContain(TOKEN);
     expect(window.location.hash).toBe("");
@@ -238,14 +236,14 @@ function setVisibility(state: "visible" | "hidden") {
 
 function renderJoin(extra: { notice?: string | null; onHome?: () => void; onEnterRoom?: (c: string, t: string) => void } = {}) {
   return render(
-    <JoinByLink code="0042" notice={extra.notice ?? null} onEnterRoom={extra.onEnterRoom ?? vi.fn()} onHome={extra.onHome ?? vi.fn()} />,
+    <JoinByLink code="000042" notice={extra.notice ?? null} onEnterRoom={extra.onEnterRoom ?? vi.fn()} onHome={extra.onHome ?? vi.fn()} />,
   );
 }
 
 const seatedRoom = (n: number) =>
   preview({
     playerCount: n,
-    players: Array.from({ length: n }, (_, seat) => ({ seat, nickname: `이름${seat}` })),
+    players: Array.from({ length: n }, (_, seat) => ({ seat })),
   });
 
 afterEach(() => {
@@ -366,7 +364,6 @@ describe("링크 참가 화면 미리보기 폴링 (E2 populated, Pitfall 18)", 
     await advance(1);
     expect(getCount(fetchMock)).toBe(2);
     expect(screen.queryByText("3 / 8명이 모였어요")).not.toBeNull();
-    expect(screen.queryByText("이름2")).not.toBeNull();
   });
 
   it("화면이 숨겨진 동안에는 받지 않고, 보이게 되면 곧바로 한 번 받은 뒤 다시 10초 간격이 된다", async () => {
@@ -514,7 +511,7 @@ describe("링크 참가 광장 압축 (P5-4)", () => {
     expect(container.querySelectorAll("ul.mf-join__seated li.mf-tag")).toHaveLength(n);
   });
 
-  it.each([5, 7])("앉은 사람 %i명은 수정자 클래스가 붙고 그림·닉네임이 사람 수만큼 있다", async (n) => {
+  it.each([5, 7])("앉은 사람 %i명은 수정자 클래스가 붙고 그림이 사람 수만큼 있다", async (n) => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     stubRoom([() => json(seatedRoom(n))]);
     const { container } = renderJoin();
@@ -524,9 +521,8 @@ describe("링크 참가 광장 압축 (P5-4)", () => {
     expect(container.querySelector("main.mf-join")!.classList.contains("mf-join--many")).toBe(true);
     const tags = ul.querySelectorAll("li.mf-tag");
     expect(tags).toHaveLength(n);
-    tags.forEach((li, i) => {
+    tags.forEach((li) => {
       expect(li.querySelector("img.mf-figure")).not.toBeNull();
-      expect(li.querySelector(".mf-tag__name")!.textContent).toBe(`이름${i}`);
     });
     expect(screen.queryByRole("button", { name: "참가하기" })).not.toBeNull();
   });
@@ -605,7 +601,7 @@ describe("링크 참가 월드 청크 미리 받기·room-enter 표식 (06-21, 3
     await see("2 / 8명이 모였어요");
     fireEvent.change(screen.getByLabelText("닉네임"), { target: { value: "하윤" } });
     fireEvent.click(screen.getByRole("button", { name: "참가하기" }));
-    await waitFor(() => expect(onEnter).toHaveBeenCalledWith("0042", TOKEN));
+    await waitFor(() => expect(onEnter).toHaveBeenCalledWith("000042", TOKEN));
     expect(roomEnterMarks(mark).length).toBe(1);
     const markOrder = mark.mock.invocationCallOrder[mark.mock.calls.findIndex(([name]) => name === "room-enter")];
     expect(markOrder).toBeLessThan(onEnter.mock.invocationCallOrder[0]);

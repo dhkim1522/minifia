@@ -28,7 +28,7 @@ const { RoomScreen } = await import("../../src/screens/RoomScreen");
 const { EXIT_CURTAIN_MS } = await import("../../src/world/runtime");
 
 const view: RoomView = {
-  code: "0042",
+  code: "000042",
   phase: "lobby",
   phaseEndsAt: null,
   phaseDurationMs: null,
@@ -76,7 +76,7 @@ describe("RoomScreen: 게임 메뉴", () => {
     try {
       vi.setSystemTime(1_000);
       connectionMock.current = conn({ view: playing });
-      const ui = <RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />;
+      const ui = <RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />;
       const r = render(ui);
       const openRole = () => {
         fireEvent.click(screen.getByRole("button", { name: "메뉴" }));
@@ -107,7 +107,7 @@ describe("RoomScreen: 게임 메뉴", () => {
 
   it("토론에는 메뉴를 두고 지목이 열리면 접는다", () => {
     connectionMock.current = conn({ view: playing });
-    const props = { code: "0042", token: "t".repeat(43), onExit: vi.fn() };
+    const props = { code: "000042", token: "t".repeat(43), onExit: vi.fn() };
     const r = render(<RoomScreen {...props} />);
     const open = screen.getByRole("button", { name: "메뉴" });
     fireEvent.click(open);
@@ -123,7 +123,7 @@ describe("RoomScreen: 게임 메뉴", () => {
   it("가운데 메뉴를 Esc로 닫으면 상단 조작으로 포커스가 돌아간다", () => {
     vi.useFakeTimers();
     try {
-      render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+      render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
       const open = screen.getByRole("button", { name: "메뉴" });
       fireEvent.click(open);
       const menu = screen.getByRole("dialog", { name: "게임 메뉴" });
@@ -142,11 +142,33 @@ describe("RoomScreen: 게임 메뉴", () => {
     }
   });
 
+  it("다른 사람이 있을 때만 신고·차단이 있고, 신고 결과를 알린다", () => {
+    const listeners: ((e: RoomEvent, meta: { epoch: number }) => void)[] = [];
+    const onEvent = vi.fn((fn: (typeof listeners)[number]) => {
+      listeners.push(fn);
+      return () => {};
+    }) as unknown as RoomConnection["onEvent"];
+    const send = vi.fn(() => true);
+    const props = { code: "000042", token: "t".repeat(43), onExit: vi.fn() };
+    connectionMock.current = conn({ onEvent, send });
+    const r = render(<RoomScreen {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "메뉴" }));
+    expect(screen.queryByRole("button", { name: "신고·차단" })).toBeNull();
+    connectionMock.current = conn({ onEvent, send, view: { ...view, players: [...view.players, { seat: 1, nickname: "서준", connected: true, isHost: false }] } });
+    r.rerender(<RoomScreen {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "신고·차단" }));
+    fireEvent.click(screen.getByRole("button", { name: "신고" }));
+    fireEvent.click(screen.getByRole("button", { name: "욕설·괴롭힘" }));
+    expect(send).toHaveBeenCalledWith({ t: "report", seat: 1, reason: "abuse" });
+    act(() => listeners.forEach((fn) => fn({ t: "reported", ok: true } as RoomEvent, { epoch: 1 })));
+    expect(screen.queryByText("신고했어요")).not.toBeNull();
+  });
+
   it("방 나가기는 가운데 확인을 거쳐야 전송한다", () => {
     const send = vi.fn(() => true);
     connectionMock.current = conn({ send });
     const onExit = vi.fn();
-    render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={onExit} />);
+    render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={onExit} />);
     fireEvent.click(screen.getByRole("button", { name: "메뉴" }));
     const menu = screen.getByRole("dialog", { name: "게임 메뉴" });
     fireEvent.click(within(menu).getByRole("button", { name: "방 나가기" }));
@@ -163,7 +185,7 @@ describe("RoomScreen: 게임 메뉴", () => {
 describe("RoomScreen: 재접속 띠 (C-02)", () => {
   it("view 가 있고 reconnecting 이면 본문보다 앞에 52px 띠 '연결이 끊겼어요 · 다시 연결하는 중'", () => {
     connectionMock.current = conn({ status: "reconnecting", banner: "reconnecting", canSend: false });
-    const { container } = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    const { container } = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     const banner = container.querySelector(".mf-reconnect") as HTMLElement;
     expect(banner.textContent).toContain("연결이 끊겼어요 · 다시 연결하는 중");
     expect(banner.className).toContain("mf-reconnect");
@@ -177,18 +199,18 @@ describe("RoomScreen: 재접속 띠 (C-02)", () => {
 
   it("restored 면 '다시 연결됐어요'", () => {
     connectionMock.current = conn({ banner: "restored" });
-    const { container } = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    const { container } = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(container.querySelector(".mf-reconnect")?.textContent).toContain("다시 연결됐어요");
   });
 
   it("banner 가 hidden 이면 띠가 없다", () => {
-    const { container } = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    const { container } = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(container.querySelector(".mf-reconnect")).toBeNull();
   });
 
   it("view 가 없으면 띠 대신 전체 화면 '연결 중…'", () => {
     connectionMock.current = conn({ status: "connecting", view: null, canSend: false });
-    render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(screen.getByText("연결 중…")).toBeTruthy();
     expect(screen.queryByRole("status")).toBeNull();
   });
@@ -197,7 +219,7 @@ describe("RoomScreen: 재접속 띠 (C-02)", () => {
     const onExit = vi.fn();
     const reconnect = vi.fn();
     connectionMock.current = conn({ status: "replaced", canSend: false, reconnect });
-    render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={onExit} />);
+    render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={onExit} />);
     expect(screen.getByText("다른 창에서 이 방에 들어갔어요")).toBeTruthy();
     screen.getByRole("button", { name: "다시 연결" }).click();
     expect(reconnect).toHaveBeenCalledTimes(1);
@@ -211,7 +233,7 @@ describe("RoomScreen: 포기·나가게 된 이유 (C-02, Pitfall 22)", () => {
     const onExit = vi.fn();
     const retry = vi.fn();
     connectionMock.current = conn({ status: "failed", canSend: false, retry });
-    render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={onExit} />);
+    render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={onExit} />);
     expect(screen.getByText("연결할 수 없어요")).toBeTruthy();
     screen.getByRole("button", { name: "다시 시도" }).click();
     expect(retry).toHaveBeenCalledTimes(1);
@@ -224,15 +246,15 @@ describe("RoomScreen: 포기·나가게 된 이유 (C-02, Pitfall 22)", () => {
   it("removed·kicked 면 방 화면을 떠나며 onExit('kicked') 를 한 번 부른다", () => {
     const onExit = vi.fn();
     connectionMock.current = conn({ status: "removed", removedReason: "kicked", canSend: false });
-    const { rerender } = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={onExit} />);
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={onExit} />);
+    const { rerender } = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={onExit} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={onExit} />);
     expect(onExit).toHaveBeenCalledTimes(1);
     expect(onExit).toHaveBeenCalledWith("kicked");
   });
 
   it("canSend 가 거짓이어도 화면은 바뀌지 않는다(띠만)", () => {
     connectionMock.current = conn({ canSend: false, banner: "reconnecting", status: "reconnecting" });
-    render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(screen.getByText("대기실")).toBeTruthy();
     expect(screen.queryByText("연결할 수 없어요")).toBeNull();
   });
@@ -240,7 +262,7 @@ describe("RoomScreen: 포기·나가게 된 이유 (C-02, Pitfall 22)", () => {
 
 describe("RoomScreen: 헤더 역할 카드 버튼 (03.1-11, D-08)", () => {
   it("대기실에는 `역할 카드`·`내 역할`·`수사 기록` 버튼이 없다", () => {
-    render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(document.querySelector(".mf-rolecard-btn") === null ? "없음" : "있음").toBe("없음");
     expect(screen.queryByRole("button", { name: "내 역할" })).toBeNull();
     expect(screen.queryByRole("button", { name: /수사 기록/ })).toBeNull();
@@ -261,7 +283,7 @@ describe("RoomScreen: 화면 꺼짐 방지 연결 (CONN-03, D-12, P5-7)", () => 
     players,
     me: { seat: 0, isHost: true, role: "citizen" },
   });
-  const mount = () => render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+  const mount = () => render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
   const settle = () => act(async () => {});
   let w: Awaited<ReturnType<typeof wake>>;
   let errorSpy: ReturnType<typeof vi.spyOn>;
@@ -291,10 +313,10 @@ describe("RoomScreen: 화면 꺼짐 방지 연결 (CONN-03, D-12, P5-7)", () => 
     const fake = w.installWakeLock();
     const { rerender } = mount();
     await settle();
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     for (const phase of ["assigning", "roleReveal", "dayAnnounce"] as const) {
       connectionMock.current = conn({ view: at(phase) });
-      rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+      rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
       await settle();
     }
     expect(fake.request).toHaveBeenCalledTimes(1);
@@ -314,7 +336,7 @@ describe("RoomScreen: 화면 꺼짐 방지 연결 (CONN-03, D-12, P5-7)", () => 
     const { rerender } = mount();
     await settle();
     connectionMock.current = conn({ view: at("ended") });
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     await settle();
     expect(fake.sentinels[0]!.releaseCalls).toBe(1);
     w.setVisibility("visible");
@@ -327,7 +349,7 @@ describe("RoomScreen: 화면 꺼짐 방지 연결 (CONN-03, D-12, P5-7)", () => 
     const { rerender } = mount();
     await settle();
     connectionMock.current = conn({ status, canSend: false });
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     await settle();
     expect(fake.sentinels[0]!.releaseCalls).toBe(1);
     w.setVisibility("visible");
@@ -340,7 +362,7 @@ describe("RoomScreen: 화면 꺼짐 방지 연결 (CONN-03, D-12, P5-7)", () => 
     const { rerender } = mount();
     await settle();
     connectionMock.current = conn({ status: "reconnecting", banner: "reconnecting", canSend: false });
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     await settle();
     expect(fake.request).toHaveBeenCalledTimes(1);
     expect(fake.sentinels[0]!.releaseCalls).toBe(0);
@@ -366,7 +388,7 @@ describe("RoomScreen: 화면 꺼짐 방지 연결 (CONN-03, D-12, P5-7)", () => 
 });
 
 describe("RoomScreen: 맵 로비 연결 (MAP-01, MAP-05, CONN-04, 06-15)", () => {
-  const mount = () => render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+  const mount = () => render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
   const snap: RoomEvent = { t: "world", k: "snap", at: 1000, ents: [{ s: 0, p: [0, 0], t0: 1000, v: 0 }] };
   const players4: RoomView["players"] = [
     { seat: 0, nickname: "민수", connected: true, isHost: true },
@@ -429,7 +451,7 @@ describe("RoomScreen: 맵 로비 연결 (MAP-01, MAP-05, CONN-04, 06-15)", () =>
     connectionMock.current = conn({ onEvent });
     const { rerender, unmount } = mount();
     const first = stage.props!.store;
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(stage.props!.store).toBe(first);
     expect(onEvent).toHaveBeenCalledTimes(1);
     expect(off).not.toHaveBeenCalled();
@@ -453,7 +475,7 @@ describe("RoomScreen: 맵 로비 연결 (MAP-01, MAP-05, CONN-04, 06-15)", () =>
     const { container, rerender } = mount();
     expect(stage.props!.exiting).toBeFalsy();
     connectionMock.current = conn({ view: at("assigning") });
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(container.querySelector("main.mf-lobby")).not.toBeNull();
     expect(container.querySelector("main.mf-assign")).toBeNull();
     expect(stage.props!.exiting).toBe(true);
@@ -479,7 +501,7 @@ describe("RoomScreen: 맵 로비 연결 (MAP-01, MAP-05, CONN-04, 06-15)", () =>
     connectionMock.current = conn({ view: at("lobby") });
     const { container, rerender } = mount();
     connectionMock.current = conn({ view: at("assigning") });
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(container.querySelector("main.mf-lobby")).toBeNull();
     expect(container.querySelector(".mf-assign, main.mf-assign")).not.toBeNull();
   });
@@ -490,10 +512,10 @@ describe("RoomScreen: 맵 로비 연결 (MAP-01, MAP-05, CONN-04, 06-15)", () =>
     connectionMock.current = conn({ view: at("lobby") });
     const { container, rerender } = mount();
     connectionMock.current = conn({ view: at("assigning") });
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     stage.props = null;
     connectionMock.current = conn({ view: at("lobby") });
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(container.querySelector("main.mf-lobby")).not.toBeNull();
     expect(stage.props).not.toBeNull();
     expect(stage.props!.exiting).toBeFalsy();
@@ -505,10 +527,10 @@ describe("RoomScreen: 맵 로비 연결 (MAP-01, MAP-05, CONN-04, 06-15)", () =>
     connectionMock.current = conn({ view: at("lobby") });
     const { rerender } = mount();
     connectionMock.current = conn({ view: at("assigning") });
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(stage.props!.exiting).toBe(true);
     connectionMock.current = conn({ view: at("lobby") });
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(stage.props!.exiting).toBeFalsy();
   });
 
@@ -519,7 +541,7 @@ describe("RoomScreen: 맵 로비 연결 (MAP-01, MAP-05, CONN-04, 06-15)", () =>
     const { container, rerender } = mount();
     expect(container.querySelector("main.mf-lobby")).toBeNull();
     connectionMock.current = conn({ view: at("roleReveal") });
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(container.querySelector("main.mf-lobby")).toBeNull();
     // feedback-3: 배정·확인은 3D 무대(PreGame) 위. 무대는 가림막(exiting)·걷기 없이 깔리고 두 단계 사이에 이어진다
     expect(stage.props).not.toBeNull();
@@ -529,7 +551,7 @@ describe("RoomScreen: 맵 로비 연결 (MAP-01, MAP-05, CONN-04, 06-15)", () =>
 
   it("로비의 재접속 띠는 떠 있는 변형이다(.mf-reconnect--floating), 문구·아이콘·role 은 v1.0 그대로", () => {
     connectionMock.current = conn({ status: "reconnecting", banner: "reconnecting", canSend: false });
-    render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     const banner = document.querySelector(".mf-reconnect") as HTMLElement;
     expect(banner.classList.contains("mf-reconnect--floating")).toBe(true);
     expect(banner.classList.contains("mf-reconnect--reconnecting")).toBe(true);
@@ -540,7 +562,7 @@ describe("RoomScreen: 맵 로비 연결 (MAP-01, MAP-05, CONN-04, 06-15)", () =>
 
   it("restored 띠도 로비에서는 떠 있다", () => {
     connectionMock.current = conn({ banner: "restored" });
-    render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     const banner = document.querySelector(".mf-reconnect") as HTMLElement;
     expect(banner.classList.contains("mf-reconnect--floating")).toBe(true);
     expect(banner.textContent).toContain("다시 연결됐어요");
@@ -548,7 +570,7 @@ describe("RoomScreen: 맵 로비 연결 (MAP-01, MAP-05, CONN-04, 06-15)", () =>
 
   it("다른 단계에서는 floating 클래스 없이 기존 흐름 안 띠이다", () => {
     connectionMock.current = conn({ view: at("assigning"), status: "reconnecting", banner: "reconnecting", canSend: false });
-    render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     const banner = document.querySelector(".mf-reconnect") as HTMLElement;
     expect(banner.className).toBe("mf-reconnect mf-reconnect--reconnecting");
   });
@@ -557,14 +579,14 @@ describe("RoomScreen: 맵 로비 연결 (MAP-01, MAP-05, CONN-04, 06-15)", () =>
     connectionMock.current = conn({ banner: "restored", epoch: 1 });
     const { rerender, container } = mount();
     connectionMock.current = conn({ banner: "restored", epoch: 1, view: { ...at("lobby"), players: [...players4, { seat: 4, nickname: "하준", connected: true, isHost: false }] } });
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(container.querySelector(".mv-toast__text")?.textContent ?? "").toBe("");
   });
 });
 
 describe("RoomScreen: 채팅 저장소 연결 (CHAT-01, 07-13)", () => {
-  const mount = () => render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
-  const again = (rerender: (ui: React.ReactElement) => void) => rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+  const mount = () => render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
+  const again = (rerender: (ui: React.ReactElement) => void) => rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
   const players2: RoomView["players"] = [
     { seat: 0, nickname: "민수", connected: true, isHost: true },
     { seat: 1, nickname: "하윤", connected: true, isHost: false },
@@ -689,12 +711,12 @@ describe("RoomScreen: 방 높이 --mf-room-h (CHAT-05)", () => {
   });
 
   it("처음 그릴 때 측정한 방 높이를 px 로 쓴다", () => {
-    const { container } = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    const { container } = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(roomH(container)).toBe("700px");
   });
 
   it("입력칸에 포커스가 없을 때 화면 크기가 바뀌면(방향 전환·주소창) 다시 정한다", () => {
-    const { container } = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    const { container } = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     height = 390;
     act(() => void window.dispatchEvent(new Event("orientationchange")));
     settle();
@@ -706,7 +728,7 @@ describe("RoomScreen: 방 높이 --mf-room-h (CHAT-05)", () => {
   });
 
   it("채팅 입력칸에 포커스가 있는 동안의 resize(키보드)는 방 높이를 바꾸지 않는다", () => {
-    const { container } = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    const { container } = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     const input = container.querySelector("[data-chat-input]") as HTMLInputElement;
     act(() => input.focus());
     height = 380;
@@ -721,7 +743,7 @@ describe("RoomScreen: 방 높이 --mf-room-h (CHAT-05)", () => {
 
   it("높이를 읽지 못하면(레이아웃 없음) 변수를 쓰지 않아 100dvh 식이 그대로 쓰인다", () => {
     height = 0;
-    const { container } = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    const { container } = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(roomH(container)).toBe("");
   });
 });
@@ -729,8 +751,8 @@ describe("RoomScreen: 방 높이 --mf-room-h (CHAT-05)", () => {
 // ---------- 11-12: 판 번호(round)가 바뀐 view 는 처음 접속한 것처럼 그린다 (D-26, T-11-39) ----------
 
 describe("RoomScreen: round 변화 초기화 (11-12)", () => {
-  const mount = () => render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
-  const again = (rerender: (ui: React.ReactElement) => void) => rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+  const mount = () => render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
+  const again = (rerender: (ui: React.ReactElement) => void) => rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
   const players2: RoomView["players"] = [
     { seat: 0, nickname: "민수", connected: true, isHost: true },
     { seat: 1, nickname: "하윤", connected: true, isHost: false },
@@ -825,7 +847,7 @@ describe("RoomScreen: 쉬는 사람 화면 (11-12)", () => {
   });
   const mountResting = (phase: RoomView["phase"], onExit = vi.fn()) => {
     connectionMock.current = conn({ view: resting(phase) });
-    return { ...render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={onExit} />), onExit };
+    return { ...render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={onExit} />), onExit };
   };
 
   it.each(["assigning", "roleReveal", "discussion", "night", "ended"] as const)("view.resting 이면 phase 가 %s 여도 BenchView 만 그린다", (phase) => {
@@ -837,7 +859,7 @@ describe("RoomScreen: 쉬는 사람 화면 (11-12)", () => {
 
   it("resting 이 아니면 평소대로 단계 화면이다", () => {
     connectionMock.current = conn({ view: { ...view, phase: "lobby" } });
-    const { container } = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    const { container } = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(container.querySelector("[data-bench-view]")).toBeNull();
     expect(container.querySelector("main.mf-lobby")).not.toBeNull();
   });
@@ -851,7 +873,7 @@ describe("RoomScreen: 쉬는 사람 화면 (11-12)", () => {
     const send = vi.fn(() => true);
     connectionMock.current = conn({ view: resting("assigning"), send });
     const onExit = vi.fn();
-    const { container } = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={onExit} />);
+    const { container } = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={onExit} />);
     fireEvent.click(screen.getByRole("button", { name: "나가기" }));
     const dialog = container.querySelector("dialog")!;
     fireEvent.click(Array.from(dialog.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === "나가기")!);
@@ -861,7 +883,7 @@ describe("RoomScreen: 쉬는 사람 화면 (11-12)", () => {
 });
 
 describe("RoomScreen: 첫날 답안 발표", () => {
-  const ui = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />;
+  const ui = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />;
   const players: RoomView["players"] = ["민수", "하윤", "민지", "도현", "라임", "별빛", "여울", "긴이름참가자"].map((nickname, seat) => (
     { seat, nickname, connected: true, isHost: seat === 0 }
   ));
@@ -1053,7 +1075,7 @@ describe("RoomScreen: 첫날 답안 발표", () => {
 });
 
 describe("RoomScreen: 단계 안내", () => {
-  const ui = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />;
+  const ui = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />;
   const startsAt = 2200;
   const presentation = { order: 1, total: 3, seat: 1, text: "안경" };
   const presenting: RoomView = {

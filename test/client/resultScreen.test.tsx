@@ -102,7 +102,7 @@ function makeView(o: Opts = {}): RoomView {
   const seats = Array.from({ length: count }, (_, seat) => ({ seat, job: jobs[seat]! }));
   const chat = o.chat === undefined ? ("all" as const) : o.chat;
   return {
-    code: "0042",
+    code: "000042",
     phase: "ended",
     phaseEndsAt: null,
     phaseDurationMs: null,
@@ -154,7 +154,7 @@ function conn(view: RoomView, over: Partial<RoomConnection> = {}): RoomConnectio
 
 function renderRoom(view: RoomView, over: Partial<RoomConnection> = {}, onExit = vi.fn()) {
   connectionMock.current = conn(view, over);
-  const ui = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={onExit} />;
+  const ui = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={onExit} />;
   const r = render(ui());
   const rerenderRoom = (v: RoomView, o: Partial<RoomConnection> = over) => {
     connectionMock.current = conn(v, { send: (connectionMock.current as RoomConnection).send, ...o });
@@ -232,7 +232,7 @@ describe("결과에서 쓰던 글", () => {
   });
 
   it("다른 방 또는 동일 판 되돌리기로 들어간 대기실은 결과 초안을 복원하지 않는다", () => {
-    for (const override of [{ code: "0043", round: 2 }, { code: "0042", round: 1 }]) {
+    for (const override of [{ code: "000043", round: 2 }, { code: "000042", round: 1 }]) {
       const result = makeView({ round: 1 });
       const r = renderRoom(result);
       const input = () => r.container.querySelector<HTMLInputElement>("[data-chat-input]")!;

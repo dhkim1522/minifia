@@ -9,7 +9,7 @@ function sequence(values: number[]): (n: number) => number {
 
 describe("allocateRoom", () => {
   it("코드가 이미 쓰이면 다른 코드로 다시 시도해 만든다", async () => {
-    const taken = new Set(["1111"]);
+    const taken = new Set(["111111"]);
     const tried: string[] = [];
     const getRoom = (code: string): RoomCreator => ({
       async createRoom() {
@@ -17,11 +17,11 @@ describe("allocateRoom", () => {
         return taken.has(code) ? { ok: false, error: "CODE_TAKEN" } : { ok: true, token: "t".repeat(43), seat: 0 };
       },
     });
-    // 첫 시도 1111(사용 중), 둘째 시도 2222
-    const result = await allocateRoom(getRoom, "민수", sequence([1, 1, 1, 1, 2, 2, 2, 2]), 0);
-    expect(tried.join(",")).toBe("1111,2222");
+    // 첫 시도 111111(사용 중), 둘째 시도 222222
+    const result = await allocateRoom(getRoom, "민수", sequence([1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2]), 0);
+    expect(tried.join(",")).toBe("111111,222222");
     expect(result.kind).toBe("created");
-    if (result.kind === "created") expect(result.code).toBe("2222");
+    if (result.kind === "created") expect(result.code).toBe("222222");
   });
 
   it("8번 모두 코드가 사용 중이면 exhausted 이고 정확히 8번만 시도한다", async () => {

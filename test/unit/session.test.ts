@@ -50,9 +50,9 @@ describe("session 입장 정보 한 칸", () => {
     const { saveSession, loadSession, clearSession, SESSION_KEY } = await fresh();
     const storage = mapStorage();
     expect(loadSession(storage)).toBeNull();
-    saveSession({ code: "0042", token: TOKEN }, storage);
-    expect(JSON.parse(storage.raw.get(SESSION_KEY) ?? "null")).toEqual({ code: "0042", token: TOKEN });
-    expect(loadSession(storage)).toEqual({ code: "0042", token: TOKEN });
+    saveSession({ code: "000042", token: TOKEN }, storage);
+    expect(JSON.parse(storage.raw.get(SESSION_KEY) ?? "null")).toEqual({ code: "000042", token: TOKEN });
+    expect(loadSession(storage)).toEqual({ code: "000042", token: TOKEN });
     clearSession(storage);
     expect(loadSession(storage)).toBeNull();
   });
@@ -60,9 +60,9 @@ describe("session 입장 정보 한 칸", () => {
   it("다른 방에 들어가면 같은 칸을 덮어쓴다", async () => {
     const { saveSession, loadSession } = await fresh();
     const storage = mapStorage();
-    saveSession({ code: "0042", token: TOKEN }, storage);
-    saveSession({ code: "1111", token: "u".repeat(43) }, storage);
-    expect(loadSession(storage)).toEqual({ code: "1111", token: "u".repeat(43) });
+    saveSession({ code: "000042", token: TOKEN }, storage);
+    saveSession({ code: "111111", token: "u".repeat(43) }, storage);
+    expect(loadSession(storage)).toEqual({ code: "111111", token: "u".repeat(43) });
     expect(storage.raw.size).toBe(1);
   });
 
@@ -72,9 +72,9 @@ describe("session 입장 정보 한 칸", () => {
     ["null", "null"],
     ["코드가 숫자 4자리가 아님", JSON.stringify({ code: "12ab", token: TOKEN })],
     ["코드가 5자리", JSON.stringify({ code: "00421", token: TOKEN })],
-    ["토큰이 너무 짧음", JSON.stringify({ code: "0042", token: "short" })],
-    ["토큰이 너무 김", JSON.stringify({ code: "0042", token: "x".repeat(129) })],
-    ["토큰이 문자열이 아님", JSON.stringify({ code: "0042", token: 12345678901234567 })],
+    ["토큰이 너무 짧음", JSON.stringify({ code: "000042", token: "short" })],
+    ["토큰이 너무 김", JSON.stringify({ code: "000042", token: "x".repeat(129) })],
+    ["토큰이 문자열이 아님", JSON.stringify({ code: "000042", token: 12345678901234567 })],
     ["코드가 없음", JSON.stringify({ token: TOKEN })],
   ])("저장된 값이 이상하면(%s) 없는 것으로 본다", async (_name, raw) => {
     const { loadSession, SESSION_KEY } = await fresh();
@@ -85,8 +85,8 @@ describe("session 입장 정보 한 칸", () => {
 
   it("저장소가 예외를 던져도 save → load 는 메모리로 동작하고 clear 로 지워진다", async () => {
     const { saveSession, loadSession, clearSession } = await fresh();
-    saveSession({ code: "0042", token: TOKEN }, throwingStorage);
-    expect(loadSession(throwingStorage)).toEqual({ code: "0042", token: TOKEN });
+    saveSession({ code: "000042", token: TOKEN }, throwingStorage);
+    expect(loadSession(throwingStorage)).toEqual({ code: "000042", token: TOKEN });
     clearSession(throwingStorage);
     expect(loadSession(throwingStorage)).toBeNull();
   });
@@ -95,9 +95,9 @@ describe("session 입장 정보 한 칸", () => {
     vi.stubGlobal("localStorage", undefined);
     try {
       const { saveSession, loadSession } = await fresh();
-      saveSession({ code: "0042", token: TOKEN });
+      saveSession({ code: "000042", token: TOKEN });
       // 실패 보고서가 한 줄이 되도록 문자열로 견준다.
-      expect(JSON.stringify(loadSession())).toBe(JSON.stringify({ code: "0042", token: TOKEN }));
+      expect(JSON.stringify(loadSession())).toBe(JSON.stringify({ code: "000042", token: TOKEN }));
     } finally {
       vi.unstubAllGlobals();
     }

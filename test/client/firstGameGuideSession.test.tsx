@@ -4,7 +4,7 @@ import type { RoomView } from "../../shared/protocol";
 import { FIRST_GAME_GUIDE_KEY, useFirstGameGuide } from "../../src/net/useFirstGameGuide";
 
 const firstRound: RoomView = {
-  code: "0042",
+  code: "000042",
   round: 1,
   phase: "roleReveal",
   phaseEndsAt: null,
@@ -56,7 +56,7 @@ describe("첫 게임의 도움말 진행 저장", () => {
     expect(resumed.result.current).toBeUndefined();
     resumed.rerender({ ...firstRound, round: 2 });
     expect(resumed.result.current).toBeUndefined();
-    resumed.rerender({ ...firstRound, code: "0043" });
+    resumed.rerender({ ...firstRound, code: "000043" });
     expect(resumed.result.current).toBeUndefined();
   });
 

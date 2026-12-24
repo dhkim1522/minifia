@@ -69,7 +69,7 @@ const START_AT = 10_000;
 /** n 명이 모두 연결된 대기실. id·token 은 서로 부분 문자열이 아니도록 길고 고유하게 만든다. */
 function lobbyOf(n: number): RoomState {
   const created = createRoomState({
-    code: "0420",
+    code: "000420",
     hostId: "player-id-0000-aaaa",
     hostToken: "token-secret-0000-aaaa-0123456789",
     hostNickname: "이름0",

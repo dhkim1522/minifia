@@ -39,7 +39,7 @@ const NOW = 1_700_000_000_000;
 
 function makeView(phase: PhaseId): RoomView {
   return {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: NOW + 15_000,
     phaseDurationMs: 15_000,
@@ -182,11 +182,11 @@ describe("역할 확인 무대 CSS (P181-1·P181-2)", () => {
 describe("RoomScreen: 배정 → 확인 사이에 무대가 다시 만들어지지 않는다", () => {
   it("assigning 에서 roleReveal 로 넘어가도 WorldStage 는 한 번만 마운트된다", () => {
     connectionMock.current = conn(makeView("assigning"));
-    const { container, rerender } = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    const { container, rerender } = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(container.querySelector("main.mf-assign")).not.toBeNull();
     expect(probe.mounts).toBe(1);
     connectionMock.current = conn(makeView("roleReveal"));
-    rerender(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(container.querySelector("main.mf-reveal")).not.toBeNull();
     expect(container.querySelector("main.mf-assign")).toBeNull();
     expect(probe.mounts).toBe(1);
@@ -195,7 +195,7 @@ describe("RoomScreen: 배정 → 확인 사이에 무대가 다시 만들어지�
   });
 
   it("재즈 바는 배정부터 결과까지 같은 눈높이 무대를 사용한다", () => {
-    const renderRoom = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />;
+    const renderRoom = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />;
     const view = (phase: PhaseId): RoomView => ({ ...makeView(phase), map: "bar", me: { seat: 0, isHost: true, role: "mafia" } });
     connectionMock.current = conn(view("assigning"));
     const { container, rerender } = render(renderRoom());
@@ -229,7 +229,7 @@ describe("RoomScreen: 배정 → 확인 사이에 무대가 다시 만들어지�
   });
 
   it("광장은 배정·역할·키워드가 같은 기존 무대를 사용한다", () => {
-    const renderRoom = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />;
+    const renderRoom = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />;
     connectionMock.current = conn({ ...makeView("assigning"), map: "plaza" });
     const { container, rerender } = render(renderRoom());
     const stage = container.querySelector("[data-world-stage-fake]");

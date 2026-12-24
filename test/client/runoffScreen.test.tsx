@@ -78,7 +78,7 @@ function makeRunoff(o: RunoffOpts = {}): RoomView {
   }));
   const mySeat = o.mySeat ?? 0;
   return {
-    code: "0042",
+    code: "000042",
     phase: "runoff",
     phaseEndsAt: NOW + (o.left ?? 5000),
     phaseDurationMs: step === 1 ? 5000 : step === 0 ? 1000 : 1500,
@@ -114,7 +114,7 @@ function conn(view: RoomView, over: Partial<RoomConnection> = {}): RoomConnectio
 
 const mount = (view: RoomView, over: Partial<RoomConnection> = {}) => {
   connectionMock.current = conn(view, over);
-  const ui = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={() => {}} />;
+  const ui = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={() => {}} />;
   const r = render(ui());
   return {
     ...r,

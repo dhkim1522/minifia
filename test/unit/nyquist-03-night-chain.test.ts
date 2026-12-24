@@ -9,7 +9,7 @@ import { seededRandInt } from "../helpers/seededRandom";
 
 // Nyquist 03: 밤 → 아침 전체 사슬을 시드 여러 개로 돌려 viewer 간 불변식을 확인한다.
 function lobbyOf(n: number): RoomState {
-  const c = createRoomState({ code: "0420", hostId: "player-id-0000-aaaa", hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: "이름0", now: 0 });
+  const c = createRoomState({ code: "000420", hostId: "player-id-0000-aaaa", hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: "이름0", now: 0 });
   if (!c.ok) throw new Error("create");
   let s = attachConnection(c.state, "player-id-0000-aaaa", "conn-0");
   for (let i = 1; i < n; i += 1) {

@@ -246,7 +246,7 @@ const player = (seat: number, nickname: string, extra: Partial<PublicPlayer> = {
 });
 
 const makeView = (players: PublicPlayer[], mySeat = 0): RoomView => ({
-  code: "0042",
+  code: "000042",
   phase: "lobby",
   phaseEndsAt: null,
   phaseDurationMs: null,

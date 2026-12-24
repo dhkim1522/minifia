@@ -14,7 +14,7 @@ const p = (seat: number, nickname: string, extra: Partial<PublicPlayer> = {}): P
 const same = (actual: unknown, expected: unknown) => expect(JSON.stringify(actual)).toBe(JSON.stringify(expected));
 
 const view = (players: PublicPlayer[], mySeat = 0): RoomView => ({
-  code: "0042",
+  code: "000042",
   phase: "lobby",
   phaseEndsAt: null,
   phaseDurationMs: null,

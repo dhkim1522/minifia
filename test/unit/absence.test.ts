@@ -29,7 +29,7 @@ const off = (at = T0): Partial<Player> => ({ connected: false, connId: null, dis
 function game(phase: PhaseId, over: Record<number, Partial<Player>> = {}, state: Partial<RoomState> = {}): RoomState {
   const roles: RoleId[] = ["citizen", "mafia", "police", "doctor", "citizen"];
   return {
-    code: "0420",
+    code: "000420",
     createdAt: 0,
     expiresAt: T0 + ROOM_TTL_MS,
     phase,

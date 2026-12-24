@@ -24,7 +24,7 @@ interface Opts {
 }
 
 const makeView = ({ phase, left, day, mySeat = 0, dead = [], me = {} }: Opts): RoomView => ({
-  code: "0042",
+  code: "000042",
   phase,
   phaseEndsAt: Date.now() + left,
   phaseDurationMs: left,

@@ -77,7 +77,7 @@ function makeView(o: Spec): RoomView {
   if (o.noise) Object.assign(day, { roles: ["mafia", "police", "citizen"], points: [{ seat: 1, target: 2 }], voteLog: [{ seat: 1, target: 2 }] });
   const endsAt = o.endsAt === undefined ? 1_700_000_090_000 : o.endsAt;
   const view: Record<string, unknown> = {
-    code: "0042",
+    code: "000042",
     phase: o.phase,
     phaseEndsAt: endsAt,
     phaseDurationMs: o.durationMs === undefined ? (endsAt === null ? null : 90_000) : o.durationMs,

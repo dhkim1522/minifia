@@ -137,7 +137,7 @@ describe("CSS 계약 (토큰만, 새 hex 없음)", () => {
 // useChat 바인딩
 const player = (seat: number, nickname: string): PublicPlayer => ({ seat, nickname, connected: true, isHost: seat === 0 });
 const makeView = (extra: Partial<RoomView> = {}): RoomView => ({
-  code: "0042",
+  code: "000042",
   phase: "lobby",
   phaseEndsAt: null,
   phaseDurationMs: null,

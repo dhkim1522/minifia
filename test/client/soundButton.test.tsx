@@ -198,7 +198,7 @@ describe("소리 호출 자리 (prohibition)", () => {
 });
 
 const lobbyView: RoomView = {
-  code: "0042",
+  code: "000042",
   phase: "lobby",
   phaseEndsAt: null,
   phaseDurationMs: null,
@@ -232,7 +232,7 @@ describe("RoomScreen 에 소리 단추가 한 번 그려진다 (D-4, B-1, B-3)",
     rig.engine.unlock();
     setEngineForTest(rig.engine);
     connectionMock.current = conn({});
-    render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(document.querySelector("[data-sound-button]")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "메뉴" }));
     const all = document.querySelectorAll("[data-sound-button]");
@@ -247,7 +247,7 @@ describe("RoomScreen 에 소리 단추가 한 번 그려진다 (D-4, B-1, B-3)",
     const rig = makeRig();
     setEngineForTest(rig.engine);
     connectionMock.current = conn({ status: "connecting", view: null, canSend: false });
-    render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(document.querySelector("[data-sound-button]")).toBeNull();
   });
 
@@ -255,7 +255,7 @@ describe("RoomScreen 에 소리 단추가 한 번 그려진다 (D-4, B-1, B-3)",
     const rig = makeRig({ createContext: undefined });
     setEngineForTest(rig.engine);
     connectionMock.current = conn({});
-    render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(document.querySelector("[data-sound-button]")).toBeNull();
   });
 
@@ -263,7 +263,7 @@ describe("RoomScreen 에 소리 단추가 한 번 그려진다 (D-4, B-1, B-3)",
     const rig = makeRig();
     setEngineForTest(rig.engine);
     connectionMock.current = conn({ status: "reconnecting", banner: "reconnecting", canSend: false });
-    render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "메뉴" }));
     expect(document.querySelectorAll("[data-sound-button]")).toHaveLength(1);
     expect(document.querySelector(".mf-reconnect")).not.toBeNull();
@@ -274,7 +274,7 @@ describe("RoomScreen 에 소리 단추가 한 번 그려진다 (D-4, B-1, B-3)",
     setEngineForTest(rig.engine);
     const stop = vi.spyOn(rig.engine, "stopAll");
     connectionMock.current = conn({});
-    const { unmount } = render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+    const { unmount } = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     unmount();
     expect(stop).toHaveBeenCalled();
   });

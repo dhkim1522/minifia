@@ -36,7 +36,7 @@ function makeView(o: ViewOpts = {}): RoomView {
   if (o.chat !== undefined) me.chat = o.chat;
   const dead = o.dead ?? [];
   const view: RoomView = {
-    code: "0042",
+    code: "000042",
     phase: o.phase ?? "night",
     phaseEndsAt: T0 + 30_000,
     phaseDurationMs: 30_000,
@@ -77,7 +77,7 @@ function scene(view: RoomView, opts: { epoch?: number; strict?: boolean } = {}) 
   }) as unknown as RoomConnection["onEvent"];
   let epoch = opts.epoch ?? 1;
   connectionMock.current = conn(view, { onEvent, epoch });
-  const ui = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={() => {}} />;
+  const ui = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={() => {}} />;
   const wrap = (node: React.ReactElement) => (opts.strict ? <StrictMode>{node}</StrictMode> : node);
   const utils = render(wrap(ui()));
   const rerender = (v: RoomView, nextEpoch = epoch) => {

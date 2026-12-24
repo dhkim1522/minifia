@@ -17,6 +17,17 @@
   "exports": {
     "Room": { "type": "durable-object", "storage": "sqlite" }
   },
+  // 공개 서비스 설정(결정 0135). MAINTENANCE 에 아무 값이나 넣어 배포하면 새 방만 막히고 진행 중인 판은 끝까지 간다.
+  // TURNSTILE_SITE_KEY 는 비밀 값 TURNSTILE_SECRET 과 함께 있을 때만 방 만들기에 사람 확인을 붙인다.
+  "vars": { "MAINTENANCE": "", "TURNSTILE_SITE_KEY": "" },
+  // 한 주소가 1분에 보낼 수 있는 횟수. 같은 와이파이에서 여덟 명이 들어와도 걸리지 않게 잡았다.
+  "ratelimits": [
+    { "name": "CREATE_LIMIT", "namespace_id": "4001", "simple": { "limit": 20, "period": 60 } },
+    { "name": "JOIN_LIMIT", "namespace_id": "4002", "simple": { "limit": 30, "period": 60 } },
+    { "name": "ROOM_LIMIT", "namespace_id": "4003", "simple": { "limit": 120, "period": 60 } }
+  ],
+  // 하루 한 번 보관 기간이 지난 신고를 지운다(한국 시각 새벽 4시 30분)
+  "triggers": { "crons": ["30 19 * * *"] },
   // v4 판 기록 D1. database_id 는 원격 DB 를 만든 뒤 적는다 — 없으면 배포 가드가 멈춘다(v3 DB 를 함께 쓰지 않는다).
   "d1_databases": [
     {

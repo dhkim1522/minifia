@@ -13,7 +13,7 @@ const DURATION = KEYWORD_MS;
 function makeView(opts: { elapsed?: number; answer?: RoomView["me"]["answer"]; word?: string; role?: "mafia" | "citizen" } = {}): RoomView {
   const endsAt = NOW - (opts.elapsed ?? 0) + DURATION;
   return {
-    code: "0042",
+    code: "000042",
     phase: "keyword",
     phaseEndsAt: endsAt,
     phaseDurationMs: DURATION,

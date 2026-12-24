@@ -8,7 +8,7 @@ import type { PhaseId } from "../../shared/protocol";
 
 const BASE: RoomState = (() => {
   const created = createRoomState({
-    code: "0420",
+    code: "000420",
     hostId: "player-id-0000-aaaa",
     hostToken: "token-secret-0000-aaaa-0123456789",
     hostNickname: "이름0",

@@ -25,7 +25,7 @@ const NOW = 1_700_000_000_000;
 
 function makeView(me: RoomView["me"], elapsed = 0): RoomView {
   return {
-    code: "0042",
+    code: "000042",
     phase: "keyword",
     phaseEndsAt: NOW - elapsed + KEYWORD_MS,
     phaseDurationMs: KEYWORD_MS,

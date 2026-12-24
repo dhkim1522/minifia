@@ -156,7 +156,7 @@ export function makeHostFlows({ recorder, attempt, startHost, openGuest, closeGa
     const { page: hp, tracker: ht } = host;
     const guest = host.guestPages[0];
     const announcements = new Map();
-    const presentationOrders = new Set();
+    const presentationSeats = new Set();
     let nominated = false;
     let nightSelected = false;
     let yesCast = false;
@@ -209,7 +209,8 @@ export function makeHostFlows({ recorder, attempt, startHost, openGuest, closeGa
           const current = ht.last().day?.keyword?.presentation?.order;
           const answer = hp.locator(`[data-answer-presentation][data-answer-order="${current}"]`);
           await answer.waitFor({ state: "visible", timeout: 3500 });
-          presentationOrders.add(current);
+          // 6인부터 두 줄씩 열리므로 차례가 아니라 카드에 나온 자리를 센다(결정 0134).
+          for (const seat of await answer.locator("[data-answer-seat]").evaluateAll((els) => els.map((el) => el.dataset.answerSeat))) presentationSeats.add(seat);
         }
 
         if (phase === "nomination" && !nominated) {
@@ -245,7 +246,7 @@ export function makeHostFlows({ recorder, attempt, startHost, openGuest, closeGa
       rec(`${id}/coverage`, "EB0", "로비부터 결과까지 첫날 단계 모두에서 서로 다른 화면 읽기 안내를 확인한다",
         missing.length === 0 && announced.length === BAND_REQUIRED.length - 1 && new Set(announced).size === announced.length,
         `미확인 단계 ${missing.join(", ") || "없음"} · 고유 안내 ${new Set(announced).size}/${BAND_REQUIRED.length - 1}`);
-      rec(`${id}/coverage`, "EB0b", "답안 발표 카드가 8인 차례를 모두 표시한다", presentationOrders.size === 8, `발표 차례 ${presentationOrders.size}/8`);
+      rec(`${id}/coverage`, "EB0b", "답안 발표 카드가 8인의 답을 모두 표시한다", presentationSeats.size === 8, `나온 자리 ${presentationSeats.size}/8`);
       rec(`${id}/coverage`, "EB0c", "지목·생사 투표·밤 조사 조작을 모두 확인했다", yesCast && nominated && nightSelected,
         `지목 ${nominated} · 투표 ${yesCast} · 밤 조사 ${nightSelected}`);
     } finally {

@@ -76,7 +76,7 @@ function makeView(o: ViewOpts = {}): RoomView {
   // 최후 변론은 변론자만 말한다(결정 0130-6). 나머지 산 사람은 me.chat 키가 없고, 유령은 그대로 ghost 다.
   const chat = meDead ? "ghost" : phase === "night" ? (role === "mafia" ? "mafia" : undefined) : phase === "defense" && o.candidate !== mySeat ? undefined : "all";
   const view = {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: NOW + (o.endsIn ?? 30_000),
     phaseDurationMs: phase === "defense" ? 10_000 : 30_000,
@@ -120,7 +120,7 @@ function conn(view: RoomView, over: Partial<RoomConnection> = {}): RoomConnectio
 
 const mount = (view: RoomView, over: Partial<RoomConnection> = {}) => {
   connectionMock.current = conn(view, over);
-  const ui = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={() => {}} />;
+  const ui = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={() => {}} />;
   const r = render(ui());
   return {
     ...r,

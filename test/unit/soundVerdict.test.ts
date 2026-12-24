@@ -215,7 +215,7 @@ describe("재접속·되풀이·정리 (LS-10)", () => {
 describe("audioViewOf: 처형은 존재와 공개된 정체뿐 (LS-6, 결정 0130-5)", () => {
   const players: PublicPlayer[] = [0, 1, 2, 3].map((seat) => ({ seat, nickname: `p${seat}`, connected: true, isHost: seat === 0 }));
   const view = (day: RoomView["day"]): RoomView => ({
-    code: "0042", phase: "execution", phaseEndsAt: T0 + EXECUTION_MS, phaseDurationMs: null, serverNow: T0, minPlayers: 4, maxPlayers: 8, players, me: { seat: 1, isHost: false }, day,
+    code: "000042", phase: "execution", phaseEndsAt: T0 + EXECUTION_MS, phaseDurationMs: null, serverNow: T0, minPlayers: 4, maxPlayers: 8, players, me: { seat: 1, isHost: false }, day,
   });
 
   it("day.execution 이 있으면 hasExecution 참과 정체 — 처형자 좌석은 읽지 않는다", () => {

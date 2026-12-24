@@ -26,7 +26,7 @@ const NOW = 1_700_000_000_000;
 /** 쉬는 사람 본인에게만 오는 view: players 는 자기 한 줄, 마감 null */
 function restingView(over: Partial<RoomView> = {}): RoomView {
   return {
-    code: "0042",
+    code: "000042",
     phase: "assigning",
     round: 2,
     phaseEndsAt: null,

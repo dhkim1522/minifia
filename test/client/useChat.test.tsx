@@ -12,7 +12,7 @@ import { useChat } from "../../src/net/useChat";
 
 const player = (seat: number, nickname: string, extra: Partial<PublicPlayer> = {}): PublicPlayer => ({ seat, nickname, connected: true, isHost: seat === 0, ...extra });
 const makeView = (extra: Partial<RoomView> = {}, meExtra: Partial<RoomView["me"]> = {}): RoomView => ({
-  code: "0042",
+  code: "000042",
   phase: "lobby",
   phaseEndsAt: null,
   phaseDurationMs: null,

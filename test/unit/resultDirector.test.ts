@@ -17,7 +17,7 @@ function viewOf(jobs: RoleId[], dead: number[] = [], winner: GameWinner = "citiz
   const seats = jobs.map((job, seat) => ({ seat, job })).reverse();
   const players: PublicPlayer[] = jobs.map((_, seat) => ({ seat, nickname: `손님${seat}`, connected: true, isHost: seat === 0, ...(dead.includes(seat) ? { alive: false } : {}) }));
   return {
-    code: "0042",
+    code: "000042",
     phase: "ended",
     phaseEndsAt: null,
     phaseDurationMs: null,

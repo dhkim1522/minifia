@@ -7,7 +7,7 @@ import { earlyCalmNext, type EarlyCalmMemo } from "../../src/net/earlyCalm";
 
 function v(phase: PhaseId, endsAt: number | null, o: { n?: number; round?: number } = {}): RoomView {
   return {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: endsAt,
     phaseDurationMs: endsAt === null ? null : 30_000,

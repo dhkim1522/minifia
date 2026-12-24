@@ -279,7 +279,7 @@ function makeView(o: ViewOpts): RoomView {
   if (vp === "mafia") me.allies = [2];
   const endsIn = o.endsIn === undefined ? 15_000 : o.endsIn;
   return {
-    code: o.code === null ? undefined : (o.code ?? "0042"),
+    code: o.code === null ? undefined : (o.code ?? "000042"),
     phase: o.phase,
     phaseEndsAt: endsIn === null ? null : NOW + endsIn,
     phaseDurationMs: endsIn === null ? null : 15_000,
@@ -330,7 +330,7 @@ function conn(view: RoomView): RoomConnection {
 
 function renderRoom(view: RoomView) {
   connectionMock.current = conn(view);
-  return render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+  return render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
 }
 
 /** aria-hidden·hidden 조상이 없고 닫힌 dialog 안이 아닌 요소 */

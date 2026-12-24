@@ -6,6 +6,7 @@ import { isRoomCode } from "../../shared/roomCode";
 import { unlockAudio } from "../audio/unlock";
 import { Backdrop } from "../components/Backdrop";
 import { Button } from "../components/Button";
+import { HumanCheckSheet } from "../components/HumanCheckSheet";
 import { Icon } from "../components/Icon";
 import { InAppNotice } from "../components/InAppNotice";
 import { NicknameSheet } from "../components/NicknameSheet";
@@ -40,6 +41,8 @@ export function Home({ onEnterRoom }: HomeProps) {
   const [serverNicknameError, setServerNicknameError] = useState<string | null>(null);
   const [serverCodeError, setServerCodeError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // 서버가 사람 확인을 요구한 방 만들기(결정 0135). 통과하면 같은 버튼을 그 값과 함께 다시 누른 것으로 친다.
+  const [check, setCheck] = useState<{ siteKey: string; practice: boolean } | null>(null);
   const codeInputRef = useRef<HTMLInputElement>(null);
   const { entryRef, formPanelRef } = useEntryKeyboard<HTMLDivElement>(codeInputRef, sheet === null);
   const { toast, show } = useToast();
@@ -96,19 +99,23 @@ export function Home({ onEnterRoom }: HomeProps) {
     setSheet(null);
   }
 
-  async function handleCreate() {
+  async function handleCreate(human?: string) {
     unlockAudio(); // 제출 탭이 곧 소리를 켜는 제스처다: 어떤 await 보다 먼저, 같은 틱에서(D-7, B-3)
     if (busy || !validation.ok) return;
     setBusy(true);
     setServerNicknameError(null);
     setServerCodeError(null);
-    const result = await createRoom(validation.nickname, { testMode: testModeFromPath(window.location.pathname) });
+    const result = await createRoom(validation.nickname, { testMode: testModeFromPath(window.location.pathname), ...(human !== undefined ? { human } : {}) });
     setBusy(false);
     if (result.ok) {
       saveLastNickname(validation.nickname);
       // 입장 성공 직후: 로비 맵 3초 조작 측정(06-19)의 시작점
       performance.mark("room-enter");
       onEnterRoom(result.data.code, result.data.token);
+      return;
+    }
+    if (result.siteKey !== undefined && human === undefined) {
+      setCheck({ siteKey: result.siteKey, practice: false });
       return;
     }
     // 방 만들기에서 나올 수 있는 오류는 닉네임 칸 아래와 토스트뿐이다. 입력한 닉네임은 지우지 않는다.
@@ -122,14 +129,18 @@ export function Home({ onEnterRoom }: HomeProps) {
   }
 
   // 혼자 연습(결정 0133): 이름도 묻지 않고 바로 방을 열어, 대기실이 봇을 채우고 시작한다.
-  async function handlePractice() {
+  async function handlePractice(human?: string) {
     unlockAudio();
     if (busy) return;
     setBusy(true);
     const last = validateNickname(loadLastNickname());
-    const result = await createRoom(last.ok ? last.nickname : PRACTICE_NICKNAME, { testMode: testModeFromPath(window.location.pathname) });
+    const result = await createRoom(last.ok ? last.nickname : PRACTICE_NICKNAME, { testMode: testModeFromPath(window.location.pathname), ...(human !== undefined ? { human } : {}) });
     setBusy(false);
     if (!result.ok) {
+      if (result.siteKey !== undefined && human === undefined) {
+        setCheck({ siteKey: result.siteKey, practice: true });
+        return;
+      }
       show(messageForApiError(result.error, "create").text);
       return;
     }
@@ -179,7 +190,7 @@ export function Home({ onEnterRoom }: HomeProps) {
               kind="code"
               value={code}
               onChange={handleCodeChange}
-              placeholder="4자리 숫자"
+              placeholder="6자리 숫자"
               inputRef={codeInputRef}
               error={serverCodeError}
               trailing={
@@ -192,11 +203,15 @@ export function Home({ onEnterRoom }: HomeProps) {
           <Button variant="primary" block icon={<Icon name="plus" size={20} />} onClick={openCreate} disabled={busy}>
             방 만들기
           </Button>
-          <Button variant="text" block icon={<V2Icon name="bot" size={20} />} onClick={handlePractice} disabled={busy}>
+          <Button variant="text" block icon={<V2Icon name="bot" size={20} />} onClick={() => void handlePractice()} disabled={busy}>
             혼자 연습
           </Button>
           <InAppNotice />
         </div>
+        <nav className="mf-home__legal" aria-label="안내">
+          <a href="/terms">이용약관</a>
+          <a href="/privacy">개인정보 안내</a>
+        </nav>
       </main>
       {sheet ? (
         <NicknameSheet
@@ -206,8 +221,22 @@ export function Home({ onEnterRoom }: HomeProps) {
           onNicknameChange={handleNicknameChange}
           error={nicknameError}
           submitDisabled={!validation.ok || busy}
-          onSubmit={sheet === "create" ? handleCreate : handleJoin}
+          onSubmit={() => void (sheet === "create" ? handleCreate() : handleJoin())}
           onClose={closeNicknameSheet}
+        />
+      ) : null}
+      {check ? (
+        <HumanCheckSheet
+          siteKey={check.siteKey}
+          onPass={(token) => {
+            setCheck(null);
+            void (check.practice ? handlePractice(token) : handleCreate(token));
+          }}
+          onFail={() => {
+            setCheck(null);
+            show(messageForApiError("HUMAN_CHECK", "create").text);
+          }}
+          onClose={() => setCheck(null)}
         />
       ) : null}
       <Toast toast={toast} placement="bottom" />

@@ -43,7 +43,7 @@ const player = (seat: number, nickname: string, extra: Partial<PublicPlayer> = {
 });
 
 const makeView = (players: PublicPlayer[], mySeat = 0, extra: Partial<RoomView> = {}): RoomView => ({
-  code: "0042",
+  code: "000042",
   phase: "lobby",
   phaseEndsAt: null,
   phaseDurationMs: null,
@@ -117,7 +117,7 @@ describe("Lobby — 맵 로비 틀 (MAP-01, 06-15)", () => {
     expect([leave.hasAttribute("data-tool-label"), share.hasAttribute("data-tool-label")]).toEqual([false, false]);
     expect([leave.textContent, share.textContent]).toEqual(["", ""]);
     expect(header.querySelector(".mv-tool__label")).toBeNull();
-    expect(within(header).getByText("0042").closest("label")?.control).toBe(share);
+    expect(within(header).getByText("000042").closest("label")?.control).toBe(share);
     expect(container.querySelector(".mf-lobby__code") === null).toBe(true);
     // 14-02(U-2): 읽을 글은 '대기실' 하나뿐 — 안내 줄은 자막 띠가 맡는다
     expect(header.querySelectorAll(".mv-phase__title").length).toBe(1);
@@ -855,7 +855,7 @@ describe("Lobby — 공유 시트와 끊긴 사람 내보내기 (ROOM-01, D-16)"
       const { unmount } = render(lobby(makeView([player(0, "민수"), player(1, "서준")], mySeat)));
       expect(screen.queryByRole("dialog")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "공유" }));
-      expect(within(shareDialog()).getByText("0042")).toBeTruthy();
+      expect(within(shareDialog()).getByText("000042")).toBeTruthy();
       expect(within(shareDialog()).getByRole("heading", { name: "친구 초대하기" })).toBeTruthy();
       unmount();
     }
@@ -865,7 +865,7 @@ describe("Lobby — 공유 시트와 끊긴 사람 내보내기 (ROOM-01, D-16)"
     render(lobby(makeView([player(0, "민수")], 0)));
     fireEvent.click(screen.getByRole("button", { name: "공유" }));
     const input = within(shareDialog()).getByLabelText("초대 링크") as HTMLInputElement;
-    expect(input.value).toBe(`${window.location.origin}/r/0042`);
+    expect(input.value).toBe(`${window.location.origin}/r/000042`);
   });
 
   it("자리 8개가 차면 공유 시트에 '방이 가득 찼어요'", () => {

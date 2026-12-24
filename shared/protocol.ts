@@ -208,6 +208,8 @@ export interface CreateRoomBody {
   nickname: string;
   /** true 일 때만 테스트 방이다(결정 0022). 방을 만들 때만 정해지고 바꿀 수 없다. */
   testMode?: boolean;
+  /** 사람 확인 값(결정 0135). 서버가 HUMAN_CHECK 로 답했을 때만 붙인다. */
+  human?: string;
 }
 export interface JoinRoomBody {
   nickname: string;
@@ -221,15 +223,13 @@ export interface JoinRoomResponse {
   token: string;
   seat: number;
 }
-// 비인증 미리보기의 앉은 사람. 자리와 이름, 공개 동물만 싣는다.
+// 비인증 미리보기의 앉은 사람. 자리와 동물만 싣는다 — 이름은 들어온 사람에게만 보인다(결정 0135).
 export interface PreviewPlayer {
   seat: number;
-  nickname: string;
   animal?: AnimalId;
 }
 export interface RoomPreview {
   code: string;
-  hostNickname: string;
   playerCount: number;
   maxPlayers: number;
   phase: PhaseId;
@@ -243,9 +243,24 @@ export type ApiErrorCode =
   | "GAME_STARTED"
   | "NICKNAME_INVALID"
   | "NICKNAME_TAKEN"
-  | "CODE_EXHAUSTED";
+  | "CODE_EXHAUSTED"
+  | "TOO_MANY" // 한 주소에서 1분 동안 너무 많이 보냈다
+  | "MAINTENANCE" // 점검 중 — 새 방만 막는다
+  | "HUMAN_CHECK"; // 사람 확인이 필요하다. siteKey 를 함께 준다
 export interface ApiError {
   error: ApiErrorCode;
+  siteKey?: string;
+}
+
+// 신고 이유: 욕설·괴롭힘 / 음란 / 이름 / 게임 방해(결정 0135)
+export const REPORT_REASONS = ["abuse", "sexual", "name", "disrupt"] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+/** 진행 중인 내보내기 투표. 수만 싣고, 대상 본인에게는 보내지 않는다. */
+export interface ExpelView {
+  seat: number;
+  n: number;
+  need: number;
+  mine?: true;
 }
 
 // ---- WebSocket 클라이언트 -> 서버 ----
@@ -256,7 +271,9 @@ export type ClientMessage =
   | { t: "roleReady" } // 본인 역할 확인 완료
   | { t: "nightDone" } // 시민 본인의 밤 완료
   | { t: "leave" }
-  | { t: "kick"; seat: number }
+  | { t: "kick"; seat: number } // 대기실에서 방장만
+  | { t: "expel"; seat: number; on: boolean } // 게임 중 내보내기 투표(결정 0135) — 과반이면 스스로 나간 것과 같다
+  | { t: "report"; seat: number; reason: ReportReason } // 신고 — 최근 채팅은 서버가 붙인다
   | { t: "pick"; target: number } // 밤 행동 — 행동 종류는 보내지 않는다(서버 저장 역할이 정한다)
   // 8페이즈 낮 처형(결정 0060). 옛 투표 메시지(처형 여부·후보 선택)는 08-21 에 지웠다 — 옛 번들이 보내면 스키마가 거부해 BAD_MESSAGE 다. 행위자는 모두 소켓 첨부 playerId 뿐이다.
   | { t: "endDiscussion"; on: boolean } // 이전 클라이언트의 토론 건너뛰기
@@ -332,6 +349,7 @@ export interface MyInfo {
   nightDone?: true; // 밤 단계에 완료를 누른 시민 본인에게만
   guess?: { kind: GuessKind; target?: number }; // 지금 고를 수 있는 본인에게만(결정 0131). target 은 이미 고른 좌석
   guessTally?: { suspect?: GuessTally; next?: GuessTally }; // 본인 적중 수. 예측은 처형이 정해진 뒤, 의심은 ended 에서만
+  expel?: ExpelView[]; // 진행 중인 내보내기 투표(결정 0135) — 게임 중 사람에게만, 자기 자신에 대한 것은 없다
   allies?: number[]; // 같은 마피아 동료의 seat — 채우는 일은 01-07
   pick?: number; // 밤에 본인이 고른 seat(본인에게만)
   allyPicks?: number[]; // 생존 마피아에게만: 동료들이 고른 대상 seat 오름차순·중복 없음(누가 골랐는지는 싣지 않는다)
@@ -518,6 +536,7 @@ export type ServerMessage =
   | ChatLogFrame // 접속 직후 복원 — 타입과 연결 훅만 07-11, 보내기는 07-14
   | WorldFrame
   | TypingFrame // 입력 중 — 같은 채널의 다른 소켓에만 간다(audience, 07-10)
-  | EmoteFrame; // 동작 — audience(emote) 소켓에만, 보낸 사람 포함(10-01)
+  | EmoteFrame // 동작 — audience(emote) 소켓에만, 보낸 사람 포함(10-01)
+  | { t: "reported"; ok: boolean }; // 신고를 받았는지 — 보낸 소켓에만(결정 0135)
 export const CLOSE_CODES = { REPLACED: 4001, REMOVED: 4003 } as const;
 export type RemovedReason = "left" | "kicked" | "invalid_token" | "room_closed";

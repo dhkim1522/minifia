@@ -10,7 +10,7 @@ const mk = (i: number, extra: Partial<Player> = {}): Player => ({
   joinSeq: i, connected: true, connId: `c${i}`, role: i === 1 ? "mafia" : "citizen", ...extra,
 });
 const room = (phase: PhaseId, deadSeats: number[] = []): RoomState => ({
-  code: "0420", createdAt: 0, expiresAt: ROOM_TTL_MS, phase, phaseEndsAt: 100_000, day: 1, hostId: "p0", nextJoinSeq: 5,
+  code: "000420", createdAt: 0, expiresAt: ROOM_TTL_MS, phase, phaseEndsAt: 100_000, day: 1, hostId: "p0", nextJoinSeq: 5,
   players: [0, 1, 2, 3, 4].map((i) => mk(i, deadSeats.includes(i) ? { alive: false } : {})),
   ...(phase === "defense" ? { verdict: { candidate: 2 } as RoomState["verdict"] } : {}),
 });

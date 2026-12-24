@@ -38,7 +38,7 @@ function player(i: number, extra: Partial<Player> = {}): Player {
 
 function room(phase: PhaseId = "discussion", day = 2, n = 6, notes?: RoomState["notes"]): RoomState {
   return {
-    code: "0420",
+    code: "000420",
     createdAt: 0,
     expiresAt: ROOM_TTL_MS,
     phase,

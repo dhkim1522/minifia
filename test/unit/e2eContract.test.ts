@@ -806,7 +806,7 @@ describe("smoke 허용 키·경로와 서버 view (18-13, G-18-3)", () => {
 
   /** 6명 판 1일차 밤을 실제 전이로 만든다. */
   function nightOf6(seed = 11): RoomState {
-    const created = createRoomState({ code: "0420", hostId: "player-id-0000-aaaa", hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: "이름0", now: 0 });
+    const created = createRoomState({ code: "000420", hostId: "player-id-0000-aaaa", hostToken: "token-secret-0000-aaaa-0123456789", hostNickname: "이름0", now: 0 });
     if (!created.ok) throw new Error("createRoomState failed");
     let lobby = attachConnection(created.state, "player-id-0000-aaaa", "conn-0");
     for (let i = 1; i < 6; i += 1) {

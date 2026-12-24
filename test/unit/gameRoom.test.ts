@@ -51,7 +51,7 @@ function room(specs: Spec[], extra: Partial<RoomState> = {}): RoomState {
     };
   });
   return {
-    code: "0420",
+    code: "000420",
     createdAt: 0,
     expiresAt: ROOM_TTL_MS,
     phase: "lobby",
@@ -92,7 +92,7 @@ function hostIdAfterLeave(state: RoomState, leaverId: string): string {
 }
 
 function newRoom(nickname = "민수"): RoomState {
-  const r = createRoomState({ code: "0420", hostId: "h1", hostToken: "token-host-0123456789", hostNickname: nickname, now: 1000 });
+  const r = createRoomState({ code: "000420", hostId: "h1", hostToken: "token-host-0123456789", hostNickname: nickname, now: 1000 });
   if (!r.ok) throw new Error("expected ok");
   return r.state;
 }
@@ -128,20 +128,20 @@ describe("createRoomState", () => {
 
   it("빈 닉네임·공백·9글자·줄바꿈 포함은 NICKNAME_INVALID", () => {
     for (const nick of ["", "   ", "가나다라마바사아자", "a\nb"]) {
-      const r = createRoomState({ code: "0420", hostId: "h", hostToken: "t", hostNickname: nick, now: 0 });
+      const r = createRoomState({ code: "000420", hostId: "h", hostToken: "t", hostNickname: nick, now: 0 });
       expect(r).toEqual({ ok: false, error: "NICKNAME_INVALID" });
     }
   });
 
   it("CR-01: 방장 닉네임이 채움 문자면 NICKNAME_INVALID", () => {
-    const r = createRoomState({ code: "0420", hostId: "h", hostToken: "t", hostNickname: "\u{3164}", now: 0 });
+    const r = createRoomState({ code: "000420", hostId: "h", hostToken: "t", hostNickname: "\u{3164}", now: 0 });
     expect(r.ok ? "ok" : r.error).toBe("NICKNAME_INVALID");
   });
 
   it("글자 수는 grapheme 으로 센다 (이모지 5개는 통과, 가족 이모지 5개도 통과)", () => {
-    const emoji = createRoomState({ code: "0420", hostId: "h", hostToken: "t", hostNickname: "😀".repeat(5), now: 0 });
+    const emoji = createRoomState({ code: "000420", hostId: "h", hostToken: "t", hostNickname: "😀".repeat(5), now: 0 });
     expect(emoji.ok).toBe(true);
-    const family = createRoomState({ code: "0420", hostId: "h", hostToken: "t", hostNickname: "👨‍👩‍👧".repeat(5), now: 0 });
+    const family = createRoomState({ code: "000420", hostId: "h", hostToken: "t", hostNickname: "👨‍👩‍👧".repeat(5), now: 0 });
     expect(family.ok).toBe(true);
   });
 });
@@ -405,8 +405,11 @@ describe("kickPlayer", () => {
     expect(outcome(kickPlayer(lobby(), "B", 2))).toBe("NOT_HOST");
   });
 
-  it("연결 중인 사람·방장 자신·빈 자리는 CANNOT_KICK", () => {
-    expect(outcome(kickPlayer(lobby(), "A", 1))).toBe("CANNOT_KICK");
+  it("대기실의 방장은 접속 중인 사람도 내보낸다(결정 0135)", () => {
+    expect(outcome(kickPlayer(lobby(), "A", 1))).toBe("ok");
+  });
+
+  it("방장 자신·빈 자리는 CANNOT_KICK", () => {
     expect(outcome(kickPlayer(lobby(), "A", 0))).toBe("CANNOT_KICK");
     expect(outcome(kickPlayer(lobby(), "A", 5))).toBe("CANNOT_KICK");
   });

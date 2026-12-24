@@ -111,7 +111,7 @@ function viewOf(phase: PhaseId, o: { role?: "mafia" | "police" | "doctor" | "cit
   const mySeat = o.mySeat ?? 0;
   const ghost = dead.has(mySeat);
   return {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: null,
     phaseDurationMs: null,

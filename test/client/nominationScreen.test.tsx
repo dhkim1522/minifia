@@ -85,7 +85,7 @@ function makeView(o: ViewOpts = {}): RoomView {
   );
   const alive = players.filter((p) => p.alive !== false).length;
   return {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: NOW + (o.left ?? (o.points === undefined ? 7000 : POINT_REVEAL_MS)),
     phaseDurationMs: o.points === undefined ? POINT_PICK_MS : POINT_REVEAL_MS,
@@ -125,7 +125,7 @@ function conn(view: RoomView, over: Partial<RoomConnection> = {}): RoomConnectio
 
 const mount = (view: RoomView, over: Partial<RoomConnection> = {}) => {
   connectionMock.current = conn(view, over);
-  const ui = () => <RoomScreen code="0042" token={"t".repeat(43)} onExit={() => {}} />;
+  const ui = () => <RoomScreen code="000042" token={"t".repeat(43)} onExit={() => {}} />;
   const r = render(ui());
   return {
     ...r,

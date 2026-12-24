@@ -14,7 +14,7 @@ function viewOf(phase: PhaseId, opts: { mySeat?: number; dead?: number[]; day?: 
   const dead = opts.dead ?? [];
   const players: PublicPlayer[] = NAMES.map((nickname, seat) => ({ seat, nickname, connected: true, isHost: seat === 0, ...(dead.includes(seat) ? { alive: false } : {}) }));
   return {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: null,
     phaseDurationMs: null,

@@ -38,7 +38,7 @@ const sortedStr = (list: readonly string[]): string => [...list].sort().join(" "
 /** n 명이 모두 연결된 대기실. */
 function lobbyOf(n: number): RoomState {
   const created = createRoomState({
-    code: "0420",
+    code: "000420",
     hostId: idOf(0),
     hostToken: "token-secret-0000-aaaa-0123456789",
     hostNickname: "이름0",

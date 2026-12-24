@@ -53,7 +53,7 @@ function makeView(o: Opt = {}): RoomView {
   }));
   const meDead = o.dead?.includes(mySeat) === true;
   const view = {
-    code: "0042",
+    code: "000042",
     phase: o.phase ?? "discussion",
     phaseEndsAt: NOW + 90_000,
     phaseDurationMs: 90_000,

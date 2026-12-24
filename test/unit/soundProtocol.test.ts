@@ -25,6 +25,7 @@ const CLIENT_MESSAGE_KINDS = [
   "dress",
   "emote",
   "endDiscussion",
+  "expel", // 내보내기 투표(결정 0135)
   "hello",
   "kick",
   "leave",
@@ -38,6 +39,7 @@ const CLIENT_MESSAGE_KINDS = [
   "ping",
   "point",
   "ready",
+  "report", // 신고(결정 0135)
   "rematch",
   "roleReady",
   "start",

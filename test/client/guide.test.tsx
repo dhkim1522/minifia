@@ -56,7 +56,7 @@ function makeView(o: ViewOpts): RoomView {
   if (vp === "mafia") me.allies = [2];
   const endsIn = o.endsIn === undefined ? 15_000 : o.endsIn;
   return {
-    code: "0042",
+    code: "000042",
     phase: o.phase,
     phaseEndsAt: endsIn === null ? null : NOW + endsIn,
     phaseDurationMs: endsIn === null ? null : 15_000,
@@ -98,7 +98,7 @@ function conn(view: RoomView): RoomConnection {
 
 function renderRoom(view: RoomView) {
   connectionMock.current = conn(view);
-  return render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={vi.fn()} />);
+  return render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
 }
 
 const squish = (s: string | null | undefined): string => (s ?? "").replace(/\s+/g, " ").trim();

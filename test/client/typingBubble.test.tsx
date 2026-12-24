@@ -33,7 +33,7 @@ const player = (seat: number): PublicPlayer => ({ seat, nickname: NAMES[seat] ??
 
 function makeView(phase: PhaseId, me: RoomView["me"]): RoomView {
   return {
-    code: "0042",
+    code: "000042",
     phase,
     phaseEndsAt: NOW + 60_000,
     phaseDurationMs: 60_000,
@@ -69,7 +69,7 @@ function mount(view: RoomView, onEvent: RoomConnection["onEvent"]) {
     reconnect: vi.fn(),
     retry: vi.fn(),
   } satisfies RoomConnection;
-  return render(<RoomScreen code="0042" token={"t".repeat(43)} onExit={() => {}} />);
+  return render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={() => {}} />);
 }
 
 const seatsOf = (): number[] => [...(stage.props?.typingSeats ?? [])].sort((a, b) => a - b);
