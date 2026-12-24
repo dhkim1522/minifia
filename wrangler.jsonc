@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  // v2.0 배포 Worker — v1.0(minifia)은 v1 브랜치에서만 배포한다(결정 0043)
-  "name": "minifia-v3",
+  // v4 배포 Worker — v3.0(minifia-v3)은 v3, v1.0(minifia)은 v1 브랜치에서만 배포한다(결정 0043)
+  "name": "minifia-v4",
   "compatibility_date": "2026-10-12",
   "main": "./worker/index.ts",
   "upload_source_maps": true,
@@ -17,12 +17,11 @@
   "exports": {
     "Room": { "type": "durable-object", "storage": "sqlite" }
   },
-  // 개인 Cloudflare 계정의 v3 판 기록 D1(결정 0089-21·0091-18).
+  // v4 판 기록 D1. database_id 는 원격 DB 를 만든 뒤 적는다 — 없으면 배포 가드가 멈춘다(v3 DB 를 함께 쓰지 않는다).
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "minifia-v3-games",
-      "database_id": "2c0916ab-376e-4b5e-8ffb-952546db14f3",
+      "database_name": "minifia-v4-games",
       "migrations_dir": "migrations"
     }
   ]

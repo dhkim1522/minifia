@@ -20,7 +20,7 @@ import { useEntryKeyboard } from "../net/useEntryKeyboard";
 import { preloadWorld } from "../world/runtime";
 
 /** 시험판 Worker 별 첫 화면 표식. v1.0(`minifia`)·dev 에는 없다. */
-const BUILD_LABEL: Record<string, string> = { "minifia-v2": "v2.0 시험판", "minifia-v3": "v3.0 시험판" };
+const BUILD_LABEL: Record<string, string> = { "minifia-v2": "v2.0 시험판", "minifia-v3": "v3.0 시험판", "minifia-v4": "v4 시험판" };
 
 interface HomeProps {
   onEnterRoom: (code: string, token: string) => void;

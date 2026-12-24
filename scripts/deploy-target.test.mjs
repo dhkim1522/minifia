@@ -21,11 +21,11 @@ import {
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const read = (rel) => readFileSync(`${ROOT}${rel}`, "utf8");
 
-const V2_ORIGIN = "https://minifia-v3.dhplay.workers.dev";
-const goodInput = () => ({ builtName: "minifia-v3", sourceName: "minifia-v3", prodUrl: V2_ORIGIN, previewUrls: false });
+const V2_ORIGIN = "https://minifia-v4.dhplay.workers.dev";
+const goodInput = () => ({ builtName: "minifia-v4", sourceName: "minifia-v4", prodUrl: V2_ORIGIN, previewUrls: false });
 
 test("상수: v2 Worker 이름과 파생 주소", () => {
-  assert.equal(WORKER_NAME, "minifia-v3");
+  assert.equal(WORKER_NAME, "minifia-v4");
   assert.equal(V1_NAME, "minifia");
   assert.equal(WORKERS_SUBDOMAIN, "dhplay");
   assert.equal(V1_HOST, "minifia.dhplay.workers.dev");
@@ -128,13 +128,17 @@ test("judgeDeployTarget: database_id 가 있거나 d1Databases 를 주지 않으
   assert.deepEqual(judgeDeployTarget(goodInput()), { ok: true, problems: [] });
 });
 
-test("저장소 사실: v3 판 기록용 DB 바인딩에 원격 데이터베이스 ID가 있다", () => {
+test("저장소 사실: v4 판 기록 DB 는 v3 DB 를 함께 쓰지 않고, 원격 ID 가 없으면 배포가 멈춘다", () => {
   const source = JSON.parse(stripJsonComments(read("wrangler.jsonc")));
   const gamesDb = source.d1_databases.find((db) => db.binding === "DB");
-  assert.equal(gamesDb?.database_name, "minifia-v3-games");
-  assert.match(gamesDb?.database_id, /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+  assert.equal(gamesDb?.database_name, "minifia-v4-games");
+  assert.notEqual(gamesDb?.database_id, "2c0916ab-376e-4b5e-8ffb-952546db14f3"); // v3 판 기록 DB
   const r = judgeDeployTarget({ ...goodInput(), d1Databases: source.d1_databases });
-  assert.deepEqual(r, { ok: true, problems: [] });
+  if (gamesDb.database_id === undefined) assert.equal(r.ok, false);
+  else {
+    assert.match(gamesDb.database_id, /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+    assert.deepEqual(r, { ok: true, problems: [] });
+  }
 });
 
 test("저장소 사실: wrangler.jsonc name === WORKER_NAME", () => {
