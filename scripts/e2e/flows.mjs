@@ -146,7 +146,7 @@ import { makeDayFlows } from "./day.mjs";
 import { makeEntryKeyboardFlow } from "./entryKeyboard.mjs";
 import { makeWillKeyboardFlow } from "./willKeyboard.mjs";
 import { makeKeywordFlows } from "./keyword.mjs";
-import { readResultHidden, readTimedResult, resultHiddenChecks, timedResultChecks } from "./result.mjs";
+import { readRecall, readResultCard, readResultHidden, resultCardChecks, resultHiddenChecks, watchRecall } from "./result.mjs";
 import { makePoliticsFlows } from "./politics.mjs";
 import { makeSoundFlows } from "./sound.mjs";
 import { makeWideRosterFlow, makeNightDockFlow, makeTableDockFlow } from "./tableDock.mjs";
@@ -3216,22 +3216,22 @@ async function toEnded(game) {
   }
 }
 
-/** 종료 직전부터 기다려 첫 1.3초 승리 카드를 놓치지 않는다. */
-async function resultState(ctx, id, game, winner) {
+/** 종료 직전부터 지켜보며 장면 → 승패 → 역할 → 사건 기록까지 확인한다. next 는 결과를 끝내는 방법("again" 한 판 더, "lobby" 대기실로)이다. */
+async function resultState(ctx, id, game, winner, next) {
   const rec = recorder(ctx);
   const sc = `${id}/${winner}`;
   const { hp, ht } = game;
+  await watchRecall(hp);
   const [victory, view] = await Promise.all([
-    readTimedResult(hp, "winner"),
+    readResultCard(hp, "winner"),
     toEnded(game).then(() => ht.waitFor((v) => v.phase === "ended", 8000, "종료 도달")),
   ]);
-  const lobbyAt = Date.now() + (view.phaseEndsAt - view.serverNow);
   const round = view.round ?? 1;
   const seats = (view.result?.seats ?? []).map((entry) => ({
     ...entry, nickname: view.players.find((player) => player.seat === entry.seat)?.nickname ?? "",
   }));
   rec(sc, "P8", "서버가 정한 승자가 view에 있음", view.result?.winner === winner, `view.result.winner ${view.result?.winner}`);
-  const roles = await readTimedResult(hp, "roles");
+  const roles = await readResultCard(hp, "roles");
   const text = `수고했어요 ${winner === "citizenWin" ? "시민" : "마피아"}`;
   const echo = await attempt(async () => {
     await typeAndSendChat(hp, text);
@@ -3239,14 +3239,44 @@ async function resultState(ctx, id, game, winner) {
     await collapseChatLog(hp);
   });
   await checkState(ctx, id, `ended-${winner}`, game.host);
-  await sleep(Math.max(0, lobbyAt - Date.now() - 900));
-  const beforeLobby = (await hp.locator('[data-result-stage="roles"] [data-result-role-row]').count()) === seats.length;
-  for (const row of timedResultChecks({ winner, seats, victory, roles, duration: view.phaseDurationMs, beforeLobby, chatEcho: echo.ok })) {
+  await sleep(6000);
+  const stayed = ht.last().phase === "ended" && (await hp.locator('[data-result-summary-step="roles"] [data-result-role-row]').count()) === seats.length;
+  for (const row of resultCardChecks({ winner, seats, recall: await readRecall(hp), victory, roles, endsAt: view.phaseEndsAt, stayed, chatEcho: echo.ok })) {
     recOne(rec, sc, row);
   }
-  const lobby = await ht.waitFor((v) => v.phase === "lobby", 5000, "결과 후 자동 대기실");
+
+  const log = await attempt(async () => {
+    await hp.locator("[data-result-log]").click({ timeout: 3000 });
+    await hp.locator("[data-case-log]").waitFor({ timeout: 3000 });
+    const days = hp.locator("[data-case-day]");
+    if (await days.count() !== view.result.summary.length) throw new Error(`접힌 표 ${await days.count()}개 / 라운드 ${view.result.summary.length}`);
+    await days.first().locator("summary").click();
+    if (await days.first().locator("li").count() === 0) throw new Error("펼친 표에 줄이 없음");
+  });
+  rec(sc, "RS10", "사건 기록에 라운드마다 접힌 표가 있고 펼치면 줄이 나온다", log.ok, log.detail);
+  await checkState(ctx, id, `case-${winner}`, game.host);
+  const picture = await attempt(async () => {
+    // 공유 창은 시험에서 닫을 수 없으므로, 공유가 없는 기기의 내려받기 경로를 본다
+    await hp.evaluate(() => Object.defineProperty(navigator, "canShare", { configurable: true, value: () => false }));
+    const [download] = await Promise.all([hp.waitForEvent("download", { timeout: 8000 }), hp.getByRole("button", { name: "그림으로 저장", exact: true }).click()]);
+    if (!/\.png$/.test(download.suggestedFilename())) throw new Error(`파일 이름 ${download.suggestedFilename()}`);
+    if (ctx.pictureTo) await download.saveAs(ctx.pictureTo);
+  });
+  rec(sc, "RS11", "사건 기록을 그림 한 장으로 저장한다", picture.ok, picture.detail);
+  await hp.locator("dialog[open]").getByRole("button", { name: "닫기", exact: true }).click({ timeout: 3000 });
+  await hp.locator("[data-case-log]").waitFor({ state: "detached", timeout: 3000 });
+
+  if (next === "again") {
+    await hp.locator("[data-ready-pill]").click({ timeout: 3000 });
+    const again = await ht.waitFor((v) => v.phase === "roleReveal", 12_000, "한 판 더 뒤 역할 공개");
+    rec(sc, "RS9", "한 판 더 한 번으로 대기실 없이 새 판 역할 공개까지 간다",
+      again.code === view.code && (again.round ?? 1) === round + 1 && again.result === undefined);
+    return;
+  }
+  await hp.locator('[data-result-home="lobby"]').click({ timeout: 3000 });
+  const lobby = await ht.waitFor((v) => v.phase === "lobby", 5000, "대기실로");
   await hp.locator(".mf-lobby").waitFor({ timeout: 4000 });
-  rec(sc, "RS9", "카운트다운 뒤 같은 방의 대기실에 자동으로 돌아온다",
+  rec(sc, "RS9", "방장이 대기실로를 누르면 같은 방 대기실로 돌아온다",
     lobby.code === view.code && (lobby.round ?? 1) === round + 1 && lobby.result === undefined);
 }
 
@@ -3257,7 +3287,7 @@ async function resultFlow(ctx) {
     const game = await openGame(ctx, id, { guests: 0, bots: 3, role: "mafia", vote: { exec: "yes", pick: "host" }, to: "nomination" });
     try {
       await step("시민 승 execution", () => executeHost(game));
-      await resultState(ctx, id, game, "citizenWin");
+      await resultState(ctx, id, game, "citizenWin", "again");
     } finally {
       await closeGame(game);
     }
@@ -3274,7 +3304,7 @@ async function resultFlow(ctx) {
       if (alive.length !== 3 || !alive.includes(hostSeat)) throw new SetupError(`처형 뒤 생존자가 방장 포함 3명이 아님 (${alive.join(",")})`);
       await tapFace(hp, (await readNightFaces(hp)).faceSeats.find((x) => x !== hostSeat)); // 4명판에는 의사가 없어 반드시 죽는다(15-08: 밤 고르기는 얼굴 목록 칸)
       await skipTo(hp, ht, "morning");
-      await resultState(ctx, id, game, "mafiaWin");
+      await resultState(ctx, id, game, "mafiaWin", "lobby");
     } finally {
       await closeGame(game);
     }
@@ -3324,7 +3354,7 @@ async function resultRevealFlow(ctx) {
     const sc = `${id}/ended`;
     const sent = [REVEAL_TEXTS.mafia, REVEAL_TEXTS.ghost];
     const recHidden = async (page, stage, who) => {
-      await readTimedResult(page, stage);
+      await readResultCard(page, stage);
       for (const row of resultHiddenChecks(await readResultHidden(page), { sent })) recOne(rec, `${sc}/${stage}-${who}`, row);
     };
     await Promise.all([
@@ -3339,7 +3369,7 @@ async function resultRevealFlow(ctx) {
   }
 }
 
-// ---- result-rematch · host-handoff: 자동 로비 복귀 이후 다음 판, 결과 중 방장 위임 ----
+// ---- result-rematch · host-handoff: 모두 한 판 더를 눌러 바로 다음 판, 결과 중 방장 위임 ----
 
 const REMATCH_HOST_SIZE = { w: 360, h: 560, label: "360x560" };
 const REMATCH_GUEST_SIZE = { w: 430, h: 932, label: "430x932" };
@@ -3352,62 +3382,57 @@ async function playRematchGame(game) {
   await step("ended", () => toEnded(game));
 }
 
-async function settledResult(page) {
-  return readTimedResult(page, "roles");
-}
-
 async function resultRematchFlow(ctx) {
   const id = "result-rematch";
   const rec = recorder(ctx);
-  const sc = `${id}/return`;
+  const sc = `${id}/again`;
   const game = await openGame(ctx, id, { guests: 3, bots: 1, role: "mafia", vote: { exec: "yes", pick: "host" }, to: "nomination", guestSize: REMATCH_GUEST_SIZE });
   try {
     const { hp, ht, guests } = game;
     const [A, B, C] = guests;
+    const pages = [hp, A.page, B.page, C.page];
     await playRematchGame(game);
     const trackers = [ht, A.tracker, B.tracker, C.tracker];
     const results = await Promise.all(trackers.map((t) => t.waitFor((v) => v.phase === "ended" && v.result !== undefined, 5000, "종료 도달")));
     const [before] = results;
     const round = before.round ?? 1;
 
-    const snapshots = await Promise.all([hp, A.page, B.page, C.page].map(settledResult));
-    rec(sc, "RM1", "방장과 세 손님 결과 화면에서 채팅만 사용하고 다음 판·메인·옷장 버튼이 없다",
-      snapshots.every((frame) => frame.chat === 1 && frame.forbidden.length === 0));
+    const cards = await Promise.all(pages.map((page) => readResultCard(page, "roles")));
+    rec(sc, "RM1", "네 화면 모두 채팅과 한 판 더가 있고, 대기실로는 방장에게만 있다",
+      cards.every((card, i) => card.chat === 1 && card.again !== null && card.home === (i === 0 ? "lobby" : "leave")));
 
     await typeAndSendChat(A.page, REMATCH_OLD_LINE);
     await Promise.all([hp, B.page, C.page].map((page) => waitChatLine(page, REMATCH_OLD_LINE, 2500)));
     rec(sc, "RM2", "결과 중 채팅을 다른 참가자 모두 받는다", true);
 
-    // 결과를 보는 도중 같은 탭을 새로고침하면 남은 시간의 역할 화면에서 이어 본다.
     const beforeReload = C.tracker.seq;
     await C.page.reload({ waitUntil: "domcontentloaded" });
     const rejoined = await C.tracker.waitFor((v) => C.tracker.seq > beforeReload && v.phase === "ended", 3000, "결과 중 원래 자리로 다시 연결");
-    const rejoinedFrame = await settledResult(C.page);
-    rec(sc, "RM3", "결과 중 재입장해도 원래 자리·마감·전원 역할이 이어진다",
-      rejoined.me.seat === C.seat && rejoined.phaseEndsAt === before.phaseEndsAt && rejoined.code === before.code && rejoinedFrame.roles.length === before.result.seats.length);
+    const rejoinedCard = await readResultCard(C.page, "roles");
+    rec(sc, "RM3", "결과 중 재입장해도 원래 자리와 전원 역할이 이어진다",
+      rejoined.me.seat === C.seat && rejoined.code === before.code && rejoinedCard.roles.length === before.result.seats.length);
 
-    const lobbies = await Promise.all(trackers.map((t) => t.waitFor((v) => v.phase === "lobby", 14000, "같은 방 대기실로 자동 복귀")));
-    await Promise.all([hp, A.page, B.page, C.page].map((page) => page.locator(".mf-lobby").waitFor({ timeout: 5000 })));
-    rec(sc, "RM4", "같은 방 코드·좌석·연결로 모두 대기실에 돌아오고 판 번호가 한 번만 오른다",
-      lobbies.every((lobby, i) => lobby.code === before.code && lobby.me.seat === results[i].me.seat &&
-        (lobby.round ?? 1) === round + 1 && lobby.result === undefined && lobby.me.role === undefined));
-    const previousLineCount = async (page) => ((await readChatLines(page)) ?? []).filter((line) => line.text === REMATCH_OLD_LINE).length;
-    const lobbyLineCounts = await Promise.all([hp, A.page, B.page, C.page].map(previousLineCount));
-    rec(sc, "RM5", "대기실에 돌아오면 끝난 판의 채팅 기록이 남지 않는다", lobbyLineCounts.every((count) => count === 0));
-
-    await step("대기실 꾸미기 열기", () => A.page.locator('[data-room-tool="dress"]').click({ timeout: 4000 }));
-    await step("옷장 탭", () => A.page.locator('[data-customize-tab="dress"]').click({ timeout: 4000 }));
+    await step("결과에서 꾸미기 열기", () => A.page.locator('.mf-result [data-room-tool="dress"]').click({ timeout: 4000 }));
     const availableOutfit = A.page.locator('button[data-outfit]:not([data-taken]):not([aria-pressed="true"])').first();
     const selectedLook = await availableOutfit.getAttribute("data-outfit");
     await step("의상 선택", () => availableOutfit.click({ timeout: 4000 }));
-    await A.tracker.waitFor((v) => v.players.find((p) => p.seat === A.seat)?.look === selectedLook, 4000, "대기실에서 A가 옷장 사용");
-    await A.page.locator('[data-dress-sheet]').getByRole("button", { name: "닫기", exact: true }).click({ timeout: 4000 });
-    await startGame(hp, ht);
-    const next = await Promise.all(trackers.map((t) => t.waitFor((v) => v.phase === "roleReveal", 8000, "모두 두 번째 판 역할 확인")));
-    rec(sc, "RM6", "대기실의 일반 시작 버튼으로 전원 다음 판에 입장한다",
-      next.every((v, i) => v.code === before.code && v.me.seat === results[i].me.seat && (v.round ?? 1) === round + 1));
-    rec(sc, "RM8", "대기실에서 선택한 의상은 다음 판에 이어진다",
+    await A.tracker.waitFor((v) => v.players.find((p) => p.seat === A.seat)?.look === selectedLook, 4000, "결과에서 A가 옷장 사용");
+    await A.page.locator("[data-dress-sheet]").getByRole("button", { name: "닫기", exact: true }).click({ timeout: 4000 });
+
+    const press = (page) => page.locator("[data-ready-pill]").click({ timeout: 4000 });
+    for (const page of [A.page, B.page, C.page]) await press(page);
+    const lit = await attempt(() => hp.waitForFunction((seats) => seats.every((seat) => document.querySelector(`[data-result-role-row="${seat}"]`)?.getAttribute("data-again") === "true"), [A.seat, B.seat, C.seat], { timeout: 4000 }));
+    rec(sc, "RM4", "누른 사람의 얼굴 줄이 다른 화면에서도 켜지고, 한 사람이라도 남으면 기다린다", lit.ok && ht.last().phase === "ended", lit.detail);
+    await checkState(ctx, id, "again-three", game.host);
+    await press(hp);
+    const next = await Promise.all(trackers.map((t) => t.waitFor((v) => v.phase === "roleReveal", 12_000, "모두 두 번째 판 역할 확인")));
+    rec(sc, "RM6", "마지막 한 사람이 누르면 대기실 없이 같은 방·같은 좌석으로 새 판 역할 공개까지 간다",
+      next.every((v, i) => v.code === before.code && v.me.seat === results[i].me.seat && (v.round ?? 1) === round + 1 && v.result === undefined));
+    rec(sc, "RM8", "결과에서 선택한 의상이 다음 판에 이어진다",
       next.every((v) => v.players.find((p) => p.seat === A.seat)?.look === selectedLook));
+    await Promise.all(trackers.map((t) => t.waitFor((v) => v.phase === "dayAnnounce" || v.phase === "discussion" || v.phase === "keyword", 30_000, "새 판 진행")));
+    const oldLines = await Promise.all(pages.map(async (page) => ((await readChatLines(page)) ?? []).filter((line) => line.text === REMATCH_OLD_LINE).length));
+    rec(sc, "RM5", "새 판에 끝난 판의 채팅 기록이 남지 않는다", oldLines.every((count) => count === 0));
   } finally {
     await closeGame(game);
   }
@@ -3485,7 +3510,7 @@ async function hostHandoffFlow(ctx) {
     }
   }
 
-  // 2) 결과에서 방장이 나가도 손님은 정해진 마감에 같은 방의 방장으로 돌아온다.
+  // 2) 결과에서 방장이 나가면 손님이 방장이 되어 대기실로 를 누를 수 있다.
   {
     const game = await openGame(ctx, id, { guests: 1, bots: 2, role: "mafia", vote: { exec: "yes", pick: "host" }, to: "nomination", guestInitScripts: [reconnectInit] });
     const sc = `${id}/ended`;
@@ -3500,10 +3525,11 @@ async function hostHandoffFlow(ctx) {
       await hp.locator("dialog[open]").getByRole("button", { name: "나가기", exact: true }).click({ timeout: 2500 });
       const handed = await G.tracker.waitFor((v) => v.phase === "ended" && v.me.isHost === true, 5000, "결과에서 손님이 새 방장");
       const toasts = hostToasts(await toastsOf(G.page));
-      rec(sc, "HH4", "결과 도중 나가기를 확인한 즉시 방장을 위임하고 마감은 유지한다",
-        handed.phaseEndsAt === before.phaseEndsAt && !handed.players.some((p) => p.seat === hostSeat && p.connected) && toasts.includes(`방장 · ${GAME_GUESTS[0]}`),
+      rec(sc, "HH4", "결과 도중 나가기를 확인한 즉시 방장을 위임하고 결과는 그대로 남는다",
+        handed.phaseEndsAt === null && !handed.players.some((p) => p.seat === hostSeat && p.connected) && toasts.includes(`방장 · ${GAME_GUESTS[0]}`),
         `알림 [${toasts}]`);
-      const lobby = await G.tracker.waitFor((v) => v.phase === "lobby", 14000, "새 방장으로 자동 대기실 복귀");
+      await G.page.locator('[data-result-home="lobby"]').click({ timeout: 20_000 });
+      const lobby = await G.tracker.waitFor((v) => v.phase === "lobby", 5000, "새 방장이 대기실로");
       await G.page.locator("[data-lobby-start]").waitFor({ timeout: 4000 });
       rec(sc, "HH5", "같은 방의 대기실에 새 방장으로 돌아와 시작 단추를 볼 수 있다",
         lobby.code === before.code && lobby.me.isHost && lobby.me.seat === G.seat);
@@ -3847,7 +3873,7 @@ const { avatarEmoteFlow, avatarDressFlow, avatarPhasesFlow, avatarPhasesNightFlo
 const { soundRenderFlow, soundUnlockFlow, soundScriptFlow, soundNightParityFlow, soundResultFlow } = makeSoundFlows({ recorder, attempt, startHost, openGame, closeGame, nightScenario });
 
 // 사회자·이름표(14페이즈 14-08): emcee-band(띠, 폰 6종)·emcee-tools·emcee-leak·emcee-sound. 흐름 본문은 host.mjs, 도우미만 넘긴다.
-const { emceeBandFlow, emceeToolsFlow, emceeLeakFlow, emceeSoundFlow } = makeHostFlows({ recorder, attempt, startHost, openGuest, closeGame, gameGH, settledResult });
+const { emceeBandFlow, emceeToolsFlow, emceeLeakFlow, emceeSoundFlow } = makeHostFlows({ recorder, attempt, startHost, openGuest, closeGame, gameGH, settledResult: (page) => readResultCard(page, "roles") });
 
 // 18.1 화면 다듬기(18.1-08): polish-reveal(역할 확인 카드 문구·무대 겹침, 네 직업 × 폰 6종). 흐름 본문은 polish.mjs, 도우미만 넘긴다
 const { polishRevealFlow } = makePolishFlows({ recorder, attempt, openGame, closeGame });

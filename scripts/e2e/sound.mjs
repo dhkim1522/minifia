@@ -4,7 +4,7 @@
 // 판정 문턱은 lib.mjs 의 순수 검사 함수(soundRenderChecks, SOUND_RENDER_LIMITS)에만 있고 여기서는 낮추지 않는다 (T-12-22).
 import { chooseRole, closeSheet, dropSockets, leaveLobby, openTableDockPane, openTestSheet, reconnectInit, SetupError, setBotVote, setBots, settle, showPeopleTarget, skipTo, sleep, startGame, tapTurnPick } from "./browser.mjs";
 import { SOUND_RENDER_LIMITS, SOUND_SCRIPT_STEPS, soundButtonChecks, soundEmoteLeakChecks, soundNightParityChecks, soundRenderChecks, soundResultChecks, soundSequenceChecks, soundVerdictTimingChecks } from "./lib.mjs";
-import { readTimedResult } from "./result.mjs";
+import { readResultCard } from "./result.mjs";
 
 /** [전부 계산] 모든 렌더가 끝나기를 기다리는 상한(ms) */
 const CALC_LIMIT_MS = 60000;
@@ -583,25 +583,26 @@ export function makeSoundFlows({ recorder, attempt, startHost, openGame, closeGa
       const mine = seats.find((seat) => seat.seat === view.me.seat);
       const expectWin = mine ? (mine.job === "mafia") === (view.result?.winner === "mafiaWin") : undefined;
       const roles = await attempt(async () => {
-        await readTimedResult(hp, "roles");
+        await readResultCard(hp, "roles");
         await hp.waitForFunction(() => window.__mfSound?.log.some((e) => e.id === "role.flip"), null, { timeout: 2000 });
         await sleep(350);
       });
       rec(sc, "SR1", "전원 역할 단계가 열리고 공개 효과음이 로그에 남는다", roles.ok, roles.detail);
       const log = await readLog(hp);
 
-      // 8초 역할 공개가 끝나기 전에 새로고침하여 일회성 소리 재생 여부를 관찰한다.
+      // 결과를 보는 중에 새로고침하여 일회성 소리 재생 여부를 관찰한다.
       const back = await attempt(async () => {
         await hp.reload({ waitUntil: "domcontentloaded" });
-        await readTimedResult(hp, "roles");
+        await readResultCard(hp, "roles");
         await hp.waitForFunction(() => window.__mfSound?.log.some((e) => e.id === "bed.result"), null, { timeout: 4000 });
         await sleep(750);
       });
       rec(sc, "SR3", "새로고침 뒤 역할 화면이 다시 열려 bed.result가 이어진다", back.ok, back.detail);
       const reloadLog = back.ok ? await readLog(hp) : null;
-      for (const row of soundResultChecks({ log, participants: seats.length, expectWin, reloadLog, timed: true })) recOne(rec, sc, row);
+      for (const row of soundResultChecks({ log, participants: seats.length, expectWin, reloadLog })) recOne(rec, sc, row);
 
-      const lobby = await ht.waitFor((v) => v.phase === "lobby", 14000, "결과 후 자동 대기실");
+      await hp.locator("[data-result-home]").click({ timeout: 3000 });
+      const lobby = await ht.waitFor((v) => v.phase === "lobby", 5000, "결과 뒤 대기실");
       const lobbyBed = await attempt(async () => {
         await hp.waitForFunction(() => window.__mfSound?.log.some((e) => e.id === "bed.lobby"), null, { timeout: 4000 });
       });

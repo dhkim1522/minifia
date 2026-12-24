@@ -45,6 +45,7 @@
   box-shadow: var(--shadow-card);
 }
 .mf-result__summary[data-winner="mafiaWin"] { --mf-result-team-color: var(--crimson-300); }
+.mf-result__summary[data-result-summary-step="roles"] { block-size: auto; }
 .mf-result__summary[data-result-summary-step="winner"] { border-color: var(--mf-result-team-color); }
 .mf-result__winner-card {
   box-sizing: border-box;
@@ -61,8 +62,7 @@
 }
 .mf-result__winner-card h1 { margin: 0; color: var(--noir-paper); font: var(--type-display); }
 .mf-result__summary-title { display: flex; min-block-size: 26px; align-items: center; margin: 0; font: var(--type-stage); }
-.mf-result__summary-time { block-size: 2px; margin: 5px 0 8px; background: var(--noir-line); }
-.mf-result__summary-time > span { display: block; block-size: 100%; background: var(--mf-result-team-color); }
+.mf-result__mine { margin: 0 0 8px; color: var(--noir-accent); font: var(--type-label); }
 .mf-result__roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mf-result-row-gap); margin: 0; padding: 0; list-style: none; }
 .mf-result__role {
   display: flex;
@@ -90,14 +90,47 @@
   .mf-result__role-face { inline-size: 20px; block-size: 20px; }
 }
 
-.mf-result__actions { display: flex; align-items: center; gap: var(--space-xs); }
-.mf-result__actions .mf-result__home { padding-inline: var(--space-sm); }
-.mf-result__actions .mv-ready { padding-inline: 4px; }
-.mf-result__actions .mv-ready.is-guest:not(.is-on) {
-  border-color: var(--noir-action-line);
-  background: var(--noir-action);
-  color: var(--noir-accent);
+/* 결과를 읽는 동안에도 늘 보이는 큰 버튼 하나. 누른 사람의 얼굴 칸은 램프 빛으로 켜진다(결정 0132). */
+.mf-result__again { position: sticky; bottom: -11px; margin: 10px -11px -11px; padding: 8px 11px 11px; background: var(--noir-panel); }
+.mf-result__again .mv-ready { flex-direction: row; gap: var(--space-sm); inline-size: 100%; block-size: 52px; border: 1px solid var(--noir-action-line); background: var(--noir-action); color: var(--noir-accent); }
+.mf-result__again .mv-ready.is-on { background: var(--noir-control-on); }
+.mf-result__again .mv-ready__label { font: var(--type-stage); }
+.mf-result__role { transition: border-color 0.24s ease-out, box-shadow 0.24s ease-out; }
+.mf-result__role[data-again] { border-color: var(--noir-accent); box-shadow: 0 0 10px color-mix(in srgb, var(--noir-accent) 45%, transparent); }
+.mf-result__tool { inline-size: auto; padding-inline: var(--space-sm); }
+
+/* 사건의 전말: 장면마다 짧게 번쩍이고 아래에 제목 한 줄 */
+.mf-result__cut { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: var(--noir-accent); opacity: 0; animation: mf-result-cut 0.36s ease-out; }
+@keyframes mf-result-cut { from { opacity: 0.42; } to { opacity: 0; } }
+.mf-result__recall {
+  position: absolute;
+  inset: auto 16px calc(var(--mf-panel-h, 0px) + 20px);
+  z-index: var(--z-overlay);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-xs);
+  text-align: center;
+  color: var(--noir-paper);
+  text-shadow: 0 2px 8px var(--night-950);
+  pointer-events: none;
 }
+.mf-result__recall::before { content: ""; position: absolute; inset: -56px -16px -20px; z-index: -1; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--night-950) 72%, transparent) 45%); }
+.mf-result__recall-day { color: var(--noir-accent); font: var(--type-label); }
+.mf-result__recall h1 { margin: 0; font: var(--type-display); word-break: keep-all; }
+.mf-result__recall p { display: flex; gap: 6px; margin: 0; font: var(--type-label); }
+.mf-result__recall .is-mafia { color: var(--crimson-300); }
+.mf-result__recall-faces { display: flex; gap: 6px; }
+.mf-result__recall-faces .mf-player-portrait { inline-size: 32px; block-size: 32px; }
+
+/* 사건 기록 시트 */
+.mf-case__days { display: grid; gap: var(--space-sm); max-block-size: 46dvh; margin-block-end: var(--space-md); overflow: auto; }
+.mf-case__day { border: 1px solid var(--noir-control-line); border-radius: var(--radius-sm); padding-inline: 12px; }
+.mf-case__day > summary { min-block-size: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.mf-case__day h3 { margin: 4px 0; font: var(--type-label); color: var(--noir-accent); }
+.mf-case__day ul { display: grid; gap: 4px; margin: 0 0 10px; padding: 0; list-style: none; }
+.mf-case__day li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font: var(--type-label); }
+.mf-case__who { display: inline-flex; align-items: center; gap: 4px; }
+.mf-case__face { inline-size: 22px; block-size: 22px; }
 
 /* ---- 쉬는 사람 화면 BenchView(11-12, UI-SPEC D-3) ----
    결과 화면과 같은 틀: 캔버스 한 장이 방 본문을 채우고 아래 패널이 그 위에 얹힌다. 읽을 글은 한 줄(24px)과 [나가기] 하나뿐이다. 새 색 없음 */

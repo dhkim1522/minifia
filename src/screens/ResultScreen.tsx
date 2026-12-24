@@ -2,10 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { CSSProperties, ReactNode, RefObject } from "react";
 import { isAlive } from "../../shared/game/alive";
 import { lockedOutfits } from "../../shared/game/look";
-import { RESULT_ROLES_MS } from "../../shared/game/phases";
 import type { ClientMessage, EmoteId, MapId, PhaseId, RoomView } from "../../shared/protocol";
 import { emitSignal } from "../audio/signals";
 import { Button } from "../components/Button";
+import { CaseLogSheet } from "../components/CaseLogSheet";
 import { ConfirmSheet } from "../components/ConfirmSheet";
 import { Sheet } from "../components/Sheet";
 import { PlayerName } from "../components/PlayerName";
@@ -19,14 +19,14 @@ import { WorldStage } from "../components/WorldStage";
 import type { WorldStageProps } from "../components/WorldStage";
 import { DRESS_TEXT } from "../game/dressText";
 import { ownAnimalOf } from "../game/playerIdentity";
-import { castOf, CLAP_MAX, holdSnap, markTimes, RESULT_TIMELINE, satSlots, slotsFor, stateAt, timedResultState, walkSnap, winningTeam } from "../game/resultDirector";
+import { HIGHLIGHT_MS, highlightsOf, type Highlight } from "../game/highlights";
+import { castOf, holdSnap, markTimes, recallState, RESULT_TIMELINE, satSlots, slotsFor, stateAt, walkSnap, winningTeam } from "../game/resultDirector";
 import type { CastMember, ResultState } from "../game/resultDirector";
 import { READY_TEXT } from "../game/resultText";
 import { ROLE_TEXT } from "../game/roleText";
 import { RESULT_TEXT } from "../game/verdict";
 import { faceSrc } from "../net/assets";
 import type { ChatStore } from "../net/chatStore";
-import { remainingMs } from "../net/clock";
 import { useChat } from "../net/useChat";
 import { useDress } from "../net/useDress";
 import { diffRoomViews, toastForDiff } from "../net/roomDiff";
@@ -35,6 +35,7 @@ import { useReady, type RestingFace } from "../net/useReady";
 import { useReducedMotion } from "../net/useReducedMotion";
 import { GATHER_CENTER } from "../world/camera";
 import type { SceneLook, SeatLook } from "../world/presence";
+import type { Shot } from "../world/shots";
 import type { WorldStore } from "../world/store";
 import { installResultHook, worldTestHooksEnabled } from "../world/testHooks";
 import "../styles/game.css";
@@ -66,17 +67,17 @@ export interface ResultScreenProps {
 }
 
 /** 결과 화면 장면: 재즈 바는 자기 의자 시점과 승리 조명을 쓴다. */
-function sceneOf(cast: ReturnType<typeof castOf>, state: ResultState, sat: readonly number[], mapId?: MapId): SceneLook {
+function sceneOf(cast: ReturnType<typeof castOf>, state: ResultState, sat: readonly number[], mapId: MapId | undefined, shots: readonly Shot[] | undefined): SceneLook {
   const seats: Record<number, SeatLook> = {};
   // 쉬었다가 합류한 사람(11-12, D-13): 참가자 밖 별도 자리에 반투명 0.5 로 선다. 직업 의상·어둠·칩이 없다
   for (const seat of sat) seats[seat] = { show: true, ghost: false, opacity: SAT_OPACITY };
   for (const c of cast) {
     const costume = state.costumes[c.seat]; // 탈락 좌석은 표에 없다 — 유령 그림(진 팀이면 어둡게)
-    seats[c.seat] = { show: true, ghost: !c.alive, ...(costume !== undefined ? { costume } : {}), ...(state.dimmed.includes(c.seat) ? { dim: true as const } : {}) };
+    seats[c.seat] = { show: true, ghost: !c.alive && state.stage !== "recall", ...(costume !== undefined ? { costume } : {}), ...(state.dimmed.includes(c.seat) ? { dim: true as const } : {}) };
   }
   return {
     camera: { mode: "fixed", target: { x: GATHER_CENTER.x, z: GATHER_CENTER.z }, zoom: 1, ...(mapId === "bar" ? { barSeats: true } : {}) },
-    ...(mapId === "bar" ? { table: { mode: "eye" as const } } : {}),
+    ...(mapId === "bar" ? { table: { mode: "eye" as const, ...(state.stage === "recall" && shots !== undefined ? { shots } : {}) } } : {}),
     lighting: "night",
     tension: 0,
     pin: state.lit ? { mode: "point", x: GATHER_CENTER.x, z: GATHER_CENTER.z } : null,
@@ -128,36 +129,52 @@ const REST_FACES_MAX = 7;
 /** 박수 큐 한 묶음(WorldStage emoteCues). nonce 가 새로 보일 때마다 한 번 재생한다 */
 type ClapCues = readonly { seat: number; id: EmoteId; nonce: number }[];
 
-function useResultRemaining(deadline: number | null, offset: number) {
-  const read = useCallback(() => deadline === null ? null : remainingMs(deadline, offset, Date.now()), [deadline, offset]);
-  const [remaining, setRemaining] = useState(read);
-  useLayoutEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const update = () => {
-      clearTimeout(timer);
-      const next = read();
-      setRemaining(next);
-      if (next === null || next === 0) return;
-      const wait = next > RESULT_ROLES_MS ? next - RESULT_ROLES_MS : next % 1000 || 1000;
-      timer = setTimeout(update, wait);
-    };
-    update();
-    if (deadline === null) return;
-    document.addEventListener("visibilitychange", update);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", update);
-    };
-  }, [deadline, read]);
-  return remaining;
+/** 사건의 전말을 찍는 구도. 장면마다 좌우를 바꿔 다가간다 */
+function recallShots(highlights: readonly Highlight[], start: number): Shot[] {
+  return highlights.map((h, i) => ({
+    frame: { kind: "close", seat: h.focus, dist: 1.95, side: i % 2 === 0 ? 0.4 : -0.45, y: 1.42, ty: 1.12, fov: 46 },
+    at: start + i * HIGHLIGHT_MS,
+    push: 0.1,
+  }));
 }
 
-function ResultSummary({ cast, players, winner, rolesVisible, remaining }: {
+/** 내 결과 한 줄: 밤 의심과 탈락 뒤 예측을 맞혔는지. 아무것도 고르지 않았으면 없다 */
+export function myResultLine(tally: RoomView["me"]["guessTally"]): string | null {
+  const part = (label: string, t: { hits: number; of: number } | undefined) => t === undefined || t.of === 0 ? []
+    : [t.of === 1 ? `${label} ${t.hits === 1 ? "적중" : "빗나감"}` : `${label} ${t.of}번 중 ${t.hits}번 적중`];
+  const parts = [...part("내 의심", tally?.suspect), ...part("내 예측", tally?.next)];
+  return parts.length === 0 ? null : parts.join(" · ");
+}
+
+function RecallCard({ scene, cast, players }: { scene: Highlight; cast: readonly CastMember[]; players: RoomView["players"] }) {
+  const player = (seat: number) => players.find((p) => p.seat === seat);
+  const job = cast.find((c) => c.seat === scene.focus)?.job;
+  return (
+    <section className="mf-result__recall" data-recall={scene.kind} aria-live="polite">
+      <span className="mf-result__recall-day">{`${scene.n}일째`}</span>
+      <h1>{scene.title}</h1>
+      <p>
+        <PlayerName seat={scene.focus}>{player(scene.focus)?.nickname ?? `${scene.focus + 1}번 자리`}</PlayerName>
+        {job === undefined ? null : <span className={job === "mafia" ? "is-mafia" : undefined}>{ROLE_TEXT[job].name}</span>}
+      </p>
+      {scene.faces.length === 0 ? null : (
+        <div className="mf-result__recall-faces">
+          {scene.faces.map((seat) => <PlayerPortrait key={seat} seat={seat} animal={player(seat)?.animal} label={player(seat)?.nickname ?? ""} />)}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ResultSummary({ cast, players, winner, rolesVisible, mine, again }: {
   cast: readonly CastMember[];
   players: RoomView["players"];
   winner: NonNullable<RoomView["result"]>["winner"];
   rolesVisible: boolean;
-  remaining: number | null;
+  /** 내 결과 한 줄 */
+  mine: string | null;
+  /** 한 판 더 버튼 */
+  again: ReactNode;
 }) {
   const icon = winner === "mafiaWin" ? "roleMafia" : "roleCitizen";
   const title = RESULT_TEXT.title[winner];
@@ -167,16 +184,12 @@ function ResultSummary({ cast, players, winner, rolesVisible, remaining }: {
       data-result-summary-step={rolesVisible ? "roles" : "winner"} style={style} aria-label="게임 결과">
       {rolesVisible ? <>
         <h1 className="mf-result__summary-title">{title}</h1>
-        {remaining === null ? null : (
-          <div className="mf-result__summary-time" role="timer" aria-label={remaining > 0 ? `대기실로 ${Math.ceil(remaining / 1000)}초` : "대기실로 이동 중"}>
-            <span aria-hidden="true" style={{ width: `${Math.min(100, remaining / RESULT_ROLES_MS * 100)}%` }} />
-          </div>
-        )}
+        {mine === null ? null : <p className="mf-result__mine" data-result-mine="">{mine}</p>}
         <ol className="mf-result__roles" aria-label="전원 역할">
           {cast.map(({ seat, job }) => {
             const player = players.find((entry) => entry.seat === seat);
             return (
-              <li key={seat} className="mf-result__role" data-result-role-row={seat}>
+              <li key={seat} className="mf-result__role" data-result-role-row={seat} data-again={player?.connected && player.ready ? "true" : undefined}>
                 <PlayerPortrait className="mf-result__role-face" seat={seat} animal={player?.animal} />
                 <div className="mf-result__role-identity">
                   <PlayerName seat={seat}>{player?.nickname ?? `${seat + 1}번 자리`}</PlayerName>
@@ -186,6 +199,7 @@ function ResultSummary({ cast, players, winner, rolesVisible, remaining }: {
             );
           })}
         </ol>
+        <div className="mf-result__again">{again}</div>
       </> : (
         <div className="mf-result__winner-card" data-result-announce="">
           <V2Icon name={icon} size={48} />
@@ -220,17 +234,19 @@ export function ResultScreen({ view, store, chat, send, canSend, offset, epoch, 
   const cast = useMemo(() => castOf(view), [castKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const winner = result.winner;
   const tl = RESULT_TIMELINE;
-  const timed = view.phaseEndsAt !== null;
-  const remaining = useResultRemaining(view.phaseEndsAt, offset);
-  const rolesVisible = remaining !== null && remaining <= RESULT_ROLES_MS;
+  const highlights = useMemo(() => highlightsOf(result, (seat) => cast.find((c) => c.seat === seat)?.alive === true), [cast]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 연출 시계(각자 폰 안): 마운트 때 한 번 정한 연출 여부. 직전 단계가 처형·아침인 마운트에서만 시간표를 돈다. 재접속·처음 마운트·모션 줄이기는 곧바로 최종 상태다(이후 view 가 다시 와도 되돌아가지 않는다)
+  // 연출 시계(각자 폰 안): 마운트 때 한 번 정한 연출 여부. 진행 중이던 단계에서 넘어온 마운트에서만 시간표를 돈다. 앞쪽 음수 구간은 사건의 전말이다(장면마다 HIGHLIGHT_MS). 재접속·처음 마운트·모션 줄이기는 곧바로 최종 상태다(이후 view 가 다시 와도 되돌아가지 않는다)
   const reduced = useReducedMotion();
-  const arrival = arrivedFrom === "execution" || arrivedFrom === "morning";
-  const [reveal] = useState<boolean>(() => !timed && !reduced && arrival);
+  const arrival = arrivedFrom !== undefined && arrivedFrom !== null && arrivedFrom !== "ended" && arrivedFrom !== "lobby";
+  const [reveal] = useState<boolean>(() => !reduced && arrival);
+  const [recallCount] = useState(() => (reveal ? highlights.length : 0));
+  const recallMs = recallCount * HIGHLIGHT_MS;
+  const [recallAt] = useState(() => Date.now() + offset);
+  const shots = useMemo(() => recallShots(highlights, recallAt), [highlights, recallAt]);
   // 서버가 view.result 에 싣는 칭호 목록은 읽지도 그리지도 않는다(결정 0083-7). 연출은 시간표가 5600ms 최종 상태에서 끝난다
   // mark = 마지막으로 닿은 시간표 시각. 상태는 mark 의 순수 함수(stateAt)라 프레임마다 다시 그리지 않고 표시각마다 한 번 바꾼다
-  const [mark, setMark] = useState<number>(reveal ? 0 : tl.finalAtMs);
+  const [mark, setMark] = useState<number>(reveal ? -recallMs : tl.finalAtMs);
   const [skipped, setSkipped] = useState(false);
   const [cues, setCues] = useState<ClapCues>([]);
   const markRef = useRef(mark);
@@ -242,8 +258,9 @@ export function ResultScreen({ view, store, chat, send, canSend, offset, epoch, 
   const satSeats = useMemo<number[]>(() => (satKey === "" ? [] : satKey.split(",").map(Number)), [satKey]);
   const mapId: MapId = view.map ?? "bar";
 
-  const state = useMemo(() => timed ? timedResultState(rolesVisible, cast, winner) : stateAt(mark, cast, winner), [timed, rolesVisible, mark, cast, winner]);
-  const scene = useMemo(() => sceneOf(cast, state, satSeats, view.map), [cast, state, satSeats, view.map]);
+  const recalled = mark < 0 ? highlights[Math.floor((mark + recallMs) / HIGHLIGHT_MS)] : undefined;
+  const state = useMemo(() => recalled ? recallState(cast, [recalled.focus, ...recalled.faces]) : stateAt(mark, cast, winner), [recalled, mark, cast, winner]);
+  const scene = useMemo(() => sceneOf(cast, state, satSeats, view.map, shots), [cast, state, satSeats, view.map, shots]);
 
   // 위치: 모두 자기 둘레 자리로. 연출이면 스토어의 마지막 위치에서 걷는 구간(1200ms), 아니면 한 점 구간이다. 런타임이 만들어지기 전(레이아웃 효과)에 먹여 첫 프레임부터 맞다.
   // 서버 상태가 아니라 이 폰의 연출이다 — 서버 시각 기준(t0 = 지금 + offset)으로 만들어 런타임이 서버 구간과 똑같이 그린다. 새 연결(epoch)이면 다시 먹인다
@@ -282,6 +299,7 @@ export function ResultScreen({ view, store, chat, send, canSend, offset, epoch, 
       setMark(m);
       const clap = stateAt(m, cast, winner).clap;
       if (clap.length > 0) setCues(clap.map((seat) => ({ seat, id: "clap" as const, nonce: ++nonce.current })));
+      if (reveal && m < 0) emitSignal({ kind: "result", step: "scene", i: (m + recallMs) / HIGHLIGHT_MS });
       if (reveal && m >= tl.flipStartMs && m < tl.lightAtMs) {
         const i = (m - tl.flipStartMs) / tl.flipGapMs;
         if (Number.isInteger(i) && i < cast.length) emitSignal({ kind: "result", step: "flip", i });
@@ -293,35 +311,26 @@ export function ResultScreen({ view, store, chat, send, canSend, offset, epoch, 
   // 모션 줄이기로 곧바로 최종 상태가 열린 도착: 승패 소리 한 번만(뒤집기·조명 시계가 없다). 부모의 소리 훅 효과가 같은 커밋에서 새 단계를 먼저 받도록 한 틱 미룬다
   const lightSent = useRef(false);
   useEffect(() => {
-    if (!arrival || reveal || lightSent.current || (timed && rolesVisible)) return;
+    if (!arrival || reveal || lightSent.current) return;
     const t = setTimeout(() => {
       lightSent.current = true;
       emitSignal({ kind: "result", step: "light", win: iWinRef.current });
     }, 0);
     return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const timedRolesSent = useRef(rolesVisible);
-  useEffect(() => {
-    if (!timed || !arrival || !rolesVisible || timedRolesSent.current) return;
-    timedRolesSent.current = true;
-    if (reduced) return;
-    emitSignal({ kind: "result", step: "flip", i: 0 });
-    setCues(cast.filter((member) => member.team === winningTeam(winner)).slice(0, CLAP_MAX)
-      .map(({ seat }) => ({ seat, id: "clap", nonce: ++nonce.current })));
-  }, [timed, arrival, rolesVisible, reduced, cast, winner]);
   const schedule = useCallback(
     (from: number) => {
       for (const t of timers.current) clearTimeout(t);
-      timers.current = markTimes(cast.length)
+      timers.current = [...Array.from({ length: recallCount }, (_, i) => i * HIGHLIGHT_MS - recallMs), ...markTimes(cast.length)]
         .filter((m) => m > from)
         .map((m) => setTimeout(() => goto(m), m - from));
     },
-    [cast.length, goto],
+    [cast.length, goto, recallCount, recallMs],
   );
   useEffect(() => {
     if (!reveal) return;
-    schedule(0);
-    goto(0);
+    schedule(-recallMs);
+    goto(-recallMs);
     return () => {
       for (const t of timers.current) clearTimeout(t);
       timers.current = [];
@@ -367,7 +376,7 @@ export function ResultScreen({ view, store, chat, send, canSend, offset, epoch, 
   const chatOpen = view.me.chat === "all";
 
   // 다시 하기 알약(11-12, D-11·D-12): 승리 조명(4600) 때 활성이 된다. 상태·잠금·시작 확인은 훅이 쥐고 이 화면은 그린다. 거절은 알리지 않는다(서버가 다시 보낸 state 대로 그린다, L40)
-  const pillActive = !timed && mark >= tl.lightAtMs;
+  const pillActive = mark >= tl.lightAtMs;
   const rematch = useReady({ view, send, canSend, stageActive: pillActive });
   const rematchToast = rematch.toast;
   useEffect(() => {
@@ -406,19 +415,27 @@ export function ResultScreen({ view, store, chat, send, canSend, offset, epoch, 
     restoreDressFocus.current = false;
     dressBtnRef.current?.focus();
   }, [dressOpen]);
-  const finished = mark >= tl.finalAtMs;
+  const finished = mark >= tl.announceEndMs;
 
-  const readyPill = <ReadyPill host={rematch.isHost} on={rematch.mine} n={rematch.ready} m={rematch.total} dim={rematch.isHost && !rematch.canStart} inactive={!pillActive || !canSend || rematch.pending} onPress={rematch.press} />;
+  const readyPill = <ReadyPill starts={rematch.starts} on={rematch.mine} n={rematch.ready} m={rematch.total} dim={rematch.starts && !rematch.canStart} inactive={!pillActive || !canSend || rematch.pending} onPress={rematch.press} />;
+  const mine = myResultLine(view.me.guessTally);
+  const [logOpen, setLogOpen] = useState(false);
 
   const stageNotice = useCallback((message: string) => show(message), [show]);
   const stageLeave = useCallback(() => setLeaveOpen(true), []);
+  const isHost = view.me.isHost;
+  // 방장은 모두를 대기실로 되돌리고, 다른 사람은 방에서 나간다. 결과는 방장이 누를 때까지 남는다(결정 0132)
   const resultActions = (
-    <div className="mf-result__actions">
-      {finished ? <button type="button" className="mf-room-tool mf-result__home" aria-label={READY_TEXT.home} disabled={!canSend} onClick={stageLeave}>{READY_TEXT.home}</button> : null}
-      {readyPill}
-    </div>
+    <>
+      <button type="button" className="mf-room-tool mf-result__tool" data-result-log="" onClick={() => setLogOpen(true)}>{READY_TEXT.log}</button>
+      <button type="button" className="mf-room-tool mf-result__tool" data-result-home={isHost ? "lobby" : "leave"} disabled={!canSend}
+        onClick={() => (isHost ? send({ t: "toLobby", round: view.round ?? 1 }) : stageLeave())}>{isHost ? READY_TEXT.lobby : READY_TEXT.home}</button>
+      <button ref={dressBtnRef} type="button" className="mf-room-tool" data-float="dress" data-room-tool="dress" aria-label={DRESS_TEXT.open} inert={dressOpen || kbOpen} disabled={!canSend} onClick={openDress}>
+        <V2Icon name="hanger" size={22} />
+      </button>
+    </>
   );
-  const showDefaultOutfits = state.stage === "winner" || state.stage === "gather" || state.stage === "flip";
+  const showDefaultOutfits = state.stage === "recall" || state.stage === "gather" || state.stage === "flip";
   const stageProps = useMemo<WorldStageProps>(() => ({
     view: dress.stageView, store, send, canSend, offset, showDefaultOutfits,
     ...(stageInsets ? { stageInsets } : {}), scene, canWalk: false, onCostumes,
@@ -434,23 +451,22 @@ export function ResultScreen({ view, store, chat, send, canSend, offset, epoch, 
         <div className="mf-room-header__actions">{menuButton}</div>
       </header>
       <TopToast {...toast.props} />
-      {timed || mark >= tl.lightAtMs ? (
-        <ResultSummary cast={cast} players={view.players} winner={winner} rolesVisible={timed ? rolesVisible : skipped || !state.announce} remaining={remaining} />
+      {recalled ? <>
+        <div key={mark} className="mf-result__cut" aria-hidden="true" />
+        <RecallCard scene={recalled} cast={cast} players={view.players} />
+      </> : null}
+      {mark >= tl.lightAtMs ? (
+        <ResultSummary cast={cast} players={view.players} winner={winner} rolesVisible={skipped || !state.announce} mine={mine} again={readyPill} />
       ) : null}
       <section ref={panelRef} className="mf-result__panel" data-world-panel="" data-result-panel="">
         <RoomChatDock
           binding={{ ...binding, channel: "all", sendDisabled: binding.sendDisabled === true || !chatOpen, emotes: [] }}
           kbOpen={kbOpen}
           inputRef={inputRef}
-          advance={timed ? undefined : resultActions}
-          actions={!timed && finished ? (
-            <button ref={dressBtnRef} type="button" className="mf-room-tool" data-float="dress" data-room-tool="dress" aria-label={DRESS_TEXT.open} inert={dressOpen || kbOpen} disabled={!canSend} onClick={openDress}>
-              <V2Icon name="hanger" size={22} />
-            </button>
-          ) : null}
+          actions={finished ? resultActions : null}
         />
       </section>
-      {!timed && dressOpen ? (
+      {dressOpen ? (
         <DressSheet
           value={dress.look}
           onPick={dress.pick}
@@ -460,7 +476,8 @@ export function ResultScreen({ view, store, chat, send, canSend, offset, epoch, 
           wearer={ownAnimalOf(view)}
         />
       ) : null}
-      {!timed && rematch.confirm !== null ? <RestSheet faces={rematch.confirm.resting} onStart={rematch.confirmStart} onCancel={rematch.cancelConfirm} /> : null}
+      {logOpen ? <CaseLogSheet view={view} highlights={highlights} onNotice={show} onClose={() => setLogOpen(false)} /> : null}
+      {rematch.confirm !== null ? <RestSheet faces={rematch.confirm.resting} onStart={rematch.confirmStart} onCancel={rematch.cancelConfirm} /> : null}
       {leaveOpen ? (
         <ConfirmSheet
           title="방에서 나갈까요?"

@@ -35,7 +35,7 @@ it("두 참가자가 같은 동물을 동시에 고를 때 한 명만 받고 재
 it("결과와 다시 하기에서 같은 동물을 보존하고 경기 중 동물 변경을 거절한다", { timeout: 30_000 }, async () => {
   const game = await endedGame4();
   const roster = lastViewOf(game.socks[0]!).players.map((p) => ({ seat: p.seat, animal: p.animal }));
-  await closePhase(game.code);
+  send(game.socks[0]!, { t: "toLobby", round: 1 });
   await until("같은 방 대기실", async () => lastViewOf(game.socks[0]!).phase === "lobby");
   send(game.socks[0]!, { t: "start" });
   for (const sock of game.socks) {

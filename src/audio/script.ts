@@ -258,6 +258,11 @@ export function flipCue(i: number): ScriptItem[] {
   return [{ at: 0, id: "role.flip", cents: RESULT_AT.flipCents * i }];
 }
 
+/** 사건의 전말 장면이 바뀌는 순간: 카드가 놓이는 소리 한 번, 장면마다 조금씩 높게 */
+export function recallCue(i: number): ScriptItem[] {
+  return Number.isInteger(i) && i >= 0 && i < 3 ? [{ at: 0, id: "ui.card", cents: -300 + 150 * i }] : [];
+}
+
 /** 이긴 팀 조명 순간: 승패 소리 하나 + 이긴 팀 박수 셋(−10dB) + 침대 덕킹. 같은 win 이면 누가 불러도 같다 */
 export function lightCues(input: LightInput): Script & { duck: DuckSpan } {
   return {

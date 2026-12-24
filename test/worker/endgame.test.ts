@@ -5,7 +5,6 @@
 import { env, exports } from "cloudflare:workers";
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
-import { RESULT_DISPLAY_MS } from "../../shared/game/phases";
 import type { RoomView, ServerMessage } from "../../shared/protocol";
 import {
   actorsOf,
@@ -129,12 +128,12 @@ async function endedByMorning(): Promise<{ g: Game4; E: number; morning: RoomVie
 }
 
 describe("처형으로 끝나는 판 (END-01, END-02, D-10, D-28)", () => {
-  it("처형 마감 알람 뒤 네 소켓이 같은 결과·같은 공개 마감을 받는다", async () => {
+  it("처형 마감 알람 뒤 네 소켓이 같은 결과를 받고 마감은 없다", async () => {
     const { g, E } = await endedByExecution();
     const views = g.actors.map((a) => lastViewOf(a.sock));
     const first = JSON.stringify(views[0]!.result);
     for (const v of views) {
-      expect(v).toMatchObject({ phase: "ended", phaseEndsAt: views[0]!.phaseEndsAt, phaseDurationMs: RESULT_DISPLAY_MS });
+      expect(v).toMatchObject({ phase: "ended", phaseEndsAt: null });
       expect(JSON.stringify(v.result)).toBe(first);
     }
     const result = views[0]!.result!;
@@ -149,13 +148,13 @@ describe("처형으로 끝나는 판 (END-01, END-02, D-10, D-28)", () => {
       },
     ]);
     const stored = await storedRoom(g.r.code);
-    expect(stored).toMatchObject({ phase: "ended", winner: "citizenWin", phaseEndsAt: views[0]!.phaseEndsAt });
-    expect(stored.phaseEndsAt!).toBeGreaterThanOrEqual(E + RESULT_DISPLAY_MS);
-    expect(stored.expiresAt).toBe(stored.phaseEndsAt! - RESULT_DISPLAY_MS + ENDED_TTL_MS);
-    expect(await alarmOf(g.r.code)).toBe(stored.phaseEndsAt);
+    expect(stored).toMatchObject({ phase: "ended", winner: "citizenWin", phaseEndsAt: null });
+    expect(stored.phaseEndsAt).toBeNull();
+    expect(stored.expiresAt).toBeGreaterThanOrEqual(E + ENDED_TTL_MS);
+    expect(await alarmOf(g.r.code)).toBe(stored.expiresAt);
   });
 
-  it("결과 중 옛 다시 하기 입력은 막고 마감에 같은 소켓과 토큰으로 대기실·새 판에 간다", async () => {
+  it("시간이 지나도 결과에 머물고, 방장이 대기실로를 누르면 같은 소켓과 토큰으로 대기실·새 판에 간다", async () => {
     const { g } = await endedByExecution();
     const host = g.r.host;
     const guest = g.r.guests[0]!;
@@ -163,13 +162,11 @@ describe("처형으로 끝나는 판 (END-01, END-02, D-10, D-28)", () => {
     send(host, chatMsg(host, "이번 결과 채팅"));
     await nextFrame(host, (m) => m.t === "chat" && m.text === "이번 결과 채팅");
     send(guest.sock, { t: "ready", on: true, round: 1 });
-    send(host, { t: "rematch", round: 1 });
-    await Promise.all(sockets.map((sock) => settle(sock, mark(sock))));
-    expect(lastViewOf(host).phase).toBe("ended");
-    expect(lastViewOf(guest.sock).players.find((p) => p.seat === guest.seat)?.ready).toBeUndefined();
+    await nextFrame(host, (m) => m.t === "state" && m.view.players.some((p) => p.seat === guest.seat && p.ready === true));
+    expect(lastViewOf(host).phaseEndsAt).toBeNull();
 
     const lobbyFrames = sockets.map((sock) => nextFrame(sock, isPhase("lobby")));
-    await closePhase(g.r.code);
+    send(host, { t: "toLobby", round: 1 });
     await Promise.all(lobbyFrames);
     for (const sock of sockets) {
       const lobby = lastViewOf(sock);
@@ -208,9 +205,9 @@ describe("아침으로 끝나는 판 (END-01, D-10)", () => {
       },
     ]);
     const stored = await storedRoom(g.r.code);
-    expect(stored.phaseEndsAt!).toBeGreaterThanOrEqual(E + RESULT_DISPLAY_MS);
-    expect(stored.expiresAt).toBe(stored.phaseEndsAt! - RESULT_DISPLAY_MS + ENDED_TTL_MS);
-    expect(await alarmOf(g.r.code)).toBe(stored.phaseEndsAt);
+    expect(stored.phaseEndsAt).toBeNull();
+    expect(stored.expiresAt).toBeGreaterThanOrEqual(E + ENDED_TTL_MS);
+    expect(await alarmOf(g.r.code)).toBe(stored.expiresAt);
   });
 });
 

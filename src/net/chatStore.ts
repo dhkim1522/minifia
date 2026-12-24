@@ -82,7 +82,7 @@ export class ChatStore {
 
   /** 결과에서 대기실로 화면이 바뀔 때만 이어 쓰는 입력이다. 서버 줄이나 재접속 기록과 섞이지 않는다. */
   saveResultDraft(view: RoomView, text: string): void {
-    if (view.phase !== "ended" || view.phaseEndsAt === null || view.resting) return;
+    if (view.phase !== "ended" || view.resting) return;
     this.resultDraft = { code: view.code, seat: view.me.seat, lobbyRound: (view.round ?? 1) + 1, text };
   }
 

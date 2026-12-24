@@ -2659,12 +2659,11 @@ const isResultOneShot = (id) => RESULT_ONE_SHOTS.includes(id);
  *   R6 새로고침 로그: bed.result 가 있고 role.flip·result.*·game.start 가 없다
  */
 export function soundResultChecks(input) {
-  const timed = input?.timed === true;
   const labels = {
     R1: "결과 구간의 첫 침대 요청이 bed.result",
-    R2: timed ? "전원 역할 공개 때 role.flip 한 번" : "role.flip 이 참가자 수(최대 8)만큼",
+    R2: "role.flip 이 참가자 수(최대 8)만큼",
     R3: "result.win/lose 가 정확히 한 번(내 팀에 맞는 쪽)",
-    R5: timed ? "순서: 승패 < 역할 공개" : "순서: 뒤집기 < 승패",
+    R5: "순서: 뒤집기 < 승패",
     R6: "새로고침 로그는 bed.result 만(일회성 소리 없음)",
   };
   const log = validLog(input?.log) ? input.log : null;
@@ -2681,7 +2680,7 @@ export function soundResultChecks(input) {
     out.push(result("R1", labels.R1, firstBed?.id === "bed.result" ? [] : [`첫 침대 요청 ${firstBed?.id ?? "(없음)"}`]));
 
     const flips = idsOf(log, (id) => id === "role.flip");
-    const want = timed ? 1 : Math.min(n, 8);
+    const want = Math.min(n, 8);
     out.push(result("R2", labels.R2, flips.length === want ? [] : [`role.flip ${flips.length}개 ≠ ${want}`]));
 
     const wl = idsOf(log, (id) => id === "result.win" || id === "result.lose");
@@ -2698,8 +2697,7 @@ export function soundResultChecks(input) {
     const light = at(wl[0]);
     if (firstFlip === null || light === null) bad5.push("role.flip 또는 result.win/lose 가 없어 순서를 못 잼");
     else {
-      if (timed && !(light < firstFlip)) bad5.push(`승패(${Math.round(light)}) ≥ 역할 공개(${Math.round(firstFlip)})`);
-      if (!timed && !(firstFlip < light)) bad5.push(`첫 role.flip(${Math.round(firstFlip)}) ≥ 승패(${Math.round(light)})`);
+      if (!(firstFlip < light)) bad5.push(`첫 role.flip(${Math.round(firstFlip)}) ≥ 승패(${Math.round(light)})`);
     }
     out.push(result("R5", labels.R5, bad5));
   }

@@ -166,7 +166,7 @@ describe("판이 끝나면 D1 에 한 줄 (SC6)", () => {
       await until("실패 로그", async () => logged.mock.calls.some((c) => c[0] === "game log failed"));
       // 로그는 고정 문구 한 줄뿐이다 — 행·오류 내용을 싣지 않는다(T-23-39).
       expect(logged.mock.calls.filter((c) => c[0] === "game log failed").every((c) => c.length === 1)).toBe(true);
-      await closePhase(room.code);
+      send(room.host, { t: "toLobby", round: 1 });
       for (const s of socks) await nextFrame(s, (m) => m.t === "state" && m.view.phase === "lobby");
       send(room.host, { t: "start" });
       for (const s of socks) await nextFrame(s, (m) => m.t === "state" && m.view.phase === "assigning");
@@ -201,7 +201,7 @@ describe("판이 끝나면 D1 에 한 줄 (SC6)", () => {
     await driveHumansToEnded(room);
     const first = ((await storedRoom(room.code)) as unknown as KeywordRoom).gameId!;
     await until("첫 판 행", async () => (await rowOf(first)) !== null);
-    await closePhase(room.code);
+    send(room.host, { t: "toLobby", round: 1 });
     for (const s of socks) await nextFrame(s, (m) => m.t === "state" && m.view.phase === "lobby");
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM games WHERE id = ?").bind(first).first<number>("n"))).toBe(1);
     send(room.host, { t: "start" });

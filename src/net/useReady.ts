@@ -1,11 +1,11 @@
-// 결과 화면 다시 하기 알약의 상태 (11-12, 결정 D-11·D-12, UI-SPEC D-1): 손님 [준비] 토글과 방장 [시작]을 한 훅이 쥐고 화면은 그린다.
+// 결과 화면 한 판 더 버튼의 상태(결정 0132): 모두가 같은 토글을 누르고, 연결된 사람이 다 누르면 서버가 바로 시작한다.
 //
-// - 손님: press = { t:"ready", on: !mine, round }. 서버 state 가 오기 전에 낙관적으로 바꾸지 않는다. 250ms 안의 다시 누르기는 무시(잠금은 클라이언트만, 서버는 별도 제한이 없다).
-// - 방장: press 는 세 갈래다. 준비한 연결된 사람 n 이 최소 인원 미만이면 토스트 '{최소}명부터 시작해요' 만(보내지 않는다),
+// - 토글: 참가자와 아직 누르지 않은 방장. press = { t:"ready", on: !mine, round }. 서버 state 가 오기 전에 낙관적으로 바꾸지 않는다. 250ms 안의 다시 누르기는 무시(잠금은 클라이언트만, 서버는 별도 제한이 없다).
+// - 이미 누른 방장: 남은 사람을 두고 시작할 수 있다. press 는 세 갈래다. 준비한 연결된 사람 n 이 최소 인원 미만이면 토스트 '{최소}명부터 시작해요' 만(보내지 않는다),
 //   n 이 충분하고 연결된 미준비자(쉬게 될 사람)가 있으면 확인(confirm)을 열고 confirmStart 에서 보낸다, 모두 준비했으면 확인 없이 보낸다.
 //   { t:"rematch", round } 를 보냈으면 REMATCH_LOCK_MS(2초) 잠근다(pending). 거절은 알리지 않는다 — 서버가 다시 보낸 state 대로 그린다(L40).
 // - stageActive 가 거짓(승리 조명 전)이거나 canSend 가 거짓이면 어느 쪽도 아무 일 없다.
-// - n·m 은 서버가 실은 공개 값(players[].ready·connected)으로 센다. 서버가 방장·봇을 늘 ready 로 싣는다(11-08). 판정은 서버 몫이고 이 숫자는 표시용이다.
+// - n·m 은 서버가 실은 공개 값(players[].ready·connected)으로 센다. 서버가 봇을 늘 ready 로 싣는다. 판정은 서버 몫이고 이 숫자는 표시용이다.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ClientMessage, PublicPlayer, RoomView } from "../../shared/protocol";
 import { READY_TEXT } from "../game/resultText";
@@ -27,11 +27,11 @@ export interface UseReadyOptions {
 export type RestingFace = Pick<PublicPlayer, "seat" | "nickname" | "animal">;
 
 export interface ReadyApi {
-  /** 방장인가(view.me.isHost) */
-  isHost: boolean;
+  /** 지금 누르면 시작하는가: 한 판 더를 이미 누른 방장 */
+  starts: boolean;
   /** 내가 준비했나(서버가 실은 내 줄의 ready) */
   mine: boolean;
-  /** n: 준비한 연결된 사람 수(방장·봇 포함) */
+  /** n: 한 판 더를 누른 연결된 사람 수(봇 포함) */
   ready: number;
   /** m: 연결된 사람 수 */
   total: number;
@@ -54,6 +54,7 @@ export function useReady({ view, send, canSend, stageActive }: UseReadyOptions):
   const round = view.round ?? 1;
   const isHost = view.me.isHost;
   const mine = view.players.find((p) => p.seat === view.me.seat)?.ready === true;
+  const starts = isHost && mine;
   const total = useMemo(() => view.players.filter((p) => p.connected).length, [view.players]);
   const ready = useMemo(() => view.players.filter(isReady).length, [view.players]);
   const resting = useMemo<RestingFace[]>(
@@ -81,7 +82,7 @@ export function useReady({ view, send, canSend, stageActive }: UseReadyOptions):
   );
 
   // 확인이 열려 있는 동안 조건이 사라지면(누가 준비를 풀어 n 이 모자라거나 쉬게 될 사람이 없어짐) 닫는다. 판이 바뀌어도 닫는다
-  const confirmValid = confirmOpen && isHost && canStart && resting.length > 0;
+  const confirmValid = confirmOpen && starts && canStart && resting.length > 0;
   useEffect(() => {
     if (confirmOpen && !confirmValid) setConfirmOpen(false);
   }, [confirmOpen, confirmValid]);
@@ -101,7 +102,7 @@ export function useReady({ view, send, canSend, stageActive }: UseReadyOptions):
 
   const press = useCallback(() => {
     if (!canSend || !stageActive) return;
-    if (!isHost) {
+    if (!starts) {
       const now = Date.now();
       if (now - lastToggleAt.current < READY_TOGGLE_GAP_MS) return;
       lastToggleAt.current = now;
@@ -118,7 +119,7 @@ export function useReady({ view, send, canSend, stageActive }: UseReadyOptions):
       return;
     }
     startNow();
-  }, [canSend, stageActive, isHost, mine, round, pending, canStart, resting.length, view.minPlayers, startNow]);
+  }, [canSend, stageActive, starts, mine, round, pending, canStart, resting.length, view.minPlayers, startNow]);
 
   const confirmStart = useCallback(() => {
     if (!canSend || pending) return;
@@ -127,5 +128,5 @@ export function useReady({ view, send, canSend, stageActive }: UseReadyOptions):
   }, [canSend, pending, startNow]);
   const cancelConfirm = useCallback(() => setConfirmOpen(false), []);
 
-  return { isHost, mine, ready, total, canStart, pending, press, toast, confirm: confirmValid ? { resting } : null, confirmStart, cancelConfirm };
+  return { starts, mine, ready, total, canStart, pending, press, toast, confirm: confirmValid ? { resting } : null, confirmStart, cancelConfirm };
 }

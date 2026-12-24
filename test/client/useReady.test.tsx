@@ -204,12 +204,16 @@ describe("useReady — 방장 시작", () => {
     expect(hook.result.current.pending).toBe(false);
   });
 
-  it("방장이 아니면 시작 경로는 없다 — 새 방장으로 바뀌면 같은 훅이 방장 규칙을 쓴다", () => {
+  it("시작 경로는 이미 한 판 더를 누른 방장에게만 있다", () => {
     const first = viewOf([{ seat: 0, ready: true }, { seat: 1 }], { me: 1 });
     const a = setup(first);
-    expect(a.hook.result.current.isHost).toBe(false);
+    expect(a.hook.result.current.starts).toBe(false);
     const next: RoomView = { ...first, me: { seat: 1, isHost: true }, players: first.players.map((p) => ({ ...p, isHost: p.seat === 1 })) };
     a.hook.rerender({ view: next, canSend: true, stageActive: true });
-    expect(a.hook.result.current.isHost).toBe(true);
+    expect(a.hook.result.current.starts).toBe(false);
+    act(() => a.hook.result.current.press());
+    expect(a.sent()).toEqual([{ t: "ready", on: true, round: 1 }]);
+    a.hook.rerender({ view: { ...next, players: next.players.map((p) => ({ ...p, ready: true as const })) }, canSend: true, stageActive: true });
+    expect(a.hook.result.current.starts).toBe(true);
   });
 });

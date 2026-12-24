@@ -47,6 +47,7 @@ const CLIENT_MESSAGE_KINDS = [
   "testReset",
   "testRole",
   "testSkip",
+  "toLobby", // 방장이 결과를 닫는다(결정 0132)
   "typing",
   "verdict",
   "whisper",

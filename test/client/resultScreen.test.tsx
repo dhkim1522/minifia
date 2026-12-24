@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../helpers/singleLineErrors";
 import { phaseKey } from "../../shared/game/audience";
 import { BAR_SEATS_FX, barChairAssignment } from "../../shared/game/map";
-import { RESULT_DISPLAY_MS, RESULT_ROLES_MS, RESULT_WINNER_MS } from "../../shared/game/phases";
+import { HIGHLIGHT_MS } from "../../src/game/highlights";
 import type { RoleId } from "../../shared/game/roles";
 import type { GameWinner, RoomView, SummaryRow } from "../../shared/protocol";
 import type { WorldStageProps } from "../../src/components/WorldStage";
@@ -166,6 +166,11 @@ function renderRoom(view: RoomView, over: Partial<RoomConnection> = {}, onExit =
 const text = (el: Element | null | undefined) => el?.textContent ?? "";
 const roleRows = (c: ParentNode) => [...c.querySelectorAll<HTMLElement>("[data-result-role-row]")];
 const scene = () => stage.props!.scene!;
+/** 사건의 전말(요약이 빈 판은 승부 순간 한 장면)을 지나 결과 시간표의 0 으로 간다 */
+const passRecall = () => {
+  act(() => void vi.advanceTimersByTime(HIGHLIGHT_MS));
+  sigs.got.splice(0, sigs.got.length, ...sigs.got.filter((s) => s.step !== "scene"));
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -180,54 +185,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("서버 마감이 있는 승리 발표", () => {
-  const timedView = (options: Opts = {}, remaining = RESULT_DISPLAY_MS): RoomView => ({
-    ...makeView(options), phaseEndsAt: NOW + remaining, phaseDurationMs: RESULT_DISPLAY_MS,
-  });
-
-  it("같은 결과 카드에서 승리를 먼저 읽고 8명의 이름과 역할을 공개한다", () => {
-    const { container, send } = renderRoom(timedView({ count: 8, ready: [0, 1] }));
-    const summary = screen.getByRole("region", { name: "게임 결과" });
-    expect(summary.getAttribute("data-result-summary-step")).toBe("winner");
-    expect(within(summary).getByRole("heading", { name: "시민 승리" })).not.toBeNull();
-    expect(within(summary).queryByRole("list")).toBeNull();
-    expect(stage.props!.tagProps).toBeUndefined();
-    expect(Object.values(scene().seats).every((entry) => entry.costume === undefined && entry.dim !== true)).toBe(true);
-    expect(container.querySelector("[data-ready-pill], [data-room-tool='dress'], .mf-result__home")).toBeNull();
-    expect(container.querySelector("[data-chat-input]")).not.toBeNull();
-
-    act(() => void vi.advanceTimersByTime(RESULT_WINNER_MS - 1));
-    expect(within(summary).queryByRole("list")).toBeNull();
-    act(() => void vi.advanceTimersByTime(1));
-    expect(screen.getByRole("region", { name: "게임 결과" })).toBe(summary);
-    const rows = within(within(summary).getByRole("list", { name: "전원 역할" })).getAllByRole("listitem");
-    expect(rows).toHaveLength(8);
-    expect(rows.map((row) => row.getAttribute("data-result-role-row"))).toEqual(NAMES.map((_, i) => String(i)));
-    expect(rows.map((row) => row.querySelector("[data-player-name]")?.textContent)).toEqual(NAMES);
-    expect(within(summary).getByRole("timer", { name: "대기실로 8초" }).textContent).toBe("");
-    expect(stage.props!.tagProps).toBeUndefined();
-    expect(container.querySelector(".mf-result__header h1")).toBeNull();
-    expect(screen.getAllByRole("heading", { name: "시민 승리" })).toEqual([within(summary).getByRole("heading", { name: "시민 승리" })]);
-    act(() => void vi.advanceTimersByTime(RESULT_ROLES_MS));
-    expect(within(summary).getByRole("timer", { name: "대기실로 이동 중" }).textContent).toBe("");
-    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ t: "rematch" }));
-  });
-
-  it("늦게 연결하면 승리 발표를 반복하지 않고 서버 기준으로 남은 역할 공개 시간을 보여 준다", () => {
-    const { container } = renderRoom(timedView({ winner: "mafiaWin" }, 5000), { offset: 1000 });
-    const summary = screen.getByRole("region", { name: "게임 결과" });
-    expect(container.querySelector("[data-result-announce]")).toBeNull();
-    expect(within(summary).getByRole("heading", { name: "마피아 승리" })).not.toBeNull();
-    const timer = within(summary).getByRole("timer", { name: "대기실로 4초" });
-    expect(timer.firstElementChild).toHaveProperty("style.width", "50%");
-    act(() => void vi.advanceTimersByTime(1000));
-    expect(timer.getAttribute("aria-label")).toBe("대기실로 3초");
-    expect(timer.firstElementChild).toHaveProperty("style.width", "37.5%");
-    expect(sigs.got.filter((signal) => signal.kind === "result")).toEqual([]);
-  });
-
-  it.each(["bar", "plaza"] as const)("%s 결과에서 쓰던 글을 같은 방의 자동 복귀 대기실로 옮긴다", (map) => {
-    const result = { ...timedView({ round: 4 }), map };
+describe("결과에서 쓰던 글", () => {
+  it.each(["bar", "plaza"] as const)("%s 결과에서 쓰던 글을 같은 방의 대기실로 옮긴다", (map) => {
+    const result = { ...makeView({ round: 4 }), map };
     const r = renderRoom(result);
     const input = () => r.container.querySelector<HTMLInputElement>("[data-chat-input]")!;
     fireEvent.change(input(), { target: { value: "먼저 쓴 문장" } });
@@ -246,7 +206,7 @@ describe("서버 마감이 있는 승리 발표", () => {
   });
 
   it("결과에서 보낸 입력은 대기실 복귀 때 다시 나타나지 않는다", () => {
-    const result = timedView({ round: 1 });
+    const result = makeView({ round: 1 });
     const r = renderRoom(result);
     const input = () => r.container.querySelector<HTMLInputElement>("[data-chat-input]")!;
     fireEvent.change(input(), { target: { value: "보낸 메시지" } });
@@ -256,7 +216,7 @@ describe("서버 마감이 있는 승리 발표", () => {
   });
 
   it("결과에서 소켓으로 보내지 못한 글은 대기실 복귀 후 다시 보낼 수 있다", async () => {
-    const result = timedView({ round: 1 });
+    const result = makeView({ round: 1 });
     const send = vi.fn<(message: Parameters<RoomConnection["send"]>[0]) => boolean>()
       .mockImplementation((message) => message.t !== "chat" || message.pk.endsWith(":lobby"));
     const r = renderRoom(result, { send });
@@ -273,7 +233,7 @@ describe("서버 마감이 있는 승리 발표", () => {
 
   it("다른 방 또는 동일 판 되돌리기로 들어간 대기실은 결과 초안을 복원하지 않는다", () => {
     for (const override of [{ code: "0043", round: 2 }, { code: "0042", round: 1 }]) {
-      const result = timedView({ round: 1 });
+      const result = makeView({ round: 1 });
       const r = renderRoom(result);
       const input = () => r.container.querySelector<HTMLInputElement>("[data-chat-input]")!;
       fireEvent.change(input(), { target: { value: "결과 초안" } });
@@ -527,7 +487,7 @@ describe("결과(직업)는 ended 경로 한 곳에서만 읽는다 (T-04-64, T-
     }
   });
 
-  it("`result.seats` 를 읽는 소스는 ResultScreen·resultDirector·timelineView(기록 탭, ended 전용)뿐이다 (판 중 장면 경로 visibleSeats 는 읽지 않는다)", () => {
+  it("`result.seats` 를 읽는 소스는 ResultScreen·resultDirector·timelineView·highlights·casePicture(모두 ended 전용)뿐이다 (판 중 장면 경로 visibleSeats 는 읽지 않는다)", () => {
     const readers: string[] = [];
     const walk = (dir: string) => {
       for (const ent of readdirSync(dir, { withFileTypes: true })) {
@@ -538,7 +498,7 @@ describe("결과(직업)는 ended 경로 한 곳에서만 읽는다 (T-04-64, T-
     };
     walk("src");
     expect(readers.length).toBeGreaterThan(0);
-    expect(readers.every((p) => ["src/game/resultDirector.ts", "src/game/timelineView.ts", "src/screens/ResultScreen.tsx"].includes(p)), readers.join(",")).toBe(true);
+    expect(readers.every((p) => ["src/game/casePicture.ts", "src/game/highlights.ts", "src/game/resultDirector.ts", "src/game/timelineView.ts", "src/screens/ResultScreen.tsx"].includes(p)), readers.join(",")).toBe(true);
   });
 });
 
@@ -582,6 +542,7 @@ describe("결과 시간표 연출 (A-1)", () => {
     const r = renderRoom(executionView());
     seed?.(stage.props!.store);
     r.rerenderRoom(makeView(opts));
+    passRecall();
     return r;
   };
   const hookOf = () => (window as unknown as { __mfResult?: { stage: string; dimmed: number[]; costumes: Record<number, string> } }).__mfResult!;
@@ -782,12 +743,12 @@ describe("결과 시간표 연출 (A-1)", () => {
     expect(stageName(r.container)).toBe("final");
   });
 
-  it("execution·morning 이외 단계에서 온 ended 도 예외 없이 final", () => {
+  it("밤에 누가 나가 끝난 판도 승부 순간부터 돈다 (결정 0132)", () => {
     const night = executionView();
     night.phase = "night";
     const r = renderRoom(night);
     r.rerenderRoom(makeView());
-    expect(stageName(r.container)).toBe("final");
+    expect(stageName(r.container)).toBe("recall");
   });
 
   it("morning 에서 와도 같은 연출이 돈다", () => {
@@ -796,6 +757,7 @@ describe("결과 시간표 연출 (A-1)", () => {
     v.day = { ...v.day!, morning: { eliminated: 2 } as never };
     const r = renderRoom(v);
     r.rerenderRoom(makeView());
+    passRecall();
     expect(stageName(r.container)).toBe("gather");
   });
 
@@ -902,6 +864,7 @@ describe("시상식 없는 결과 (18.1-16, 0083-7)", () => {
   const arrive = (opts: Opts = {}) => {
     const r = renderRoom(executionView());
     r.rerenderRoom(makeView({ ...opts }));
+    passRecall();
     return r;
   };
   // 표시각(100ms 배수)마다 React 가 그리도록 100ms 경계에서 끊어 나아간다
@@ -973,17 +936,15 @@ describe("시상식 없는 결과 (18.1-16, 0083-7)", () => {
     r.unmount();
   });
 
-  it("공용 도구 줄의 옷장은 5599 까지 없고 5600 부터 있다 — 칭호가 있어도 더 기다리지 않는다. 알약은 4600 부터 활성이다", () => {
+  it("공용 도구 줄과 한 판 더는 5199 까지 없고 역할 목록과 함께(5200) 열린다 — 칭호가 있어도 더 기다리지 않고, 뒤늦게 떠서 카드를 밀지 않는다", () => {
     const r = arrive({ me: 1 });
-    advance(4599);
-    expect(r.container.querySelector("button[data-ready-pill]")!.hasAttribute("data-inactive")).toBe(true);
-    advance(1);
-    expect(r.container.querySelector("button[data-ready-pill]")!.hasAttribute("data-inactive")).toBe(false);
-    advance(999);
+    advance(5199);
+    expect(r.container.querySelector("button[data-ready-pill]")).toBeNull();
     expect(dress(r.container)).toBeNull();
     expect(r.container.querySelector("[data-side-column]")).toBeNull();
     expect(screen.queryByRole("button", { name: "메인으로" })).toBeNull();
     advance(1);
+    expect(r.container.querySelector("button[data-ready-pill]")!.hasAttribute("data-inactive")).toBe(false);
     expect(dress(r.container)).not.toBeNull();
     expect(screen.queryByRole("button", { name: "메인으로" })).not.toBeNull();
     expect(r.container.querySelectorAll("[data-room-chat] [data-room-tool=dress]")).toHaveLength(1);
@@ -1042,32 +1003,32 @@ describe("다시 하기 알약 (11-12)", () => {
     return v;
   };
 
-  it("입력 위 공용 도구 줄 오른쪽에 알약 하나가 있다 — 손님은 '다음 판 준비' 토글", () => {
+  it("입력 위 공용 도구 줄 오른쪽에 알약 하나가 있다 — 손님은 '한 판 더' 토글", () => {
     const r = renderRoom(makeView({ me: 1, ready: [0] }));
     const pill = pillOf(r.container)!;
     expect(pill).not.toBeNull();
-    expect(pill.closest(".mf-room-chat__advance")).not.toBeNull();
-    expect(pill.textContent).toBe("다음 판 준비");
+    expect(pill.closest(".mf-result__again")).not.toBeNull();
+    expect(pill.textContent).toBe("한 판 더1 / 5");
     expect(pill.getAttribute("data-ready")).toBe("false");
     expect(r.container.querySelectorAll("[data-ready-pill]")).toHaveLength(1);
   });
 
-  it("손님이 누르면 { t:'ready', on:true, round } 가 나가고, 서버 state 가 오면 '준비됨' 으로 바뀐다", () => {
+  it("손님이 누르면 { t:'ready', on:true, round } 가 나가고, 서버 state 가 오면 '기다리는 중' 으로 바뀐다", () => {
     const r = renderRoom(makeView({ me: 1, ready: [0], round: 2 }));
     fireEvent.click(pillOf(r.container)!);
     expect(sentOf(r.send).filter((m) => m.t === "ready")).toEqual([{ t: "ready", on: true, round: 2 }]);
     expect(pillOf(r.container)!.getAttribute("data-ready")).toBe("false"); // 낙관적으로 바꾸지 않는다
     r.rerenderRoom(makeView({ me: 1, ready: [0, 1], round: 2 }));
     expect(pillOf(r.container)!.getAttribute("data-ready")).toBe("true");
-    expect(pillOf(r.container)!.getAttribute("aria-label")).toBe("준비됨, 눌러서 취소");
+    expect(pillOf(r.container)!.getAttribute("aria-label")).toBe("한 판 더 기다리는 중, 눌러서 취소");
   });
 
-  it("방장은 '다음 판 시작' 과 'n / m' 두 줄 — n 은 준비한 연결된 사람, m 은 연결된 사람", () => {
+  it("방장은 '지금 시작' 과 'n / m' 두 줄 — n 은 준비한 연결된 사람, m 은 연결된 사람", () => {
     const r = renderRoom(makeView({ count: 5, me: 0, ready: [0, 1, 2], offline: [4] }));
     const pill = pillOf(r.container)!;
     expect(pill.getAttribute("data-ready-count")).toBe("3/4");
-    expect(text(pill)).toBe("다음 판 시작3 / 4");
-    expect(pill.getAttribute("aria-label")).toBe("다음 판 시작, 3명 준비");
+    expect(text(pill)).toBe("지금 시작3 / 4");
+    expect(pill.getAttribute("aria-label")).toBe("지금 시작, 3명 준비");
     expect(pill.getAttribute("data-dim")).toBe("true"); // 3 < 4
   });
 
@@ -1089,16 +1050,14 @@ describe("다시 하기 알약 (11-12)", () => {
     expect(stage.props!.tagProps).toBeUndefined();
   });
 
-  it("승리 조명(4600) 전에는 알약이 비활성이고 눌러도 아무 일 없다 — 4600 이 되면 활성", () => {
+  it("한 판 더는 승패를 알린 뒤(5200) 역할 목록과 함께 나타난다", () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     const r = renderRoom(executionView());
     r.rerenderRoom(makeView({ me: 1, ready: [0] }));
-    const pill = pillOf(r.container)!;
-    expect(pill.getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(pill);
-    expect(sentOf(r.send).filter((m) => m.t === "ready")).toEqual([]);
-    act(() => void vi.advanceTimersByTime(4600));
+    passRecall();
+    expect(pillOf(r.container)).toBeNull();
+    act(() => void vi.advanceTimersByTime(5200));
     expect(pillOf(r.container)!.getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(pillOf(r.container)!);
     expect(sentOf(r.send).filter((m) => m.t === "ready")).toHaveLength(1);
@@ -1238,10 +1197,11 @@ describe("결과 단계 꾸미기 (11-12, D-16)", () => {
     expect(skip(r.container)).toBeNull();
   });
 
-  it("칭호가 있는 판도 5600 에 공용 도구 줄의 [꾸미기]가 나타나고 [넘기기]는 끝까지 없다 (0083-7 — 시상식 뒤를 기다리지 않는다)", () => {
+  it("칭호가 있는 판도 5200 에 공용 도구 줄의 [꾸미기]가 나타나고 [넘기기]는 끝까지 없다 (0083-7 — 시상식 뒤를 기다리지 않는다)", () => {
     const r = renderRoom(executionView());
     r.rerenderRoom(makeView());
-    advance(5600 - 100);
+    passRecall();
+    advance(5200 - 100);
     expect(dress(r.container)).toBeNull();
     expect(skip(r.container)).toBeNull();
     advance(100);
@@ -1255,7 +1215,8 @@ describe("결과 단계 꾸미기 (11-12, D-16)", () => {
   it("연출 뒤 방장에게 공용 옷장과 다시 하기 조작을 연다", () => {
     const r = renderRoom(executionView());
     r.rerenderRoom(makeView({ me: 0 }));
-    advance(5600 - 100);
+    passRecall();
+    advance(5200 - 100);
     expect(r.container.querySelector("[data-side-column]")).toBeNull();
     expect(r.container.querySelector("[data-host-rail]")).toBeNull();
     expect(r.container.querySelector("[data-map-chip]")).toBeNull();
@@ -1268,7 +1229,7 @@ describe("결과 단계 꾸미기 (11-12, D-16)", () => {
     expect(r.container.querySelector("[data-ready-pill]")).not.toBeNull();
   });
 
-  it("연출 중(5600 전)에도 [꾸미기]는 없다", () => {
+  it("연출 중(5200 전)에도 [꾸미기]는 없다", () => {
     const r = renderRoom(executionView());
     r.rerenderRoom(makeView());
     advance(2000);
@@ -1329,7 +1290,7 @@ describe("방장 이양 알림 (11-12, D-17)", () => {
 
   it("새 방장의 알약이 [시작] 으로 바뀐다", () => {
     const r = renderRoom(makeView({ me: 1, hostSeat: 0, ready: [0] }));
-    expect(r.container.querySelector("[data-ready-pill]")!.hasAttribute("data-ready-count")).toBe(false);
+    expect(r.container.querySelector("[data-ready-pill]")!.getAttribute("data-ready")).toBe("false");
     r.rerenderRoom(makeView({ me: 1, hostSeat: 1, ready: [0, 1] }));
     expect(r.container.querySelector("[data-ready-pill]")!.getAttribute("data-ready-count")).toBe("2/5");
   });
@@ -1367,6 +1328,7 @@ describe("결과 사건 신호 (12-11)", () => {
   const arrive = (opts: Opts = {}) => {
     const r = renderRoom(executionView(opts.count));
     r.rerenderRoom(makeView(opts));
+    passRecall();
     return r;
   };
   // 100ms 경계마다 끊어 나아간다(시상식 시험과 같은 방식)
@@ -1509,14 +1471,110 @@ describe("결과 사건 신호 (12-11)", () => {
     });
   });
 
-  it("다시 하기: 승리 조명 전 알약은 신호가 없고, 조명 뒤 손님이 준비를 토글하면 tap 신호 (ui.tap)", () => {
+  it("한 판 더를 누르면 tap 신호 (ui.tap)", () => {
     const r = arrive({ me: 1 });
     const pill = () => r.container.querySelector<HTMLElement>("button[data-ready-pill]")!;
-    advance(2000);
-    fireEvent.click(pill());
-    expect(sigs.got.filter((s) => s.kind === "tap")).toEqual([]);
-    advance(2600); // 4600
+    advance(5200);
     fireEvent.click(pill());
     expect(sigs.got.filter((s) => s.kind === "tap")).toEqual([{ kind: "tap" }]);
+  });
+});
+
+describe("사건의 전말 (결정 0132)", () => {
+  // 좌석 0 시민 · 1 경찰 · 2 의사 · 3 마피아 · 4 시민
+  const SUMMARY: SummaryRow[] = [
+    { n: 1, points: [{ seat: 0, target: 3 }], exec: { yes: 1, no: 2, passed: false, candidate: 3, votes: [{ seat: 0, agree: true }, { seat: 1, agree: false }, { seat: 4, agree: false }] }, night: { target: 0, died: false, guards: [{ seat: 2, target: 0 }] } },
+    { n: 2, points: [{ seat: 0, target: 3 }, { seat: 1, target: 3 }], exec: { yes: 3, no: 0, passed: true, candidate: 3, votes: [{ seat: 0, agree: true }, { seat: 1, agree: true }, { seat: 4, agree: true }] } },
+  ];
+  const during = (): RoomView => {
+    const v = makeView();
+    v.phase = "execution";
+    delete (v as { result?: unknown }).result;
+    v.day = { ...v.day!, candidate: 3, execution: { seat: 3, mafia: true } };
+    return v;
+  };
+  const arrive = (opts: Opts = {}) => {
+    const r = renderRoom(during());
+    r.rerenderRoom({ ...makeView({ summary: SUMMARY, ...opts }), map: "bar" });
+    return r;
+  };
+  const card = (c: ParentNode) => c.querySelector<HTMLElement>("[data-recall]");
+  const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+
+  it("라운드마다 한 장면을 보여 주고 마지막은 승부 순간이다. 그 뒤 결과 시간표가 돈다", () => {
+    const { container } = arrive();
+    expect(card(container)!.dataset.recall).toBe("spared");
+    expect(text(card(container))).toContain("1일째");
+    expect(text(card(container)!.querySelector("h1"))).toBe("마피아를 살려 줬다");
+    expect(scene().table).toMatchObject({ mode: "eye", shots: [{ frame: { seat: 3 } }, { frame: { seat: 3 } }] });
+    advance(HIGHLIGHT_MS);
+    expect(card(container)!.dataset.recall).toBe("caught");
+    advance(HIGHLIGHT_MS);
+    expect(card(container)).toBeNull();
+    expect(container.querySelector<HTMLElement>("[data-result-stage]")!.dataset.resultStage).toBe("gather");
+    expect(scene().table).not.toHaveProperty("shots");
+    expect(sigs.got.filter((x) => x.kind === "result" && x.step === "scene").map((x) => x.i)).toEqual([0, 1]);
+  });
+
+  it("첫날에 끝난 판도 장면이 하나는 있다", () => {
+    expect(card(arrive({ summary: [SUMMARY[1]!] }).container)!.dataset.recall).toBe("caught");
+    cleanup();
+    expect(card(arrive({ summary: [] }).container)!.dataset.recall).toBe("gone");
+  });
+
+  it("무대를 한 번 누르면 바로 승패로 간다", () => {
+    const { container } = arrive();
+    act(() => stage.props!.onStageTap!());
+    expect(card(container)).toBeNull();
+    expect(text(container.querySelector("h1"))).toBe("시민 승리");
+  });
+
+  it("다시 접속하면 장면 없이 마지막 화면이다", () => {
+    expect(card(renderRoom(makeView({ summary: SUMMARY })).container)).toBeNull();
+  });
+
+  it("결과는 시간이 지나도 그대로 남는다", () => {
+    const { container, send } = renderRoom(makeView({ summary: SUMMARY }));
+    advance(10 * 60_000);
+    expect(roleRows(container)).toHaveLength(5);
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ t: "toLobby" }));
+  });
+
+  it("내 의심과 예측을 맞혔는지 한 줄로 알린다. 고르지 않았으면 없다", () => {
+    const mine = (tally?: RoomView["me"]["guessTally"]) => {
+      const v = makeView();
+      if (tally) v.me = { ...v.me, guessTally: tally };
+      const line = renderRoom(v).container.querySelector("[data-result-mine]");
+      const out = line === null ? null : text(line);
+      cleanup();
+      return out;
+    };
+    expect(mine()).toBeNull();
+    expect(mine({ suspect: { hits: 1, of: 1 } })).toBe("내 의심 적중");
+    expect(mine({ suspect: { hits: 0, of: 1 }, next: { hits: 2, of: 3 } })).toBe("내 의심 빗나감 · 내 예측 3번 중 2번 적중");
+  });
+
+  it("한 판 더를 누른 연결된 사람만 얼굴 칸이 켜진다", () => {
+    const { container } = renderRoom(makeView({ ready: [0, 2, 3], offline: [3] }));
+    expect(roleRows(container).filter((row) => row.dataset.again === "true").map((row) => row.dataset.resultRoleRow)).toEqual(["0", "2"]);
+  });
+
+  it("방장만 대기실로 되돌리고, 다른 사람은 메인으로 나간다", () => {
+    const host = renderRoom(makeView({ round: 3 }));
+    fireEvent.click(host.container.querySelector("[data-result-home='lobby']")!);
+    expect(host.send).toHaveBeenCalledWith({ t: "toLobby", round: 3 });
+    cleanup();
+    expect(renderRoom(makeView({ me: 1 })).container.querySelector("[data-result-home]")!.getAttribute("data-result-home")).toBe("leave");
+  });
+
+  it("사건 기록은 라운드별로 접혀 있고 누가 무엇을 했는지 이름으로 보인다", () => {
+    const { container } = renderRoom(makeView({ summary: SUMMARY }));
+    fireEvent.click(container.querySelector("[data-result-log]")!);
+    const days = [...document.querySelectorAll<HTMLDetailsElement>("[data-case-day]")];
+    expect(days.map((d) => d.dataset.caseDay)).toEqual(["1", "2"]);
+    expect(days.every((d) => !d.open)).toBe(true);
+    expect(text(days[0])).toContain("생사 투표 · 처형 1 살린다 2");
+    expect(text(days[0])).toContain("치료");
+    expect(text(days[1])).not.toContain("밤");
   });
 });

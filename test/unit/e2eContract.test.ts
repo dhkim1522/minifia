@@ -414,7 +414,7 @@ describe("11페이즈 결과 화면 E2E 표식·표(11-05)", () => {
   const sources = tracked.map((f) => ({ f, text: readFileSync(new URL(f, root), "utf8") }));
 
   it("RESULT_MARKERS 가 git 이 추적하는 src/ 파일 어딘가에 있다(표식 이름 오타 방지)", () => {
-    expect(r.RESULT_MARKERS).toEqual(["data-result-stage", "data-result-panel", "data-result-summary-step", "__mfResult", "data-ready-pill", "data-ready", "data-ready-count", "data-bench-view"]);
+    expect(r.RESULT_MARKERS).toEqual(["data-result-stage", "data-result-panel", "data-result-summary-step", "__mfResult", "data-recall", "data-ready-pill", "data-ready", "data-ready-count", "data-again", "data-result-log", "data-result-home", "data-case-log", "data-case-day", "data-bench-view"]);
     const missing = r.RESULT_MARKERS.filter((m) => !sources.some((s) => s.text.includes(m)));
     expect(missing).toEqual([]);
   });
@@ -436,8 +436,7 @@ describe("11페이즈 결과 화면 E2E 표식·표(11-05)", () => {
 
   it("승리 한 줄·패널 높이가 앱 상수와 같다 (E2E 사본이 어긋나지 않게)", () => {
     expect({ ...r.RESULT_WIN_TITLE }).toEqual({ citizenWin: RESULT_TEXT.title.citizenWin, mafiaWin: RESULT_TEXT.title.mafiaWin });
-    expect(r.RESULT_PANEL_H).toBe(DISCUSSION_LOG_H + DISCUSSION_PANEL_EXTRA);
-    expect(r.RESULT_PANEL_H).toBe(274);
+    expect(r.RESULT_PANEL_H).toBe(208);
   });
 
   it("11-12: 다시 하기 알약·쉬는 사람 화면 표식과 훅 sat 가 앱에 있고, 알약 치수가 CSS 와 같다", () => {

@@ -33,21 +33,27 @@ export const BENCH_PLAYER_KEYS = [...REMATCH_PLAYER_KEYS, "disconnectedAt"] as c
 const playerRow = (p: Player): Player => copyKeys(p, REMATCH_PLAYER_KEYS);
 const benchRow = (p: Player): Player => copyKeys(p, BENCH_PLAYER_KEYS);
 
-/** 방장·서버 봇은 늘 준비로 센다. 손님은 ready 가 true 일 때만. */
-export function isReady(p: Pick<Player, "id" | "isBot" | "ready">, hostId: string): boolean {
-  return p.id === hostId || p.isBot === true || p.ready === true;
+/** 한 판 더를 누른 사람. 서버 봇은 늘 누른 것으로 센다. */
+export function isReady(p: Pick<Player, "isBot" | "ready">): boolean {
+  return p.isBot === true || p.ready === true;
+}
+
+/** 연결된 사람이 모두 한 판 더를 눌렀고 인원이 되는가. 참이면 방장이 따로 누르지 않아도 바로 시작한다(결정 0132). */
+export function allAgain(state: RoomState): boolean {
+  const here = state.players.filter((p) => p.left !== true && p.connected);
+  return state.phase === "ended" && here.length >= MIN_PLAYERS && here.some((p) => p.id === state.hostId) && here.every(isReady);
 }
 
 export type ReadyResult = { ok: true; state: RoomState } | { ok: false };
 
 /**
- * 준비 토글. 결과 단계(ended)에서, 방장·봇이 아닌 참가자(players 안, 나가지 않음)가, 지금 판 번호(round)를 맞게 보냈을 때만 ok.
+ * 한 판 더 토글. 결과 단계(ended)에서, 봇이 아닌 참가자(players 안, 나가지 않음. 방장 포함)가, 지금 판 번호(round)를 맞게 보냈을 때만 ok.
  * 같은 값이면 입력 상태 그대로(저장·전송을 건너뛰는 근거), off 는 ready 키째 지운다. 거절 사유는 돌려주지 않는다 — 어떤 거절이든 같은 응답이 나가야 한다(L40).
  */
 export function setReady(state: RoomState, actorId: string, on: boolean, round: number): ReadyResult {
   if (state.phase !== "ended" || state.phaseEndsAt !== null || round !== roundOf(state)) return { ok: false };
   const actor = state.players.find((p) => p.id === actorId);
-  if (actor === undefined || actor.left === true || actor.isBot === true || actor.id === state.hostId) return { ok: false };
+  if (actor === undefined || actor.left === true || actor.isBot === true) return { ok: false };
   if ((actor.ready === true) === on) return { ok: true, state };
   return {
     ok: true,
@@ -67,7 +73,7 @@ export type RematchResult = { ok: true; state: RoomState; removedIds: string[] }
 
 /**
  * 다시 하기. 게이트(결과 단계, 방장, 판 번호 일치, 참가자 4명 이상) 중 하나라도 어긋나면 { ok: false } 한 가지뿐이다(L40).
- * 참가자 = 나가지 않았고 연결돼 있고 준비한(방장·봇 포함) 사람. 나머지는 나갔거나 끊긴 지 REMATCH_STALE_MS 이상이면 걷어 가고(removedIds),
+ * 참가자 = 나가지 않았고 연결돼 있고 준비한 사람과 봇, 그리고 시작을 누른 방장. 나머지는 나갔거나 끊긴 지 REMATCH_STALE_MS 이상이면 걷어 가고(removedIds),
  * 그 밖(연결된 미준비자·60초 미만 끊김)은 쉬는 사람(bench)으로 둔다. 새 방은 허용 목록 리터럴로 만든다(round + 1, 만료 min(방 생성 + 12시간, now + 3시간)).
  * 이어서 startGame 과 같은 본체 beginGame 으로 역할 배정 → 맵 결정 → assigning 으로 간다(쉬는 사람은 역할 배정에 들지 않는다).
  */
@@ -75,7 +81,7 @@ export function rematch(state: RoomState, actorId: string, round: number, now: n
   if (state.phase !== "ended" || state.phaseEndsAt !== null || actorId !== state.hostId || round !== roundOf(state)) return { ok: false };
   const host = state.players.find((p) => p.id === state.hostId);
   if (host === undefined || host.left === true) return { ok: false };
-  const takes = (p: Player): boolean => p.left !== true && (p.id === state.hostId || p.connected) && isReady(p, state.hostId);
+  const takes = (p: Player): boolean => p.left !== true && (p.id === state.hostId || (p.connected && isReady(p)));
   const participants = state.players.filter(takes);
   if (participants.length < MIN_PLAYERS) return { ok: false };
   const kept = new Set(participants.map((p) => p.id));
@@ -152,6 +158,12 @@ export function seatBench(state: RoomState): RoomState {
 /** 대기실 복귀용: bench 를 sat 표시 없이 그대로 참가자로 합류시킨 사람 행들. */
 export function benchAsPlayers(state: RoomState): Player[] {
   return (state.bench ?? []).map(benchRow);
+}
+
+/** 결과를 다 본 방장이 대기실로 되돌린다. 거절은 사유를 돌려주지 않는다(L40). */
+export function backToLobby(state: RoomState, actorId: string, round: number): ReadyResult {
+  if (state.phase !== "ended" || actorId !== state.hostId || round !== roundOf(state)) return { ok: false };
+  return { ok: true, state: resetRoomForLobby(state, true) };
 }
 
 /** 토큰과 방 설정을 보존하면서 판 전용 키를 허용 목록으로 걷는다. */

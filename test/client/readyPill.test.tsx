@@ -10,33 +10,33 @@ afterEach(cleanup);
 const pill = (c: HTMLElement) => c.querySelector<HTMLButtonElement>("button[data-ready-pill]")!;
 
 describe("ReadyPill — 손님", () => {
-  it("꺼져 있으면 라벨 '다음 판 준비', aria-pressed false, data-ready false", () => {
-    const { container } = render(<ReadyPill host={false} on={false} onPress={() => {}} />);
-    expect(pill(container).textContent).toBe("다음 판 준비");
+  it("꺼져 있으면 라벨 '한 판 더', aria-pressed false, data-ready false", () => {
+    const { container } = render(<ReadyPill starts={false} on={false} onPress={() => {}} />);
+    expect(pill(container).textContent).toBe("한 판 더0 / 0");
     expect(pill(container).getAttribute("aria-pressed")).toBe("false");
     expect(pill(container).getAttribute("data-ready")).toBe("false");
-    expect(pill(container).hasAttribute("data-ready-count")).toBe(false);
+    expect(pill(container).getAttribute("data-ready-count")).toBe("0/0");
   });
 
-  it("켜지면 '준비됨', aria-pressed true, 접근성 이름 '준비됨, 눌러서 취소'", () => {
-    const { container } = render(<ReadyPill host={false} on onPress={() => {}} />);
-    expect(pill(container).textContent).toBe("준비됨");
+  it("켜지면 '기다리는 중', aria-pressed true, 접근성 이름 '한 판 더 기다리는 중, 눌러서 취소'", () => {
+    const { container } = render(<ReadyPill starts={false} on onPress={() => {}} />);
+    expect(pill(container).textContent).toBe("기다리는 중0 / 0");
     expect(pill(container).getAttribute("aria-pressed")).toBe("true");
     expect(pill(container).getAttribute("data-ready")).toBe("true");
-    expect(pill(container).getAttribute("aria-label")).toBe("준비됨, 눌러서 취소");
+    expect(pill(container).getAttribute("aria-label")).toBe("한 판 더 기다리는 중, 눌러서 취소");
     expect(pill(container).querySelector("svg")).not.toBeNull();
   });
 
   it("누르면 onPress 한 번", () => {
     const onPress = vi.fn();
-    const { container } = render(<ReadyPill host={false} on={false} onPress={onPress} />);
+    const { container } = render(<ReadyPill starts={false} on={false} onPress={onPress} />);
     fireEvent.click(pill(container));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
   it("비활성(승리 조명 전)이면 aria-disabled 이고 눌러도 아무 일 없다", () => {
     const onPress = vi.fn();
-    const { container } = render(<ReadyPill host={false} on={false} inactive onPress={onPress} />);
+    const { container } = render(<ReadyPill starts={false} on={false} inactive onPress={onPress} />);
     expect(pill(container).getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(pill(container));
     expect(onPress).not.toHaveBeenCalled();
@@ -44,18 +44,18 @@ describe("ReadyPill — 손님", () => {
 });
 
 describe("ReadyPill — 방장", () => {
-  it("두 줄: '다음 판 시작' 과 'n / m', data-ready-count 'n/m', 접근성 이름 '다음 판 시작, n명 준비'", () => {
-    const { container } = render(<ReadyPill host n={4} m={5} onPress={() => {}} />);
+  it("두 줄: '지금 시작' 과 'n / m', data-ready-count 'n/m', 접근성 이름 '지금 시작, n명 준비'", () => {
+    const { container } = render(<ReadyPill starts n={4} m={5} onPress={() => {}} />);
     const lines = Array.from(pill(container).querySelectorAll("span")).map((s) => s.textContent);
-    expect(lines).toEqual(["다음 판 시작", "4 / 5"]);
+    expect(lines).toEqual(["지금 시작", "4 / 5"]);
     expect(pill(container).getAttribute("data-ready-count")).toBe("4/5");
-    expect(pill(container).getAttribute("aria-label")).toBe("다음 판 시작, 4명 준비");
+    expect(pill(container).getAttribute("aria-label")).toBe("지금 시작, 4명 준비");
     expect(pill(container).hasAttribute("data-ready")).toBe(false);
   });
 
   it("흐림(dim)은 aria-disabled 와 같이 쓰이지만 탭은 여전히 onPress 를 부른다 (토스트 경로)", () => {
     const onPress = vi.fn();
-    const { container } = render(<ReadyPill host n={2} m={5} dim onPress={onPress} />);
+    const { container } = render(<ReadyPill starts n={2} m={5} dim onPress={onPress} />);
     expect(pill(container).getAttribute("aria-disabled")).toBe("true");
     expect(pill(container).getAttribute("data-dim")).toBe("true");
     fireEvent.click(pill(container));
@@ -64,13 +64,13 @@ describe("ReadyPill — 방장", () => {
 
   it("비활성(승리 조명 전)이면 눌러도 아무 일 없다", () => {
     const onPress = vi.fn();
-    const { container } = render(<ReadyPill host n={4} m={4} inactive onPress={onPress} />);
+    const { container } = render(<ReadyPill starts n={4} m={4} inactive onPress={onPress} />);
     fireEvent.click(pill(container));
     expect(onPress).not.toHaveBeenCalled();
   });
 
   it("활성이고 n 이 충분하면 dim 표식이 없다", () => {
-    const { container } = render(<ReadyPill host n={4} m={4} onPress={() => {}} />);
+    const { container } = render(<ReadyPill starts n={4} m={4} onPress={() => {}} />);
     expect(pill(container).hasAttribute("data-dim")).toBe(false);
     expect(pill(container).getAttribute("aria-disabled")).toBeNull();
   });
@@ -78,20 +78,20 @@ describe("ReadyPill — 방장", () => {
 
 describe("ReadyPill — 비활성 표식", () => {
   it("승리 조명 전(inactive)에만 data-inactive 가 붙는다 — 방장 흐림(dim)과 가른다", () => {
-    const a = render(<ReadyPill host n={2} m={5} dim onPress={() => {}} />);
+    const a = render(<ReadyPill starts n={2} m={5} dim onPress={() => {}} />);
     expect(pill(a.container).hasAttribute("data-inactive")).toBe(false);
     cleanup();
-    const b = render(<ReadyPill host n={4} m={5} inactive onPress={() => {}} />);
+    const b = render(<ReadyPill starts n={4} m={5} inactive onPress={() => {}} />);
     expect(pill(b.container).getAttribute("data-inactive")).toBe("true");
     cleanup();
-    const c = render(<ReadyPill host={false} on={false} inactive onPress={() => {}} />);
+    const c = render(<ReadyPill starts={false} on={false} inactive onPress={() => {}} />);
     expect(pill(c.container).getAttribute("data-inactive")).toBe("true");
   });
 });
 
 describe("ReadyPill — 계약", () => {
   it("눌러도 입력칸 포커스를 뺏지 않는다 (mousedown 기본 동작 막음)", () => {
-    const { container } = render(<ReadyPill host={false} on={false} onPress={() => {}} />);
+    const { container } = render(<ReadyPill starts={false} on={false} onPress={() => {}} />);
     expect(fireEvent.mouseDown(pill(container))).toBe(false);
   });
 

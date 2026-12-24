@@ -10,7 +10,7 @@ import {
   chatSend,
   chatsOf,
   connect,
-  legacyEndedGame4 as endedGame4,
+  endedGame4,
   framesOf,
   helloForLog,
   lastViewOf,
@@ -20,13 +20,13 @@ import {
   send,
   emoteSend,
   readyUp,
+  richEndedGame6,
   settle,
   startedGame,
   storedRoom,
   toEndedByMafia,
   typingSend,
   until,
-  useLegacyResultDeadline,
 } from "./helpers";
 import type { TestSocket } from "./helpers";
 
@@ -37,23 +37,22 @@ const isAssigning = (m: ServerMessage): boolean => m.t === "state" && m.view.pha
 async function readyAll(socks: TestSocket[], round = 1): Promise<void> {
   const [, ...guests] = socks;
   for (const s of guests) send(s, { t: "ready", on: true, round });
-  await until("모두 준비", async () => socks.every((s) => lastViewOf(s).players.filter((p) => p.ready === true).length === socks.length));
+  await until("모두 준비", async () => socks.every((s) => lastViewOf(s).players.filter((p) => p.ready === true).length === guests.length));
 }
 
 describe("다시 하기 (D-12, D-15, L39)", () => {
-  it("손님 셋의 ready 가 모든 소켓의 players[].ready 에 실리고(방장 포함), 방장의 rematch 로 모든 소켓이 round 2 의 assigning 을 받는다", { timeout: 40_000 }, async () => {
+  it("셋이 한 판 더를 누르면 모든 소켓의 players[].ready 에 실리고, 마지막 한 사람(방장)이 누르면 대기실 없이 모든 소켓이 round 2 의 assigning 을 받는다", { timeout: 40_000 }, async () => {
     const g = await endedGame4();
     const host = g.socks[0]!;
-    // 준비 전에는 방장만 준비로 센다
-    expect(lastViewOf(host).players.filter((p) => p.ready === true).map((p) => p.seat)).toEqual([0]);
+    expect(lastViewOf(host).players.filter((p) => p.ready === true).map((p) => p.seat)).toEqual([]);
     await readyAll(g.socks);
     for (const s of g.socks) {
       const v = lastViewOf(s);
-      expect(v.players.map((p) => p.ready)).toEqual([true, true, true, true]);
+      expect(v.players.map((p) => p.ready)).toEqual([undefined, true, true, true]);
       expect(v.phase).toBe("ended");
       expect(v.round).toBe(1);
     }
-    send(host, { t: "rematch", round: 1 });
+    send(host, { t: "ready", on: true, round: 1 });
     for (const s of g.socks) {
       const frame = (await nextFrame(s, isAssigning)) as Extract<ServerMessage, { t: "state" }>;
       const view: RoomView = frame.view;
@@ -74,6 +73,19 @@ describe("다시 하기 (D-12, D-15, L39)", () => {
     expect(stored.winner).toBeUndefined();
     expect(stored.voteLog).toBeUndefined();
     expect(stored.players.every((p) => p.role !== undefined && p.alive === undefined)).toBe(true);
+  });
+
+  it("한 사람만 누르지 않았을 때 그 사람이 나가면 남은 사람끼리 바로 새 판에 간다", { timeout: 60_000 }, async () => {
+    const g = await richEndedGame6();
+    const stay = g.socks.slice(0, 5);
+    await readyUp(stay, g.socks, 5);
+    expect(lastViewOf(stay[0]!).phase).toBe("ended");
+    send(g.socks[5]!, { t: "leave" });
+    for (const s of stay) {
+      const frame = (await nextFrame(s, isAssigning)) as Extract<ServerMessage, { t: "state" }>;
+      expect(frame.view.round).toBe(2);
+      expect(frame.view.players.length).toBe(5);
+    }
   });
 
   it("새 판 소켓의 state 어디에도 이전 판의 결과·일차 기록이 없고, 판이 roleReveal 로 가면 각자 자기 역할만 받는다", { timeout: 40_000 }, async () => {
@@ -129,7 +141,7 @@ describe("다시 하기 (D-12, D-15, L39)", () => {
     expect((got[0] as Extract<ServerMessage, { t: "state" }>).view.phase).toBe("ended");
     // 방장이 한 명 준비를 풀면 참가자 3명 — 거절
     send(guest, { t: "ready", on: false, round: 1 });
-    await until("준비 풀림", async () => lastViewOf(host).players.filter((p) => p.ready === true).length === 3);
+    await until("준비 풀림", async () => lastViewOf(host).players.filter((p) => p.ready === true).length === 2);
     const hm = mark(host);
     send(host, { t: "rematch", round: 1 });
     const hostGot = await settle(host, hm);
@@ -143,13 +155,14 @@ const stateOnly = (msgs: ServerMessage[]): Array<Extract<ServerMessage, { t: "st
 const shapeOf = (v: RoomView): string => `${Object.keys(v).filter((k) => k !== "spectate").sort().join(",")}|${v.players.map((p) => Object.keys(p).sort().join("+")).join("/")}|${Object.keys(v.me).sort().join(",")}`;
 
 describe("다시 하기 거절 응답은 오라클이 아니다 (L40, T-11-27)", () => {
-  it("결과 단계: 방장 아님·방장의 ready·판 번호 틀림·참가자 3명뿐 — 보낸 소켓에 state 정확히 한 개, 오류 0, 다른 소켓 0프레임, 응답 모양 동일", { timeout: 60_000 }, async () => {
+  it("결과 단계: 방장 아님·판 번호 틀림·참가자 3명뿐·대기실로 — 보낸 소켓에 state 정확히 한 개, 오류 0, 다른 소켓 0프레임, 응답 모양 동일", { timeout: 60_000 }, async () => {
     const g = await endedGame4();
     const [host, g1, g2, g3] = g.socks as [TestSocket, TestSocket, TestSocket, TestSocket];
-    await readyUp([g1, g2], g.socks, 3); // 방장 + 둘 = 참가자 3명
+    await readyUp([g1, g2], g.socks, 2); // 방장 + 둘 = 참가자 3명
     const cases: Array<[string, TestSocket, unknown]> = [
       ["방장 아님", g3, { t: "rematch", round: 1 }],
-      ["방장이 ready", host, { t: "ready", on: true, round: 1 }],
+      ["방장 아닌 대기실로", g3, { t: "toLobby", round: 1 }],
+      ["대기실로 판 번호 틀림", host, { t: "toLobby", round: 7 }],
       ["ready 판 번호 틀림", g3, { t: "ready", on: true, round: 7 }],
       ["rematch 판 번호 틀림", host, { t: "rematch", round: 7 }],
       ["참가자 3명뿐", host, { t: "rematch", round: 1 }],
@@ -173,7 +186,7 @@ describe("다시 하기 거절 응답은 오라클이 아니다 (L40, T-11-27)",
     expect((await storedRoom(g.code)).phase).toBe("ended");
   });
 
-  it("게임 중(단계 틀림): 손님의 ready·rematch 와 방장의 ready·rematch 도 같은 응답이고 상태는 그대로다", { timeout: 60_000 }, async () => {
+  it("게임 중(단계 틀림): ready·rematch·toLobby 는 누가 보내도 같은 응답이고 상태는 그대로다", { timeout: 60_000 }, async () => {
     const game = await startedGame("discussion", 5);
     const [host, guest] = game.socks as [TestSocket, TestSocket, ...TestSocket[]];
     const before = JSON.stringify(await storedRoom(game.code));
@@ -183,6 +196,7 @@ describe("다시 하기 거절 응답은 오라클이 아니다 (L40, T-11-27)",
       ["손님 rematch", guest, { t: "rematch", round: 1 }],
       ["방장 ready", host, { t: "ready", on: true, round: 1 }],
       ["방장 rematch", host, { t: "rematch", round: 1 }],
+      ["방장 toLobby", host, { t: "toLobby", round: 1 }],
     ] as Array<[string, TestSocket, unknown]>) {
       const marks = game.socks.map((s) => mark(s));
       send(from, msg);
@@ -205,7 +219,7 @@ describe("이전 판 round 의 메시지는 폐기된다 (L41, T-11-28)", () => 
   it("round 1 단계 키로 보낸 chat·typing·emote 는 round 2 에서 아무에게도 가지 않고, 이전 round 의 ready·rematch 는 거절 응답이다", { timeout: 120_000 }, async () => {
     const g = await endedGame4();
     const [host, ...guests] = g.socks as [TestSocket, ...TestSocket[]];
-    await readyUp(guests, g.socks, 4);
+    await readyUp(guests, g.socks, 3);
     send(host, { t: "rematch", round: 1 });
     for (const s of g.socks) await nextFrame(s, isAssigning);
     await advanceTo(g.code, g.socks, "dayAnnounce");
@@ -234,9 +248,8 @@ describe("이전 판 round 의 메시지는 폐기된다 (L41, T-11-28)", () => 
     expect((await settle(host, m1)).map((m) => m.t)).toEqual(["state"]);
 
     await toEndedByMafia(g.code, g.socks);
-    await useLegacyResultDeadline(g.code);
     expect(lastViewOf(host).round).toBe(2);
-    await readyUp(guests, g.socks, 4, 2);
+    await readyUp(guests, g.socks, 3, 2);
     for (const [name, from, msg] of [
       ["이전 round ready", guests[0]!, { t: "ready", on: false, round: 1 }],
       ["이전 round rematch", host, { t: "rematch", round: 1 }],
@@ -248,7 +261,7 @@ describe("이전 판 round 의 메시지는 폐기된다 (L41, T-11-28)", () => 
         expect(`${name}:${s === from ? got.map((m) => m.t).join(",") : got.length}`).toBe(`${name}:${s === from ? "state" : 0}`);
       }
     }
-    expect(lastViewOf(guests[0]!).players.filter((p) => p.ready === true).length).toBe(4); // 이전 round 의 ready off 는 무시됐다
+    expect(lastViewOf(guests[0]!).players.filter((p) => p.ready === true).length).toBe(3); // 이전 round 의 ready off 는 무시됐다
     // 지금 round(2) 의 rematch 는 받아들여져 round 3 이 된다.
     send(host, { t: "rematch", round: 2 });
     for (const s of g.socks) await nextFrame(s, (m) => m.t === "state" && m.view.phase === "assigning" && m.view.round === 3);

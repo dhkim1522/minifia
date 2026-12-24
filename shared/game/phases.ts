@@ -35,9 +35,6 @@ export interface PhaseDef {
 }
 
 export const ASSIGNING_MS = 3_000;
-export const RESULT_WINNER_MS = 1_300;
-export const RESULT_ROLES_MS = 8_000;
-export const RESULT_DISPLAY_MS = RESULT_WINNER_MS + RESULT_ROLES_MS;
 export const ROLE_REVEAL_MS = 15_000;
 // 제시어가 보이는 순간부터 단서를 입력할 수 있다.
 export const KEYWORD_MS = 35_000;
@@ -95,7 +92,8 @@ export const PHASE_DEFS: Readonly<Record<PhaseId, PhaseDef>> = Object.freeze({
   answerReveal: Object.freeze({ durationMs: ANSWER_REVEAL_MS, next: "night", revealsOwnRole: true }),
   night: Object.freeze({ durationMs: NIGHT_MS, next: "morning", revealsOwnRole: true }),
   morning: Object.freeze({ durationMs: MORNING_MS, next: "dayAnnounce", revealsOwnRole: true }),
-  ended: Object.freeze({ durationMs: RESULT_DISPLAY_MS, next: "lobby", revealsOwnRole: true }),
+  // 마감이 없다. 방장이 한 판 더나 대기실을 누를 때까지 결과를 둔다(결정 0132). 빈 방은 ENDED_ROOM_TTL_MS 가 닫는다.
+  ended: Object.freeze({ durationMs: null, next: null, revealsOwnRole: true }),
   // 동시 지목. 진입 길이 = 고르기, 공개 구간 길이는 nominationStepMs. 동률·0표면 훅이 night 로
   nomination: Object.freeze({ durationMs: POINT_PICK_MS, next: "defense", revealsOwnRole: true }),
   runoff: Object.freeze({ durationMs: RUNOFF_INTRO_MS, next: "defense", revealsOwnRole: true }), // 지목 동점(최다 정확히 둘) 결선 — 진입 길이 = 앞머리, 그 뒤 길이는 runoffStepMs. 결선도 동점이면 훅이 night 로

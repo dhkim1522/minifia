@@ -43,7 +43,7 @@ import {
   withRole,
 } from "./helpers";
 import type { Actor as SeatedActor, Game, TestSocket } from "./helpers";
-import { RICH_EXTRA, RICH_TEXT, chatKeysOf, endedGame4, helloForLog, readyUp, richEndedGame6, toEndedByMafia, until, useLegacyResultDeadline } from "./helpers";
+import { RICH_EXTRA, RICH_TEXT, chatKeysOf, endedGame4, helloForLog, readyUp, richEndedGame6, toEndedByMafia, until } from "./helpers";
 
 const GAME_RULES = RULES;
 
@@ -1017,9 +1017,8 @@ describe("6명 한 판: 낮 처형(토론 끝내기·지목·변론·생사 투�
             const scripted = badgeScript.get(pl.seat);
             // 대기실에는 선택 전 프레임도 있다. 시작한 뒤에는 대본에서 고른 옷만 판 내내 공개된다.
             if (v.phase !== "lobby" || pl.look !== undefined) expect(pl.look).toBe(dressScript.get(pl.seat));
-            // 다시 하기 준비(11-08, D-12): ready 는 결과 단계에서 방장(늘 준비)의 줄에만 실린다 — 이 판은 아무도 준비 토글을 하지 않았다. 값은 true 뿐이고 신분과 무관하다.
-            const readyKey = v.phase === "ended" && pl.isHost ? ["ready"] : [];
-            const base = ["alive", "animal", "connected", "isHost", "nickname", "seat", ...readyKey, ...(pl.look !== undefined ? ["look"] : []), ...(known.includes(pl.seat) ? ["wasMafia"] : [])].sort();
+            // 이 판은 아무도 한 판 더를 누르지 않았으므로 ready 키가 없다(결정 0132).
+            const base = ["alive", "animal", "connected", "isHost", "nickname", "seat", ...(pl.look !== undefined ? ["look"] : []), ...(known.includes(pl.seat) ? ["wasMafia"] : [])].sort();
             if (pl.badge === undefined) {
               expect(Object.keys(pl).sort()).toEqual(base);
               continue;
@@ -1696,7 +1695,6 @@ describe("다시 하기 · 쉬는 사람 프레임 전수 (D-12~D-16, L38·L39·
     async () => {
       const g = await richEndedGame6({ extras: true });
       const code = g.code;
-      await useLegacyResultDeadline(code);
       const host = g.socks[0]!;
       const sitterSock = g.socks[5]!;
       const sitterToken = g.actors[5]!.token;
@@ -1704,10 +1702,10 @@ describe("다시 하기 · 쉬는 사람 프레임 전수 (D-12~D-16, L38·L39·
       let players = g.socks.slice(0, 5);
 
       // L44: 새 공개 경로 players[].ready 의 값은 신분과 무관하다 — 모든 신분 소켓의 players[] 가 같다.
-      await readyUp(players.slice(1), g.socks, 5);
+      await readyUp(players.slice(1), g.socks, 4);
       const rows = new Set(g.socks.map((s) => JSON.stringify(lastViewOf(s).players)));
       expect(rows.size).toBe(1);
-      for (const s of g.socks) expect(lastViewOf(s).players.filter((p) => p.ready === true).length).toBe(5);
+      for (const s of g.socks) expect(lastViewOf(s).players.filter((p) => p.ready === true).length).toBe(4);
 
       // 1판 → 2판
       const since1 = g.socks.map((s) => mark(s));
@@ -1747,7 +1745,6 @@ describe("다시 하기 · 쉬는 사람 프레임 전수 (D-12~D-16, L38·L39·
 
       // 2판 끝 → 쉬던 사람이 sat 로 합류
       await toEndedByMafia(code, players);
-      await useLegacyResultDeadline(code);
       await nextFrame(sitterSock, (m) => m.t === "state" && m.view.phase === "ended");
       const satView = lastViewOf(sitterSock);
       expect(satView.me.role).toBeUndefined();
@@ -1760,7 +1757,7 @@ describe("다시 하기 · 쉬는 사람 프레임 전수 (D-12~D-16, L38·L39·
 
       // 준비: 합류한 사람이 round 2 로 준비하면 6명이 모두 참가자가 된다.
       const all = [...players, sitterSock];
-      await readyUp([...players.slice(1), sitterSock], all, 6, 2);
+      await readyUp([...players.slice(1), sitterSock], all, 5, 2);
       const since2 = all.map((s) => mark(s));
       send(players[0]!, { t: "rematch", round: 2 });
       for (const s of all) await nextFrame(s, (m) => m.t === "state" && m.view.phase === "assigning" && m.view.round === 3);

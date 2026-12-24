@@ -508,7 +508,7 @@ describe("방 화면 전수 — 이름표 0건·접근성 이름 (TOOL-04)", () 
     ];
     for (const view of views) {
       const { unmount } = renderRoom(view);
-      for (const el of document.body.querySelectorAll(" .mv-tool, .mv-float, .mf-room-tool, [data-game-menu], [data-map-chip], [data-sound-button], .mv-closepill")) seen.add(el.getAttribute("aria-label") ?? "");
+      for (const el of document.body.querySelectorAll(" .mv-tool, .mv-float, .mf-room-tool, [data-game-menu], [data-map-chip], [data-sound-button], .mv-closepill")) seen.add(el.getAttribute("aria-label") ?? el.textContent ?? "");
       expect(document.body.innerHTML).not.toMatch(/aria-label="[^"]*(seat|nonce|token|mafia|police|doctor)/i);
       unmount();
     }

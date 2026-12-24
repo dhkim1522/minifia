@@ -31,7 +31,6 @@ import { stepRunoff } from "./runoff";
 import { routeAfterDayAnnounce, stepShowdown } from "./showdown";
 import { enterMorning, enterNight } from "./night";
 import { PHASE_DEFS, PHASE_INTRO_MS, PHASE_INTRO_SWITCH, nextPhaseOf, phaseHasIntro } from "./phases";
-import { resetRoomForLobby } from "./rematch";
 import { RULES } from "./ruleset";
 import type { RoomState } from "./room";
 import { stepVerdict } from "./verdict";
@@ -100,7 +99,6 @@ const HOOKS: PhaseHooks = {
     verdict: stepVerdict,
     execution: routeAfterExecution,
     morning: routeAfterMorning,
-    ended: (s) => ({ state: resetRoomForLobby(s, true), stay: false, next: "lobby" }),
   },
 };
 

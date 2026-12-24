@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { assignRoles } from "../../shared/game/roles";
 import { ROOM_TTL_MS, beginGame, roundOf } from "../../shared/game/room";
 import type { Player, RoomState } from "../../shared/game/room";
-import {
+import { allAgain, backToLobby,
   REMATCH_MAX_AGE_MS,
   REMATCH_STALE_MS,
   attachBenchConnection,
@@ -92,11 +92,11 @@ const four = (): Player[] => [dirtyPlayer(0), ready(1), ready(2), ready(3)];
 const keysOf = (value: object): string => Object.keys(value).sort().join(",");
 
 describe("isReady (D-12)", () => {
-  it("방장·봇은 늘 참, 손님은 ready 가 true 일 때만", () => {
-    expect(isReady(dirtyPlayer(0), "p0")).toBe(true);
-    expect(isReady(dirtyPlayer(5, { isBot: true }), "p0")).toBe(true);
-    expect(isReady(ready(1), "p0")).toBe(true);
-    expect(isReady(dirtyPlayer(1), "p0")).toBe(false);
+  it("봇은 늘 참, 방장을 포함한 사람은 ready 가 true 일 때만", () => {
+    expect(isReady(dirtyPlayer(0))).toBe(false);
+    expect(isReady(dirtyPlayer(5, { isBot: true }))).toBe(true);
+    expect(isReady(ready(1))).toBe(true);
+    expect(isReady(dirtyPlayer(1))).toBe(false);
   });
 });
 
@@ -121,8 +121,9 @@ describe("setReady (D-12, REMATCH-01)", () => {
     if (off.ok) expect(Object.hasOwn(off.state.players.find((p) => p.id === "p2")!, "ready")).toBe(false);
   });
 
-  it("방장·봇·모르는 사람·나간 사람은 ok:false", () => {
-    expect(setReady(ended, "p0", true, 1).ok).toBe(false);
+  it("방장도 누를 수 있다. 봇·모르는 사람·나간 사람은 ok:false", () => {
+    const host = setReady(ended, "p0", true, 1);
+    expect(host.ok && host.state.players.find((p) => p.id === "p0")?.ready).toBe(true);
     const withBot = endedRoom([dirtyPlayer(0), dirtyPlayer(1), dirtyPlayer(2, { isBot: true }), dirtyPlayer(3)]);
     expect(setReady(withBot, "p2", true, 1).ok).toBe(false);
     expect(setReady(ended, "nobody", true, 1).ok).toBe(false);
@@ -135,6 +136,38 @@ describe("setReady (D-12, REMATCH-01)", () => {
     expect(setReady({ ...ended, phase: "night" }, "p1", true, 1).ok).toBe(false);
     expect(setReady(ended, "p1", true, 2).ok).toBe(false);
     expect(setReady(ended, "p1", true, 0).ok).toBe(false);
+  });
+});
+
+describe("allAgain — 모두 누르면 바로 시작 (결정 0132)", () => {
+  const all = (over: Partial<Player> = {}): Player[] => [ready(0), ready(1), ready(2), ready(3), ready(4, over)];
+  it("연결된 사람이 모두 눌렀고 4명 이상이면 참", () => {
+    expect(allAgain(endedRoom(all()))).toBe(true);
+    expect(allAgain(endedRoom(all({ ready: undefined })))).toBe(false);
+    expect(allAgain(endedRoom([ready(0), ready(1), ready(2)]))).toBe(false);
+    expect(allAgain(endedRoom([dirtyPlayer(0), ready(1), ready(2), ready(3), ready(4)]))).toBe(false);
+  });
+  it("나갔거나 끊긴 사람은 기다리지 않는다. 방장이 끊겼으면 시작하지 않는다", () => {
+    expect(allAgain(endedRoom(all({ ready: undefined, left: true })))).toBe(true);
+    expect(allAgain(endedRoom(all({ ready: undefined, connected: false, connId: null })))).toBe(true);
+    expect(allAgain(endedRoom([ready(0, { connected: false, connId: null }), ready(1), ready(2), ready(3), ready(4)]))).toBe(false);
+  });
+  it("결과 단계가 아니면 거짓", () => {
+    expect(allAgain({ ...endedRoom(all()), phase: "lobby" })).toBe(false);
+  });
+});
+
+describe("backToLobby — 방장만 결과를 닫는다 (결정 0132)", () => {
+  it("방장·결과 단계·판 번호가 맞을 때만 대기실로 돌아가고 역할은 남지 않는다", () => {
+    const s = endedRoom(four());
+    expect(backToLobby(s, "p1", 1).ok).toBe(false);
+    expect(backToLobby(s, "p0", 2).ok).toBe(false);
+    expect(backToLobby({ ...s, phase: "night" }, "p0", 1).ok).toBe(false);
+    const r = backToLobby(s, "p0", 1);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.phase).toBe("lobby");
+    expect(r.state.players.every((p) => p.role === undefined && p.ready === undefined)).toBe(true);
   });
 });
 

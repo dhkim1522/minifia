@@ -550,7 +550,7 @@ describe("buildView 단계 길이 (D-15, 결정 0012)", () => {
       return `${phase}:${v.phaseDurationMs}:${v.phaseEndsAt === s.phaseEndsAt}:${v.serverNow}`;
     });
     expect(got.join(" ")).toBe(
-      `lobby:null:true:77777 assigning:3000:true:77777 roleReveal:15000:true:77777 keyword:35000:true:77777 dayAnnounce:5000:true:77777 discussion:90000:true:77777 nomination:7300:true:77777 defense:15000:true:77777 verdict:6300:true:77777 execution:11500:true:77777 answerReveal:12000:true:77777 night:30000:true:77777 morning:5000:true:77777 ended:9300:true:77777`,
+      `lobby:null:true:77777 assigning:3000:true:77777 roleReveal:15000:true:77777 keyword:35000:true:77777 dayAnnounce:5000:true:77777 discussion:90000:true:77777 nomination:7300:true:77777 defense:15000:true:77777 verdict:6300:true:77777 execution:11500:true:77777 answerReveal:12000:true:77777 night:30000:true:77777 morning:5000:true:77777 ended:null:true:77777`,
     );
   });
 
@@ -714,8 +714,7 @@ describe("buildView 전수 누출 검사 (T-01-23)", () => {
               const was = s.players.find((q) => q.seat === entry.seat)!;
               const wantWas = phase !== "execution" && !isAlive(was) && was.wasMafia !== undefined;
               if (("wasMafia" in entry) !== wantWas) violations.push(`${tag}: wasMafia presence seat${entry.seat}`);
-              // 11-08(D-12): 결과 단계에서만, 준비로 세는 사람(여기서는 방장뿐)의 행에 ready(true 뿐)가 더해진다 — 신분과 무관한지는 "준비 players[].ready" describe 가 본다.
-              const want = phase === "ended" && entry.isHost ? "alive,animal,connected,isHost,nickname,ready,seat" : "alive,animal,connected,isHost,nickname,seat";
+              const want = "alive,animal,connected,isHost,nickname,seat";
               if (keys !== want) violations.push(`${tag}: players[] keys ${keys}`);
             }
             // 서버 전용 필드 이름은 어느 경로에도 없다
@@ -2149,10 +2148,10 @@ describe("준비 players[].ready · players[].sat (11-08, D-12·D-13)", () => {
   const rowsOf = (s: RoomState, viewerId: string): string =>
     buildView(s, viewerId, 0).players.map((p) => `${p.seat}:${p.ready === true ? "R" : "-"}${p.sat === true ? "S" : "-"}`).join(",");
 
-  it("끝난 판: 방장은 늘 준비, 손님은 ready 일 때만, 모든 시점에서 같은 값이다", () => {
+  it("끝난 판: 봇이 아닌 사람은 방장도 ready 일 때만, 모든 시점에서 같은 값이다", () => {
     const g0 = guests[0]!;
     const s: RoomState = { ...base, players: base.players.map((p) => (p.id === g0.id ? { ...p, ready: true as const } : p)) };
-    const want = [...s.players].sort((a, b) => a.seat - b.seat).map((p) => `${p.seat}:${p.id === hostId || p.id === g0.id ? "R" : "-"}-`).join(",");
+    const want = [...s.players].sort((a, b) => a.seat - b.seat).map((p) => `${p.seat}:${p.id === g0.id ? "R" : "-"}-`).join(",");
     for (const viewer of s.players) expect(rowsOf(s, viewer.id)).toBe(want);
   });
 

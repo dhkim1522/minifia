@@ -224,7 +224,7 @@ describe("RoomScreen: 배정 → 확인 사이에 무대가 다시 만들어지�
     rerender(renderRoom());
     expect(container.querySelector("[data-world-stage-fake]")).toBe(stage);
     expect(probe.mounts).toBe(1);
-    expect(stageProps().scene?.table).toEqual({ mode: "eye" });
+    expect(stageProps().scene?.table).toMatchObject({ mode: "eye" });
     expect(container.querySelector("[data-result-stage]")).not.toBeNull();
   });
 

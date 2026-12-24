@@ -18,7 +18,7 @@ import type { PhaseId } from "../../shared/protocol";
 import { POLICE_CARD_AT } from "../game/dayView";
 import type { AudioView } from "./audioView";
 import { recipeDurationMs, type BedId, type SfxId } from "./recipes";
-import { castScript, EMOTE_OTHERS_DB, emoteSoundGate, flipCue, flipScript, lightCues, MORNING_SLASH_AT, morningScript, nightCues, nightEndScript, pickScript, pointedScript, tickSchedule, verdictScript, willScript, type Script, type DuckSpan, type EmoteGateState, type Rng, type ScriptItem } from "./script";
+import { castScript, EMOTE_OTHERS_DB, emoteSoundGate, flipCue, recallCue, flipScript, lightCues, MORNING_SLASH_AT, morningScript, nightCues, nightEndScript, pickScript, pointedScript, tickSchedule, verdictScript, willScript, type Script, type DuckSpan, type EmoteGateState, type Rng, type ScriptItem } from "./script";
 import type { EmoteSignal, LocalSignal, ResultSignal } from "./signals";
 
 /** 단계 → 침대 표: 16개 단계 전수(keyword·answerReveal 포함). null 은 침대 없음(assigning: 침대가 페이드아웃). 맵에 따라 바꾸지 않는다 (O-7) */
@@ -301,6 +301,10 @@ export interface SignalContext {
 /** 결과 사건 하나의 소리(12-11, C-6). ended 단계에서만 난다 — 다른 단계의 result 신호는 무시한다(T-12-41). 사건이 시계에서 한 번 나가므로 감독은 상태를 쥐지 않는다 */
 function resultSignal(signal: ResultSignal, cur: AudioView, out: DirectOutput): void {
   if (cur.phase !== "ended") return;
+  if (signal.step === "scene") {
+    emitTimed(`result:scene:${signal.i}`, recallCue(signal.i), out);
+    return;
+  }
   if (signal.step === "flip") {
     emitTimed(`result:flip:${signal.i}`, flipCue(signal.i), out);
     return;

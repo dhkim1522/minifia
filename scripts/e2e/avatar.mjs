@@ -452,8 +452,9 @@ export function makeAvatarFlows(helpers) {
       }
       await skipDayToExecution(hp, ht, [gp]);
       await ht.waitFor(v => v.phase === "ended" && v.result?.winner === "citizenWin", 14000, "시민 승리 결과");
-      await hp.locator(`[data-result-role-row="${hSeat}"]`).waitFor({ timeout: 5000 });
-      await Promise.all([ht, gt].map(t => t.waitFor(v => v.phase === "lobby", 14000, "같은 방 대기실 복귀")));
+      await hp.locator(`[data-result-role-row="${hSeat}"]`).waitFor({ timeout: 20000 });
+      await hp.locator("[data-result-home]").click({ timeout: 3000 });
+      await Promise.all([ht, gt].map(t => t.waitFor(v => v.phase === "lobby", 5000, "같은 방 대기실 복귀")));
       await Promise.all([hp, gp].map(page => page.locator(".mf-lobby").waitFor({ timeout: 5000 })));
       const restored = await until(async () => {
         const restoredLooks = await Promise.all([readLooks(hp), readLooks(gp)]);

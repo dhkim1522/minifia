@@ -339,7 +339,7 @@ describe("결과 단계 의상 (D-16)", () => {
     send(g.dead.sock, { t: "dress", look: "noir" });
     const lookOf = (viewer: Seated["host"], seatNo: number): string | undefined => lastViewOf(viewer).players.find((p) => p.seat === seatNo)?.look;
     await until("의상 반영", async () => g.socks.every((s) => lookOf(s, g.living[0]!.seat) === "hood" && lookOf(s, g.dead.seat) === "noir"));
-    await closePhase(g.code);
+    send(g.socks[0]!, { t: "toLobby", round: 1 });
     await until("같은 방 대기실", async () => g.socks.every((s) => lastViewOf(s).phase === "lobby"));
     send(g.socks[0]!, { t: "start" });
     await until("새 판", async () => g.socks.every((s) => lastViewOf(s).phase === "assigning"));

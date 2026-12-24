@@ -34,7 +34,7 @@ import { placeGuess } from "../shared/game/guess";
 import { completeNight, pickRecipientIds, pickTarget } from "../shared/game/night";
 import { BADGE_MIN_GAP_MS, setBadge } from "../shared/game/badge";
 import { LOOK_MIN_GAP_MS, setLook } from "../shared/game/look";
-import { attachBenchConnection, detachBenchConnection, findAnyByToken, isResting, leaveBench, rematch, setReady } from "../shared/game/rematch";
+import { attachBenchConnection, detachBenchConnection, findAnyByToken, allAgain, backToLobby, isResting, leaveBench, rematch, setReady } from "../shared/game/rematch";
 import { buildGameRow, buildPlayRow, playLeftCount } from "../shared/game/gameLog";
 import type { GameRow } from "../shared/game/gameLog";
 import { countFault, finishPlay, insertGame, insertPlay } from "./gameLog";
@@ -446,6 +446,9 @@ export class Room extends DurableObject<Env> {
       case "rematch":
         await this.handleRematch(ws, msg.round);
         return;
+      case "toLobby":
+        await this.handleToLobby(ws, msg.round);
+        return;
       case "whisper":
         if (!RULES.whisper) {
           this.rejectDisabled(ws);
@@ -525,6 +528,8 @@ export class Room extends DurableObject<Env> {
     if (this.room.phase === "ended") {
       // 결과 단계(D-14): 지우지 않고 left 로 표시만 한다 — 월드·명단은 그대로, 방장이면 이양된 새 hostId 가 실린다.
       this.room = result.state;
+      // 기다리던 마지막 한 사람이 나가면 남은 사람은 모두 누른 상태다 — 바로 시작한다(결정 0132)
+      if (this.room !== null && allAgain(this.room) && (await this.startAgain(this.room.hostId, roundOf(this.room)))) return;
       await this.persistAndBroadcast();
       await this.reschedule();
       return;
@@ -834,7 +839,21 @@ export class Room extends DurableObject<Env> {
     }
     if (result.state === this.room) return;
     this.room = result.state;
-    await this.persistAndBroadcast();
+    await this.persistAndBroadcast(); // 마지막 사람의 불도 먼저 켜 보인다
+    if (allAgain(this.room)) await this.startAgain(this.room.hostId, round);
+  }
+
+  // 방장이 결과를 닫고 대기실로 간다(결정 0132). 거절 응답은 handleReady 와 같다.
+  private async handleToLobby(ws: WebSocket, round: number): Promise<void> {
+    const att = this.attachmentOf(ws);
+    if (!att || !this.room) {
+      this.sendTo(ws, { t: "error", code: "BAD_MESSAGE" });
+      return;
+    }
+    const now = Date.now();
+    const result = backToLobby(this.room, att.playerId, round);
+    if (result.ok) await this.returnToLobby(result.state, now);
+    else this.sendTo(ws, { t: "state", view: buildView(this.room, att.playerId, now) });
   }
 
   // 다시 하기 시작(11-08, 결정 D-12·D-15): 게이트는 전부 규칙 함수(rematch)가 서버 상태로 판정한다. 거절 응답은 handleReady 와 같다(L40, T-11-27·T-11-28).
@@ -846,12 +865,16 @@ export class Room extends DurableObject<Env> {
       this.sendTo(ws, { t: "error", code: "BAD_MESSAGE" });
       return;
     }
+    if (await this.startAgain(att.playerId, round)) return;
+    this.sendTo(ws, { t: "state", view: buildView(this.room, att.playerId, Date.now()) });
+  }
+
+  /** 새 판을 시작한다. 방장이 직접 누르거나 모두가 한 판 더를 눌렀을 때 온다. 조건이 맞지 않으면 false */
+  private async startAgain(hostId: string, round: number): Promise<boolean> {
+    if (!this.room) return false;
     const now = Date.now();
-    const result = rematch(this.room, att.playerId, round, now, cryptoRandInt, keywordPickerNow());
-    if (!result.ok) {
-      this.sendTo(ws, { t: "state", view: buildView(this.room, att.playerId, now) });
-      return;
-    }
+    const result = rematch(this.room, hostId, round, now, cryptoRandInt, keywordPickerNow());
+    if (!result.ok) return false;
     this.room = { ...result.state, gameId: crypto.randomUUID() }; // 새 판은 새 판 id(D-16)
     await this.deleteChatKeys([...(await this.ctx.storage.list({ prefix: CHAT_KEY_PREFIX })).keys()]);
     this.dropChat();
@@ -866,6 +889,7 @@ export class Room extends DurableObject<Env> {
     await this.reschedule();
     await this.flushWorld();
     await this.recordStart(now);
+    return true;
   }
 
   // 귓속말(09.1.1, 결정 0066-2): 신원은 소켓 첨부의 playerId 뿐이다 — 메시지에 보낸 사람 seat·id 가 없다(대상 seat 만 있다).
@@ -1431,10 +1455,6 @@ export class Room extends DurableObject<Env> {
     // 쉬는 사람 정리(11-08)는 단계와 무관하다. 쉬는 사람은 월드에 없고 다른 소켓의 view 에도 없으므로 정리만으로는 방송하지 않는다.
     const benchPruned = pruneBench(lobbyPruned.state, now);
     if (next !== room) {
-      if (room.phase === "ended" && next.phase === "lobby") {
-        await this.returnToLobby(benchPruned.state, now);
-        return;
-      }
       this.room = benchPruned.state;
       await this.vacateSeats(room.players, benchPruned.state.players);
       this.despawnRemoved(lobbyPruned.removedIds);

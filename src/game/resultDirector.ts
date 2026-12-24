@@ -47,8 +47,8 @@ export interface CastMember {
   alive: boolean;
 }
 
-/** 연출 단계: 4개 구간(gather·flip·light·announce) + final */
-export type ResultStage = "gather" | "flip" | "light" | "announce" | "final" | "winner" | "roles";
+/** 연출 단계: 사건의 전말(recall) + 4개 구간(gather·flip·light·announce) + final */
+export type ResultStage = "gather" | "flip" | "light" | "announce" | "final" | "recall";
 
 export interface ResultState {
   stage: ResultStage;
@@ -128,11 +128,11 @@ export function finalState(cast: readonly CastMember[], winner: GameWinner): Res
   };
 }
 
-/** 서버가 마감 시각을 주는 결과는 승리 발표 후 역할을 한꺼번에 공개한다. */
-export function timedResultState(rolesVisible: boolean, cast: readonly CastMember[], winner: GameWinner): ResultState {
-  return rolesVisible
-    ? { ...finalState(cast, winner), stage: "roles" }
-    : { stage: "winner", costumes: {}, dimmed: [], lit: true, clap: [], announce: true };
+/** 사건의 전말 한 장면(결정 0132): 비추는 사람과 함께 나온 사람이 직업 의상을 입는다. 그때는 살아 있었으므로 탈락자도 입는다 */
+export function recallState(cast: readonly CastMember[], seats: readonly number[]): ResultState {
+  const costumes: Record<number, OutfitId> = {};
+  for (const c of cast) if (seats.includes(c.seat)) costumes[c.seat] = jobOutfit(c.job);
+  return { stage: "recall", costumes, dimmed: [], lit: false, clap: [], announce: false };
 }
 
 /** 한 점 구간 snap 의 구간들: 자리마다 p = [x, z] 한 점, 모두 같은 t0. 최종 상태·건너뛰기가 쓴다 */
