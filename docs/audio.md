@@ -8,7 +8,7 @@
 - 소리 라이브러리: **0** (`package.json` 에 howler·tone·zzfx 등이 없다. 소리는 브라우저 기본 Web Audio 만 쓴다).
 - 레시피(발진기·필터링한 잡음·엔벨로프)는 이 저장소에서 직접 작성했다. 알려진 곡의 선율을 인용하지 않았다. 코드 진행은 일반적인 재즈 화성(Dm9·Gm9·A7♭9)이고 음높이·리듬 배치는 직접 정했다.
 - 작성일: 2026-11-06 (12페이즈).
-- 정적 시험: `test/unit/soundProvenance.test.ts` (오디오 파일·소리 라이브러리가 생기면 아래 표에 행이 있어야 통과), `test/unit/soundProtocol.test.ts` (이 문서의 레시피 지도가 소리 id 56개를 모두 담는지, 서버가 소리를 모르는지), `test/unit/soundStaticGuard.test.ts` (`src/audio/` 가 허용된 입력만 읽는지).
+- 정적 시험: `test/unit/soundProvenance.test.ts` (오디오 파일·소리 라이브러리가 생기면 아래 표에 행이 있어야 통과), `test/unit/soundProtocol.test.ts` (이 문서의 레시피 지도가 소리 id 58개를 모두 담는지, 서버가 소리를 모르는지), `test/unit/soundStaticGuard.test.ts` (`src/audio/` 가 허용된 입력만 읽는지).
 
 ## 샘플을 들일 때 필수 항목
 
@@ -20,7 +20,7 @@
 
 ## 레시피 지도
 
-소리 id는 배경음 7개와 효과음 49개다. `src/audio/recipes.ts`의 `RECIPES`·`BEDS`가 각 소리를 정의한다. 공개 방 상태와 로컬 신호를 해석하는 규칙은 `src/audio/director.ts`, 시간표는 `src/audio/script.ts`에 있다.
+소리 id는 배경음 7개와 효과음 51개다. `src/audio/recipes.ts`의 `RECIPES`·`BEDS`가 각 소리를 정의한다. 공개 방 상태와 로컬 신호를 해석하는 규칙은 `src/audio/director.ts`, 시간표는 `src/audio/script.ts`에 있다.
 
 대기실과 토론에서는 D단조 재즈 화성에 베이스, 브러시, 부드러운 건반을 쌓는다. 대기실은 박마다 여유를 두고 토론은 네 박을 걷는 베이스와 스윙 엇박으로 움직인다. 밤에는 같은 D단조의 건반을 낮게 드문드문 연주한다. 동시 지목은 마감 직전 현이 조여 오다 0.3초 비우고, 다 같이 가리키는 순간 한 번 크게 친다. 정체 공개는 심장 박동 뒤 완전한 정적을 두고, 마피아였으면 붉은 소리(`fate.red`), 아니었으면 차가운 소리(`fate.cold`)가 난다. 공개 전에는 결과를 알려 주는 소리가 없다. 의심표는 종이가 스치고 눌러 붙는 소리다. 의심표 음은 토론 중 현재 공개 의심표가 새로 붙거나 다른 상대에게 옮겨질 때 모두에게 한 번 재생된다.
 
@@ -62,6 +62,8 @@
 | `fate.cold` | 정체 공개: 마피아가 아니었다 | recipes.ts → script.ts (`verdictScript`) |
 | `night.fall` | 밤 진입(모두 같다) | recipes.ts → script.ts · director.ts |
 | `night.cue` | 밤 로컬 큐(각자 난수, 서버 입력 0) | recipes.ts → script.ts · director.ts |
+| `night.step` | 밤 마감 직전 발소리 네 번(모든 역할이 같다) | recipes.ts → script.ts (`nightEndScript`) |
+| `morning.blow` | 희생자가 있는 아침 첫머리의 습격음(모두) | recipes.ts → script.ts (`morningScript`) |
 | `kill.slash` | 암살당한 본인만, 아침 도착 기준 | recipes.ts → script.ts · director.ts |
 | `morning.dawn` | 아침 진입(결과 무관) | recipes.ts → script.ts |
 | `morning.calm` | 평화로운 밤 알림 | recipes.ts → script.ts |
@@ -84,7 +86,7 @@
 | `voice.syl` | 사회자 띠의 웅얼 목소리(글자마다 한 음절, 음높이는 대본 cents). 22페이즈에서 옛 튜토리얼 소리 `tut.*` 12개를 지웠고 이 하나만 남겼다 — 24페이즈 새 튜토리얼이 다시 쓴다 | recipes.ts → voice.ts |
 
 - 소리 없음으로 정한 것: 채팅 수신·보내기, 귓속말 도착, 직업 주장 배지 도장, 준비 토글, 방장 이양, 로비 퇴장, 밤의 모든 UI 조작.
-- 밤 소리(`night.fall`·`night.cue`·`bed.night`)는 모든 역할이 같은 대본을 듣는다. 암살음(`kill.slash`)은 당한 본인만 듣는다.
+- 밤 소리(`night.fall`·`night.cue`·`night.step`·`bed.night`)는 모든 역할이 같은 대본을 듣는다. 암살음(`kill.slash`)은 당한 본인만 듣는다.
 
 ## 시험 페이지
 

@@ -34,7 +34,7 @@ const HOLD_SUSPECT_TAB: FirstGameGuideStep = {
 };
 const VERDICT: FirstGameGuideStep = {
   id: "verdict", title: "생사 투표", text: "살릴지 처형할지 골라요. 누르지 않으면 살린다로 세요.",
-  target: ".mv-verdict:has([data-verdict]:enabled)", preferBelow: true, group: true,
+  target: ".mv-verdict:has([data-verdict]:enabled)", cardBoundary: ".mf-phase-event__card", group: true,
 };
 const VOTE: FirstGameGuideStep = {
   id: "nomination", title: "지목 투표", text: "모두 동시에 골라요. 의심되는 사람의 카드를 누르세요.",

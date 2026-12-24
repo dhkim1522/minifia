@@ -13,7 +13,7 @@ import { WILL_MAX_GRAPHEMES } from "../../shared/game/will";
 import type { ClientMessage, RoomView } from "../../shared/protocol";
 import { emitSignal } from "../audio/signals";
 import { AnswerPresentation } from "../components/AnswerPresentation";
-import { DayMoment } from "../components/DayMoment";
+import { DayGlow, DayMoment } from "../components/DayMoment";
 import { FirstGameGuide } from "../components/FirstGameGuide";
 import { KillFx } from "../components/KillFx";
 import { PhaseIntro } from "../components/PhaseIntro";
@@ -73,6 +73,7 @@ import { useMapInsets, useTurnTagLayout } from "../net/useMapInsets";
 import { useReducedMotion } from "../net/useReducedMotion";
 import type { RoomConnection } from "../net/useRoomConnection";
 import { sceneLook } from "../world/presence";
+import { dayFilmOf } from "../world/reactions";
 import type { CameraMode } from "../world/presence";
 import { worldTestHooksEnabled } from "../world/testHooks";
 import type { RingKind } from "../world/runtime";
@@ -518,6 +519,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
           if (send({ t: "point", target: seat }) === false) return; // 소켓이 닫혀 못 보냈으면 표시도 바꾸지 않는다
           pointSent.current = { target: seat, at: Date.now() };
           chooseMine(seat);
+          emitSignal({ kind: "vote" }); // 누구를 골랐는지는 싣지 않는다(LS-7)
         },
         group: runoffVoting ? "결선" : showdownPointing ? SHOWDOWN_COPY.pointGroup : "지목",
       }
@@ -816,6 +818,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
     return new Map([[executedSeat, executionAt - offset + EXEC_VANISH_AT]]);
   }, [fading, executedSeat, executionAt, offset]);
 
+  const unmaskedSeat = dayScene?.stage === "fate" && dayScene.mafia === true && !dayScene.dark ? dayScene.seat : undefined;
   const scene = useMemo(() => {
     const look = sceneLook(view, { stageH, ...(view.phase === "execution" && executionFading ? { fading: executionFading } : {}), ...(mine !== undefined ? { mine } : {}), ...(verdictZoom !== undefined ? { verdictZoom } : {}) });
     if (camera) look.camera = camera;
@@ -826,10 +829,16 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
       ...(executionFocus ? { executionFocus: true } : {}),
       ...(cameraFocusAt !== undefined ? { focusAt: cameraFocusAt } : {}),
       ...(tableVoice ? { voice: { seat: tableVoice.seat, at: tableVoice.at } } : {}),
+      ...dayFilmOf(view),
     };
+    // 마피아였다면 정체가 열리는 순간 옷이 바뀐다. 그 전에는 옷에도 드러나지 않는다.
+    if (unmaskedSeat !== undefined) {
+      const seat = look.seats[unmaskedSeat];
+      if (seat) look.seats[unmaskedSeat] = { ...seat, costume: "mafia", unmasked: true };
+    }
     if (tableBallot && view.phase === "runoff") look.pin = null;
     return look;
-  }, [view, stageH, executionFading, mine, verdictZoom, camera, tableCameraOn, tableBallot, centerTable, cameraFocus, executionFocus, cameraFocusAt, tableVoice]);
+  }, [view, stageH, executionFading, mine, verdictZoom, camera, tableCameraOn, tableBallot, centerTable, cameraFocus, executionFocus, cameraFocusAt, tableVoice, unmaskedSeat]);
 
   return (
     <main ref={rootRef} className={inOpening ? "mf-root mf-pregame mf-pregame--seated" : "mf-root mf-game"} data-game-stage={inOpening || inEnding ? undefined : ""} data-phase={view.phase} data-night-dark={nightDark ? "true" : undefined} data-ghost-view={ghost ? "true" : undefined} data-kb-open={kbLifted ? "true" : undefined} data-suspect-mode={inOpening || inEnding ? undefined : suspect.mode ? "on" : "off"} data-suspects={suspectsMirror}>
@@ -918,6 +927,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
           ) : null}
         </PhaseEvent>
       ) : null}
+      {!inOpening && !inEnding ? <DayGlow scene={dayScene} /> : null}
       {!introActive && !kbOpen && layerKind === null ? (
         <DayMoment view={view} scene={dayScene} send={send} canSend={canSend} rejected={rejects}
           call={callTool === "verdict" && view.me.verdictVote === undefined} onCallUsed={markCallUsed} />

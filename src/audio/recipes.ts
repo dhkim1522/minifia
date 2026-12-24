@@ -132,7 +132,7 @@ export const SFX_IDS = [
   "runoff.intro", "runoff.reveal", "showdown.reveal", "vote.cast",
   "verdict.heart", "execution.gavel", "execution.rise", "verdict.flip", "verdict.reject",
   "fate.red", "fate.cold",
-  "night.fall", "night.cue", "kill.slash", "morning.dawn", "morning.calm", "chalk.draw", "morning.saved",
+  "night.fall", "night.cue", "night.step", "morning.blow", "kill.slash", "morning.dawn", "morning.calm", "chalk.draw", "morning.saved",
   "will.quill", "will.seal", "will.fold",
   "emote.clap", "emote.praise", "emote.handshake", "emote.dance", "emote.surprise", "emote.cry", "emote.deny",
   "emote.point", "emote.throat",
@@ -418,6 +418,18 @@ export const RECIPES: Readonly<Record<SfxId, Recipe>> = {
     osc("sine", 800, 120, 50, 1, [4, 90, 0, 20]),
     osc("sine", 960, 120, 50, dbToLin(-3), [4, 90, 0, 20]),
   ]),
+  // 마루를 딛는 발소리 하나: 낮게 꺼지는 쿵과 나무가 눌리는 소리
+  "night.step": recipe("night.step", "sfx", 1, -17, [
+    osc("sine", 0, 130, [92, 48], 1, thud(130)),
+    nz(6, 60, lp(420, 220), 0.6, perc(60)),
+    nz(70, 90, bp(780, 520, 4), 0.16, [20, 50, 0, 20]),
+  ]),
+  // 암전 뒤의 습격음. 당한 본인의 칼날 소리(kill.slash)와 달리 모두가 듣고 누구인지는 싣지 않는다
+  "morning.blow": recipe("morning.blow", "sfx", 0, -12, [
+    osc("sine", 0, 620, [130, 41], 1, [3, 560, 0, 50]),
+    nz(0, 130, lp(1400, 260), 0.8, [2, 110, 0, 18]),
+    osc("triangle", 0, 380, [196, 92], 0.3, [3, 340, 0, 30]),
+  ]),
   "kill.slash": recipe("kill.slash", "sfx", 0, -12, [
     nz(0, 200, hp(3000, 800), 1, [2, 190, 0, 20]),
     osc("sine", 0, 400, [140, 60], 1, [3, 390, 0, 30]),
@@ -646,6 +658,8 @@ export const SCREEN_COUNTERPART: Readonly<Record<SoundId, string>> = {
   "verdict.reject": "살았다 글자와 돌아오는 빛",
   "night.fall": "밤 장면으로 바뀌는 전환",
   "night.cue": "ambient: 밤 긴장 맥박 비네트(모든 폰이 각자 난수로 같은 규칙)",
+  "night.step": "밤 마감 직전 발소리마다 조여 드는 화면 가장자리(모든 역할이 같다)",
+  "morning.blow": "희생자가 있는 아침의 붉은 번쩍임",
   "kill.slash": "암살 이펙트 번쩍임",
   "morning.dawn": "아침 장면으로 바뀌는 전환",
   "morning.calm": "평화로운 밤 알림 문구",

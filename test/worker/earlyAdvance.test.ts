@@ -4,7 +4,7 @@
 import { env } from "cloudflare:workers";
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { EARLY_GRACE_MS } from "../../shared/game/early";
+import { EARLY_GRACE_MS, NIGHT_GRACE_MS } from "../../shared/game/early";
 import { VERDICT_CAST_MS } from "../../shared/game/phases";
 import type { RoomView, ServerMessage } from "../../shared/protocol";
 import { openKeyword } from "../helpers/keyword";
@@ -55,15 +55,15 @@ async function actAndSettle(socks: TestSocket[], act: () => void): Promise<RoomV
   return out;
 }
 
-/** 마감이 줄어든 순간: 모든 소켓이 정확히 state 한 장을 받고, 같은 phaseEndsAt(= 저장값)·단계 길이 그대로이며 serverNow 기준으로 약 1.5초 뒤다. */
-function expectShrunk(got: RoomView[][], storedEndsAt: number, origin: number, durationMs: number): void {
+/** 마감이 줄어든 순간: 모든 소켓이 정확히 state 한 장을 받고, 같은 phaseEndsAt(= 저장값)·단계 길이 그대로이며 serverNow 기준으로 단계별로 남기는 시간(밤 3초, 그 밖 1.5초) 뒤다. */
+function expectShrunk(got: RoomView[][], storedEndsAt: number, origin: number, durationMs: number, grace = EARLY_GRACE_MS): void {
   for (const views of got) {
     expect(views.length).toBe(1);
     const v = views[0]!;
     expect(v.phaseEndsAt).toBe(storedEndsAt);
     expect(v.phaseDurationMs).toBe(durationMs);
-    expect(v.phaseEndsAt! - v.serverNow).toBeLessThanOrEqual(EARLY_GRACE_MS);
-    expect(v.phaseEndsAt! - v.serverNow).toBeGreaterThan(EARLY_GRACE_MS - 800);
+    expect(v.phaseEndsAt! - v.serverNow).toBeLessThanOrEqual(grace);
+    expect(v.phaseEndsAt! - v.serverNow).toBeGreaterThan(grace - 800);
   }
   expect(storedEndsAt).toBeLessThan(origin);
 }
@@ -206,7 +206,7 @@ describe("밤 — 산 사람 전원이 고르면 일찍 넘어가고 연장은 �
     const last = order[3]!;
     const got = await actAndSettle(socks, () => send(last.sock, last.role === "citizen" ? { t: "nightDone" } : { t: "pick", target: 1 }));
     const shrunk = (await storedRoom(room.code)).phaseEndsAt!;
-    expectShrunk(got, shrunk, origin, 30_000);
+    expectShrunk(got, shrunk, origin, 30_000, NIGHT_GRACE_MS);
     noEarlyFrom(socks);
     expect(await alarmOf(room.code)).toBe(shrunk);
 

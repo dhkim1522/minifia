@@ -25,7 +25,7 @@ export type BackdropProps =
       scene: SceneId;
       /** 처음에는 이 장면이 보였다가 곧 scene 으로 크로스페이드한다 */
       fromScene?: SceneId;
-      /** 밤 그림 층 안에 가장자리 비네팅 하나를 둔다(05-03, DayScene 만 켠다). 층과 함께 켜지고 꺼진다. */
+      /** 밤 그림 층 안에 가장자리 비네팅 하나를 둔다(05-03, DayBeat 만 켠다). 층과 함께 켜지고 꺼진다. */
       vignette?: boolean;
     })
   | (BaseProps & { layout: "entry"; scene: "lobby"; fromScene?: undefined; vignette?: undefined });

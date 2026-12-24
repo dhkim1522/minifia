@@ -5,7 +5,7 @@ import "../helpers/singleLineErrors";
 import { FLIP_LAST_AT, FLIP_RESULT_AT, flipTimes, PICK_COUNT_BEFORE, POINT_FOCUS_AT, POINT_NAME_AT } from "../../shared/game/beats";
 import { EXEC_HUSH_AT, EXEC_REVEAL_AT, EXECUTION_MS, PIN_OFF_EXEC_AT, POINT_REVEAL_MS, VERDICT_REVEAL_MS, VERDICT_SPARED_MS } from "../../shared/game/phases";
 import type { ClientMessage, RoomView } from "../../shared/protocol";
-import { DayMoment } from "../../src/components/DayMoment";
+import { DayGlow, DayMoment } from "../../src/components/DayMoment";
 import { useDayScene } from "../../src/net/useDayScene";
 
 // 낮의 긴장 박자(결정 0130) 부품: 서버 마감에서 거꾸로 센 박자마다 무엇이 보이고, 공개 전에는 무엇이 없는지.
@@ -284,5 +284,22 @@ describe("박자 시계", () => {
     for (const cls of [".mf-moment .mf-phase-event__card", ".mf-moment__count", ".mf-moment__card"]) expect(reduced).toContain(cls);
     expect(reduced).toMatch(/animation:\s*none/);
     expect(reduced).not.toMatch(/display:\s*none|visibility/);
+  });
+});
+
+describe("장면 위의 빛 — DayGlow", () => {
+  const glow = (scene: Parameters<typeof DayGlow>[0]["scene"]) => render(<DayGlow scene={scene} />).container;
+  it("밤의 발걸음마다 가장자리가 한 번씩 조여 들고 정적에서 닫힌다", () => {
+    const { container, rerender } = render(<DayGlow scene={{ stage: "steps", step: 1, hush: false }} />);
+    const first = container.querySelector("[data-moment-step]");
+    expect(first?.getAttribute("data-moment-step")).toBe("1");
+    rerender(<DayGlow scene={{ stage: "steps", step: 2, hush: false }} />);
+    expect(container.querySelector("[data-moment-step]")).not.toBe(first); // 새로 걸려야 다시 움직인다
+    rerender(<DayGlow scene={{ stage: "steps", step: 4, hush: true }} />);
+    expect(container.querySelector("[data-moment-step]")).toBeNull();
+    expect(container.querySelector("[data-close-in]")?.getAttribute("data-close-in")).toBe("2");
+  });
+  it("아무도 당하지 않은 아침에는 붉은 번쩍임이 없다", () => {
+    expect(glow({ stage: "dawn", victim: false }).querySelector("[data-moment-flash]")).toBeNull();
   });
 });

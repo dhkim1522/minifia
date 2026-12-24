@@ -112,19 +112,19 @@ describe("밤 진입: night.fall + bed.night + 큐 (소리 전용 갈래 / 시�
       const out = direct(av("execution"), NIGHT_VIEW(), clock({ rng: rngOf(seed) }));
       expect(out.bed).toBe("bed.night");
       expect(ids(out)).toEqual(["night.fall"]);
-      expect(out.scripts.map((s) => s.key)).toEqual(["night:1"]);
-      expect(out.scripts[0]!.items.every((i) => i.id === "night.cue")).toBe(true);
+      expect(out.scripts.map((s) => s.key).sort()).toEqual(["night:1", "phase:night:1"]);
+      expect(out.scripts.find((s) => s.key === "night:1")!.items.every((i) => i.id === "night.cue")).toBe(true);
       expect(cueAts(out)).toEqual(planTensionCues(rngOf(seed)));
       expect(cueAts(out)).toEqual(nightCues(rngOf(seed)));
       expectCueRule(cueAts(out));
     }
   });
 
-  it("시각 갈래(visualCues 참): night.fall·침대는 같고 큐 대본은 없다 (큐는 tensionCue 신호가 낸다)", () => {
+  it("시각 갈래(visualCues 참): night.fall·침대는 같고 큐 대본은 없다 (끝의 발소리만, 큐는 tensionCue 신호가 낸다)", () => {
     const out = direct(av("execution"), NIGHT_VIEW(), clock({ visualCues: true }));
     expect(out.bed).toBe("bed.night");
     expect(ids(out)).toEqual(["night.fall"]);
-    expect(out.scripts).toEqual([]);
+    expect(out.scripts.map((s) => s.key)).toEqual(["phase:night:1"]);
   });
 
   it("밤이 아니게 되면 큐 대본을 취소한다", () => {
@@ -216,6 +216,7 @@ describe("LS-3: 밤 소리는 역할과 무관하게 같은 대본이다", () =>
     if (visualCues) {
       // 시각 갈래: TensionVignette 가 planTensionCues(rng) 시각에 tensionCue 신호를 낸다
       cues = planTensionCues(rngOf(seed));
+      for (const s of out.scripts) for (const i of s.items) set.add(i.id);
       for (const _ of cues) for (const c of directSignal({ kind: "tensionCue" }, NIGHT_VIEW(), { visualCues }).now) set.add(c.id);
     } else {
       cues = cueAts(out);
@@ -224,12 +225,12 @@ describe("LS-3: 밤 소리는 역할과 무관하게 같은 대본이다", () =>
     return { ids: set, cues };
   }
 
-  it("역할 다섯 × 모션 줄이기 × 시드 열: id 집합은 {bed.night, night.fall, night.cue} 로 같고 큐는 2~4개 규칙을 지킨다", () => {
+  it("역할 다섯 × 모션 줄이기 × 시드 열: id 집합은 {bed.night, night.fall, night.cue, night.step} 로 같고 큐는 2~4개 규칙을 지킨다", () => {
     for (const seed of SEEDS) {
       for (const role of ROLES) {
         for (const reduced of [false, true]) {
           const run = nightRun(role, reduced, seed);
-          expect([...run.ids].sort(), `${role}/${reduced}/${seed}`).toEqual(["bed.night", "night.cue", "night.fall"]);
+          expect([...run.ids].sort(), `${role}/${reduced}/${seed}`).toEqual(["bed.night", "night.cue", "night.fall", "night.step"]);
           expectCueRule(run.cues);
         }
       }
@@ -393,7 +394,8 @@ describe("아침 진입: morning.dawn + bed.dawn 는 결과와 무관하고 분�
     const a = enter({ eliminated: false, saved: false });
     for (const m of [{ eliminated: false, saved: true }, { eliminated: true, saved: false }, null]) {
       const b = enter(m);
-      expect(b.now).toEqual(a.now);
+      expect(b.now.filter((c) => c.id !== "morning.blow")).toEqual(a.now);
+      expect(b.now.some((c) => c.id === "morning.blow")).toBe(m?.eliminated === true); // 희생자가 있다는 것까지만(공개 값)
       expect(b.bed).toEqual(a.bed);
       expect(b.duck).toEqual(a.duck);
     }

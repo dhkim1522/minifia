@@ -17,7 +17,7 @@ import type { Segment } from "../../shared/game/world";
 import { NETWORK_TEXT } from "../net/copy";
 import { EXECUTION_DUST_MS } from "../game/dayView";
 import { BAR_FOLLOW_SHARE, BAR_TABLE_CAMERA, BAR_WALK_CAMERA, barNameTagFoot, barSeatAt, barSeatYaw, barTableZoom, cameraScale, clampTarget, DEFAULT_CAMERA, DEFAULT_TARGET, eyeTableCamera, followStep, gatherView, NAMETAG_GAP, NAMETAG_H, NAMETAG_MAX_W, PAN_BOX, RESIZE_SETTLE_MS, stageOffsetY, TABLE_EYE_FOV, tableAim, tableEyeAt, tableHeadPitch, tableYaw, WIDE_TABLE_CAMERA } from "./camera";
-import type { V3 } from "./camera";
+import type { TableCamera, V3 } from "./camera";
 import { figForSeat } from "./characterData";
 import type { OutfitId } from "./characterData";
 import { admitEmote, EMOTE_RENDER_MAX, emoteDurationMs } from "./emoteCap";
@@ -30,6 +30,8 @@ import type { CharacterHandle, NightRestSeat, WorldRenderer } from "./renderer";
 import { GHOST_SPRITE, ghostFloatY, ghostTintOf, stageLiftY } from "./presence";
 import { easeInOut, pinAt, pinLevel, pinLights } from "./pinPlan";
 import type { SceneLook } from "./presence";
+import { faceOf, reactionNow } from "./reactions";
+import { shotAt, shotNow } from "./shots";
 import { initialMapStatus, inputBlocked, mapStatusReducer, shouldRecreate } from "./status";
 import { eyeTagsOverlap, placeTurnTag, rankTags, spaceCompactTags } from "./tagOrder";
 import type { TagBox, TurnTagLayout } from "./tagOrder";
@@ -226,7 +228,7 @@ export interface WorldRuntimeDeps {
   /** 카메라 줌이 렌더러에 새로 보내질 때 소수 셋째 자리로 불린다 — E2E 훅 window.__mfPin.zoom 용(09.1.1-13). 제품은 넘기지 않는다 */
   onZoom?: (zoom: number) => void;
   /** 카메라 시점이 바뀌었거나 배율이 바뀔 때 불린다(window.__mfCamera, 21-09 L33). mode 는 지금 실제로 그리는 시점, scale 은 px/단위(소수 둘째) */
-  onCamera?: (state: { mode: "follow" | "fixed"; scale: number; projection?: "eye" | "wide" }) => void;
+  onCamera?: (state: { mode: "follow" | "fixed"; scale: number; projection?: "eye" | "wide" | "shot" }) => void;
   /**
    * 프레임마다 이름표 쓰기 다음에 한 번 불린다(15-05). project(x, z) 는 월드 바닥점(발끝)의 화면 좌표(host 기준 px)를 돌려준다 —
    * 이 콜백 안에서 DOM 에 직접 쓸 수 있다(React 상태를 프레임마다 바꾸지 않는다). 투영할 수 없으면 null
@@ -425,6 +427,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
   let pinK = 0;
   let pinPos: { x: number; z: number } | null = null;
   let pinSeatKey: string | null = null;
+  let beamsOn = false;
   let pinSentKey: string | null = "-";
   let pinHookKey: string | null = null;
   /** 분필 윤곽: 마지막으로 렌더러에 보낸 자리·불투명도 키(바뀔 때만 다시 보낸다) */
@@ -1149,10 +1152,10 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
 
   function aimTable(
     r: WorldRenderer, table: SceneLook["table"], local: ReturnType<typeof tablePosition>,
-    serverNow: number, dt: number, immediate: boolean, offsetY: number, width: number, roomAbove: number,
+    serverNow: number, dt: number, immediate: boolean, offsetY: number, width: number, roomAbove: number, film: TableCamera | null,
   ): void {
     if (!table || !local) {
-      r.setTableView?.(null, offsetY);
+      r.setTableView?.(film, offsetY);
       tableView = null;
       return;
     }
@@ -1206,7 +1209,8 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       tableView.yaw = mix(tableView.yaw, tableView.goalYaw, blend);
       tableView.pitch = mix(tableView.pitch, pitch, blend);
     }
-    r.setTableView?.(table.mode === "eye" ? eyeTableCamera(eye, tableView.yaw, tableView.pitch, tableView.horizontalFov) : WIDE_TABLE_CAMERA, offsetY);
+    // 찍는 구도가 있어도 의자 시점은 계속 맞춰 둔다 — 구도가 끝나면 보던 방향으로 돌아온다.
+    r.setTableView?.(film ?? (table.mode === "eye" ? eyeTableCamera(eye, tableView.yaw, tableView.pitch, tableView.horizontalFov) : WIDE_TABLE_CAMERA), offsetY);
   }
 
   function aimSeatedActor(
@@ -1274,6 +1278,30 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       : compactBar ? look?.table : undefined;
     const localTable = table === undefined ? null : tablePosition(mySeat, sNow, "anchor");
     showNightRest(r, night === undefined ? null : look, night !== undefined && table?.mode === "eye" && localTable !== null ? mySeat : undefined);
+    // 낮의 긴장 구간: 의자 시점 대신 정해진 구도로 찍는다(shots). 구도를 만들 수 없으면(좌석을 못 찾음) 의자 시점 그대로다.
+    const shot = table?.shots === undefined ? null : shotNow(table.shots, sNow);
+    const frame = size();
+    const frameRect = deps.stageRect();
+    const film = shot === null ? null : shotAt(shot, sNow, (seat) => tablePosition(seat, sNow, "execution"),
+      { w: frame.w, h: Math.max(1, frameRect.bottom - frameRect.top) }, reduced);
+    const reaction = table?.reactions === undefined ? null : reactionNow(table.reactions, sNow);
+    const watched = reaction?.watch === true && reaction.seat !== undefined ? tablePosition(reaction.seat, sNow, "execution") : null;
+    /** 카메라가 들어가 있는 사람. 그 사람의 몸은 팔만 그린다 */
+    const eyeSeat = film !== null ? (shot?.frame.kind === "seat" ? shot.frame.seat : undefined)
+      : table?.mode === "eye" && localTable !== null ? mySeat : undefined;
+    // 동시 지목 공개: 가리킨 사람에서 지목된 사람까지 빛 선을 긋는다. 지목된 사람을 가까이 비추기 시작하면 걷는다.
+    const beamShot = film !== null && shot !== null && (shot.frame.kind === "star" || shot.frame.kind === "seat") ? table?.shots?.[0] : undefined;
+    if (beamShot !== undefined || beamsOn) {
+      const age = beamShot === undefined ? 0 : Math.max(0, sNow - beamShot.at);
+      const list = beamShot === undefined || look === null ? [] : [...actors.values()].flatMap((a) => {
+        const target = look?.seats[a.seat]?.pointAt;
+        const from = target === undefined ? null : tablePosition(a.seat, sNow, "execution");
+        const to = target === undefined ? null : tablePosition(target, sNow, "execution");
+        return from && to ? [{ from, to }] : [];
+      });
+      beamsOn = list.length > 0;
+      r.setBeams?.(beamsOn ? list : null, reduced ? 1 : 1 - (1 - Math.min(1, age / 320)) ** 3, 0.85);
+    }
     const voice = table?.voice;
     const voiceAge = voice === undefined ? Infinity : sNow - voice.at;
     const speakerPosition = voice && voiceAge >= -100 && voiceAge < 1800 ? tablePosition(voice.seat, sNow) : null;
@@ -1308,7 +1336,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       const wasDusting = a.dusting;
       a.dusting = elapsedDust !== null && elapsedDust >= 0;
       // 장면이 허용한 직업 의상. 장면에서 지정한 동안만 입고 걷히면 현재 무대 기본 의상으로 돌아온다.
-      const costumeAllowed = look?.spectator ? wantGhost : !wantGhost;
+      const costumeAllowed = look?.spectator ? wantGhost || seatLook?.unmasked === true : !wantGhost;
       const wantCostume = costumeAllowed ? (seatLook?.costume ?? null) : null;
       if (wantCostume !== a.costume) {
         if (wantCostume !== null) {
@@ -1405,15 +1433,18 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
         }
       }
       a.pos = { x: at.x, z: at.z };
-      const eyeView = table?.mode === "eye" && localTable !== null;
+      const eyeView = film !== null || eyeSeat !== undefined;
       const ownSpectatorBody = wantGhost || (look?.spectator === true && seatLook?.fadeAt !== undefined);
-      a.handle.root.visible = !(eyeView && a.seat === mySeat && ownSpectatorBody);
+      a.handle.root.visible = !(a.seat === eyeSeat && a.seat === mySeat && ownSpectatorBody);
       a.handle.setHeadDensity?.(posed && eyeView ? "close" : "world");
-      a.handle.setSeated?.(posed, posed && eyeView && a.seat === mySeat);
+      a.handle.setSeated?.(posed, posed && a.seat === eyeSeat);
+      a.handle.setExpressive?.(!reduced);
+      a.handle.setMood?.(a.ghost ? "base" : faceOf(reaction, a.seat));
       const picked = aim === undefined ? null : tablePosition(aim, sNow);
       let headTarget: V3 | null = null;
       if (posed && tableFurnished) {
         if (picked) headTarget = { ...picked, y: 1.32 };
+        else if (watched && a.seat !== reaction?.seat) headTarget = { ...watched, y: 1.32 };
         else if (chosen && a.seat === mySeat) headTarget = { ...chosen, y: 1.32 };
         else if (react && a.seat === table?.focus) headTarget = viewer;
         else if (speakerPosition && voice) {
@@ -1455,7 +1486,8 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       a.handle.root.scale.setScalar(a.base * scale);
       a.handle.root.position.set(at.x, y, at.z);
       if (a.notes !== null && a.notes.length > 0) {
-        a.handle.setNoteView?.(eyeView && viewer ? Math.atan2(viewer.x - at.x, viewer.z - at.z) - a.yaw : undefined);
+        const from = film?.position ?? viewer;
+        a.handle.setNoteView?.(eyeView && from ? Math.atan2(from.x - at.x, from.z - at.z) - a.yaw : undefined);
       }
       const suspectOutline = a.exit === null && !wantGhost && !a.dusting && suspectTargets?.has(a.seat) ? (reduced ? "fixed" : "pulse") : null;
       if (suspectOutline !== a.suspectOutline) {
@@ -1539,19 +1571,20 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
     }
     offsetCur ??= offsetGoal;
     r.setView(cam, offsetCur, rig);
-    aimTable(r, table, localTable, sNow, dt, reduced || resync, offsetCur, s.w, s.h / 2 - offsetCur - rect.top);
+    aimTable(r, table, localTable, sNow, dt, reduced || resync, offsetCur, s.w, s.h / 2 - offsetCur - rect.top, film);
     if (zoomCur !== zoomSent) {
       zoomSent = zoomCur;
       r.setZoom?.(zoomCur);
       deps.onZoom?.(Math.round(zoomCur * 1000) / 1000);
     }
     if (deps.onCamera !== undefined) {
-      const mode = fixed !== null || tableView !== null ? "fixed" : "follow";
+      const mode = fixed !== null || tableView !== null || film !== null ? "fixed" : "follow";
       const scale = Math.round(zoomCur * cameraScale(s, rig) * 100) / 100;
-      const key = `${mode}|${scale}|${tableView?.mode ?? ""}`;
+      const projection = film?.mode ?? tableView?.mode;
+      const key = `${mode}|${scale}|${projection ?? ""}`;
       if (key !== cameraSent) {
         cameraSent = key;
-        deps.onCamera({ mode, scale, ...(tableView ? { projection: tableView.mode } : {}) });
+        deps.onCamera({ mode, scale, ...(projection ? { projection } : {}) });
       }
     }
 
@@ -1620,7 +1653,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       if (timed) renderMs = performance.now() - a;
     }
     const b = timed ? performance.now() : 0;
-    writeTags(r, s.w, rect, compactFixed, tableView?.mode, speakerPosition ? voice?.seat : undefined, turnTagLayout);
+    writeTags(r, s.w, rect, compactFixed, film?.mode ?? tableView?.mode, eyeSeat, speakerPosition ? voice?.seat : undefined, turnTagLayout);
     if (timed) tagsMs = performance.now() - b;
     if (deps.onProject !== undefined) deps.onProject(projectGround(r), now);
     for (const a of gone) {
@@ -1654,12 +1687,14 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
    */
   function writeTags(
     r: WorldRenderer, width: number, stage: { top: number; bottom: number }, compactFixed: boolean,
-    tableMode?: "eye" | "wide", speaker?: number, turnTagLayout?: TurnTagLayout,
+    tableMode?: TableCamera["mode"], eyeSeat?: number, speaker?: number, turnTagLayout?: TurnTagLayout,
   ): void {
     const dpr = (typeof window !== "undefined" && window.devicePixelRatio) || 1;
     const snap = (v: number): number => Math.round(v * dpr) / dpr;
     const mine = deps.mySeat();
-    const spaceTableTags = tableMode === "eye" && width <= 430 && look?.spreadTableTags === true;
+    /** 사람 사이에서 본다: 내 의자 시점이거나 긴장 구간의 구도 */
+    const near = tableMode === "eye" || tableMode === "shot";
+    const spaceTableTags = near && width <= 430 && look?.spreadTableTags === true;
     const live: Actor[] = [];
     for (const a of actors.values()) {
       if (a.tag === null || !a.tag.isConnected) {
@@ -1683,7 +1718,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       const anchor = r.project(tagFoot ?? { x: a.pos.x, y: a.headY, z: a.pos.z });
       const margin = spaceTableTags ? 0 : 12;
       const hidden = tableMode !== undefined && (
-        (tableMode === "eye" && a.seat === mine) || anchor.visible === false || anchor.sx < margin || anchor.sx > width - margin
+        (near && a.seat === eyeSeat) || anchor.visible === false || anchor.sx < margin || anchor.sx > width - margin
         || anchor.sy >= stage.bottom
       );
       if (hidden) {
@@ -1692,7 +1727,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       }
       const w = a.tagSize?.w || NAMETAG_MAX_W;
       const framed = (compactFixed || tableMode !== undefined) && !a.ghost && a.exit === null;
-      const avoidTurnUi = framed && tableMode === "eye" && turnTagLayout !== undefined;
+      const avoidTurnUi = framed && near && turnTagLayout !== undefined;
       // 긴 이름이 화면에서 잘리거나 맞은편 이름표를 덮지 않게 각자의 반폭에 둔다.
       const half = width / 2;
       const gutter = Math.min(w / 2 + 12, half);
@@ -1700,7 +1735,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       const lane = ownHalf && anchor.sx >= half ? half : 0;
       const laneWidth = ownHalf ? half : width;
       let tagX = anchor.sx;
-      if (!avoidTurnUi && tableMode === "eye" && a.notes && a.notes.length > 0 && anchor.sy - NAMETAG_GAP < stage.top + 45) {
+      if (!avoidTurnUi && near && a.notes && a.notes.length > 0 && anchor.sy - NAMETAG_GAP < stage.top + 45) {
         // 고깔 위가 헤더에 가까우면 이웃 얼굴이 적은 탁자 바깥 쪽을 우선한다.
         tableCenterX ??= r.project({ x: 0, y: BAR_SEAT_HEIGHT, z: 0 }).sx;
         const step = (anchor.sx < tableCenterX ? -1 : 1) * (w / 2 + 28);
@@ -1767,7 +1802,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
         actor.tag.style.transform = style;
       }
     }
-    if (tableMode === "eye") {
+    if (near) {
       const focus = look?.table?.focus;
       const priority = (box: TagBox): number => box.seat === focus ? 0 : box.seat === speaker || box.turn ? 1 : 2;
       const ordered = boxes.sort((a, b) => priority(a) - priority(b) || Math.abs(a.x - width / 2) - Math.abs(b.x - width / 2));

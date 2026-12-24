@@ -1,7 +1,10 @@
 // 낮의 긴장 박자(결정 0130): 서버 마감에서 거꾸로 센 시각만으로 어느 화면이든 같은 박자를 본다.
 import { describe, expect, it } from "vitest";
+import { NIGHT_GRACE_MS } from "../../shared/game/early";
 import {
   CAST_HUSH_BEFORE,
+  NIGHT_HUSH_BEFORE,
+  NIGHT_STEPS_BEFORE,
   FATE_REACT_AT,
   FLIP_FROM_AT,
   FLIP_LAST_AT,
@@ -120,7 +123,7 @@ describe("박자 순서", () => {
       expect(seen).toEqual(times);
       expect(times.at(-1)!).toBeLessThanOrEqual(END);
     }
-    for (const phase of ["discussion", "defense", "night"] as const) expect(nextBeatAt(viewOf(phase, { candidate: 2 }), 0)).toBeNull();
+    for (const phase of ["discussion", "defense", "morning"] as const) expect(nextBeatAt(viewOf(phase, { candidate: 2 }), 0)).toBeNull();
     expect(beatTimesOf(viewOf("nomination", { picked: { count: 0, total: 5 } }, { endsAt: null }))).toEqual([]);
   });
 
@@ -226,8 +229,8 @@ describe("누가 보아도 같은 장면", () => {
     for (const of of make) for (const o of strangers) for (const left of [9_000, 2_000, 200]) expect(daySceneOf(of(o), END - left)).toEqual(daySceneOf(of(), END - left));
   });
 
-  it("낮 투표 밖의 단계와 공개 값이 없는 view 는 장면이 없다", () => {
-    for (const phase of ["lobby", "discussion", "night", "morning", "ended"] as const) expect(daySceneOf(viewOf(phase), 0)).toBeNull();
+  it("박자가 없는 단계와 공개 값이 없는 view 는 장면이 없다", () => {
+    for (const phase of ["lobby", "discussion", "night", "ended"] as const) expect(daySceneOf(viewOf(phase), 0)).toBeNull();
     for (const phase of ["nomination", "defense", "verdict", "execution"] as const) expect(daySceneOf(viewOf(phase), 0)).toBeNull();
     const { day: _day, ...bare } = viewOf("nomination");
     expect(daySceneOf(bare as RoomView, 0)).toBeNull();
@@ -242,5 +245,28 @@ describe("voteOpenOf — 지금 누를 투표가 있는 사람", () => {
     expect(open((o) => viewOf("verdict", { candidate: 2 }, o))).toEqual([true, false, false]);
     expect(open((o) => flipping(count(3, 0), o))).toEqual([false, false, false]);
     expect(open((o) => viewOf("defense", { candidate: 2 }, o))).toEqual([false, false, false]);
+  });
+});
+
+describe("밤의 끝과 아침", () => {
+  const night = viewOf("night");
+  it("발걸음 넷을 마감에서 거꾸로 세고 끝에 정적이 온다", () => {
+    expect(daySceneOf(night, END - NIGHT_STEPS_BEFORE[0] - 1)).toBeNull();
+    NIGHT_STEPS_BEFORE.forEach((ms, i) => expect(daySceneOf(night, END - ms)).toEqual({ stage: "steps", step: i + 1, hush: false }));
+    expect(daySceneOf(night, END - NIGHT_HUSH_BEFORE)).toEqual({ stage: "steps", step: 4, hush: true });
+    expect(beatTimesOf(night)).toEqual([...NIGHT_STEPS_BEFORE, NIGHT_HUSH_BEFORE].map((ms) => END - ms));
+  });
+
+  it("역할·선택·생사가 달라도 밤의 장면은 같고, 일찍 끝나도 네 번이 다 들어간다", () => {
+    const at = END - NIGHT_STEPS_BEFORE[2];
+    const base = daySceneOf(night, at);
+    for (const role of ["mafia", "police", "doctor", "citizen"] as const) expect(daySceneOf(viewOf("night", {}, { me: { role } }), at)).toEqual(base);
+    expect(daySceneOf(viewOf("night", {}, { mySeat: 3, dead: [3] }), at)).toEqual(base);
+    expect(NIGHT_STEPS_BEFORE[0]).toBeLessThan(NIGHT_GRACE_MS);
+  });
+
+  it("아침은 당한 사람이 있었는지만 담는다", () => {
+    expect(daySceneOf(viewOf("morning", { morning: {} }), 0)).toEqual({ stage: "dawn", victim: false });
+    expect(daySceneOf(viewOf("morning", { morning: { eliminated: 3 } }), 0)).toEqual({ stage: "dawn", victim: true });
   });
 });

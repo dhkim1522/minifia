@@ -322,10 +322,11 @@ describe("대본 입력 경계 (LS-11)", () => {
 describe("아침 대본 — morningScript (12-06, C-5, LS-8)", () => {
   const at = (s: { items: readonly { at: number; id: string }[] }, id: string): number | undefined => s.items.find((i) => i.id === id)?.at;
 
-  it("희생자·내가 피해자: 0 morning.dawn · 50 kill.slash · 700 chalk.draw, 침대 bed.dawn", () => {
+  it("희생자·내가 피해자: 0 morning.dawn · 0 morning.blow · 50 kill.slash · 700 chalk.draw, 침대 bed.dawn", () => {
     const s = morningScript({ outcome: "victim", mine: true });
     expect(s.items.map((i) => [i.at, i.id])).toEqual([
       [0, "morning.dawn"],
+      [0, "morning.blow"],
       [50, "kill.slash"],
       [ANNOUNCE_VICTIM_AT, "chalk.draw"],
     ]);
@@ -335,7 +336,7 @@ describe("아침 대본 — morningScript (12-06, C-5, LS-8)", () => {
 
   it("희생자·남의 화면: kill.slash 가 없다", () => {
     const s = morningScript({ outcome: "victim", mine: false });
-    expect(ids(s)).toEqual(["morning.dawn", "chalk.draw"]);
+    expect(ids(s)).toEqual(["morning.dawn", "morning.blow", "chalk.draw"]);
   });
 
   it("평화: 400 morning.calm, 구출: 400 morning.saved (chalk.draw 없음)", () => {

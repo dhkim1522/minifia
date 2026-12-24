@@ -147,25 +147,25 @@ describe("소리 레시피 — 트레이서 (D-1, D-18)", () => {
   });
 });
 
-// ───────────────────────── Task 2: 56개 전수 ─────────────────────────
+// ───────────────────────── Task 2: 58개 전수 ─────────────────────────
 
 const EXPECTED_BEDS = ["bed.lobby", "bed.reveal", "bed.day", "bed.vote", "bed.night", "bed.dawn", "bed.result"];
 const EXPECTED_SFX = [
   "ui.tap", "ui.toggle", "ui.deny", "ui.card", "ui.host", "lobby.join", "game.start", "role.flip", "day.start", "timer.tick", "suspect.mark",
   "phase.vote", "pin.on", "pick.tick", "tension.strings", "pick.point", "runoff.intro",
   "runoff.reveal", "showdown.reveal", "vote.cast", "verdict.heart", "execution.gavel",
-  "execution.rise", "verdict.flip", "verdict.reject", "fate.red", "fate.cold", "night.fall", "night.cue", "kill.slash", "morning.dawn", "morning.calm",
+  "execution.rise", "verdict.flip", "verdict.reject", "fate.red", "fate.cold", "night.fall", "night.cue", "night.step", "morning.blow", "kill.slash", "morning.dawn", "morning.calm",
   "chalk.draw", "morning.saved", "will.quill", "will.seal", "will.fold", "emote.clap", "emote.praise",
   "emote.handshake", "emote.dance", "emote.surprise", "emote.cry", "emote.deny", "emote.point", "emote.throat",
   "result.win", "result.lose",
   "voice.syl",
 ];
-const PRIO0 = ["pick.point", "verdict.heart", "execution.gavel", "fate.red", "fate.cold", "kill.slash", "result.win", "result.lose"];
+const PRIO0 = ["pick.point", "verdict.heart", "execution.gavel", "fate.red", "fate.cold", "morning.blow", "kill.slash", "result.win", "result.lose"];
 
-describe("소리 레시피 — 56개 전수 (D-1, D-16, D-17)", () => {
-  it("SOUND_IDS 는 56개(침대 7 + 효과음 49)이고 중복이 없으며 목록이 같다", () => {
-    expect(SOUND_IDS).toHaveLength(56);
-    expect(new Set(SOUND_IDS).size).toBe(56);
+describe("소리 레시피 — 58개 전수 (D-1, D-16, D-17)", () => {
+  it("SOUND_IDS 는 58개(침대 7 + 효과음 51)이고 중복이 없으며 목록이 같다", () => {
+    expect(SOUND_IDS).toHaveLength(58);
+    expect(new Set(SOUND_IDS).size).toBe(58);
     expect([...BED_IDS]).toEqual(EXPECTED_BEDS);
     expect([...SFX_IDS]).toEqual(EXPECTED_SFX);
   });
@@ -211,9 +211,9 @@ describe("소리 레시피 — 56개 전수 (D-1, D-16, D-17)", () => {
     expect(planHash(renderPlan(id))).toBe(planHash(plan));
   });
 
-  it("효과음 49개는 서로 다른 해시다(같은 소리 복사 금지)", () => {
+  it("효과음 51개는 서로 다른 해시다(같은 소리 복사 금지)", () => {
     const hashes = SFX_IDS.map((id) => planHash(renderPlan(id)));
-    expect(new Set(hashes).size).toBe(49);
+    expect(new Set(hashes).size).toBe(51);
   });
 
   it.each(BED_IDS)("%s: 발진기 ≤ 6 + 소음 1, 노드·레벨 한계", (id) => {
@@ -361,7 +361,7 @@ describe("소리 레시피 — 56개 전수 (D-1, D-16, D-17)", () => {
     expect(() => renderPlan("role.flip", { variant: "mafia" })).toThrow();
   });
 
-  it("화면 대응 표: 56개 모두 한 줄, ambient 는 침대 7개와 night.cue 뿐 (LS-1)", () => {
+  it("화면 대응 표: 58개 모두 한 줄, ambient 는 침대 7개와 night.cue 뿐 (LS-1)", () => {
     expect(Object.keys(SCREEN_COUNTERPART).sort()).toEqual([...SOUND_IDS].sort());
     for (const id of SOUND_IDS) {
       expect(SCREEN_COUNTERPART[id].trim()).not.toBe("");

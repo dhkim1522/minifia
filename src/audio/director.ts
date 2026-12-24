@@ -18,7 +18,7 @@ import type { PhaseId } from "../../shared/protocol";
 import { POLICE_CARD_AT } from "../game/dayView";
 import type { AudioView } from "./audioView";
 import { recipeDurationMs, type BedId, type SfxId } from "./recipes";
-import { castScript, EMOTE_OTHERS_DB, emoteSoundGate, flipCue, flipScript, lightCues, MORNING_SLASH_AT, morningScript, nightCues, pickScript, pointedScript, tickSchedule, verdictScript, willScript, type Script, type DuckSpan, type EmoteGateState, type Rng, type ScriptItem } from "./script";
+import { castScript, EMOTE_OTHERS_DB, emoteSoundGate, flipCue, flipScript, lightCues, MORNING_SLASH_AT, morningScript, nightCues, nightEndScript, pickScript, pointedScript, tickSchedule, verdictScript, willScript, type Script, type DuckSpan, type EmoteGateState, type Rng, type ScriptItem } from "./script";
 import type { EmoteSignal, LocalSignal, ResultSignal } from "./signals";
 
 /** 단계 → 침대 표: 16개 단계 전수(keyword·answerReveal 포함). null 은 침대 없음(assigning: 침대가 페이드아웃). 맵에 따라 바꾸지 않는다 (O-7) */
@@ -119,7 +119,7 @@ const letterKey = (v: AudioView): string => `letter:${v.dayN ?? 0}`;
 const policeCardKey = (v: AudioView): string => `card:police:${v.dayN ?? 0}`;
 
 /** 구간마다 대본 하나를 쓰는 단계 */
-const BEAT_PHASES: readonly PhaseId[] = ["nomination", "verdict", "execution"];
+const BEAT_PHASES: readonly PhaseId[] = ["nomination", "verdict", "execution", "night"];
 
 /** 이 view 가 만들었을 수 있는 대본 키(취소 대상 계산용) */
 function scriptKeys(v: AudioView): string[] {
@@ -189,6 +189,7 @@ function beatOf(cur: AudioView): { script: Script; zero: number } | null {
     return { script: flipScript(count), zero: cur.endsAt - (count.passed ? VERDICT_REVEAL_MS : VERDICT_SPARED_MS) };
   }
   if (cur.phase === "execution" && cur.fate !== null) return { script: verdictScript(cur.fate), zero: cur.endsAt - EXECUTION_MS };
+  if (cur.phase === "night") return { script: nightEndScript(), zero: cur.endsAt };
   return null;
 }
 

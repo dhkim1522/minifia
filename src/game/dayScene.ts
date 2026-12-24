@@ -10,6 +10,8 @@ import {
   flipOrder,
   flipTimes,
   isOneVoteGame,
+  NIGHT_HUSH_BEFORE,
+  NIGHT_STEPS_BEFORE,
   PICK_COUNT_BEFORE,
   PICK_HUSH_BEFORE,
   POINT_FOCUS_AT,
@@ -27,7 +29,7 @@ import {
 } from "../../shared/game/phases";
 import type { RoomView } from "../../shared/protocol";
 
-export type DayScene =
+export type DayBeat =
   /** 동시 지목 고르기. count 는 셋·둘·하나, 그 전에는 없다 */
   | { stage: "pick"; count?: 3 | 2 | 1; hush: boolean }
   /** 동시 지목 공개. seat 는 가장 많이 지목된 한 사람(동률·0표면 없다) */
@@ -37,7 +39,11 @@ export type DayScene =
   /** 생사 투표 공개. shown 은 지금까지 뒤집힌 표(true 처형 · false 살린다), left 는 아직 덮인 표 수 */
   | { stage: "flip"; seat: number; shown: boolean[]; left: number; last: boolean; result: boolean; passed: boolean }
   /** 정체 공개. mafia 는 공개된 뒤에만 있다 — 그 전 화면 어디에도 그리지 않는다 */
-  | { stage: "fate"; seat: number; hush: boolean; revealed: boolean; mafia?: boolean; react: boolean; vanish: boolean; dark: boolean };
+  | { stage: "fate"; seat: number; hush: boolean; revealed: boolean; mafia?: boolean; react: boolean; vanish: boolean; dark: boolean }
+  /** 밤의 마지막 발소리. step 은 지금까지 들린 발소리 수(1~4). 누가 움직이는지와 상관없이 모두 같다 */
+  | { stage: "steps"; step: number; hush: boolean }
+  /** 아침. victim 은 밤에 당한 사람이 있었나 */
+  | { stage: "dawn"; victim: boolean };
 
 /** 가장 많이 지목된 한 사람과 그 수. 동률·0표면 seat 가 없다 */
 export function pointedOf(points: readonly { target: number }[]): { seat?: number; votes: number } {
@@ -55,6 +61,7 @@ export function sceneStartOf(view: RoomView): number | null {
   if (view.phase === "nomination" && view.day?.points !== undefined) return end - POINT_REVEAL_MS;
   if (view.phase === "verdict" && view.day?.verdictCount !== undefined) return end - (view.day.verdictCount.passed ? VERDICT_REVEAL_MS : VERDICT_SPARED_MS);
   if (view.phase === "execution") return end - EXECUTION_MS;
+  if (view.phase === "morning" && view.phaseDurationMs !== null) return end - view.phaseDurationMs;
   return null;
 }
 
@@ -74,6 +81,7 @@ export function beatTimesOf(view: RoomView): number[] {
   if (view.phase === "execution" && start !== null) {
     return [EXEC_HUSH_AT, EXEC_REVEAL_AT, FATE_REACT_AT, EXEC_VANISH_AT, PIN_OFF_EXEC_AT].map((ms) => start + ms);
   }
+  if (view.phase === "night") return [...NIGHT_STEPS_BEFORE, NIGHT_HUSH_BEFORE].map((ms) => end - ms);
   return [];
 }
 
@@ -83,7 +91,7 @@ export function nextBeatAt(view: RoomView, serverNow: number): number | null {
 }
 
 /** 지금 박자. 이 세 단계와 최후 변론이 아니면 null */
-export function daySceneOf(view: RoomView, serverNow: number): DayScene | null {
+export function daySceneOf(view: RoomView, serverNow: number): DayBeat | null {
   const day = view.day;
   if (day === undefined) return null;
   const end = view.phaseEndsAt;
@@ -96,6 +104,12 @@ export function daySceneOf(view: RoomView, serverNow: number): DayScene | null {
     const passed = PICK_COUNT_BEFORE.filter((ms) => left <= ms).length;
     return { stage: "pick", hush: left <= PICK_HUSH_BEFORE, ...(passed > 0 ? { count: (4 - passed) as 3 | 2 | 1 } : {}) };
   }
+  if (view.phase === "night") {
+    const left = end === null ? Infinity : end - serverNow;
+    const step = NIGHT_STEPS_BEFORE.filter((ms) => left <= ms).length;
+    return step === 0 ? null : { stage: "steps", step, hush: left <= NIGHT_HUSH_BEFORE };
+  }
+  if (view.phase === "morning") return { stage: "dawn", victim: day.morning?.eliminated !== undefined };
   const seat = view.phase === "execution" ? day.execution?.seat : day.candidate;
   if (seat === undefined) return null;
   if (view.phase === "defense") return { stage: "defense", seat };

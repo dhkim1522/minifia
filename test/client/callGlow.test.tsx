@@ -453,7 +453,9 @@ describe("맵 화면 빛남 (HOST-03·04·05)", () => {
         .slice(src.indexOf("callTargetsOf(view)"), src.indexOf("const stageTagProps"))
         .replace(/const onErrandAct = useCallback\([\s\S]*?\n  \}, \[[^\]]*\]\);/, "")
         // 21-10: 아침 지점 위 [살펴보기] 알약도 같은 눌림 소리라 그 핸들러(onInspect)만 같은 이유로 뺀다 — 빛남 코드(callTarget·callSpots)는 그대로 검사한다
-        .replace(/const onInspect = useCallback\([\s\S]*?\n  \}, \[[^\]]*\]\);/, "");
+        .replace(/const onInspect = useCallback\([\s\S]*?\n  \}, \[[^\]]*\]\);/, "")
+        // 낮 지목에서 이름표를 누를 때의 "내 선택" 소리도 눌림 소리다
+        .replace('emitSignal({ kind: "vote" });', "");
       expect(block).not.toMatch(/emitSignal/);
       expect(block).not.toMatch(/const onErrandAct/);
       expect(block).not.toMatch(/const onInspect/);

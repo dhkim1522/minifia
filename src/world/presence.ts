@@ -15,6 +15,8 @@ import { GATHER_CENTER, ZOOM_MIN_STAGE_H } from "./camera";
 import type { OutfitId } from "./characterData";
 import { jobOutfit } from "./jobOutfit";
 import { pinOf, type PinDesc } from "./pinPlan";
+import type { Reaction } from "./reactions";
+import type { Shot } from "./shots";
 
 /** 렌더러가 읽는 조명 단계(UI-SPEC 단계 조명). 렌더러의 LightingPhase 확장은 08-10 이 한다 */
 export type LightingStage = "talk" | "vote" | "trial" | "night" | "nightCitizen" | "nightGhost" | "morning";
@@ -42,6 +44,8 @@ export interface SeatLook {
    * 무대 기본 의상 위에 그리는 직업 의상. 판 중에는 탈락자가 관전하는 유령에게만 적용한다.
    */
   costume?: OutfitId;
+  /** 처형으로 정체가 모두에게 열린 사람. 관전 화면에서도 산 몸 그대로 costume 을 입는다 */
+  unmasked?: true;
   /** 11페이즈 결과 화면 전용: 진 팀을 어둡게 한다(연결 끊김 어둠과 별개로 센다) */
   dim?: true;
   /**
@@ -55,8 +59,8 @@ export interface SceneLook {
   camera: CameraMode;
   /** 탈락 관전의 이름표는 생략하고 직업을 의상으로 보여 준다. */
   spectator?: true;
-  /** 재즈 바 착석 화면과 공개 채팅에서 발생한 짧은 시선 신호. */
-  table?: { mode: "eye" | "wide"; centerTable?: boolean; focus?: number; focusAt?: number; executionFocus?: boolean; voice?: { seat: number; at: number } };
+  /** 재즈 바 착석 화면과 공개 채팅에서 발생한 짧은 시선 신호. shots 는 낮의 긴장 구간에서 의자 시점 대신 쓰는 구도, reactions 는 그때의 얼굴과 시선이다. */
+  table?: { mode: "eye" | "wide"; centerTable?: boolean; focus?: number; focusAt?: number; executionFocus?: boolean; voice?: { seat: number; at: number }; shots?: readonly Shot[]; reactions?: readonly Reaction[] };
   /** 작은 화면의 원탁 토론에서 인접한 이름표를 위로 나눠 놓는다. */
   spreadTableTags?: true;
   /** 답안 발표 중 참가자 패널이 열려도 발표자의 얼굴을 위쪽 공간에 담는다. */

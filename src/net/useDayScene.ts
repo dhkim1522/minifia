@@ -1,10 +1,10 @@
 // 낮의 긴장 박자 시계(결정 0130): 박자가 바뀌는 순간에 맞춰 setTimeout 하나만 건다. 입력은 공개 값과 서버 시각뿐이다.
 import { useEffect, useState } from "react";
 import type { RoomView } from "../../shared/protocol";
-import { daySceneOf, nextBeatAt, type DayScene } from "../game/dayScene";
+import { daySceneOf, nextBeatAt, type DayBeat } from "../game/dayScene";
 
 /** offset = 서버시각 − 로컬시각(ms) */
-export function useDayScene(view: RoomView, offset: number): DayScene | null {
+export function useDayScene(view: RoomView, offset: number): DayBeat | null {
   const [tick, setTick] = useState(0);
   const now = Date.now() + offset;
   const next = nextBeatAt(view, now);

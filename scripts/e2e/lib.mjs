@@ -2219,7 +2219,7 @@ export const SOUND_MARKERS = Object.freeze([
  * 오프라인 렌더 합격 문턱 (D-18). 낮추지 않는다: 실패하면 레시피를 고친다(T-12-22).
  * count 는 SOUND_IDS.length, 나머지는 src/debug/soundLabData.ts 의 SOUND_LIMITS 와 같아야 하고 e2eContract 시험이 대조한다.
  */
-export const SOUND_RENDER_LIMITS = Object.freeze({ count: 56, peakMaxDb: -3, rmsMinDb: -60, lengthTolMs: 50 });
+export const SOUND_RENDER_LIMITS = Object.freeze({ count: 58, peakMaxDb: -3, rmsMinDb: -60, lengthTolMs: 50 });
 
 /**
  * sound-render: 시험 페이지 [전부 계산] 결과(window.__mfSoundLab.results)를 판정한다.
@@ -2388,14 +2388,14 @@ export const SOUND_SCRIPT_STEPS = Object.freeze([
   Object.freeze({ id: "SC9", label: "verdict(생사 투표): 마감 전 timer.tick 이 초마다, 새 침대·뒤집는 소리 없음", ids: ["timer.tick", "timer.tick"], counts: { "bed.vote": 0 }, notIds: ["phase.vote", "day.start", "role.flip", "game.start", "verdict.flip"] }),
   Object.freeze({ id: "SC10", label: "낮 중간 새로고침(LS-10): 현재 단계 침대만, 일회성 소리 없음", ids: ["bed.vote"], onlyPrefix: "bed.", notIds: [...ONE_SHOT_AFTER_RELOAD, ...OTHER_BEDS("bed.vote")] }),
   // 12-09: 새로고침 뒤 testSkip 으로 밤 → 아침. 지나온 단계의 소리가 앞에 끼어도 되도록 부분 수열로 본다(큐·역할별 동일성은 sound-night-parity 가 본다)
-  Object.freeze({ id: "SC11", label: "밤 진입: bed.night → night.fall (밤 큐·암살음·아침 소리는 아직 없음)", ids: ["bed.night", "night.fall"], notIds: ["kill.slash", "morning.dawn", "bed.dawn"] }),
+  Object.freeze({ id: "SC11", label: "밤 진입: bed.night → night.fall (밤 큐·암살음·아침 소리는 아직 없음)", ids: ["bed.night", "night.fall"], notIds: ["night.step", "morning.blow", "kill.slash", "morning.dawn", "bed.dawn"] }),
   Object.freeze({ id: "SC12", label: "아침 진입: bed.dawn → morning.dawn 한 번 (결과와 무관), night.fall 없음", ids: ["bed.dawn", "morning.dawn"], counts: { "morning.dawn": 1 }, notIds: ["night.fall"] }),
 ]);
 
 // ---- 12페이즈 sound-night-parity (12-09, 결정 D-21): 역할이 다른 페이지의 밤 소리 동일성 · 밤 UI 무음 · 암살음 피해자만 ----
 
 /** 밤 구간(첫 bed.night 부터 첫 bed.dawn 앞)의 소리 id 집합 — 역할·살아 있음과 무관하게 모든 페이지가 같다 (LS-3). 이 밖의 id 가 나오면 새는 것이다 */
-export const NIGHT_PARITY_IDS = Object.freeze(["bed.night", "night.cue", "night.fall"]);
+export const NIGHT_PARITY_IDS = Object.freeze(["bed.night", "night.cue", "night.fall", "night.step"]);
 
 /**
  * 사회자 알림음(14-03, HOST-02): 자막 띠의 공개 단계 전환 소리. 밤 진입에도 모든 역할이 같은 프레임에 듣는다 — 밤 동일성은 이 소리를 뺀 나머지로 본다.
@@ -2428,7 +2428,7 @@ function nightSegments(log) {
 export function soundNightParityChecks(input) {
   const ids = ["P1", "P2", "P3", "P4", "P5", "P6"];
   const labels = {
-    P1: "밤 구간 id 집합이 {bed.night, night.fall, night.cue} 로 모든 페이지에서 같다",
+    P1: "밤 구간 id 집합이 {bed.night, night.fall, night.cue, night.step} 로 모든 페이지에서 같다",
     P2: "night.cue 가 2~4개(새로고침 페이지는 0~4)",
     P3: "밤 구간에 ui.* 와 vote.cast 가 0",
     P4: "kill.slash 는 아침에 피해자 페이지에서만 정확히 1회, 밤 구간 0",

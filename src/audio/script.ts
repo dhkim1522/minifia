@@ -9,6 +9,8 @@ import {
   FLIP_RESULT_AT,
   flipTimes,
   isOneVoteGame,
+  NIGHT_HUSH_BEFORE,
+  NIGHT_STEPS_BEFORE,
   PICK_COUNT_BEFORE,
   PICK_HUSH_BEFORE,
   POINT_FOCUS_AT,
@@ -167,6 +169,14 @@ export function nightScript(rng: Rng, elapsedMs = 0): Script {
   return { items, duck: null };
 }
 
+/** 밤의 끝(마감 기준): 발소리 네 번 → 정적. 역할·선택·결과를 입력으로 받지 않으므로 누구에게나 같다 */
+export function nightEndScript(): Script {
+  return {
+    items: NIGHT_STEPS_BEFORE.map((before, i) => ({ at: -before, id: "night.step", gainDb: i * 1.5 })),
+    duck: { fromMs: -NIGHT_HUSH_BEFORE, toMs: 0, db: HUSH_DB, returnMs: 900 },
+  };
+}
+
 // ───────────────────────── 아침 ─────────────────────────
 
 export type MorningOutcome = "calm" | "saved" | "victim";
@@ -186,12 +196,13 @@ export interface MorningScript extends Script {
 }
 
 /**
- * 아침 진입 기준 대본(C-5): 0 morning.dawn(+ 침대 bed.dawn, 결과와 무관) · 50 kill.slash(내가 암살 피해자일 때만) ·
+ * 아침 진입 기준 대본(C-5): 0 morning.dawn(+ 침대 bed.dawn, 결과와 무관) · 0 morning.blow(희생자가 있을 때) · 50 kill.slash(내가 암살 피해자일 때만) ·
  * 400 morning.calm(평화) / 400 morning.saved(구출) / 700 chalk.draw(희생자). 시각은 dayView 상수에서 읽는다.
  */
 export function morningScript(input: MorningInput): MorningScript {
   const items: ScriptItem[] = [{ at: 0, id: "morning.dawn" }];
   if (input.outcome === "victim") {
+    items.push({ at: 0, id: "morning.blow" });
     if (input.mine) items.push({ at: MORNING_SLASH_AT, id: "kill.slash" });
     items.push({ at: ANNOUNCE_VICTIM_AT, id: "chalk.draw" });
   } else {

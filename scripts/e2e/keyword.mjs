@@ -24,6 +24,9 @@ export const ANSWER_MAX_GRAPHEMES_COPY = 20;
 export const ANSWER_MIN_GAP_MS_COPY = 400;
 /** 전원이 끝낸 뒤 남기는 시간(ms) */
 export const EARLY_GRACE_MS_COPY = 1_500;
+/** 밤은 발소리 네 번이 들리게 3초를 남긴다(shared/game/early.ts NIGHT_GRACE_MS) */
+export const NIGHT_GRACE_MS_COPY = 3_000;
+const graceOf = (stage) => (stage === "night" ? NIGHT_GRACE_MS_COPY : EARLY_GRACE_MS_COPY);
 /** 제시어를 아는 사람의 수정 안내 */
 export const KEYWORD_BLOCKED_COPY = "제시어가 들어 있어요. 다른 표현으로 바꿔 주세요.";
 /** 판정 시간 오차(ms) */
@@ -217,17 +220,17 @@ export function kw11FirstDayEnd(m) {
 const EARLY_STAGES = ["keyword", "verdict", "night"];
 /**
  * KW12(P23-12) 조기 진행. items = [{ stage, advanceMs(마지막 행동 → 다음 단계), early(data-early 가 보임), tone?(키워드의 막대 색), extendedMs?(유예 안 번복이 마감을 늘린 양, 생사 투표), parity?(밤 두 페이지 프레임·표식 같음, 밤) }].
- * 키워드·생사 투표·밤 셋이 모두 있어야 하고, 각 단계 1.5초(+오차) 안에 넘어가며 data-early·calm 이 보인다. 생사 투표는 바꿔도 마감이 그대로고(결정 0130-4), 밤은 두 역할 화면이 같다.
+ * 키워드·생사 투표·밤 셋이 모두 있어야 하고, 각 단계 1.5초(밤 3초, +오차) 안에 넘어가며 data-early·calm 이 보인다. 생사 투표는 바꿔도 마감이 그대로고(결정 0130-4), 밤은 두 역할 화면이 같다.
  */
 export function kw12Early(items) {
-  const label = `전원이 끝내면 ${EARLY_GRACE_MS_COPY / 1000}초(+오차) 안에 다음 단계, data-early·calm, 생사 투표를 바꿔도 마감은 그대로고 밤은 역할과 무관하게 같다`;
+  const label = `전원이 끝내면 ${EARLY_GRACE_MS_COPY / 1000}초(밤 ${NIGHT_GRACE_MS_COPY / 1000}초, +오차) 안에 다음 단계, data-early·calm, 생사 투표를 바꿔도 마감은 그대로고 밤은 역할과 무관하게 같다`;
   if (!Array.isArray(items)) return noMeasure("KW12", label, "단계별 측정");
   const missing = EARLY_STAGES.filter((s) => !items.some((it) => it.stage === s));
   if (missing.length > 0) return noMeasure("KW12", label, `단계 ${missing.join("·")}`);
   const bad = [];
   for (const it of items) {
     if (!isNum(it.advanceMs)) bad.push(`${it.stage} 넘어간 시간 없음`);
-    else if (it.advanceMs > EARLY_GRACE_MS_COPY + KW_TOL_MS) bad.push(`${it.stage} ${Math.round(it.advanceMs)}ms 걸림(≤ ${EARLY_GRACE_MS_COPY + KW_TOL_MS})`);
+    else if (it.advanceMs > graceOf(it.stage) + KW_TOL_MS) bad.push(`${it.stage} ${Math.round(it.advanceMs)}ms 걸림(≤ ${graceOf(it.stage) + KW_TOL_MS})`);
     if (it.early !== true) bad.push(`${it.stage} data-early 가 안 보임`);
     if ((it.stage === "keyword" || it.tone !== undefined) && it.tone !== "calm") bad.push(`${it.stage} 색 ${it.tone ?? "측정값 없음"}(calm 이어야 함)`);
     if (it.stage === "verdict" && !(isNum(it.extendedMs) && Math.abs(it.extendedMs) <= 50)) bad.push(`생사 투표를 바꾸자 마감이 움직임(${it.extendedMs ?? "측정값 없음"}ms)`);
@@ -858,7 +861,7 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
         const target = aliveOthers(p.tracker)[0];
         await (await showPeopleTarget(p.page, `[data-face="${target}"], [data-pick="${target}"]`)).click({ timeout: 4000 });
       }
-      // 봇이 모두 고르면(원래 마감보다 일찍) 마감이 now+1.5초로 줄어든다 — 그 순간을 잡아 다음 단계까지의 시간을 잰다
+      // 봇이 모두 고르면(원래 마감보다 일찍) 마감이 now+3초로 줄어든다 — 그 순간을 잡아 다음 단계까지의 시간을 잰다
       const sn = performance.now();
       let shrunkAt = null;
       let endsH = null;
@@ -866,7 +869,7 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
       while (performance.now() - sn < 28_000) {
         const v = ht.last();
         if (v.phase !== "night") break;
-        if (v.phaseEndsAt - Date.now() <= EARLY_GRACE_MS_COPY + 300) {
+        if (v.phaseEndsAt - Date.now() <= NIGHT_GRACE_MS_COPY + 300) {
           shrunkAt = performance.now();
           endsH = v.phaseEndsAt;
           endsG = gt.last().phaseEndsAt;

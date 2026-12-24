@@ -110,13 +110,26 @@ const mouth: Readonly<Record<KnownFaceId, Deformation>> = {
   happy: [1.18, 1.31, 0, 0.005],
   angry: [0.96, 0.46, 0, -0.005],
   cry: [0.83, 0.85, Math.PI, -0.004],
-  surprise: [0.54, 2.13, 0, -0.008],
+  // 놀란 입은 작게 뒤집는다. 웃는 곡선을 세로로만 늘리면 놀란 얼굴이 웃는 얼굴로 읽힌다.
+  surprise: [0.46, 1.5, Math.PI, -0.008],
   sus: [0.79, 0.62, 0.08, 0],
   dead: [0.77, 0.52, 0, 0],
 };
 
+/** 표정 하나의 눈·입 변형값. 입은 높이가 음수면 뒤집힌 모양이다 — 표정 사이를 이을 때 입이 돌지 않게 한다 */
+export function faceShape(face: KnownFaceId): { eye: Deformation; lip: Deformation } {
+  const lip = mouth[face];
+  return { eye: eyes[face], lip: lip[2] === Math.PI ? [lip[0], -lip[1], 0, lip[3]] : lip };
+}
+
 /** 한 머리 메시의 눈·입 부분만 바꾼다. 실루엣·무늬·의상 부품은 그대로다. */
 export function applyDetailedFace(target: BufferGeometry, animal: AnimalId, density: HeadDensity, face: KnownFaceId, hatted: boolean): void {
+  const { eye, lip } = faceShape(face);
+  applyFaceShape(target, animal, density, eye, lip, hatted);
+}
+
+/** 눈·입을 주어진 변형값으로 놓는다. 표정과 표정 사이, 눈을 감는 도중도 같은 길로 그린다. */
+export function applyFaceShape(target: BufferGeometry, animal: AnimalId, density: HeadDensity, eye: readonly number[], lip: readonly number[], hatted: boolean): void {
   const base = cache.get(headKey(animal, density, hatted));
   if (!base) return;
   const positions = target.getAttribute("position");
@@ -124,15 +137,17 @@ export function applyDetailedFace(target: BufferGeometry, animal: AnimalId, dens
   const original = base.geometry.getAttribute("position");
   const originalNormals = base.geometry.getAttribute("normal");
   for (const { kind, x, y, start, end } of base.expressions) {
-    if (face === "base") {
+    const [width = 1, tall = 1, roll = 0, lift = 0] = kind === "eye" ? eye : lip;
+    if (width === 1 && tall === 1 && roll === 0 && lift === 0) {
       for (let i = start; i < end; i++) {
         positions.setXYZ(i, original.getX(i), original.getY(i), original.getZ(i));
         normals.setXYZ(i, originalNormals.getX(i), originalNormals.getY(i), originalNormals.getZ(i));
       }
       continue;
     }
-    const [width, height, roll, lift] = kind === "eye" ? eyes[face] : mouth[face];
-    const angle = kind === "eye" ? roll * Math.sign(x) : roll;
+    // 뒤집힌 입은 높이가 0 을 지나며 바뀐다. 완전히 납작해지지는 않게 한다.
+    const height = Math.max(0.06, Math.abs(tall));
+    const angle = (kind === "eye" ? roll * Math.sign(x) : roll) + (tall < 0 ? Math.PI : 0);
     const sin = Math.sin(angle);
     const cos = Math.cos(angle);
     for (let i = start; i < end; i++) {

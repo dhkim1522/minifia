@@ -2927,11 +2927,11 @@ test("floatTrayChecks 기본판(결정 0072): 세 시점 모두 떠 있는 버�
 // ---- 12-06: 소리 시험 페이지 sound-render 순수 판정 (D-18, T-12-22) ----
 
 const soundRow = (id, over = {}) => ({ id, peakDb: -9, rmsDb: -30, nan: 0, lengthMs: 300, declaredMs: id.startsWith("bed.") ? null : 300, ok: true, ...over });
-const soundRows = () => [...Array.from({ length: 7 }, (_, i) => soundRow(`bed.${i}`)), ...Array.from({ length: 49 }, (_, i) => soundRow(`sfx.${i}`))];
+const soundRows = () => [...Array.from({ length: 7 }, (_, i) => soundRow(`bed.${i}`)), ...Array.from({ length: 51 }, (_, i) => soundRow(`sfx.${i}`))];
 const soundFails = (lines) => lines.filter((l) => !l.ok).map((l) => l.id);
 
-test("SOUND_RENDER_LIMITS: 56개 · 피크 −3 · RMS −60 · 길이 ±50ms (문턱은 이 한 곳)", () => {
-  assert.deepEqual({ ...SOUND_RENDER_LIMITS }, { count: 56, peakMaxDb: -3, rmsMinDb: -60, lengthTolMs: 50 });
+test("SOUND_RENDER_LIMITS: 58개 · 피크 −3 · RMS −60 · 길이 ±50ms (문턱은 이 한 곳)", () => {
+  assert.deepEqual({ ...SOUND_RENDER_LIMITS }, { count: 58, peakMaxDb: -3, rmsMinDb: -60, lengthTolMs: 50 });
   assert.throws(() => {
     SOUND_RENDER_LIMITS.peakMaxDb = 0;
   });
@@ -2941,7 +2941,7 @@ test("SOUND_MARKERS: 시험 페이지 표식 네 개 + 소리 단추 표식 둘(
   assert.deepEqual([...SOUND_MARKERS], ["data-sound-lab", "data-sound-id", "__mfSound", "__mfSoundLab", "data-sound-button", "data-sound-state"]);
 });
 
-test("soundRenderChecks: 정상 56개는 모두 통과", () => {
+test("soundRenderChecks: 정상 58개는 모두 통과", () => {
   const lines = soundRenderChecks(soundRows());
   assert.equal(lines.length, 6);
   assert.deepEqual(lines.map((l) => l.id), ["SR1", "SR2", "SR3", "SR4", "SR5", "SR6"]);
@@ -3178,7 +3178,7 @@ test("SOUND_SCRIPT_STEPS: 단계 표가 있고 id·label 이 겹치지 않으며
 
 // ---- 12-09 sound-night-parity: 역할이 다른 페이지들의 밤 소리 동일성·밤 UI 무음·암살음 피해자만 ----
 
-const NIGHT = (cues) => ["bed.night", "night.fall", ...Array(cues).fill("night.cue")];
+const NIGHT = (cues) => ["bed.night", "night.fall", ...Array(cues).fill("night.cue"), ...Array(4).fill("night.step")];
 const MORNING = (...extra) => ["bed.dawn", "morning.dawn", ...extra];
 /** 페이지 로그 = (밤 앞의 낮 소리) + 밤 구간 + 아침 구간. 밤 구간은 첫 bed.night 부터 첫 bed.dawn 앞까지 */
 const page = (label, ids, extra = {}) => ({ label, log: L(...ids), ...extra });
@@ -3246,7 +3246,7 @@ test("soundNightParityChecks P3: 밤 구간의 ui.* 와 vote.cast 는 실패, �
   tap[0] = page("방장(마피아)", [...NIGHT(3), "ui.tap", ...MORNING("morning.calm")]);
   assert.ok(sFails(parity(tap)).includes("P3"));
   const vote = okPages();
-  vote[2] = page("손님B", ["bed.night", "night.fall", "night.cue", "vote.cast", "night.cue", ...MORNING("chalk.draw")]);
+  vote[2] = page("손님B", ["bed.night", "night.fall", "night.cue", "vote.cast", "night.cue", "night.step", ...MORNING("chalk.draw")]);
   assert.ok(sFails(parity(vote)).includes("P3"));
   const card = okPages();
   card[2] = page("손님B", [...NIGHT(4), ...MORNING("chalk.draw", "ui.card")]);
@@ -3267,7 +3267,7 @@ test("soundNightParityChecks P4: kill.slash 는 피해자 페이지의 아침에
   twice[1] = page("손님A(피해자)", [...NIGHT(2), ...MORNING("kill.slash", "kill.slash", "chalk.draw")]);
   assert.deepEqual(sFails(parity(twice)), ["P4"]);
   const inNight = okPages();
-  inNight[0] = page("방장(마피아)", ["bed.night", "night.fall", "kill.slash", "night.cue", "night.cue", ...MORNING("morning.calm")]);
+  inNight[0] = page("방장(마피아)", ["bed.night", "night.fall", "kill.slash", "night.cue", "night.cue", "night.step", ...MORNING("morning.calm")]);
   assert.ok(sFails(parity(inNight)).includes("P4"));
   assert.ok(sFails(parity(okPages(), "없는사람")).includes("P4"), "피해자 라벨이 페이지에 없으면 측정할 수 없다");
 });

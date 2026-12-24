@@ -8,7 +8,7 @@ import type { SfxId, SoundId } from "../audio/recipes";
  */
 export const SOUND_LIMITS = {
   /** 소리 id 수: 침대 7 + 효과음 48 = 55 */
-  count: 56,
+  count: 58,
   peakMaxDb: -3,
   rmsMinDb: -60,
   /** 효과음 측정 길이와 선언 길이의 허용 차이(ms) */
@@ -36,7 +36,7 @@ export const LAB_GROUPS: readonly LabGroup[] = [
     ids: ["day.start", "timer.tick", "suspect.mark", "phase.vote", "pin.on", "tension.strings", "pick.tick", "pick.point", "runoff.intro", "runoff.reveal", "showdown.reveal", "vote.cast"],
   },
   { key: "verdict", title: "판결·처형", ids: ["verdict.heart", "verdict.flip", "execution.gavel", "verdict.reject", "fate.red", "fate.cold", "execution.rise"] },
-  { key: "night", title: "밤·아침", ids: ["night.fall", "night.cue", "kill.slash", "morning.dawn", "morning.calm", "chalk.draw", "morning.saved", "will.quill", "will.seal", "will.fold"] },
+  { key: "night", title: "밤·아침", ids: ["night.fall", "night.cue", "night.step", "morning.blow", "kill.slash", "morning.dawn", "morning.calm", "chalk.draw", "morning.saved", "will.quill", "will.seal", "will.fold"] },
   { key: "emote", title: "동작", ids: ["emote.clap", "emote.praise", "emote.handshake", "emote.dance", "emote.surprise", "emote.cry", "emote.deny", "emote.point", "emote.throat"] },
   { key: "result", title: "결과", ids: ["result.win", "result.lose"] },
   {
@@ -84,6 +84,8 @@ export const SOUND_NAMES: Readonly<Record<SoundId, string>> = {
   "verdict.reject": "살았다",
   "night.fall": "밤 시작",
   "night.cue": "밤 기척",
+  "night.step": "밤 발소리",
+  "morning.blow": "습격음",
   "kill.slash": "암살 칼날",
   "morning.dawn": "아침 시작",
   "morning.calm": "평화로운 밤",

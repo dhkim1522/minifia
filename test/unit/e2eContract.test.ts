@@ -59,7 +59,7 @@ import { ROLE_TEXT } from "../../src/game/roleText";
 import { RESULT_TEXT } from "../../src/game/verdict";
 import { nextPhaseOf, afterDayOf, PIN_OFF_EXEC_AT, KEYWORD_MS, ANSWER_REVEAL_MS } from "../../shared/game/phases";
 import { ANSWER_MAX_GRAPHEMES, ANSWER_MIN_GAP_MS } from "../../shared/game/answerRules";
-import { EARLY_GRACE_MS } from "../../shared/game/early";
+import { EARLY_GRACE_MS, NIGHT_GRACE_MS } from "../../shared/game/early";
 import { KEYWORD_BLOCKED_COPY } from "../../src/net/useKeywordAnswer";
 // @ts-expect-error -- 선언 없는 스크립트 모듈
 import * as e2eKeyword from "../../scripts/e2e/keyword.mjs";
@@ -551,7 +551,7 @@ describe("12페이즈 sound-night-parity E2E (12-09)", () => {
     const lib = e2eLib as unknown as { NIGHT_PARITY_IDS: readonly string[] };
     const known = new Set<string>(SOUND_IDS);
     expect(lib.NIGHT_PARITY_IDS.filter((id) => !known.has(id))).toEqual([]);
-    expect([...lib.NIGHT_PARITY_IDS].sort()).toEqual(["bed.night", "night.cue", "night.fall"]);
+    expect([...lib.NIGHT_PARITY_IDS].sort()).toEqual(["bed.night", "night.cue", "night.fall", "night.step"]);
   });
 });
 
@@ -714,6 +714,7 @@ describe("서버 계약 소비자 스크립트의 낮 시작 → 토론 흐름 (
     expect(e2eKeyword.ANSWER_MAX_GRAPHEMES_COPY).toBe(ANSWER_MAX_GRAPHEMES);
     expect(e2eKeyword.ANSWER_MIN_GAP_MS_COPY).toBe(ANSWER_MIN_GAP_MS);
     expect(e2eKeyword.EARLY_GRACE_MS_COPY).toBe(EARLY_GRACE_MS);
+    expect(e2eKeyword.NIGHT_GRACE_MS_COPY).toBe(NIGHT_GRACE_MS);
     expect(e2eKeyword.KEYWORD_BLOCKED_COPY).toBe(KEYWORD_BLOCKED_COPY);
   });
 

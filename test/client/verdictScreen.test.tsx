@@ -583,7 +583,7 @@ describe("처형 — 정체 공개", () => {
     expect(css).toMatch(/\.mf-phase-event \{[^}]*pointer-events:\s*none/);
     expect(css).toMatch(/inset-block-end:[^;]*--mf-panel-h/);
     const dim = readFileSync("src/styles/game.css", "utf8").split("\n").find((l) => l.startsWith('.mf-game__dim[data-dim="verdict"]')) ?? "";
-    expect(dim).toMatch(/opacity:\s*1/);
+    expect(dim).toMatch(/opacity:\s*0\.35/);
     expect(dim).toMatch(/var\(--dur-med\)/);
   });
 });

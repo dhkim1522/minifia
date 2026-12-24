@@ -5,7 +5,7 @@ import { evictDurableObject, runDurableObjectAlarm } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import type { ServerMessage } from "../../shared/protocol";
-import { EARLY_GRACE_MS } from "../../shared/game/early";
+import { NIGHT_GRACE_MS } from "../../shared/game/early";
 import { PHASE_DEFS, POINT_PICK_MS, POINT_REVEAL_MS } from "../../shared/game/phases";
 import { actorsOf, advanceTo, chatSend, chatKeysOf, connect, editRoom, mapPlayers, endAs, openDiscussionSkip, lastViewOf, seat, send, skipThrough, flushWorld, homeBySeat, mark, moveAs, nextFrame, observe, pause, pickAs, restoreStorage, segEndsBySeat, settle, snapSeatsOf, snapshotStorage, stable, startedGame, storedRoom, summary, typingSend, withRole, worldFramesOf, worldOf } from "./helpers";
 import type { Game } from "./helpers";
@@ -517,7 +517,7 @@ describe("메타모픽 (iii) 밤 조기 마감 — 역할만 다른 두 판의 �
     };
   }
 
-  it("마지막 pick 직후 모든 소켓이 같은 한 장의 state 를 받고, 마감은 서버 시각 + 1.5초로 두 판에서 같으며, 판·소켓 사이에 me 밖의 키가 같다", async () => {
+  it("마지막 pick 직후 모든 소켓이 같은 한 장의 state 를 받고, 마감은 서버 시각 + 3초로 두 판에서 같으며, 판·소켓 사이에 me 밖의 키가 같다", async () => {
     const a = await earlyNight("mafia");
     const b = await earlyNight("citizen");
     for (const run of [a, b]) {
@@ -526,9 +526,9 @@ describe("메타모픽 (iii) 밤 조기 마감 — 역할만 다른 두 판의 �
       expect(run.views[0]!.phaseEndsAt).toBe(run.stored);
       for (const v of run.views) {
         expect(v.phaseDurationMs).toBe(PHASE_DEFS.night.durationMs);
-        // 종료 = 마지막 선택 시각(서버 시각) + EARLY_GRACE_MS — 역할과 무관한 값이다.
-        expect(v.phaseEndsAt! - v.serverNow).toBeLessThanOrEqual(EARLY_GRACE_MS);
-        expect(v.phaseEndsAt! - v.serverNow).toBeGreaterThan(EARLY_GRACE_MS - 800);
+        // 종료 = 마지막 선택 시각(서버 시각) + NIGHT_GRACE_MS — 역할과 무관한 값이다.
+        expect(v.phaseEndsAt! - v.serverNow).toBeLessThanOrEqual(NIGHT_GRACE_MS);
+        expect(v.phaseEndsAt! - v.serverNow).toBeGreaterThan(NIGHT_GRACE_MS - 800);
       }
       expect(run.stored).toBeLessThan(run.origin);
       const keysOutsideMe = run.views.map((v) => Object.keys(v).filter((k) => k !== "me").sort().join(","));

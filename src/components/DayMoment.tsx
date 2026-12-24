@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { isAlive } from "../../shared/game/alive";
 import type { ClientMessage, RoomView } from "../../shared/protocol";
 import { DAY_COPY } from "../game/dayView";
-import { voteOpenOf, type DayScene } from "../game/dayScene";
+import { voteOpenOf, type DayBeat } from "../game/dayScene";
 import { useViewChoice } from "../net/useViewChoice";
 import "../styles/day-moment.css";
 import "../styles/event-choices.css";
@@ -16,7 +16,7 @@ import { V2Icon } from "./v2/V2Icon";
 
 interface DayMomentProps {
   view: RoomView;
-  scene: DayScene | null;
+  scene: DayBeat | null;
   send: (msg: ClientMessage) => boolean | void;
   canSend: boolean;
   /** 서버가 행동을 거절한 횟수. 늘어나면 내 눌림을 서버 값으로 되돌린다 */
@@ -35,6 +35,41 @@ function Dots({ count, total, label }: { count: number; total: number; label: st
   );
 }
 
+type Flash = "point" | "mafia" | "clear" | "spared" | "blow";
+
+/** 이 박자가 시작될 때 화면이 한 번 번쩍이는 색 */
+function flashOf(scene: DayBeat | null): Flash | undefined {
+  if (scene?.stage === "pointed" && scene.votes > 0) return "point";
+  if (scene?.stage === "flip" && scene.result && !scene.passed) return "spared";
+  if (scene?.stage === "fate" && scene.mafia !== undefined) return scene.mafia ? "mafia" : "clear";
+  if (scene?.stage === "dawn" && scene.victim) return "blow";
+  return undefined;
+}
+
+/** 장면 가장자리가 어두워지는 정도: 0 없음 · 1 조금 · 2 마지막 정적 */
+function closeInOf(scene: DayBeat | null): 0 | 1 | 2 {
+  if (scene === null) return 0;
+  if (scene.stage === "fate") return scene.hush ? 2 : 1;
+  if (scene.stage === "flip") return scene.last ? 2 : 1;
+  if (scene.stage === "steps") return scene.hush ? 2 : 1;
+  if (scene.stage === "dawn") return scene.victim ? 1 : 0;
+  return scene.stage === "pick" ? (scene.count === undefined ? 0 : 1) : 1;
+}
+
+/** 번쩍임과 어두운 가장자리. 카드가 가려진 동안(채팅 입력 등)에도 장면 위에 남는다. 늦게 들어온 화면은 지나간 번쩍임을 다시 틀지 않는다 */
+export function DayGlow({ scene }: { scene: DayBeat | null }) {
+  const flash = flashOf(scene);
+  const passed = useRef(flash);
+  const step = scene?.stage === "steps" && !scene.hush ? scene.step : 0;
+  if (passed.current !== flash) passed.current = undefined;
+  return (
+    <div className="mf-moment-glow" aria-hidden="true" data-close-in={closeInOf(scene)}>
+      {flash !== undefined && passed.current === undefined ? <i key={flash} data-moment-flash={flash} /> : null}
+      {step > 0 ? <b key={step} data-moment-step={step} /> : null}
+    </div>
+  );
+}
+
 export function DayMoment({ view, scene, send, canSend, rejected, call, onCallUsed }: DayMomentProps) {
   const serverVerdict: Verdict | undefined = view.me.verdictVote === undefined ? undefined : view.me.verdictVote ? "yes" : "no";
   const [verdict, chooseVerdict] = useViewChoice<Verdict | undefined>(view, serverVerdict);
@@ -47,7 +82,7 @@ export function DayMoment({ view, scene, send, canSend, rejected, call, onCallUs
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rejected]);
 
-  if (scene === null || scene.stage === "defense") return null;
+  if (scene === null || scene.stage === "defense" || scene.stage === "steps" || scene.stage === "dawn") return null;
   const nameOf = (seat: number): string => view.players.find((p) => p.seat === seat)?.nickname ?? "";
 
   if (scene.stage === "pick") {

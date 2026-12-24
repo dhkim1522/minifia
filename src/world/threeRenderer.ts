@@ -1,6 +1,7 @@
 // three 구현(WebGLRenderer). 이 파일은 three 를 값으로 import 하는 몇 안 되는 모듈이다 — 정적 import 경로(메인 번들)에
 // 두지 않는다. 06-13 런타임이 `import()` 로만 열어 별도 청크로 나눈다. 렌더러 인터페이스는 renderer.ts(three 값 import 없음).
 import { ACESFilmicToneMapping, Group, MeshBasicMaterial, PCFShadowMap, Plane, PointLight, Raycaster, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from "three";
+import { createPointBeams, type PointBeam } from "./pointBeams";
 import type { Object3D } from "three";
 import type { MapId } from "../../shared/protocol";
 import { DEFAULT_CAMERA, DEFAULT_TARGET } from "./camera";
@@ -97,6 +98,8 @@ async function build(opts: Opts): Promise<WorldRenderer> {
   }
   const characters = new Group();
   scene.add(characters);
+  const beams = createPointBeams();
+  scene.add(beams.root);
   const seats = new Map<number, CharacterHandle>();
   const camera = createCamera();
   const tableCamera = createTableCamera();
@@ -225,6 +228,9 @@ async function build(opts: Opts): Promise<WorldRenderer> {
     setPin(pin: { x: number; z: number; strength: number } | null, dim: number): void {
       bar.setPin(pin, dim);
     },
+    setBeams(list: readonly PointBeam[] | null, grow: number, alpha: number): void {
+      beams.set(list, grow, alpha);
+    },
     setLighting(phase: LightingPhase, seconds = 0): void {
       lightingPhase = phase;
       bar.setLighting(phase, seconds);
@@ -344,6 +350,7 @@ async function build(opts: Opts): Promise<WorldRenderer> {
       for (const c of seats.values()) characters.remove(c.root);
       seats.clear();
       nightRest?.dispose();
+      beams.dispose();
       bar.dispose();
       releaseGl(gl);
       canvas.remove();

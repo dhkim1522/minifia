@@ -8,7 +8,7 @@
 //   서버가 보낸 유령 위치가 아니라 처형 이벤트 하나로 화면이 그리는 일회성 연출이다.
 // 유령이 되는 순간(08-17): 직전 view 의 내가 산 사람이었고 지금 view 의 내가 탈락이면 채팅에 유령 시작 줄('유령 채팅 · 산 사람에게 안 보여요', ghost 아이콘)을 한 번 만들고
 //   직전 줄이 같은 안내면 만들지 않는다. 재접속 첫 스냅샷·epoch 직후는 직전 view 가 없어 줄을 만들지 않는다.
-// 밤·아침(08-18 임시 틀 → 09-18 교체): 낮 → 밤에 산 마피아의 마피아 채널 시작 줄(DayScene 규칙을 옮김). 밤·아침 결과 알림(문장·아이콘·시각)은 dayEvents 가 정하고 이 훅은 시계로 띄울 뿐이다.
+// 밤·아침(08-18 임시 틀 → 09-18 교체): 낮 → 밤에 산 마피아의 마피아 채널 시작 줄(DayBeat 규칙을 옮김). 밤·아침 결과 알림(문장·아이콘·시각)은 dayEvents 가 정하고 이 훅은 시계로 띄울 뿐이다.
 // 암살당한 본인(09-20, NIGHT-11): 같은 연결에서 밤(산 사람) → 아침(탈락)이 되는 렌더에서 `killFx` 신호를 세운다(재접속·의사가 살린 사람·남의 화면에는 없다). 화면(GameMap)이 시간표를 쥔다.
 // 재접속·새로 고침으로 들어온 첫 스냅샷(직전 view 없음)과 연결 번호(epoch)가 바뀐 첫 스냅샷은 이펙트 없이 정상 상태로 둔다(6페이즈 첫 스냅샷 규칙).
 // 방 화면(RoomScreen)이 이 훅을 쥔다: 낮 시작은 맵이 아닌 화면(역할 확인·밤)에서 들어오므로 맵 화면이 새로 마운트되는 순간 직전 view 를 맵 화면이 알 수 없다.
@@ -146,14 +146,14 @@ export function useDayFx({ view, epoch, chat }: { view: RoomView | null; epoch: 
     const shifted = reset ? null : leaderShift(prev, view);
     if (shifted !== null) setDeny((d) => ({ seat: shifted, nonce: (d?.nonce ?? 0) + 1 }));
 
-    // 유령이 되는 순간의 채팅 시작 줄: 같은 안내가 방금 마지막 줄이면 만들지 않는다(밤 DayScene 이 이미 만든 경우 포함)
+    // 유령이 되는 순간의 채팅 시작 줄: 같은 안내가 방금 마지막 줄이면 만들지 않는다(밤 DayBeat 이 이미 만든 경우 포함)
     if (!reset && prev !== null && meDead(view) && !meDead(prev)) {
       const last = chat.lines().at(-1);
       const repeated = last !== undefined && last.kind === "system" && last.text === CHAT_TEXT.channelStart.ghost;
       if (!repeated) chat.addSystem(CHAT_TEXT.channelStart.ghost, { scope: "ghost", icon: "ghost", at: Date.now() });
     }
 
-    // 마피아 채널 시작 줄(밤, 08-18 이 DayScene 규칙을 옮김): 같은 접속에서 낮 → 밤으로 넘어올 때, 또는 밤 안에서 내 채널이 mafia 로 바뀔 때 한 번.
+    // 마피아 채널 시작 줄(밤, 08-18 이 DayBeat 규칙을 옮김): 같은 접속에서 낮 → 밤으로 넘어올 때, 또는 밤 안에서 내 채널이 mafia 로 바뀔 때 한 번.
     // 서버가 내 채널을 mafia 로 보낸 view 에서만 문구를 꺼낸다 — 시민 편 화면에는 이 문구가 들어오지 않는다(T-07-40·T-08-47). 재접속 첫 스냅샷은 줄이 없다.
     if (!reset && prev !== null && view.phase === "night" && view.me.chat === "mafia" && (prev.phase !== "night" || prev.me.chat !== "mafia")) {
       chat.addSystem(CHAT_TEXT.channelStart.mafia, { scope: "mafia", icon: "roleMafia", at: Date.now() });

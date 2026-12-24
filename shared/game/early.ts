@@ -4,7 +4,7 @@
 //  - 키워드: 산 사람 중 사람 전원이 확정 제출(봇은 대상 아님 — 봇은 답을 내지 않는다).
 //  - 지목: 산 사람 전원이 고름. 셋·둘·하나가 들리게 2.5초를 남긴다(결정 0130-2).
 //  - 생사 투표: 던질 수 있는 사람 전원이 던짐. 지목과 함께 바꿔도 연장하지 않는다 — 연장은 누가 마음을 바꿨다는 신호가 된다(결정 0130-4).
-//  - 밤: 능력 사용과 시민의 밤 마치기를 센다. 처음 한 번만 줄이고 연장하지 않는다 — 연장 방송은 밤 행동에 대해 새 신호가 된다(D-25).
+//  - 밤: 능력 사용과 시민의 밤 마치기를 센다. 발소리 네 번이 들리게 3초를 남긴다(결정 0130). 처음 한 번만 줄이고 연장하지 않는다 — 연장 방송은 밤 행동에 대해 새 신호가 된다(D-25).
 //  - 결선·결전의 동시 투표: 선택권이 있는 생존자 전원의 표를 센다.
 // 끊긴 사람은 30초까지 기다리고, 그 뒤 '자리 비움'(away)이 되면 기다리는 사람에서 뺀다(결정 0130, 개정 0089 D-12).
 // 역할 확인(전원 확인), 단계 건너뛰기(전원 동의)는 별도의 메시지에서 정상 마감 경로로 진행한다.
@@ -22,6 +22,11 @@ import { verdictOpen, verdictVotersOf } from "./verdict";
 
 /** 전원이 끝낸 뒤 남기는 시간(0089-26 문언 1.5초). 유예 안 번복·변경을 받아 주는 여유이자 화면이 "곧 넘어감" 을 보여 주는 시간이다. */
 export const EARLY_GRACE_MS = 1_500;
+/** 밤에 남기는 시간. 마지막 발소리 네 번(NIGHT_STEPS_BEFORE)이 다 들어간다 */
+export const NIGHT_GRACE_MS = 3_000;
+
+const graceOf = (phase: RoomState["phase"]): number =>
+  phase === "nomination" ? POINT_COUNTDOWN_MS : phase === "night" ? NIGHT_GRACE_MS : EARLY_GRACE_MS;
 
 /** 지금 단계의 "개인 행동"이 자리에 있는 산 사람 전원 끝났는가. 자리 비움(away)은 absence.ts 가 붙이고 다시 연결되면 지워진다(결정 0130). */
 export function earlyReady(state: RoomState): boolean {
@@ -61,7 +66,7 @@ export function earlyReady(state: RoomState): boolean {
 }
 
 /**
- * 준비됐으면 마감을 min(원래 마감, now + EARLY_GRACE_MS) 으로 줄인 새 상태, 아니면 입력 그대로(같은 객체).
+ * 준비됐으면 마감을 min(원래 마감, now + 단계별로 남기는 시간) 으로 줄인 새 상태, 아니면 입력 그대로(같은 객체).
  * extend: false(기본) — 같은 단계·같은 날에 이미 줄였으면 더 건드리지 않는다. extend: true(결선·결전) — 번복마다 원래 마감 이내에서 다시 정한다(늘어날 수 있다).
  */
 export function shrinkDeadline(state: RoomState, now: number, opts: { extend: boolean }): RoomState {
@@ -70,7 +75,7 @@ export function shrinkDeadline(state: RoomState, now: number, opts: { extend: bo
   const from = state.earlyFrom !== undefined && state.earlyFrom.phase === key.phase && state.earlyFrom.day === key.day ? state.earlyFrom : undefined;
   if (from !== undefined && !opts.extend) return state;
   const origin = from?.endsAt ?? state.phaseEndsAt;
-  const target = Math.min(origin, now + (state.phase === "nomination" ? POINT_COUNTDOWN_MS : EARLY_GRACE_MS));
+  const target = Math.min(origin, now + graceOf(state.phase));
   if (target === state.phaseEndsAt) return state;
   const next: RoomState = { ...state, phaseEndsAt: target, earlyFrom: { ...key, endsAt: origin } };
   return next.botPlan === undefined ? next : { ...next, botPlan: { ...next.botPlan, key: botPlanKey(next) ?? next.botPlan.key } };

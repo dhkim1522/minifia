@@ -1,7 +1,7 @@
 // 23-08 Task 1: 일찍 넘어가기 순수 규칙(0089-26, D-11·D-12·D-25, Pitfall 5). earlyReady 와 shrinkDeadline 은 상태를 바꾸지 않고 시각을 읽지 않는다(now 는 인자).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { botPlanKey } from "../../shared/game/bots";
-import { EARLY_GRACE_MS, earlyReady, shrinkDeadline } from "../../shared/game/early";
+import { EARLY_GRACE_MS, NIGHT_GRACE_MS, earlyReady, shrinkDeadline } from "../../shared/game/early";
 import { GENRES } from "../../shared/game/keywords";
 import type { RoomState } from "../../shared/game/room";
 import type { PhaseId } from "../../shared/protocol";
@@ -89,10 +89,10 @@ describe("shrinkDeadline — 한 번 줄이기 (밤·키워드, D-25)", () => {
     expect(shrinkDeadline(s, 10_000, { extend: false })).toBe(s);
   });
 
-  it("준비되면 마감을 now + 1500 으로, 원래 마감은 earlyFrom 에 보관한다", () => {
+  it("준비되면 마감을 now + 3000 으로, 원래 마감은 earlyFrom 에 보관한다", () => {
     const s = withPicks(stateIn("night"), [0, 1, 2, 3, 4]);
     const next = shrinkDeadline(s, 10_000, { extend: false });
-    expect(next.phaseEndsAt).toBe(10_000 + EARLY_GRACE_MS);
+    expect(next.phaseEndsAt).toBe(10_000 + NIGHT_GRACE_MS);
     expect(next.earlyFrom).toEqual({ phase: "night", day: 1, endsAt: ORIGIN });
     expect(s.phaseEndsAt).toBe(ORIGIN); // 입력은 그대로
   });
@@ -104,10 +104,10 @@ describe("shrinkDeadline — 한 번 줄이기 (밤·키워드, D-25)", () => {
     expect(shrinkDeadline(once, 50_000, { extend: false })).toBe(once);
   });
 
-  it("now + 1500 이 원래 마감 이상이면 같은 객체(원래 마감을 넘지 않는다)", () => {
+  it("now + 3000 이 원래 마감 이상이면 같은 객체(원래 마감을 넘지 않는다)", () => {
     const s = withPicks(stateIn("night"), [0, 1, 2, 3, 4]);
     expect(shrinkDeadline(s, ORIGIN - 1_000, { extend: false })).toBe(s);
-    expect(shrinkDeadline(s, ORIGIN - EARLY_GRACE_MS, { extend: false })).toBe(s);
+    expect(shrinkDeadline(s, ORIGIN - NIGHT_GRACE_MS, { extend: false })).toBe(s);
   });
 
   it("keyword 도 한 번만 줄인다", () => {

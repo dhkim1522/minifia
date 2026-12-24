@@ -32,7 +32,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { ANIMALS, type AnimalId } from "../../shared/game/animals";
 import { animalHatFit, animalLayout, animalNoteBaseY, animalSkin, buildAnimalBody, buildAnimalHead, type HatSeat } from "./animalGeometry";
 import { animalMaterial, FINISH, type Finish } from "./animalFinish";
-import { applyDetailedFace, detailedAnimalHead, usesFittedCrown } from "./barAssets/animal-detail";
+import { applyDetailedFace, applyFaceShape, detailedAnimalHead, faceShape, usesFittedCrown } from "./barAssets/animal-detail";
 import type { HeadDensity } from "./barAssets/head-sculpt";
 import { MOVE_SPEED } from "../../shared/game/world";
 import { animalGhostMaterial, buildGhost3d, type Ghost3d } from "./ghost3d";
@@ -1072,6 +1072,10 @@ export interface WorldCharacter {
   stopEmote(): void;
   /** 표정 바꾸기(원문 setFace) — 머리만 다시 병합(캐시). 모르는 이름은 기본 표정 */
   setFace(id: FaceId): void;
+  /** 장면이 정한 얼굴. 감정표현이 제 표정을 쓰는 동안은 그쪽이 먼저다 */
+  setMood(id: KnownFaceId): void;
+  /** 표정 사이를 부드럽게 잇고 눈을 깜빡인다. 움직임 줄이기면 끈다 */
+  setExpressive(on: boolean): void;
   /**
    * 유령(탈락한 사람, 0083-2): 켜면 관절 메시·투명 조각·발밑 원판을 숨기고 유령 그림 3D 묶음(산 캐릭터의 75%, 이동 방향을 본다) 하나를 캐릭터 뿌리에 세운다.
    * 로컬 높이 2.45(머리 꼭대기 = 화면에서 캐릭터만큼의 키)·폭 높이 × 0.75·아래 가운데가 발밑. opts.opacity 는 불투명도(기본 0.88), opts.tint 는 밝기 배율(회색, 기본 1)이다.
@@ -1120,6 +1124,10 @@ export interface WorldCharacter {
 
 /** 동작이 쓰는 표정 — 첫 동작 재생에서 머리 병합이 생기지 않게 유휴 시간에 미리 만든다(O-10) */
 const PREWARM_FACES = ["angry", "sus", "surprise", "happy", "cry"] as const;
+
+/** 표정이 다음 표정으로 넘어가는 빠르기(초당 지수)와 눈 한 번 깜빡이는 시간(초) */
+const FACE_EASE_RATE = 9;
+const BLINK_S = 0.16;
 
 /** 유령 그림 값(0083-2): 불투명도(0~1)와 밝기 배율(0~1 회색). 주지 않은 값은 그대로 둔다(처음엔 0.88·1) */
 export interface GhostOpts {
@@ -1375,8 +1383,49 @@ export function createCharacter(
     refreshGlass();
   };
 
+  /** 표정을 부드럽게 잇고 눈을 깜빡인다(개편 3-7). 움직임 줄이기면 끈다 — 그때는 detailExpression 이 표정을 바로 놓는다 */
+  let expressive = false;
+  const eyeNow = [1, 1, 0, 0];
+  const lipNow = [1, 1, 0, 0];
+  let expressionGeo: BufferGeometry | null = null;
+  let blinkIn = 1 + Math.random() * 3;
+  let blinkAge = -1;
+  function easeExpression(dt: number): void {
+    if (!expressive || species === undefined || !detailedHead) return;
+    const geo = meshes.head.geometry;
+    const { eye, lip } = faceShape(face);
+    const k = 1 - Math.exp(-dt * FACE_EASE_RATE);
+    let moved = geo !== expressionGeo;
+    for (const [now, goal] of [[eyeNow, eye], [lipNow, lip]] as const) {
+      for (let i = 0; i < 4; i++) {
+        const left = goal[i]! - now[i]!;
+        if (left === 0) continue;
+        now[i] = Math.abs(left) < 0.003 ? goal[i]! : now[i]! + left * k;
+        moved = true;
+      }
+    }
+    let lid = 1;
+    if (blinkAge >= 0) {
+      blinkAge += dt;
+      lid = blinkAge >= BLINK_S ? 1 : Math.abs(blinkAge / (BLINK_S / 2) - 1);
+      if (blinkAge >= BLINK_S) blinkAge = -1;
+      moved = true;
+    } else {
+      blinkIn -= dt;
+      if (blinkIn <= 0) {
+        blinkAge = 0;
+        blinkIn = 2 + Math.random() * 3.4;
+      }
+    }
+    if (!moved) return;
+    expressionGeo = geo;
+    applyFaceShape(geo, species, headDensity, [eyeNow[0]!, eyeNow[1]! * lid, eyeNow[2]!, eyeNow[3]!], lipNow, geo.userData.hatted === true);
+    geo.userData.face = "eased";
+  }
+
   function detailExpression(): void {
     const geo = meshes.head.geometry;
+    if (expressive) return;
     if (species === undefined || !detailedHead || (geo.userData.face ?? "base") === face) return;
     applyDetailedFace(geo, species, headDensity, face, geo.userData.hatted === true);
     geo.userData.face = face;
@@ -1547,6 +1596,8 @@ export function createCharacter(
   let holdId: EmoteId | null = null;
   let holdShown: EmoteId | null = null;
   let holdMix = 0;
+  /** 장면이 정한 얼굴. 자세에 제 표정이 없을 때(base)만 쓴다 — 감정표현의 표정이 먼저다 */
+  let mood: KnownFaceId = "base";
   function applyPose(p: Pose): void {
     groups.armA.rotation.set(p.aAx, 0, p.aAz);
     groups.armB.rotation.set(p.aBx, pointYaw, p.aBz, "YXZ");
@@ -1560,15 +1611,17 @@ export function createCharacter(
     body.scale.set(1 + (1 - p.s) * 0.6, p.s, 1 + (1 - p.s) * 0.6);
     body.rotation.y = p.ry;
     // 자세가 정한 표정이 바뀔 때만 적용한다 — 서 있는 동안 바깥에서 정한 표정은 그대로 둔다
-    if (p.face !== lastPoseFace) {
-      lastPoseFace = p.face;
-      showFace(p.face);
+    const wanted = p.face === "base" ? mood : p.face;
+    if (wanted !== lastPoseFace) {
+      lastPoseFace = wanted;
+      showFace(wanted);
     }
   }
 
   return {
     root,
     update(dt, t, moving) {
+      easeExpression(dt);
       noteRig?.update(dt * 1000);
       if (ghostOn && spriteShown() !== appliedSprite) applyGhost(); // 그림이 나중에 왔다(또는 사라졌다)
       if (ghostOn && appliedSprite && sprite) {
@@ -1714,6 +1767,15 @@ export function createCharacter(
     },
     setFace(id) {
       if (!disposed) showFace(id);
+    },
+    setMood(id) {
+      mood = id;
+    },
+    setExpressive(on) {
+      if (disposed || expressive === on) return;
+      expressive = on;
+      expressionGeo = null;
+      if (!on) detailExpression();
     },
     setGhost(on, opts) {
       if (disposed) return;

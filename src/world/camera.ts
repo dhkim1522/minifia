@@ -96,7 +96,7 @@ export const BAR_WALK_CAMERA: CameraRig = {
 export const BAR_FOLLOW_SHARE = 0.73;
 
 export type TableCamera = {
-  mode: "eye" | "wide";
+  mode: "eye" | "wide" | "shot";
   position: V3;
   target: V3;
   horizontalFov?: number;

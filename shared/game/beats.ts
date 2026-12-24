@@ -1,4 +1,4 @@
-// 낮의 긴장 시간표(결정 0130, 개편 계획 3-1~3-4): 화면(dayScene.ts)과 소리(audio/script.ts)가 같은 숫자를 쓴다.
+// 낮의 긴장 시간표(결정 0130, 개편 계획 3-1~3-5): 화면(dayScene.ts)과 소리(script.ts)가 같은 숫자를 쓴다.
 // 순수한 상수와 공개된 합계만의 함수다. 시각·난수·역할·누가 던졌는지는 읽지 않는다.
 import { majorityOf } from "./nomination";
 
@@ -25,6 +25,14 @@ const FLIP_TIGHT_UNTIL = 3_100;
 const FLIP_LOOSE_UNTIL = 4_500;
 /** 정체 공개 뒤 남은 사람들이 반응하는 순간 */
 export const FATE_REACT_AT = 6_100;
+
+/** 밤 마감에서 거꾸로 센 발걸음 네 번과 마지막 정적(개편 계획 3-5). 역할·선택·결과와 상관없이 모두 같다 */
+export const NIGHT_STEPS_BEFORE = [2_700, 2_150, 1_600, 1_050] as const;
+export const NIGHT_HUSH_BEFORE = 500;
+/** 아침 시작 기준: 빈자리를 비춘 뒤 남은 두 사람의 얼굴, 전체로 물러나는 순간 */
+export const DAWN_REACT_AT = 3_400;
+export const DAWN_REACT_SECOND_AT = 4_900;
+export const DAWN_WIDE_AT = 6_300;
 
 /** 한 표만 달랐어도 결과가 바뀌었나 */
 export function isOneVoteGame(count: VerdictCount): boolean {

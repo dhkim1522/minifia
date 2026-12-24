@@ -44,6 +44,9 @@ export interface CharacterHandle {
   setGhost?(on: boolean, opts?: { opacity?: number; tint?: number; animalForm?: boolean }): void;
   setSeated?(on: boolean, firstPerson: boolean): void;
   setHeadDensity?(density: HeadDensity): void;
+  /** 장면이 정한 얼굴과, 표정을 부드럽게 잇기·눈 깜빡임(움직임 줄이기면 끈다) */
+  setMood?(id: import("./characterData").KnownFaceId): void;
+  setExpressive?(on: boolean): void;
   setGaze?(yaw: number, pitch: number, pointYaw?: number): void;
   /** 의상 바꾸기 — 고른 의상·결과 화면 직업 의상. 시험 가짜 호환을 위해 optional */
   applyOutfit?(id: string): void;
@@ -102,6 +105,8 @@ export interface WorldRenderer {
   setTension?(level: 0 | 1 | 2, focus?: { x: number; z: number }): void;
   /** 핀 조명(결정 0066-6): pin 자리(월드 단위)에 무대 점광원이 가 세기가 strength(0~1, 단계 값 → 선두 세기)만큼 오르고 실내 발광에 dim 이 곱해진다. null 이면 끈다. 시험 가짜 렌더러 호환을 위해 optional */
   setPin?(pin: { x: number; z: number; strength: number } | null, dim: number): void;
+  /** 동시 지목 공개의 빛 선: 뻗은 정도 grow(0~1)와 불투명도 alpha. null 이면 끈다. 시험 가짜 렌더러 호환을 위해 optional */
+  setBeams?(beams: readonly { from: { x: number; z: number }; to: { x: number; z: number } }[] | null, grow: number, alpha: number): void;
   /** 내 캐릭터에만 비치는 작은 빛(밤·시민 편)의 자리(월드 단위 x·z, 높이는 맵이 정한다). null 이면 기본 자리. 세기는 조명 단계가 정한다. 시험 가짜 렌더러 호환을 위해 optional */
   setSelfLight?(at: { x: number; z: number } | null): void;
   /** 암살 현장 분필 윤곽: 자리(월드 단위)와 불투명도, null 이면 숨김. 시험 가짜 렌더러 호환을 위해 optional (08-10 선례) */
