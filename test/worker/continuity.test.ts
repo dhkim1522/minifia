@@ -1,13 +1,13 @@
 // 방 연속성(11-04): 방장 자동 이양(D-17, CONNX-01). 서버 전용 연결 기록(disconnectedAt·left)은 프레임에 새지 않는다 (L43).
 // 시간을 기다리지 않는다 — 저장된 disconnectedAt 을 과거로 옮기고 알람을 당겨 돌린다.
 import { env } from "cloudflare:workers";
-import { runDurableObjectAlarm } from "cloudflare:test";
+import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { HOST_GRACE_MS, LOBBY_PRUNE_MS } from "../../shared/game/continuity";
 import type { ServerMessage } from "../../shared/protocol";
-import { alarmOf, closed, connect, editRoom, endedGame4, flushWorld, hello, mapPlayers, nextFrame, seat, send, startedGame, storedRoom, until, worldOf } from "./helpers";
+import { alarmOf, closed, connect, editRoom, endedGame4, flat, flushWorld, hello, mapPlayers, nextFrame, seat, send, startedGame, storedRoom, until, withRole, worldOf } from "./helpers";
 
-type StoredPlayer = { id: string; seat: number; connected: boolean; disconnectedAt?: number; left?: true };
+type StoredPlayer = { id: string; seat: number; connected: boolean; disconnectedAt?: number; left?: true; gone?: true; alive?: boolean };
 type StoredHost = { hostId: string; players: StoredPlayer[] };
 
 const stored = async (code: string): Promise<StoredHost> => (await storedRoom(code)) as unknown as StoredHost;
@@ -241,13 +241,55 @@ describe("결과 단계 나가기 (D-14)", () => {
     expect((await stored(g.code)).players).toHaveLength(4);
   });
 
-  it("진행 중 판의 leave 는 이전처럼 WRONG_PHASE 다", { timeout: 40_000 }, async () => {
-    const g = await startedGame("discussion", 3);
-    const who = g.actors.find((a) => a.seat !== 0)!;
-    who.sock.cursor = who.sock.frames.length;
+  it("진행 중 판에서 나가면 그 사람만 탈락하고 판은 이어진다. 정체와 서버 전용 기록은 새지 않는다(결정 0130)", { timeout: 40_000 }, async () => {
+    const g = await startedGame("discussion", 5);
+    const who = withRole(g, "citizen").find((a) => a.seat !== 0)!;
+    const other = g.actors.find((a) => a.seat !== who.seat && a.seat !== 0)!;
     send(who.sock, { t: "leave" });
-    const err = await nextFrame(who.sock, (m) => m.t === "error");
-    expect(err).toEqual({ t: "error", code: "WRONG_PHASE" });
-    expect((await stored(g.code)).players).toHaveLength(4);
+    expect(await closed(who.sock)).toContain("left");
+    const seen = await nextFrame(other.sock, (m) => m.t === "state" && m.view.players.some((p) => p.seat === who.seat && p.gone === true));
+    const row = seen.t === "state" ? seen.view.players.find((p) => p.seat === who.seat)! : undefined;
+    expect(row).toMatchObject({ alive: false, connected: false, gone: true });
+    for (const key of ["role", "away", "left", "disconnectedAt"]) expect(flat(seen).includes(`"${key}"`) && key in row!, key).toBe(false);
+    const room = await stored(g.code);
+    expect(room.players.find((p) => p.seat === who.seat)).toMatchObject({ left: true, gone: true, alive: false });
+    expect(seen.t === "state" && seen.view.phase).toBe("discussion");
+  });
+
+  it("마지막 마피아가 나가면 바로 시민 승리 결과가 열린다", { timeout: 40_000 }, async () => {
+    const g = await startedGame("discussion", 4);
+    const mafia = withRole(g, "mafia")[0]!;
+    const other = g.actors.find((a) => a !== mafia)!;
+    send(mafia.sock, { t: "leave" });
+    const end = await nextFrame(other.sock, (m) => m.t === "state" && m.view.phase === "ended");
+    expect(end.t === "state" && end.view.result?.winner).toBe("citizenWin");
+  });
+
+  it("게임 중 방장이 나가면 남은 사람이 바로 방장이 된다", { timeout: 40_000 }, async () => {
+    const g = await startedGame("night", 5);
+    const host = g.actors.find((a) => a.seat === 0)!;
+    const other = g.actors.find((a) => a.seat !== 0)!;
+    send(host.sock, { t: "leave" });
+    const seen = await nextFrame(other.sock, (m) => hostSeatOf(m) !== undefined && hostSeatOf(m) !== 0);
+    expect(seen.t).toBe("state");
+  });
+
+  it("신호가 끊긴 사람은 18초 뒤 끊김으로 보이고, 신호가 돌아오면 다시 붙는다", { timeout: 40_000 }, async () => {
+    const g = await startedGame("discussion", 5);
+    const quiet = g.actors.find((a) => a.seat !== 0)!;
+    const other = g.actors.find((a) => a.seat !== 0 && a !== quiet)!;
+    send(quiet.sock, { t: "ping", c: 77, hb: true });
+    await nextFrame(quiet.sock, (m) => m.t === "pong" && m.c === 77);
+    await runInDurableObject(env.ROOM.getByName(g.code), (_room, state) => {
+      for (const ws of state.getWebSockets()) {
+        const att = ws.deserializeAttachment() as { seen?: number } | null;
+        if (att?.seen !== undefined) ws.serializeAttachment({ ...att, seen: Date.now() - 19_000 });
+      }
+    });
+    await runDurableObjectAlarm(env.ROOM.getByName(g.code));
+    await nextFrame(other.sock, seatState(quiet.seat, false));
+    send(quiet.sock, { t: "ping", c: 78, hb: true });
+    await nextFrame(other.sock, seatState(quiet.seat, true));
+    expect((await stored(g.code)).players.find((p) => p.seat === quiet.seat)?.connected).toBe(true);
   });
 });

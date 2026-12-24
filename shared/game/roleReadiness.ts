@@ -1,8 +1,9 @@
 import { isAlive } from "./alive";
 import type { Player, RoomState } from "./room";
 
+/** 기다리는 사람 — 산 사람 가운데 봇·나간 사람·자리 비움(결정 0130)을 뺀다. */
 export function humanSeats(state: RoomState): Player[] {
-  return state.players.filter((p) => isAlive(p) && p.isBot !== true && p.left !== true);
+  return state.players.filter((p) => isAlive(p) && p.isBot !== true && p.left !== true && p.away !== true);
 }
 
 type ActionResult = { ok: true; state: RoomState } | { ok: false; error: "BAD_MESSAGE" | "WRONG_PHASE" };

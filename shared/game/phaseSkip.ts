@@ -54,7 +54,7 @@ export function phaseSkipOpensAt(state: RoomState): number | undefined {
   return opensAt < phaseEndsAt ? opensAt : undefined;
 }
 
-/** 접속이 끊겨도 동의권을 유지한다. 봇과 탈락자는 동의 인원에서 제외한다. */
+/** 끊긴 지 30초까지는 동의권을 유지하고, 자리 비움이 되면 뺀다(결정 0130). 봇과 탈락자는 동의 인원에서 제외한다. */
 export function phaseSkipStatus(state: RoomState, actorId: string) {
   const voters = humanSeats(state);
   const marked = state.phaseSkipVotes ?? [];

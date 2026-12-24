@@ -69,7 +69,7 @@ export const AnswerMessageSchema = z.strictObject({
 
 export const ClientMessageSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("hello"), token: z.string().min(16).max(128) }),
-  z.object({ t: z.literal("ping"), c: z.number() }),
+  z.object({ t: z.literal("ping"), c: z.number(), hb: z.literal(true).optional() }),
   // 시작: 필드 없음. 덧붙은 키(옛 tutorial 옵션 포함)는 거부한다(T-17-05, T-22-05) — 방장·인원 검사는 서버 규칙(checkStart)이 한다.
   z.strictObject({ t: z.literal("start") }),
   z.object({ t: z.literal("leave") }),

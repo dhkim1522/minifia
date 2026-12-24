@@ -1,6 +1,7 @@
 // 판 기록 D1 (23-10 Task 2) — 방 DO 가 ended 전환에서 한 번 games 에 한 줄을 남기고, 저장이 실패해도 게임은 멈추지 않는다(D-16, T-23-38).
 // setup 이 실제 마이그레이션을 메모리 D1 에 적용해 두므로 env.DB 로 바로 읽는다. 삽입은 전환 끝(afterTransition)에서 기다리지만 시험은 소켓 쪽에서 보므로 until 로 폴링한다.
 import { env, runInDurableObject } from "cloudflare:test";
+import { exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildGameRow } from "../../shared/game/gameLog";
 import type { RoomState } from "../../shared/game/room";
@@ -20,9 +21,11 @@ import {
   seat,
   send,
   settle,
+  startedGame,
   storedRoom,
   toPhase,
   until,
+  withRole,
 } from "./helpers";
 import type { Seated, TestSocket } from "./helpers";
 
@@ -207,5 +210,23 @@ describe("판이 끝나면 D1 에 한 줄 (SC6)", () => {
     expect(next.gameId).toBeDefined();
     expect(next.gameId).not.toBe(first);
     expect(next.startedAt).toBeDefined();
+  });
+});
+
+describe("시작한 판 기록(결정 0130, 1-6)", () => {
+  const playOf = async (code: string) => {
+    const id = (await storedRoom(code) as unknown as { gameId: string }).gameId;
+    return env.DB.prepare("SELECT * FROM plays WHERE id = ?").bind(id).first<Record<string, unknown>>();
+  };
+
+  it("시작하면 started 한 줄, 화면 오류 신고는 그 판에 더해지고, 끝나면 ended 와 이탈 수가 채워진다", { timeout: 40_000 }, async () => {
+    const g = await startedGame("discussion", 4);
+    expect(await playOf(g.code)).toMatchObject({ status: "started", round: 1, players: 5, bots: 0 });
+    const res = await exports.default.fetch(`http://x/api/rooms/${g.code}/fault`, { method: "POST" });
+    expect(res.status).toBe(200);
+    const mafia = withRole(g, "mafia")[0]!;
+    send(mafia.sock, { t: "leave" });
+    await until("끝난 판 기록", async () => (await playOf(g.code))?.status === "ended");
+    expect(await playOf(g.code)).toMatchObject({ status: "ended", left_count: 1, fault_count: 1 });
   });
 });

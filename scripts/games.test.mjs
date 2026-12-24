@@ -35,6 +35,7 @@ test("summarySql: 고정 문자열 둘 중 하나, 봇 제외일 때만 has_bots
   const all = summarySql(true);
   assert.notEqual(excluded, all);
   assert.match(excluded, /has_bots = 0/);
+  assert.equal(excluded.match(/FROM plays WHERE has_bots = 0/g).length, 6);
   assert.doesNotMatch(all, /has_bots/);
   for (const sql of [excluded, all]) {
     assert.match(sql, /FROM games/);
@@ -54,6 +55,14 @@ test("formatSummary: 한국어 요약 한 화면", () => {
   assert.match(out, /첫날 잡힘 25%/);
   assert.match(out, /떠보기 성공 50%/);
   assert.match(out, /평균 인원 5\.5명/);
+});
+
+test("formatSummary: 시작한 판이 있으면 완주율·한 판 더·이탈·오류를 더한다", () => {
+  const play = { started: 10, finished: 8, abandoned: 2, rematches: 4, leavers: 3, faults: 1 };
+  const out = formatSummary([{ games: 8, mafia_win_rate: 0.5, avg_duration_s: 600, first_day_caught_rate: 0, probe_success_rate: 0, avg_players: 5, ...play }]);
+  for (const line of [/시작한 판 10/, /끝까지 간 판 80%/, /중간에 닫힌 판 2/, /한 판 더 50%/, /중간에 빠진 사람 3명/, /화면 오류 1번/]) assert.match(out, line);
+  // 끝난 판이 없어도 시작한 판은 보인다
+  assert.match(formatSummary([{ games: 0, ...play, finished: 0, rematches: 0 }]), /끝까지 간 판 0%/);
 });
 
 test("formatSummary: 0판이거나 행이 없으면 '아직 기록이 없어요'", () => {

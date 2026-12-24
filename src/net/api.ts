@@ -73,3 +73,8 @@ export function getPreview(code: string): Promise<ApiResult<RoomPreview>> {
 export function joinRoom(code: string, nickname: string): Promise<ApiResult<JoinRoomResponse>> {
   return postJson<JoinRoomResponse>(`/api/rooms/${code}/join`, { nickname });
 }
+
+/** 화면 오류가 났다고 알린다(판 기록의 오류 수). 내용은 보내지 않고 결과도 기다리지 않는다. */
+export function reportFault(code: string): void {
+  void fetch(`/api/rooms/${code}/fault`, { method: "POST", keepalive: true }).catch(() => undefined);
+}

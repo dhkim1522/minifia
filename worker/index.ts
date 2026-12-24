@@ -27,6 +27,7 @@ function apiError(error: ApiErrorCode, status: number): Response {
 const WS_PATH = /^\/api\/rooms\/([^/]+)\/ws$/;
 const PREVIEW_PATH = /^\/api\/rooms\/([^/]+)$/;
 const JOIN_PATH = /^\/api\/rooms\/([^/]+)\/join$/;
+const FAULT_PATH = /^\/api\/rooms\/([^/]+)\/fault$/;
 
 /** 본문을 상한 안에서 읽어 JSON 으로 파싱한다. 상한 초과·JSON 아님은 null. */
 async function readJsonBody(request: Request): Promise<unknown | null> {
@@ -116,6 +117,13 @@ export default {
     }
     const join = JOIN_PATH.exec(pathname);
     if (join && request.method === "POST") return handleJoin(join[1]!, request, env);
+    // 화면 오류 신고: 본문을 읽지 않고 그 방 지금 판의 오류 수만 올린다(결정 0130).
+    const fault = FAULT_PATH.exec(pathname);
+    if (fault && request.method === "POST") {
+      if (!isRoomCode(fault[1]!)) return apiError("ROOM_NOT_FOUND", 404);
+      await env.ROOM.getByName(fault[1]!).fault();
+      return json({ ok: true });
+    }
     const preview = PREVIEW_PATH.exec(pathname);
     if (preview && request.method === "GET") return handlePreview(preview[1]!, env);
     const ws = WS_PATH.exec(pathname);

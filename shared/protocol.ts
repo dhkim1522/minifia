@@ -249,7 +249,7 @@ export interface ApiError {
 // ---- WebSocket 클라이언트 -> 서버 ----
 export type ClientMessage =
   | { t: "hello"; token: string }
-  | { t: "ping"; c: number }
+  | { t: "ping"; c: number; hb?: true } // hb: 게임 중 주기 신호(결정 0130) — 끊기면 서버가 '자리 비움'으로 표시한다
   | { t: "start" } // 방장만 대기실에서(결정 0089-15: 옛 tutorial 옵션은 22페이즈에서 없어졌다 — 덧붙은 키는 스키마가 거부한다)
   | { t: "roleReady" } // 본인 역할 확인 완료
   | { t: "nightDone" } // 시민 본인의 밤 완료
@@ -310,6 +310,7 @@ export interface PublicPlayer {
   badgeSwapped?: true; // 직업을 건 뒤 다른 값으로 바꾼 적이 있다(결정 0066-1). 이전 값은 어디에도 없다
   ready?: true; // 다시 하기 준비(결정 D-12). 결과 단계의 연결돼 있고 나가지 않은 사람이 준비했을 때만 — 방장·봇은 늘 준비로 센다. 값은 true 뿐이고 역할의 함수가 아니다
   sat?: true; // 쉬었다가 결과에 합류한 사람(결정 D-13). 역할이 없고 결과 명단·칭호에서 빠진다. 값은 true 뿐
+  gone?: true; // 판을 떠나 탈락한 사람(결정 0130). 떠났다는 사실만 알리고 역할은 싣지 않는다
 }
 export interface MyInfo {
   seat: number;

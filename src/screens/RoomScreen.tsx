@@ -40,6 +40,7 @@ import { useDayFx } from "../net/useDayFx";
 import { useWillLetter } from "../net/useWillLetter";
 import { useReducedMotion } from "../net/useReducedMotion";
 import { useRoomConnection } from "../net/useRoomConnection";
+import { useBackGuard } from "../net/useBackGuard";
 import { useWakeLock } from "../net/useWakeLock";
 import { EXIT_CURTAIN_MS, preloadWorld } from "../world/runtime";
 import { WorldStore } from "../world/store";
@@ -400,6 +401,8 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
   }, [status, removedReason, onExit]);
 
   const inGame = shown !== null && (MAP_PHASES.has(shown.phase) || shown.phase === "roleReveal" || shown.phase === "keyword");
+  // 산 사람이 판 도중에 나가면 탈락이다(결정 0130). 구경하던 사람과 대기실·결과에서는 그냥 나간다
+  const dropsOut = shown !== null && shown.phase !== "lobby" && shown.phase !== "ended" && shown.players.some((p) => p.seat === shown.me.seat && isAlive(p));
   const menuAvailable = shown !== null && (inGame || shown.phase === "lobby" || shown.phase === "ended" || shown.phase === "assigning") && !shown.resting && status !== "replaced" && status !== "failed";
   useEffect(() => {
     if (!menuAvailable && gameMenu !== null) setGameMenu(null);
@@ -407,6 +410,11 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
     returnToMenu.current = false;
     menuButton.current?.focus({ preventScroll: true });
   }, [gameMenu, menuAvailable, roleCard.open]);
+  // 휴대폰 뒤로 가기도 같은 나가기 확인을 띄운다(1-3)
+  useBackGuard(menuAvailable, () => {
+    setRoleCard((s) => (s.open ? { ...s, open: false } : s));
+    setGameMenu("leave");
+  });
   const menuAction = (
     <button
       ref={menuButton}
@@ -470,7 +478,7 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
         </Sheet>
       ) : null}
       {menuAvailable && gameMenu === "leave" ? (
-        <ConfirmSheet title="방에서 나갈까요?" confirmLabel="나가기" centered keepBackdrop className="mf-room-menu" confirmDisabled={!connection.canSend} onClose={() => setGameMenu(null)} onConfirm={() => {
+        <ConfirmSheet title={dropsOut ? "나가면 탈락이에요" : "방에서 나갈까요?"} confirmLabel="나가기" centered keepBackdrop className="mf-room-menu" confirmDisabled={!connection.canSend} onClose={() => setGameMenu(null)} onConfirm={() => {
           if (connection.send({ t: "leave" }) !== false) onExit("left");
         }} />
       ) : null}

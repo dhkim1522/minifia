@@ -7,7 +7,8 @@ import type { BotStep } from "../shared/game/bots";
 import { soloBotDiscussion, useSoloBotStrategy } from "../shared/game/botStrategy";
 import { isAlive } from "../shared/game/alive";
 import { audience, channelOf, phaseKey, worldVisibleTo } from "../shared/game/audience";
-import { emptyGameCloseAt, pruneBench, pruneLobby, resolveHost } from "../shared/game/continuity";
+import { applyAbsence, leaveGame } from "../shared/game/absence";
+import { emptyGameCloseAt, inGame, pruneBench, pruneLobby, resolveHost } from "../shared/game/continuity";
 import { CHAT_KEY_PREFIX, appendLine, appendWhisperPair, chatKey, clearSeat, emptyChatLog, replayFor, restoreChatLog, seatMask, toWire } from "../shared/game/chatLog";
 import type { ChatLog } from "../shared/game/chatLog";
 import { checkChatSend, sanitizeChatText, typingRelay } from "../shared/game/chatRules";
@@ -33,9 +34,9 @@ import { completeNight, pickRecipientIds, pickTarget } from "../shared/game/nigh
 import { BADGE_MIN_GAP_MS, setBadge } from "../shared/game/badge";
 import { LOOK_MIN_GAP_MS, setLook } from "../shared/game/look";
 import { attachBenchConnection, detachBenchConnection, findAnyByToken, isResting, leaveBench, rematch, setReady } from "../shared/game/rematch";
-import { buildGameRow } from "../shared/game/gameLog";
+import { buildGameRow, buildPlayRow, playLeftCount } from "../shared/game/gameLog";
 import type { GameRow } from "../shared/game/gameLog";
-import { insertGame } from "./gameLog";
+import { countFault, finishPlay, insertGame, insertPlay } from "./gameLog";
 import { sendWhisper } from "../shared/game/whisper";
 import { SUSPECT_MIN_GAP_MS, stickNote } from "../shared/game/postit";
 import { ANSWER_MIN_GAP_MS } from "../shared/game/answerRules";
@@ -79,6 +80,8 @@ export type JoinRpcResult =
 interface SocketAttachment {
   playerId: string;
   connId: string;
+  /** 마지막 게임 중 신호 시각(결정 0130). 신호를 보낸 적 없는 소켓에는 없다. */
+  seen?: number;
 }
 
 /** 첫날 키워드 고르는 함수(WR-03): 키워드 목록은 서버만 import 한다. 스위치(D-29, 시험에서 끔)는 호출 시점에 읽어 꺼져 있으면 키워드 단계가 없다. */
@@ -102,6 +105,8 @@ const PHASE_INPUT = new Set<ClientMessage["t"]>([
   "verdict", "move", "typing", "emote", "badge", "whisper", "will", "note", "answer",
 ]);
 // DO storage.delete(keys[]) 의 한 번 최대 키 수.
+/** 게임 중 신호(ping hb, 5초마다)가 이만큼 없으면 끊긴 것으로 본다(결정 0130, 15~20초 안에 표시). */
+const STALE_MS = 18_000;
 const CHAT_DELETE_MAX = 128;
 // 착석을 먼저 보여 주고 역할 화면으로 전환할 여유.
 const OPENING_SEAT_MARGIN_MS = 180;
@@ -352,6 +357,7 @@ export class Room extends DurableObject<Env> {
         return;
       case "ping":
         this.sendTo(ws, { t: "pong", c: msg.c, serverNow: Date.now() });
+        if (msg.hb === true) await this.noteHeartbeat(ws, Date.now());
         return;
       case "leave":
         await this.handleLeave(ws);
@@ -502,6 +508,10 @@ export class Room extends DurableObject<Env> {
       return;
     }
     const before = this.room.players;
+    if (inGame(this.room)) {
+      await this.leaveMidGame(att.playerId);
+      return;
+    }
     const result = leaveRoom(this.room, att.playerId);
     if (!result.ok) {
       this.sendTo(ws, { t: "error", code: result.error === "WRONG_PHASE" ? "WRONG_PHASE" : "BAD_MESSAGE" });
@@ -516,12 +526,7 @@ export class Room extends DurableObject<Env> {
       return;
     }
     if (result.state === null) {
-      await this.ctx.storage.deleteAlarm();
-      await this.ctx.storage.deleteAll();
-      this.room = null;
-      this.dropWorld();
-      this.dropChat();
-      this.ghostSnapped.clear();
+      await this.eraseRoom();
       return;
     }
     this.room = result.state;
@@ -533,6 +538,68 @@ export class Room extends DurableObject<Env> {
   }
 
   // 쉬는 사람 나가기(11-08): 대기실이라면 동물 예약의 해제만 공개한다.
+  // 게임 중 나가기(결정 0130): 탈락시키고 승패를 다시 본다. 사람이 아무도 남지 않으면 방을 지운다.
+  private async leaveMidGame(playerId: string): Promise<void> {
+    const prev = this.room;
+    if (!prev) return;
+    const now = Date.now();
+    const result = leaveGame(prev, playerId, now, cryptoRandInt);
+    if (!result.ok) return;
+    this.closePlayerSockets(playerId, "left");
+    if (result.state === null) {
+      await this.eraseRoom();
+      return;
+    }
+    this.room = tick(result.state, now, cryptoRandInt);
+    await this.afterTransition(prev, now);
+  }
+
+  private async eraseRoom(): Promise<void> {
+    const closing = this.room;
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    this.room = null;
+    this.dropWorld();
+    this.dropChat();
+    this.ghostSnapped.clear();
+    if (closing && inGame(closing)) await this.recordFinish(closing, "abandoned");
+  }
+
+  // 게임 중 주기 신호(결정 0130). 소켓이 닫히지 않은 채 조용해진 폰을 STALE_MS 안에 '자리 비움'으로 보이게 한다.
+  // 신호를 한 번이라도 보낸 소켓만 본다. 마지막 시각은 소켓 첨부에 두어 DO 가 내려갔다 깨어나도 남는다.
+  private async noteHeartbeat(ws: WebSocket, now: number): Promise<void> {
+    const att = this.attachmentOf(ws);
+    const room = this.room;
+    if (!att || !room || !inGame(room)) return;
+    ws.serializeAttachment({ ...att, seen: now } satisfies SocketAttachment);
+    const player = room.players.find((p) => p.id === att.playerId);
+    if (player !== undefined && !player.connected && player.left !== true) {
+      // 조용해졌던 소켓이 다시 말한다 — 새 접속 없이 그 자리에서 되돌린다.
+      this.room = resolveHost(attachConnection(room, player.id, att.connId), now);
+      await this.persistAndBroadcast();
+      await this.reschedule();
+      return;
+    }
+    if (att.seen === undefined) await this.reschedule();
+  }
+
+  /** 신호가 끊긴 소켓의 사람을 끊김으로 바꾼 상태. 소켓은 닫지 않는다 — 신호가 돌아오면 noteHeartbeat 가 되돌린다. */
+  private detachSilent(room: RoomState, now: number): RoomState {
+    return this.heartbeats()
+      .filter(({ at }) => now >= at + STALE_MS)
+      .reduce((state, { att }) => detachConnection(state, att.playerId, att.connId, now), room);
+  }
+
+  private heartbeats(): { att: SocketAttachment; at: number }[] {
+    const room = this.room;
+    if (!room || !inGame(room)) return [];
+    return this.ctx.getWebSockets().flatMap((ws) => {
+      const att = ws.deserializeAttachment() as SocketAttachment | null;
+      if (!att || att.seen === undefined || !room.players.some((p) => p.id === att.playerId && p.connId === att.connId)) return [];
+      return [{ att, at: att.seen }];
+    });
+  }
+
   private async handleBenchLeave(playerId: string): Promise<void> {
     if (!this.room) return;
     const result = leaveBench(this.room, playerId);
@@ -589,6 +656,7 @@ export class Room extends DurableObject<Env> {
     // 시작 위치와 착석 경로를 지금 저장한다(가정 A1).
     // 알람(단계 마감) 재설정이 먼저다 — 저장 쓰기 때문에 마감 알람이 늦어지지 않게.
     await this.flushWorld();
+    await this.recordStart(now);
   }
 
   // 밤 행동·투표는 "소켓 껍데기(handleX)" 와 "본체(applyX)" 로 나뉜다(결정 0024). 자유 채팅(handleChat·applyChat)도 같은 모양이다.
@@ -774,6 +842,7 @@ export class Room extends DurableObject<Env> {
     this.snapEachViewer(now);
     await this.reschedule();
     await this.flushWorld();
+    await this.recordStart(now);
   }
 
   // 귓속말(09.1.1, 결정 0066-2): 신원은 소켓 첨부의 playerId 뿐이다 — 메시지에 보낸 사람 seat·id 가 없다(대상 seat 만 있다).
@@ -1329,16 +1398,12 @@ export class Room extends DurableObject<Env> {
           // 이미 닫힌 소켓은 무시한다.
         }
       }
-      await this.ctx.storage.deleteAlarm();
-      await this.ctx.storage.deleteAll();
-      this.room = null;
-      this.dropWorld();
-      this.dropChat();
-      this.ghostSnapped.clear();
+      await this.eraseRoom();
       return;
     }
+    // 자리 비움·이탈 탈락(결정 0130)을 먼저 반영한다 — 기다리던 사람이 빠져 마감이 당겨지면 이어지는 tick 이 넘긴다.
     // 난수는 여기서만 넣는다 — 아침 판정(03-03)의 동률·문구 추첨
-    const next = tick(room, now, cryptoRandInt);
+    const next = tick(applyAbsence(this.detachSilent(room, now), now, cryptoRandInt), now, cryptoRandInt);
     // 방장 이양(D-17)은 단계 전환과 무관하게 같은 호출에서 맞춘다(멱등). 어떤 진입점이든 advance 를 지난다.
     // 대기실 정리(D-18)는 이양 뒤에 적용한다 — 옛 방장도 같은 규칙을 받는다. 게임 중·결과 단계는 pruneLobby 가 건드리지 않는다.
     const hosted = resolveHost(next, now);
@@ -1414,6 +1479,34 @@ export class Room extends DurableObject<Env> {
     const gameRow = this.gameRowFor(prev);
     await this.reschedule();
     await this.recordGame(gameRow);
+    if (this.room !== null && prev.phase !== "ended" && this.room.phase === "ended") await this.recordFinish(this.room, "ended");
+  }
+
+  // 시작한 판·끝난 판 기록(결정 0130, 1-6). 판 진행과 무관한 통계라 실패는 삼킨다(recordGame 과 같은 규칙).
+  private async recordStart(now: number): Promise<void> {
+    const row = this.room ? buildPlayRow(this.room, now) : null;
+    if (row !== null) await this.logQuietly((db) => insertPlay(db, row));
+  }
+
+  private async recordFinish(state: RoomState, status: "ended" | "abandoned"): Promise<void> {
+    const id = state.gameId;
+    if (id !== undefined) await this.logQuietly((db) => finishPlay(db, id, status, Date.now(), playLeftCount(state)));
+  }
+
+  /** 화면 오류 신고(1-5·1-6): 지금 판의 오류 수만 하나 올린다. 방 상태는 건드리지 않는다. */
+  async fault(): Promise<void> {
+    const id = this.room?.gameId;
+    if (id !== undefined) await this.logQuietly((db) => countFault(db, id));
+  }
+
+  private async logQuietly(write: (db: D1Database) => Promise<void>): Promise<void> {
+    const db: D1Database | undefined = this.env.DB;
+    if (db === undefined) return;
+    try {
+      await write(db);
+    } catch {
+      console.error("play log failed");
+    }
   }
 
   // 판 기록(D-16, 결정 0089-16·21): ended 로 들어서는 전환에서만 한 번 D1 games 에 한 줄을 남긴다.
@@ -1443,7 +1536,8 @@ export class Room extends DurableObject<Env> {
     const room = this.room;
     if (!room) return [];
     return room.players
-      .filter((p) => !isAlive(p) && prev.players.some((q) => q.id === p.id && isAlive(q)))
+      // 판을 떠난 사람(gone)은 죽은 것이 아니다 — 유언 카드도 분필도 만들지 않는다(결정 0130).
+      .filter((p) => !isAlive(p) && p.gone !== true && prev.players.some((q) => q.id === p.id && isAlive(q)))
       .map((p) => p.seat)
       .sort((a, b) => a - b);
   }
@@ -1604,7 +1698,7 @@ export class Room extends DurableObject<Env> {
     // 봇 배회(로비·사람 연결·봇 있음일 때만)도 같은 알람 하나에 합친다 — 사람이 없으면 걸지 않아 버려진 테스트 방이 깨어나지 않는다(가정 A2).
     this.syncWanderPlan(Date.now());
     const wanderAt = this.wanderActive() ? nextWanderAt(this.world, this.wanderBots().map((b) => b.id)) : null;
-    const wake = nextWakeAt(this.room);
+    const wake = Math.min(nextWakeAt(this.room), ...this.heartbeats().map(({ at }) => at + STALE_MS));
     await this.ctx.storage.setAlarm(Math.min(wake, botAt ?? Number.POSITIVE_INFINITY, wanderAt ?? Number.POSITIVE_INFINITY));
   }
 
@@ -1700,7 +1794,7 @@ export class Room extends DurableObject<Env> {
     // 결과에서도 보낼 때 저장한 마스크로만 거른다(결정 0058-2).
     this.sendTo(ws, { t: "chatLog", lines: replayFor(this.chatLog, player.seat) });
     // 첫 접속이면 만료가 늘었으니 알람도 따라 옮긴다.
-    if (this.room.expiresAt !== room.expiresAt || this.room.hostId !== room.hostId || (wasIdle && this.room.players.some(isBot))) await this.reschedule();
+    if (this.room.expiresAt !== room.expiresAt || this.room.hostId !== room.hostId || wasIdle) await this.reschedule();
   }
 
   // 쉬는 사람의 hello(11-08, 결정 D-13, 누설 L38): bench 행에 붙이고 저장하되 방송하지 않는다(다른 사람의 view 는 바뀌지 않는다).

@@ -837,3 +837,43 @@ describe("useRoomConnection: emote 프레임 (10-03, D-9)", () => {
     expect(listener).not.toHaveBeenCalled();
   });
 });
+
+describe("게임 중 신호(결정 0130, 1-4)", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+  const beats = (s: FakeSocket) => s.sent.map((f) => JSON.parse(f) as { t: string; c: number; hb?: true }).filter((m) => m.hb === true);
+  const open = (phase: RoomView["phase"]) => {
+    const r = setup();
+    act(() => {
+      r.sockets[0]!.open();
+      r.sockets[0]!.message({ t: "state", view: { ...view, phase } });
+    });
+    return r;
+  };
+
+  it("게임 중에는 5초마다 보내고, 대기실에서는 보내지 않는다", () => {
+    const playing = open("discussion");
+    advance(5_000);
+    expect(beats(playing.sockets[0]!)).toHaveLength(1);
+    playing.hook.unmount();
+    const lobby = open("lobby");
+    advance(20_000);
+    expect(beats(lobby.sockets[0]!)).toHaveLength(0);
+  });
+
+  it("답이 계속 오면 연결을 그대로 쓴다", () => {
+    const { sockets } = open("discussion");
+    for (let i = 0; i < 6; i += 1) {
+      advance(5_000);
+      act(() => sockets[0]!.message({ t: "pong", c: beats(sockets[0]!).at(-1)!.c, serverNow: Date.now() }));
+    }
+    expect(sockets).toHaveLength(1);
+  });
+
+  it("답이 없으면 확인 뒤 새로 잇는다", () => {
+    const { sockets } = open("discussion");
+    advance(15_000 + 2_500);
+    expect(sockets[0]!.closed).toBe(true);
+    expect(sockets).toHaveLength(2);
+  });
+});

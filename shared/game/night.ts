@@ -75,11 +75,13 @@ export function enterNight(state: RoomState): RoomState {
 
 /**
  * 마피아 팀의 확정 대상(결정 0061-6, NIGHT-08). 산 마피아가 1명 이상이고 전원의 nightPick 이 같은 앉은 산 비마피아 seat 일 때만 그 seat, 아니면 undefined.
- * 연결 상태(connected)를 읽지 않는다 — 고르지 않은 채 끊긴 마피아가 있으면 undefined, 고른 뒤 끊긴 마피아의 선택은 그대로 센다(Open Q1).
+ * 자리 비움(away, 끊긴 지 30초)인 마피아는 합의에서 뺀다(결정 0130). 남은 마피아가 모두 자리 비움이면 이미 고른 선택으로 정한다.
  * 저장된 값을 판정 때 다시 검증한다(탈락자·마피아를 가리키면 무효, T-09-11). 다수결·무작위 동률 판정은 없다.
  */
 export function confirmedTarget(state: RoomState): number | undefined {
-  const mafias = state.players.filter((p) => p.role === "mafia" && isAlive(p));
+  const living = state.players.filter((p) => p.role === "mafia" && isAlive(p));
+  const present = living.filter((p) => p.away !== true);
+  const mafias = present.length > 0 ? present : living;
   const first = mafias[0];
   if (first === undefined) return undefined;
   const pick = first.nightPick;

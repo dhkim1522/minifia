@@ -54,6 +54,7 @@ export const DAY_COPY = {
   nightHintDoctor: "지킬 사람을 골라요",
   /** 마피아 전원 일치 확정이 새로 섰을 때 마피아 채팅의 hot 줄(UI-SPEC 330행) */
   sureLine: (name: string): string => `${name} · 확정`,
+  goneLine: (name: string): string => `${name} · 판을 떠났어요`,
   ghostHint: "모두의 직업이 보여요",
   ghostNightHint: "모두의 직업과 비공개 행동이 보여요",
 } as const;
@@ -321,6 +322,11 @@ export function dayEvents(prev: RoomView | null, cur: RoomView, opts: { reset?: 
   if (prev.phase !== cur.phase) phaseEntry(prev, cur, cur.day, events);
 
   // 지목 줄·기권 줄·단계 시작 줄은 채팅에 쌓이지 않는다(22-10, UI-SPEC C '끝': 누가 누구를 골랐는지 흔적이 남지 않는다) — 차례 위 한 줄·핀·손가락이 그 순간만 보인다.
+
+  // ---- 판을 떠난 사람(결정 0130): 정체 없이 떠났다는 사실만 한 줄 ----
+  for (const p of cur.players) {
+    if (p.gone === true && prev.players.some((q) => q.seat === p.seat && q.gone !== true)) events.lines.push({ kind: "system", text: DAY_COPY.goneLine(p.nickname) });
+  }
 
   // ---- 밤 마피아 확정: 서버가 산 마피아에게만 보낸 me.nightSure 가 새로 서거나 바뀌면 마피아 채널에 한 줄(깨질 때는 줄 없음). 마피아가 아닌 view 는 읽지 않는다 ----
   if (cur.me.role === "mafia" && cur.phase === "night" && cur.me.nightSure !== undefined && cur.me.nightSure !== prev.me.nightSure) {

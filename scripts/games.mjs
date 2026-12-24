@@ -41,8 +41,20 @@ const SELECT = `SELECT
   AVG(players) AS avg_players
 FROM games`;
 
-const SQL_EXCLUDING_BOTS = `${SELECT} WHERE has_bots = 0`;
-const SQL_ALL = SELECT;
+// 시작한 판(plays, migrations/0002_plays.sql)의 값은 games 와 표가 달라 스칼라 하위 조회로 한 줄에 붙인다.
+const plays = (where) => `(SELECT COUNT(*) FROM plays WHERE ${where}) AS`;
+const playColumns = (scope) => [
+  `${plays(`${scope}`)} started`,
+  `${plays(`${scope} AND status = 'ended'`)} finished`,
+  `${plays(`${scope} AND status = 'abandoned'`)} abandoned`,
+  `${plays(`${scope} AND round > 1`)} rematches`,
+  `(SELECT COALESCE(SUM(left_count), 0) FROM plays WHERE ${scope}) AS leavers`,
+  `(SELECT COALESCE(SUM(fault_count), 0) FROM plays WHERE ${scope}) AS faults`,
+].join(",\n  ");
+const withPlays = (scope) => SELECT.replace("\nFROM games", `,\n  ${playColumns(scope)}\nFROM games`);
+
+const SQL_EXCLUDING_BOTS = `${withPlays("has_bots = 0")} WHERE has_bots = 0`;
+const SQL_ALL = withPlays("1 = 1");
 
 /**
  * 요약 조회 SQL — 고정 문자열 둘 중 하나. 인자 값은 들어가지 않는다.
@@ -60,7 +72,20 @@ const pct = (v) => `${Math.round(Number(v ?? 0) * 100)}%`;
  */
 export function formatSummary(rows) {
   const row = rows?.[0];
-  if (!row || !Number(row.games)) return "아직 기록이 없어요";
+  const started = Number(row?.started ?? 0);
+  if (!row || (!Number(row.games) && !started)) return "아직 기록이 없어요";
+  const finished = Number(row.finished ?? 0);
+  const plays = started
+    ? [
+        `시작한 판 ${started}`,
+        `끝까지 간 판 ${pct(finished / started)}`,
+        `중간에 닫힌 판 ${Number(row.abandoned ?? 0)}`,
+        `한 판 더 ${pct(finished ? Number(row.rematches ?? 0) / finished : 0)}`,
+        `중간에 빠진 사람 ${Number(row.leavers ?? 0)}명`,
+        `화면 오류 ${Number(row.faults ?? 0)}번`,
+      ]
+    : [];
+  if (!Number(row.games)) return plays.join("\n");
   const total = Math.round(Number(row.avg_duration_s ?? 0));
   const players = Math.round(Number(row.avg_players ?? 0) * 10) / 10;
   return [
@@ -70,6 +95,7 @@ export function formatSummary(rows) {
     `첫날 잡힘 ${pct(row.first_day_caught_rate)}`,
     `떠보기 성공 ${pct(row.probe_success_rate)}`,
     `평균 인원 ${players}명`,
+    ...plays,
   ].join("\n");
 }
 

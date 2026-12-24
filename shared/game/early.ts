@@ -5,7 +5,7 @@
 //  - 찬반: 산 사람 전원이 투표. 번복이 들어오면 다시 지금 + 1.5초(상한은 원래 마감, D-25).
 //  - 밤: 능력 사용과 시민의 밤 마치기를 센다. 처음 한 번만 줄이고 연장하지 않는다 — 연장 방송은 밤 행동에 대해 새 신호가 된다(D-25).
 //  - 결선·결전의 동시 투표: 선택권이 있는 생존자 전원의 표를 센다.
-// 연결이 끊긴 사람은 고르지 않으므로 조건이 참이 되지 않아 그 판은 정해진 시간을 다 쓴다(D-12, 연결 여부는 보지 않는다).
+// 끊긴 사람은 30초까지 기다리고, 그 뒤 '자리 비움'(away)이 되면 기다리는 사람에서 뺀다(결정 0130, 개정 0089 D-12).
 // 역할 확인(전원 확인), 유언([남기기]), 단계 건너뛰기(전원 동의)는 별도의 메시지에서 정상 마감 경로로 진행한다.
 //
 // 종료 시각 = 마지막 산 사람이 행동한 시각 + 1.5초라 역할과 무관하다(D-13). 단계 길이(phaseDurationOf)는 건드리지 않아 화면 막대가 0~1 로 미끄러진다.
@@ -20,9 +20,9 @@ import { runoffVotersOf } from "./runoff";
 /** 전원이 끝낸 뒤 남기는 시간(0089-26 문언 1.5초). 유예 안 번복·변경을 받아 주는 여유이자 화면이 "곧 넘어감" 을 보여 주는 시간이다. */
 export const EARLY_GRACE_MS = 1_500;
 
-/** 지금 단계의 "개인 행동"이 산 사람 전원 끝났는가. 연결 여부는 보지 않는다 — 끊긴 사람은 고르지 않으니 자연히 거짓이다(D-12). */
+/** 지금 단계의 "개인 행동"이 자리에 있는 산 사람 전원 끝났는가. 자리 비움(away)은 absence.ts 가 붙이고 다시 연결되면 지워진다(결정 0130). */
 export function earlyReady(state: RoomState): boolean {
-  const alive = state.players.filter(isAlive);
+  const alive = state.players.filter((p) => isAlive(p) && p.away !== true);
   switch (state.phase) {
     case "keyword": {
       const humans = alive.filter((p) => !isBot(p));
@@ -34,7 +34,7 @@ export function earlyReady(state: RoomState): boolean {
       return alive.length > 0 && alive.every((p) => p.verdictVote !== undefined);
     case "runoff": {
       if (state.runoff?.step !== 1) return false;
-      const voters = runoffVotersOf(state);
+      const voters = runoffVotersOf(state).filter((p) => p.away !== true);
       return voters.length > 0 && voters.every((p) => p.runoffVote !== undefined);
     }
     case "showdown": {

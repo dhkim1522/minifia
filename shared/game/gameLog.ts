@@ -3,6 +3,7 @@
 // 행의 문자열 값은 판 id·승리 진영·장르 id·단어 넷으로 고정이고 나머지는 숫자다(열 16개는 migrations/0001_games.sql 과 같다).
 import type { GameWinner } from "../protocol";
 import { testFeaturesEnabled } from "../testMode";
+import { roundOf } from "./room";
 import type { RoomState } from "./room";
 
 /** games 표 한 줄 — 열 이름은 마이그레이션과 같은 snake_case 다. 불리언 열은 0|1 이다. */
@@ -71,4 +72,33 @@ export function buildGameRow(state: RoomState, now: number): GameRow | null {
     // 혼자 하기 튜토리얼은 서버를 거치지 않아 이 행에 오지 않는다(D-18) — 늘 0.
     tutorial: 0,
   };
+}
+
+/** plays 표에 판을 시작할 때 넣는 값(migrations/0002_plays.sql). 나머지 열은 끝날 때 finishPlay 가 채운다. */
+export interface PlayRow {
+  id: string;
+  started_at: number;
+  round: number;
+  players: number;
+  bots: number;
+  has_bots: 0 | 1;
+}
+
+/** 시작한 판의 행. 판 id 가 없으면 null. */
+export function buildPlayRow(state: RoomState, now: number): PlayRow | null {
+  if (state.gameId === undefined) return null;
+  const bots = state.players.filter((p) => p.isBot === true).length;
+  return {
+    id: state.gameId,
+    started_at: state.startedAt ?? now,
+    round: roundOf(state),
+    players: state.players.length,
+    bots,
+    has_bots: bots > 0 || testFeaturesEnabled(state) ? 1 : 0,
+  };
+}
+
+/** 게임 중 빠진 사람 수 — 스스로 나갔거나 2분 넘게 끊겨 탈락한 사람. 봇은 세지 않는다. */
+export function playLeftCount(state: RoomState): number {
+  return state.players.filter((p) => p.isBot !== true && (p.gone === true || p.left === true)).length;
 }

@@ -1,6 +1,6 @@
 // 순수 단계 진행. 시각은 인자 now(호출자인 방 Durable Object 의 서버 시각) 하나뿐이다 —
 // 이 파일은 현재 시각을 스스로 읽지 않고, 클라이언트가 보낸 값도 받지 않는다.
-// 연결 여부·인원은 보지 않는다: 끊긴 사람을 기다리지 않고 서버 시각대로 진행한다(D-05, D-18).
+// 연결 여부·인원은 보지 않는다: 끊긴 사람을 기다리지 않고 서버 시각대로 진행한다(D-05, D-18). 자리 비움·이탈 탈락은 absence.ts 가 tick 앞에서 처리한다(결정 0130).
 //
 // 진입 훅 표(ON_ENTER = HOOKS.enter)의 규칙: 어떤 단계에 들어갈 때 일어나야 하는 상태 변화는 이 표에 한 줄로 둔다.
 // 훅은 tick 루프 안에서만 부른다 — 알람이 늦어 여러 단계를 한 번에 따라잡아도 중간 단계 훅이 순서대로 모두 돈다.
@@ -130,27 +130,32 @@ export function tick(state: RoomState, now: number, randInt: RandInt = NO_RANDOM
     // 마감 훅의 분기가 먼저고, 없으면 표의 기본 다음 단계다.
     const next = branch ?? nextPhaseOf(closing.phase);
     if (next === null) break;
-    const duration = PHASE_DEFS[next].durationMs;
-    const { phaseStartsAt: _intro, phaseSkipVotes: _skip, earlyFrom: _early, ...previousPhase } = closing;
-    const entered: RoomState = {
-      ...previousPhase,
-      phase: next,
-      phaseEndsAt: duration === null ? null : deadline + duration,
-    };
-    const hook = HOOKS.enter[next];
-    const hooked = hook ? hook(entered, randInt, next === "ended" ? now : deadline) : entered;
-    // 진입 훅이 만든 상태(공개 단계의 표)로 길이를 구해 마감을 다시 정한다. 훅 입력의 임시 마감은 표 값이다.
-    const length = phaseDurationOf(hooked);
-    const intro = PHASE_INTRO_SWITCH.on && length !== null && phaseHasIntro(next, keywordPresentationOf(hooked) !== undefined);
-    // 늦은 알람에서도 결과가 저장·방송되기 전에 공개 시간을 건너뛰지 않는다.
-    const startsAt = next === "ended" ? now : intro ? deadline + PHASE_INTRO_MS : deadline;
-    current = {
-      ...hooked,
-      ...(intro ? { phaseStartsAt: startsAt } : {}),
-      phaseEndsAt: length === null ? null : startsAt + length,
-    };
+    current = enterPhase(closing, next, deadline, now, randInt);
   }
   return current;
+}
+
+/** 단계 하나로 들어간다: 이전 단계의 임시 키를 지우고 진입 훅을 부른 뒤 마감을 정한다. deadline 은 들어가는 시각이다. */
+export function enterPhase(closing: RoomState, next: PhaseId, deadline: number, now: number, randInt: RandInt = NO_RANDOM): RoomState {
+  const duration = PHASE_DEFS[next].durationMs;
+  const { phaseStartsAt: _intro, phaseSkipVotes: _skip, earlyFrom: _early, ...previousPhase } = closing;
+  const entered: RoomState = {
+    ...previousPhase,
+    phase: next,
+    phaseEndsAt: duration === null ? null : deadline + duration,
+  };
+  const hook = HOOKS.enter[next];
+  const hooked = hook ? hook(entered, randInt, next === "ended" ? now : deadline) : entered;
+  // 진입 훅이 만든 상태(공개 단계의 표)로 길이를 구해 마감을 다시 정한다. 훅 입력의 임시 마감은 표 값이다.
+  const length = phaseDurationOf(hooked);
+  const intro = PHASE_INTRO_SWITCH.on && length !== null && phaseHasIntro(next, keywordPresentationOf(hooked) !== undefined);
+  // 늦은 알람에서도 결과가 저장·방송되기 전에 공개 시간을 건너뛰지 않는다.
+  const startsAt = next === "ended" ? now : intro ? deadline + PHASE_INTRO_MS : deadline;
+  return {
+    ...hooked,
+    ...(intro ? { phaseStartsAt: startsAt } : {}),
+    phaseEndsAt: length === null ? null : startsAt + length,
+  };
 }
 
 /** DO 알람 하나로 단계 마감과 방 만료, 방장 이양·로비 정리 마감(continuity)을 함께 다룬다. */

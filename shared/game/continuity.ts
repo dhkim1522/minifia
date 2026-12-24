@@ -10,7 +10,24 @@ export const LOBBY_PRUNE_MS = 180_000;
 /** 게임 중(대기실 밖) 연결된 사람이 아무도 없는 상태가 이만큼 이어지면 방을 닫는다(결정 0076). 버려진 방이 만료(3시간)까지 단계를 돌며 저장소를 쓰지 않게 한다. */
 export const EMPTY_GAME_CLOSE_MS = 5 * 60_000;
 
-const isHuman = (p: Player): boolean => p.isBot !== true;
+/** 게임 중 끊긴 지 이만큼 지나면 '자리 비움'으로 보고 기다리지 않는다(결정 0130). 돌아오면 바로 되돌린다. */
+export const AWAY_MS = 30_000;
+/** 게임 중 끊긴 지 이만큼 지나면 탈락시킨다(결정 0130). */
+export const DROP_MS = 120_000;
+
+export const isHuman = (p: Player): boolean => p.isBot !== true;
+
+/** 게임 중 — 자리 비움·이탈 탈락이 일하는 단계. */
+export const inGame = (state: Pick<RoomState, "phase">): boolean => state.phase !== "lobby" && state.phase !== "ended";
+
+/** 지금 연결된 사람(봇·나간 사람 제외)이 하나라도 있는가. 모두 비운 방은 자리 비움·탈락을 멈추고 emptyGameCloseAt 만 따른다. */
+export const someonePresent = (state: RoomState): boolean => state.players.some((p) => isHuman(p) && p.connected && p.left !== true);
+
+/** 자리 비움 시계가 도는 사람 — 게임 중 산 사람이고 끊겨 있다. */
+export const absentees = (state: RoomState): Player[] =>
+  inGame(state) && someonePresent(state)
+    ? state.players.filter((p) => isHuman(p) && p.alive !== false && !p.connected && p.disconnectedAt !== undefined)
+    : [];
 
 /**
  * 새 방장 후보: 봇이 아니고 지금 연결돼 있고 나가지 않은 사람 가운데 joinSeq 가 가장 작은 사람.
@@ -99,6 +116,8 @@ export function nextContinuityAt(state: RoomState): number {
   if (state.phase === "lobby") {
     for (const p of prunable(state)) at = Math.min(at, (p.disconnectedAt as number) + LOBBY_PRUNE_MS);
   }
+  // 자리 비움 표시와 이탈 탈락(결정 0130). 이미 자리 비움이면 탈락 시각만 남는다.
+  for (const p of absentees(state)) at = Math.min(at, (p.disconnectedAt as number) + (p.away === true ? DROP_MS : AWAY_MS));
   // 쉬는 사람 정리(11-08)는 단계와 무관하다.
   for (const p of prunableBench(state)) at = Math.min(at, (p.disconnectedAt as number) + LOBBY_PRUNE_MS);
   return at;

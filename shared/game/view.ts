@@ -233,6 +233,8 @@ export function buildView(state: RoomState, playerId: string, now: number): Room
       if (state.phase === "ended" && p.connected && p.left !== true && isReady(p, state.hostId)) row.ready = true;
       // 쉬었다가 결과에 합류한 사람(결정 D-13): 역할이 없다는 사실만 공개한다.
       if (p.sat === true) row.sat = true;
+      // 판을 떠난 사람(결정 0130): 떠났다는 사실만 공개한다. 역할은 처형 공개와 달리 어디에도 싣지 않는다.
+      if (p.gone === true) row.gone = true;
       // 공개 직업 주장(결정 0066-1): 산 사람이고 값이 있을 때만 키를 만든다. 실제 역할이 아니고 badgeLog(서버 전용)는 어떤 경로로도 싣지 않는다.
       if (RULES.badge && isAlive(p) && p.badge !== undefined && DAY_PHASES.has(state.phase)) {
         row.badge = p.badge;

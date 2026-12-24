@@ -4,6 +4,7 @@ import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/ds.css";
 import { App } from "./App";
+import { ScreenGuard } from "./components/ScreenGuard";
 import { initPerfDebug } from "./debug/perfProbe";
 import { initSheetDebug } from "./debug/sheetProbe";
 
@@ -14,7 +15,9 @@ void initSheetDebug();
 if (!initPerfDebug()) {
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
-      <App />
+      <ScreenGuard>
+        <App />
+      </ScreenGuard>
     </StrictMode>,
   );
 }

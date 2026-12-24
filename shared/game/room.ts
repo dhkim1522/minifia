@@ -104,6 +104,10 @@ export interface Player {
   disconnectedAt?: number;
   /** 서버 전용(결정 D-14, L43). 결과 단계에서 나간 사람 — leaveRoom 만 쓴다. 명단은 그대로 두고 다시 하기(11-08)가 걷어 간다. 어떤 view·프레임에도 싣지 않는다. */
   left?: true;
+  /** 서버 전용(결정 0130). 게임 중 끊긴 지 AWAY_MS 가 지난 사람 — absence.ts 만 쓰고 attachConnection 이 키째 지운다. 일찍 넘어가기·건너뛰기 동의·마피아 합의·표의 분모에서 빠진다. */
+  away?: true;
+  /** 판을 떠나 탈락한 사람(결정 0130) — 끊긴 지 DROP_MS 가 지났거나 게임 중에 나갔다. 공개 값(view players[].gone)이고 역할의 함수가 아니다. */
+  gone?: true;
   /** 다시 하기 준비(결정 D-12, 11-08). 결과 단계의 손님이 토글하는 불리언 하나(true 일 때만 키가 있다). 값은 공개(view players[].ready)이고 끊기면 키째 지운다. 방장·봇은 이 키 없이도 준비로 센다(rematch.isReady). */
   ready?: true;
   /** 쉬었다가 결과 단계에 합류한 사람(결정 D-13, 11-08). 역할이 없고 결과 명단·칭호에서 빠진다. 공개(view players[].sat). */
@@ -774,7 +778,7 @@ export function attachConnection(state: RoomState, playerId: string, connId: str
     ...(first ? { everConnected: true, expiresAt: Math.max(state.expiresAt, state.createdAt + ROOM_TTL_MS) } : {}),
     players: state.players.map((p) => {
       if (p.id !== playerId) return p;
-      const { disconnectedAt: _gone, ...rest } = p; // 돌아오면 끊긴 시각을 지운다(D-17)
+      const { disconnectedAt: _gone, away: _away, ...rest } = p; // 돌아오면 끊긴 시각(D-17)과 자리 비움(0130)을 지운다
       return { ...rest, connected: true, connId };
     }),
   };

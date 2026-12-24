@@ -2,6 +2,8 @@ import { EMPTY_GAME_CLOSE_MS, emptyGameCloseAt } from "../../shared/game/continu
 import type { RoomState as _RS } from "../../shared/game/room";
 import { describe, expect, it } from "vitest";
 import {
+  AWAY_MS,
+  DROP_MS,
   HOST_GRACE_MS,
   LOBBY_PRUNE_MS,
   nextContinuityAt,
@@ -208,8 +210,10 @@ describe("nextContinuityAt — 정리 마감 합류", () => {
     expect(nextContinuityAt(s)).toBe(T0 + HOST_GRACE_MS);
   });
 
-  it("대기실이 아니면 정리 마감이 없다", () => {
-    expect(nextContinuityAt(room([player(0), gone(1, T0)], {}, "discussion"))).toBe(Number.POSITIVE_INFINITY);
+  it("게임 중에는 정리 대신 자리 비움(30초)·이탈(2분) 시각이다(결정 0130)", () => {
+    expect(nextContinuityAt(room([player(0), gone(1, T0)], {}, "discussion"))).toBe(T0 + AWAY_MS);
+    expect(nextContinuityAt(room([player(0), gone(1, T0, { away: true })], {}, "discussion"))).toBe(T0 + DROP_MS);
+    expect(nextContinuityAt(room([player(0), gone(1, T0)], {}, "ended"))).toBe(Number.POSITIVE_INFINITY);
   });
 
   it("봇과 기록 없는 사람은 마감을 만들지 않는다", () => {

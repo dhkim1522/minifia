@@ -48,6 +48,9 @@ export interface RoomConnectionOptions {
 
 // 열린 척하는 소켓 대비(리서치 가정 A3): 화면 복귀 때 ping 을 보내고 이 안에 pong 이 없으면 닫는다.
 const PONG_WAIT_MS = 2_500;
+/** 게임 중 신호 간격. 서버는 세 번 넘게(STALE_MS) 조용하면 끊긴 것으로 본다 */
+const HEARTBEAT_MS = 5_000;
+const NOT_PLAYING: ReadonlySet<RoomView["phase"]> = new Set(["lobby", "ended"]);
 const INITIAL_PINGS = 3;
 const MAX_SAMPLES = 5;
 const TICK_MS = 1_000;
@@ -101,6 +104,8 @@ export function useRoomConnection(code: string, token: string, options?: RoomCon
     let restoredTimer: ReturnType<typeof setTimeout> | undefined;
     let pingCounter = 0;
     let checkC = -1;
+    let playing = false;
+    let unanswered = 0;
     const pending = new Map<number, number>();
     const samples: ClockSample[] = [];
 
@@ -124,10 +129,10 @@ export function useRoomConnection(code: string, token: string, options?: RoomCon
       checkC = -1;
     };
 
-    const sendPing = (ws: WebSocket): number => {
+    const sendPing = (ws: WebSocket, heartbeat = false): number => {
       pingCounter += 1;
       pending.set(pingCounter, Date.now());
-      ws.send(JSON.stringify({ t: "ping", c: pingCounter } satisfies ClientMessage));
+      ws.send(JSON.stringify({ t: "ping", c: pingCounter, ...(heartbeat ? { hb: true as const } : {}) } satisfies ClientMessage));
       return pingCounter;
     };
 
@@ -138,6 +143,7 @@ export function useRoomConnection(code: string, token: string, options?: RoomCon
       samples.push({ t0, t1: Date.now(), serverNow });
       if (samples.length > MAX_SAMPLES) samples.shift();
       setOffset(estimateOffset(samples));
+      unanswered = 0;
       if (c === checkC) clearPongWait();
     };
 
@@ -200,6 +206,7 @@ export function useRoomConnection(code: string, token: string, options?: RoomCon
           // 첫 pong 은 첫 state 보다 늦다. 표본이 없는 동안은 view.serverNow 로 거친 오프셋을 먼저 정해 둔다
           // (한쪽 방향 지연만큼만 틀린다). 안 그러면 시계가 빠른 폰에서 역할 카드가 눌리기도 전에 앞면으로 열린다.
           if (samples.length === 0) setOffset(msg.view.serverNow - Date.now());
+          playing = !NOT_PLAYING.has(msg.view.phase);
           setView(msg.view);
           const next = emit({ type: "state", now: Date.now() });
           if (next.banner === "restored") {
@@ -272,6 +279,23 @@ export function useRoomConnection(code: string, token: string, options?: RoomCon
       if (trying || s.banner === "restored") settle(emit({ type: "tick", now: Date.now() }));
     }, TICK_MS);
 
+    // 게임 중 살아 있다는 신호(결정 0130). 지하철·승강기처럼 닫힘 신호 없이 끊긴 연결을 서버와 폰이 함께 알아챈다.
+    // 답이 두 번 없으면 소켓을 의심해 확인하고, 그래도 없으면 새로 잇는다.
+    const beat = setInterval(() => {
+      const ws = socketRef.current;
+      if (!playing || linkRef.current.status !== "open" || !ws || ws.readyState !== OPEN) {
+        unanswered = 0;
+        return;
+      }
+      if (unanswered >= 2) {
+        unanswered = 0;
+        checkAlive(ws);
+        return;
+      }
+      unanswered += 1;
+      sendPing(ws, true);
+    }, HEARTBEAT_MS);
+
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pageshow", onVisibility);
     window.addEventListener("online", onOnline);
@@ -292,6 +316,7 @@ export function useRoomConnection(code: string, token: string, options?: RoomCon
       clearPongWait();
       if (restoredTimer !== undefined) clearTimeout(restoredTimer);
       clearInterval(tick);
+      clearInterval(beat);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pageshow", onVisibility);
       window.removeEventListener("online", onOnline);
