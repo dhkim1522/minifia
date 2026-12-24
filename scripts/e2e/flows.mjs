@@ -332,7 +332,7 @@ async function lobbyFlow(ctx) {
   }
   rec("lobby/sheet", "L3", "봇 줄 한 줄·[−][+] 44px", l3.ok, l3.detail);
 
-  // 인원이 늘 때마다 [시작] 상태(2·3명 흐림, 4명 활성)와 이름표(말줄임 없음)를 본다. 새 이름표가 나타나는 연출(420ms)이 끝난 뒤에 잰다.
+  // 인원이 늘 때마다 큰 단추(2·3명 [친구 초대], 4명 [시작])와 이름표(말줄임 없음)를 본다. 새 이름표가 나타나는 연출(420ms)이 끝난 뒤에 잰다.
   const stepTo = async (n, scenario) => {
     await tracker.waitFor((v) => v.players.length === n, 3000, `인원 ${n}`);
     await waitWorldReady(page, n);
@@ -1552,6 +1552,26 @@ async function botFillFlow(ctx) {
     rec(`${id}/mixed`, "BF4", "친구 둘과 봇 여섯이 역할 확인까지 들어간다", tracker.last().players.length === 8);
   } finally {
     await guest.context.close().catch(() => {});
+  }
+}
+
+/** 혼자 연습(결정 0133): 첫 화면에서 한 번 누르면 봇 네 명과 함께 스스로 시작한다. 이름을 묻지 않고, 초대·시작 단추도 거치지 않는다. */
+async function practiceFlow(ctx) {
+  const id = "practice";
+  const rec = recorder(ctx);
+  const context = await ctx.browser.newContext({ viewport: { width: ctx.size.w, height: ctx.size.h }, isMobile: ctx.size.mobile !== false, hasTouch: true, locale: "ko-KR" });
+  const errors = [];
+  try {
+    const page = await context.newPage();
+    page.on("pageerror", (e) => errors.push(String(e).slice(0, 160)));
+    await page.goto(ctx.origin, { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "혼자 연습", exact: true }).click({ timeout: 8000 });
+    await page.locator(".mf-lobby").waitFor({ timeout: 12_000 });
+    rec(`${id}/lobby`, "PR1", "대기실에 초대·시작 단추가 뜨지 않는다", await page.locator("[data-lobby-invite], [data-lobby-start]").count() === 0);
+    await page.locator(".mf-assign").waitFor({ timeout: 15_000 });
+    rec(`${id}/start`, "PR2", "누르지 않아도 판이 시작되고 페이지 오류가 없다", errors.length === 0, errors[0] ?? "");
+  } finally {
+    await context.close().catch(() => {});
   }
 }
 
@@ -3486,10 +3506,10 @@ async function hostHandoffFlow(ctx) {
         handed = false;
       }
       await sleep(400);
-      const startBtn = await guest.page.locator("[data-lobby-start]").count();
+      const startBtn = await guest.page.locator(LOBBY_BOT_TOOL).count();
       const toasts = hostToasts(await toastsOf(guest.page));
       const wantToast = `방장 · ${GAME_GUESTS[0]}`;
-      rec(stage, "HH2", "방장: 길게 끊기면 손님이 새 방장 — 알림 '방장 · 이름' 과 [시작] 이 나타남", handed && startBtn === 1 && toasts.includes(wantToast), `이양 ${handed}, [시작] ${startBtn}개, 알림 [${toasts}]`);
+      rec(stage, "HH2", "방장: 길게 끊기면 손님이 새 방장 — 알림 '방장 · 이름' 과 방장 전용 [봇] 단추가 나타남", handed && startBtn === 1 && toasts.includes(wantToast), `이양 ${handed}, [봇] ${startBtn}개, 알림 [${toasts}]`);
 
       const afterPromotion = await readChatPanel(guest.page);
       const stableChat = beforePromotion && afterPromotion && ["panel", "log", "input"].every(
@@ -3500,10 +3520,10 @@ async function hostHandoffFlow(ctx) {
       // 옛 방장이 돌아옴: 일반 참가자(자동으로 되돌리지 않는다)
       old = await openHostPage(ctx.browser, { origin: ctx.origin, code: ctx.roomCode, token: hostToken, size: ctx.size, dpr: 1, mobile: ctx.size.mobile !== false, guest: true, initScripts: [reconnectInit] });
       await sleep(600);
-      const oldStart = await old.page.locator("[data-lobby-start]").count();
+      const oldStart = await old.page.locator(LOBBY_BOT_TOOL).count();
       const oldIsHost = old.tracker.last()?.me?.isHost === true;
       const newStillHost = guest.tracker.last()?.me?.isHost === true;
-      rec(stage, "HH3", "방장: 옛 방장이 돌아오면 [시작] 없는 일반 참가자, 새 방장 유지", oldStart === 0 && !oldIsHost && newStillHost && old.tracker.last()?.players?.find((p) => p.seat === gSeat)?.isHost === true && hSeat !== gSeat, `옛 방장 [시작] ${oldStart}개, isHost ${oldIsHost}, 새 방장 유지 ${newStillHost}`);
+      rec(stage, "HH3", "방장: 옛 방장이 돌아오면 [봇] 단추 없는 일반 참가자, 새 방장 유지", oldStart === 0 && !oldIsHost && newStillHost && old.tracker.last()?.players?.find((p) => p.seat === gSeat)?.isHost === true && hSeat !== gSeat, `옛 방장 [봇] ${oldStart}개, isHost ${oldIsHost}, 새 방장 유지 ${newStillHost}`);
     } finally {
       await old?.context.close().catch(() => {});
       await guest.context.close().catch(() => {});
@@ -3530,8 +3550,8 @@ async function hostHandoffFlow(ctx) {
         `알림 [${toasts}]`);
       await G.page.locator('[data-result-home="lobby"]').click({ timeout: 20_000 });
       const lobby = await G.tracker.waitFor((v) => v.phase === "lobby", 5000, "새 방장이 대기실로");
-      await G.page.locator("[data-lobby-start]").waitFor({ timeout: 4000 });
-      rec(sc, "HH5", "같은 방의 대기실에 새 방장으로 돌아와 시작 단추를 볼 수 있다",
+      await G.page.locator(LOBBY_BOT_TOOL).waitFor({ timeout: 4000 });
+      rec(sc, "HH5", "같은 방의 대기실에 새 방장으로 돌아와 방장 단추를 볼 수 있다",
         lobby.code === before.code && lobby.me.isHost && lobby.me.seat === G.seat);
     } finally {
       await closeGame(game);
@@ -3886,6 +3906,7 @@ export const FLOWS = [
   // lobby·world 는 LOBBY_SIZES 6개 크기로 돈다: 기본 크기 4개에 더해 390x844·402x874 (run.mjs 의 extraSizes)
   { id: "lobby", run: lobbyFlow, extraSizes: LOBBY_EXTRA_SIZES },
   { id: "bot-fill", run: botFillFlow },
+  { id: "practice", run: practiceFlow },
   { id: "sandbox-parity", run: sandboxParityFlow },
   { id: "seated-opening", run: seatedOpeningFlow },
   { id: "world", run: worldFlow, extraSizes: LOBBY_EXTRA_SIZES },

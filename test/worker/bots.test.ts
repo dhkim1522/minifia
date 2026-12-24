@@ -509,7 +509,7 @@ describe("누출 없음", () => {
         const msg = parse(raw);
         if (msg.t !== "state") continue;
         for (const p of msg.view.players) {
-          expect(`${who}:${Object.keys(p).filter((k) => k !== "look").sort().join(",")}`).toBe(`${who}:alive,animal,connected,isHost,nickname,seat`); // look 은 선택한 공개 의상이다.
+          expect(`${who}:${Object.keys(p).filter((k) => k !== "look" && k !== "bot").sort().join(",")}`).toBe(`${who}:alive,animal,connected,isHost,nickname,seat`); // look 은 선택한 공개 의상이다.
         }
         const hasTestBots = raw.includes("testBots");
         expect(`${who}:${hasTestBots}`).toBe(`${who}:${who === "host" && msg.view.me.testBots !== undefined}`);

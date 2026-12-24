@@ -104,13 +104,7 @@
   border-color: var(--noir-paper);
   background: var(--noir-control-on);
 }
-.mf-entry-scene .mf-entry__build {
-  margin: 10px 0 0;
-  padding: 0;
-  text-align: right;
-  font: var(--type-label);
-  color: var(--noir-silver);
-}
+.mf-inapp { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; font: var(--type-label); color: var(--noir-silver); }
 .mf-entry-scene .mf-join__plaza {
   padding: 12px;
   gap: 8px;

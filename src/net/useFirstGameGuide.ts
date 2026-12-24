@@ -32,6 +32,13 @@ function saveProgress(progress: FirstGameGuideProgress): void {
   } catch { /* 현재 방에서는 메모리의 진행 상태를 쓴다. */ }
 }
 
+/** [혼자 연습]은 몇 번째 판이든 처음부터 안내한다(결정 0133). 연습 방에 들어가기 직전에 부른다. */
+export function resetFirstGameGuide(): void {
+  try {
+    localStorage.removeItem(FIRST_GAME_GUIDE_KEY);
+  } catch { /* 저장소가 막히면 첫 방에서만 안내한다. */ }
+}
+
 /** 첫 참가 판을 기억하고 같은 판을 새로고침해도 이미 본 안내를 반복하지 않는다. */
 export function useFirstGameGuide(view: RoomView | null): FirstGameGuideSession | undefined {
   const [progress, setProgress] = useState(loadProgress);

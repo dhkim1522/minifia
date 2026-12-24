@@ -142,7 +142,7 @@ export interface WorldStageProps {
 
 /** 접근성 목록 항목: "{닉네임} 님" + ", 방장" · ", 나" · ", 연결 끊김" */
 function listLabel(p: PublicPlayer, mySeat: number): string {
-  return `${p.nickname} 님${p.isHost ? ", 방장" : ""}${p.seat === mySeat ? ", 나" : ""}${p.connected ? "" : ", 연결 끊김"}`;
+  return `${p.nickname} 님${p.isHost ? ", 방장" : ""}${p.seat === mySeat ? ", 나" : ""}${p.bot ? ", 봇" : ""}${p.connected ? "" : ", 연결 끊김"}`;
 }
 
 export function WorldStage(props: WorldStageProps) {
@@ -464,6 +464,7 @@ export function WorldStage(props: WorldStageProps) {
               name={p.nickname}
               seat={p.seat}
               me={me}
+              bot={p.bot}
               away={away}
               typing={!hideTyping && props.typingSeats?.has(p.seat) === true}
               ghost={scene?.seats[p.seat]?.ghost === true ? true : undefined}

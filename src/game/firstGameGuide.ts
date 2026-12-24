@@ -19,12 +19,12 @@ const CLUE_SEND: FirstGameGuideStep = { ...CLUE_INPUT, target: "[data-answer-sen
 const ANSWER_SUSPECT: FirstGameGuideStep = {
   id: "answer-suspect", title: "답안에 의심 표시", text: "발표자의 답이 의심스러우면 눌러 보세요.",
   target: "[data-answer-suspect]:not([aria-pressed='true'])", cardBoundary: "[data-answer-presentation]",
-  inlineWhenShort: ".mf-answer-presentation__action", pointFromSide: true,
+  inlineWhenShort: ".mf-answer-presentation__action",
 };
 const HOLD_SUSPECT: FirstGameGuideStep = {
   id: "hold-suspect", title: "의심 표시", text: "의심 가는 상대의 카드를 꾹 눌렀다 떼면 의심 고깔을 씌울 수 있어요.",
   target: "[data-dock-pane='people'] [data-table-controls]:has([data-suspect-holdable])",
-  cardBoundary: "[data-dock-pane='people']", hold: true, group: true,
+  cardBoundary: "[data-dock-pane='people']",
 };
 const HOLD_SUSPECT_TAB: FirstGameGuideStep = {
   id: "hold-suspect-tab", title: "의심 표시", text: "참가자를 열어 의심할 상대를 찾아요.",
@@ -34,17 +34,17 @@ const HOLD_SUSPECT_TAB: FirstGameGuideStep = {
 };
 const VERDICT: FirstGameGuideStep = {
   id: "verdict", title: "생사 투표", text: "살릴지 처형할지 골라요. 누르지 않으면 살린다로 세요.",
-  target: ".mv-verdict:has([data-verdict]:enabled)", cardBoundary: ".mf-phase-event__card", group: true,
+  target: ".mv-verdict:has([data-verdict]:enabled)", cardBoundary: ".mf-phase-event__card",
 };
 const VOTE: FirstGameGuideStep = {
   id: "nomination", title: "지목 투표", text: "모두 동시에 골라요. 의심되는 사람의 카드를 누르세요.",
-  target: "[data-dock-pane='people'] [data-table-controls]:has(button[data-pick]:enabled)", cardBoundary: "[data-dock-pane='people']", group: true,
+  target: "[data-dock-pane='people'] [data-table-controls]:has(button[data-pick]:enabled)", cardBoundary: "[data-dock-pane='people']",
 };
 const VOTE_TAB: FirstGameGuideStep = { ...VOTE, target: "[data-dock-tab='people'][data-dock-vote]", text: "지목을 열어 의심되는 사람을 골라요." };
 const NIGHT_TARGET: FirstGameGuideStep = {
   id: "night", title: PRIVATE_ACTION_TITLE, text: "행동할 대상을 골라요.",
   target: "[data-night-targets] [data-table-controls]:has(button[data-pick]:enabled), [data-face-list]:has(button[data-face]:enabled)",
-  cardBoundary: "[data-dock-pane='people']", group: true,
+  cardBoundary: "[data-dock-pane='people']",
 };
 const NIGHT_MAFIA: FirstGameGuideStep = { ...NIGHT_TARGET, text: "마피아 전원이 같은 상대를 고르면 지목이 확정돼요." };
 const NIGHT_POLICE: FirstGameGuideStep = { ...NIGHT_TARGET, text: "조사할 사람을 골라 주세요." };

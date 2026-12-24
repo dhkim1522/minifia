@@ -1334,19 +1334,20 @@ test("lobbyHeaderChecks L7: 두 버튼이 44px 이상·화면 안·안 겹침·�
   assert.match(lobbyHeaderChecks(null, { w: 360, h: 640 }).detail, /측정값 없음/);
 });
 
-const startBtn = (over = {}) => ({ ariaDisabled: null, opacity: 1, countText: "4 / 8", rect: rect(16, 540, 328, 52), hit: true, ...over });
+const startBtn = (over = {}) => ({ kind: "start", ariaDisabled: null, opacity: 1, countText: "4 / 8", rect: rect(16, 540, 328, 52), hit: true, ...over });
 
-test("lobbyStartChecks L8: 1명은 흐림, 4명은 활성, 8명은 숫자가 맞아야 통과한다", () => {
-  const one = lobbyStartChecks(startBtn({ ariaDisabled: "true", opacity: 0.45, countText: "1 / 8" }), { n: 1 });
+test("lobbyStartChecks L8: 3명까지는 [친구 초대] n / 4, 4명부터는 [시작] n / 8 이면 통과한다", () => {
+  const one = lobbyStartChecks(startBtn({ kind: "invite", countText: "1 / 4" }), { n: 1 });
   assert.equal(one.id, "L8");
   assert.equal(one.ok, true, one.detail);
+  assert.equal(lobbyStartChecks(startBtn({ kind: "invite", countText: "3 / 4" }), { n: 3 }).ok, true);
   assert.equal(lobbyStartChecks(startBtn(), { n: 4 }).ok, true);
   assert.equal(lobbyStartChecks(startBtn({ countText: "8 / 8" }), { n: 8 }).ok, true);
-  assert.equal(lobbyStartChecks(startBtn({ ariaDisabled: "true", opacity: 0.45, countText: "3 / 8" }), { n: 3 }).ok, true);
 });
 
-test("lobbyStartChecks L8: 1명인데 활성·4명인데 흐림·숫자 어긋남·측정값 없음은 실패한다", () => {
-  assert.match(lobbyStartChecks(startBtn({ countText: "1 / 8" }), { n: 1 }).detail, /흐려야 하는데/);
+test("lobbyStartChecks L8: 단추 종류가 다르거나 흐리거나 숫자가 어긋나거나 측정값이 없으면 실패한다", () => {
+  assert.match(lobbyStartChecks(startBtn({ countText: "1 / 4" }), { n: 1 }).detail, /단추 종류 'start' ≠ 'invite'/);
+  assert.match(lobbyStartChecks(startBtn({ kind: "invite" }), { n: 4 }).detail, /단추 종류 'invite' ≠ 'start'/);
   assert.match(lobbyStartChecks(startBtn({ ariaDisabled: "true", opacity: 0.45 }), { n: 4 }).detail, /활성이어야 하는데/);
   assert.match(lobbyStartChecks(startBtn({ opacity: 0.45 }), { n: 4 }).detail, /불투명도 0\.45/);
   assert.match(lobbyStartChecks(startBtn({ countText: "4 / 7" }), { n: 4 }).detail, /숫자 '4 \/ 7' ≠ '4 \/ 8'/);

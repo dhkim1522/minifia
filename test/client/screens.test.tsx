@@ -52,9 +52,9 @@ describe("Home 첫 화면 (S-01, 결정 0014)", () => {
     expect(screen.queryByText(/^v/)).toBeNull();
   });
 
-  it("홈에서 선택할 수 있는 행동은 코드 참가와 방 만들기 두 개다", () => {
+  it("홈에서 선택할 수 있는 행동은 코드 참가·방 만들기·혼자 연습 세 개다", () => {
     const { container } = render(<Home onEnterRoom={vi.fn()} />);
-    expect(screen.getAllByRole("button")).toEqual([joinCodeButton(), createRoomButton()]);
+    expect(screen.getAllByRole("button")).toEqual([joinCodeButton(), createRoomButton(), screen.getByRole("button", { name: "혼자 연습" })]);
     expect(container.querySelector("[data-tutorial-entry], [data-tutorial-screen]")).toBeNull();
   });
 

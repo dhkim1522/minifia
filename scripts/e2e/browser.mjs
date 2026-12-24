@@ -595,7 +595,7 @@ export async function readWorld(page) {
 }
 
 /**
- * 맵 로비 틀 한 장: 헤더 [나가기]·[공유], [시작] 버튼(상태·점), [테스트] 버튼, 상호작용 요소(겹침 검사용). 한 번의 evaluate.
+ * 맵 로비 틀 한 장: 헤더 [나가기]·[공유], 가장 큰 단추([시작] 또는 [친구 초대]의 상태·숫자), [테스트] 버튼, 상호작용 요소(겹침 검사용). 한 번의 evaluate.
  * rect+hit 는 가운데 점의 elementFromPoint 가 그 버튼 자신(또는 안쪽)인가.
  */
 export async function readLobbyFrame(page) {
@@ -607,13 +607,14 @@ export async function readLobbyFrame(page) {
       const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       return { rect: toRect(r), hit: !!top && el.contains(top) };
     };
-    const start = document.querySelector("[data-lobby-start]");
+    const start = document.querySelector("[data-lobby-start], [data-lobby-invite]");
     const countEl = start ? start.querySelector(".mv-count") : null;
     return {
       header: { leave: boxOf(document.querySelector('.mf-lobby__header [aria-label="나가기"]')), share: boxOf(document.querySelector('.mf-lobby__header [aria-label="공유"]')) },
       start: start
         ? {
             ...boxOf(start),
+            kind: start.hasAttribute("data-lobby-start") ? "start" : "invite",
             ariaDisabled: start.getAttribute("aria-disabled"),
             opacity: Number(getComputedStyle(start).opacity),
             countText: countEl ? (countEl.textContent ?? "").replace(/\s+/g, " ").trim() : null,
@@ -898,7 +899,7 @@ export function readKeyboardState(page, mySeat) {
       log: rect(document.querySelector("[data-chat-log]")),
       headerBottom: header ? header.getBoundingClientRect().bottom : null,
       headerTop: header ? header.getBoundingClientRect().top : null,
-      actionButtons: document.querySelectorAll(".mf-lobby__start [data-lobby-start]").length,
+      actionButtons: document.querySelectorAll(".mf-lobby__start .mf-act").length,
       host: host ? { w: host.clientWidth, h: host.clientHeight } : null,
       canvas: canvas ? { attrW: canvas.width, attrH: canvas.height, cssW: canvas.clientWidth, cssH: canvas.clientHeight } : null,
       roCalls: window.__mfRo ? window.__mfRo.calls : null,

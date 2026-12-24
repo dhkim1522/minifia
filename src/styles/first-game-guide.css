@@ -12,31 +12,7 @@
   border: 2px solid var(--mf-guide-yellow);
   border-radius: 12px;
   box-shadow: 0 0 12px rgb(255 209 116 / 50%);
-}
-
-.mf-first-guide__hand {
-  --mf-guide-position: -100%;
-  --mf-guide-nudge: -7px;
-  position: absolute;
-  font: 26px/1 "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
-  filter: drop-shadow(0 2px 3px #080e1a);
-  transform: translate(-50%, var(--mf-guide-position));
-  animation: mf-first-guide-point 780ms ease-out 3;
-}
-
-.mf-first-guide__hand[data-guide-hold] {
-  animation-name: mf-first-guide-hold;
-  animation-duration: 1.24s;
-}
-
-.mf-first-guide__hand[data-guide-side] {
-  transform: translateY(-50%);
-  animation-name: mf-first-guide-point-side;
-}
-
-.mf-first-guide[data-guide-placement="below"] .mf-first-guide__hand {
-  --mf-guide-position: 0%;
-  --mf-guide-nudge: 7px;
+  animation: mf-first-guide-blink 1s ease-in-out infinite;
 }
 
 .mf-first-guide__info {
@@ -60,7 +36,6 @@
 }
 
 .mf-first-guide[data-guide-placement="below"] .mf-first-guide__info { transform: none; }
-.mf-first-guide:not([data-guide-fit="full"]) .mf-first-guide__hand,
 .mf-first-guide[data-guide-fit="ring"] .mf-first-guide__info { visibility: hidden; }
 .mf-first-guide__info p { margin: 2px 0 0; color: #edf0f6; }
 
@@ -75,25 +50,11 @@
   color: #1a2030;
 }
 
-@keyframes mf-first-guide-point {
-  0%, 100% { transform: translate(-50%, var(--mf-guide-position)); }
-  36% { transform: translate(-50%, calc(var(--mf-guide-position) + var(--mf-guide-nudge))); }
-}
-
-@keyframes mf-first-guide-point-side {
-  0%, 100% { transform: translate(3px, -50%); }
-  36% { transform: translate(0, -50%); }
-}
-
-@keyframes mf-first-guide-hold {
-  0%, 100% { transform: translate(-50%, calc(var(--mf-guide-position) + var(--mf-guide-nudge))); }
-  18%, 75% { transform: translate(-50%, var(--mf-guide-position)); }
-}
+@keyframes mf-first-guide-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 
 @keyframes mf-first-guide-arrive { from { opacity: 0; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .mf-first-guide__hand,
-  .mf-first-guide__hand[data-guide-hold],
+  .mf-first-guide__ring,
   .mf-first-guide__info { animation: none; }
 }

@@ -14,7 +14,7 @@ type Screen =
   | { screen: "home" }
   | { screen: "resuming"; code: string; token: string }
   | { screen: "join"; code: string; notice: string | null }
-  | { screen: "room"; code: string; token: string }
+  | { screen: "room"; code: string; token: string; practice?: boolean }
   | { screen: "error"; message: string };
 
 // 방 주소는 `/r/{코드}` 형식이며 토큰은 넣지 않는다.
@@ -46,10 +46,10 @@ export function App() {
     setCurrent({ screen: "home" });
   }, []);
 
-  const enterRoom = useCallback((code: string, token: string) => {
+  const enterRoom = useCallback((code: string, token: string, practice = false) => {
     saveSession({ code, token });
     window.history.replaceState(null, "", `/r/${code}`);
-    setCurrent({ screen: "room", code, token });
+    setCurrent({ screen: "room", code, token, practice });
   }, []);
 
   // 방에서 나온 이유별로 화면과 입장 정보를 정한다. 새 이유가 늘어도(01-11 의 gaveUp 등) default 가 첫 화면으로 보낸다.
@@ -111,7 +111,7 @@ export function App() {
   }, [current]);
 
   if (current.screen === "room") {
-    return <RoomScreen code={current.code} token={current.token} onExit={handleExit} />;
+    return <RoomScreen code={current.code} token={current.token} onExit={handleExit} practice={current.practice === true} />;
   }
   if (current.screen === "error") {
     return <ErrorScreen message={current.message} onHome={goHome} />;

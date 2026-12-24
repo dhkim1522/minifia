@@ -6,6 +6,7 @@ import { unlockAudio } from "../audio/unlock";
 import { Backdrop } from "../components/Backdrop";
 import { Button } from "../components/Button";
 import { Figure } from "../components/Figure";
+import { InAppNotice } from "../components/InAppNotice";
 import { PlayerName } from "../components/PlayerName";
 import { TextField } from "../components/TextField";
 import { Toast, useToast } from "../components/Toast";
@@ -237,6 +238,7 @@ export function JoinByLink({ code, notice, onEnterRoom, onHome }: JoinByLinkProp
           <Button variant="text" block onClick={onHome}>
             다른 방 코드로 참가
           </Button>
+          <InAppNotice />
         </form>
       </>
     );

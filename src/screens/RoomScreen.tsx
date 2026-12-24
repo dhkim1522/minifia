@@ -64,6 +64,8 @@ interface RoomScreenProps {
   code: string;
   token: string;
   onExit: (reason: ExitReason) => void;
+  /** 첫 화면의 [혼자 연습]으로 들어왔다 */
+  practice?: boolean;
 }
 
 // 단계가 바뀔 때만 보이지 않는 aria-live 영역이 읽는 문구. 대기실은 읽을 것이 없다.
@@ -169,12 +171,14 @@ function soundHookOn(): boolean {
 }
 
 // 방 화면 틀: 재접속 띠(대기실에서는 맵 위에 떠 있고, 그 밖의 단계에서는 흐름 안에서 본문을 밀어냄) + 본문. 단계 화면은 본문 자리에 붙는다.
-export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
+export function RoomScreen({ code, token, onExit, practice = false }: RoomScreenProps) {
   const connection = useRoomConnection(code, token);
   const { status, banner, view, removedReason } = connection;
   const firstGameGuide = useFirstGameGuide(view);
   const introAt = usePendingServerTime(view?.phaseStartsAt, connection.offset);
   const roomRef = useRef<HTMLDivElement>(null);
+  const [practiceOn, setPracticeOn] = useState(practice);
+  const endPractice = useCallback(() => setPracticeOn(false), []);
   useFixedRoomHeight(roomRef);
 
   // 로비 맵의 위치 스토어: 연결과 같은 수명이다. 연결 훅 바로 뒤에 world 프레임을 구독해 첫 snap 을 놓치지 않는다(MAP-05).
@@ -595,6 +599,8 @@ export function RoomScreen({ code, token, onExit }: RoomScreenProps) {
             offset={connection.offset}
             bannerVisible={banner !== "hidden"}
             exiting={curtain !== null}
+            practice={practiceOn}
+            onPracticeStarted={endPractice}
             onLeave={() => onExit("left")}
             testButton={testButton}
             menuButton={menuAction}

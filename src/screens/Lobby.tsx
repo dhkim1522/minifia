@@ -33,6 +33,9 @@ import "../styles/sheet.css";
 import "../styles/testtools.css";
 
 const START_LOCK_MS = 2000;
+/** 혼자 연습 인원(나 + 봇). 다 모인 모습을 잠깐 보여 준 뒤 시작한다 */
+const PRACTICE_SIZE = 5;
+const PRACTICE_START_MS = 1500;
 const ANIMAL_ACK_MS = 2000;
 
 interface LobbyProps {
@@ -58,13 +61,17 @@ interface LobbyProps {
   /** 테스트 방 방장의 [테스트] 버튼(결정 0022). 있으면 헤더 아래 왼쪽에 놓는다. */
   testButton?: ReactNode;
   menuButton?: ReactNode;
+  /** 첫 화면의 [혼자 연습]으로 들어왔다: 봇을 채우고 바로 시작한다 */
+  practice?: boolean;
+  /** 연습 판 시작을 보냈다. 다음 대기실에서는 다시 자동으로 시작하지 않는다 */
+  onPracticeStarted?: () => void;
 }
 
 // S-03 대기실(06-15, 07-13): 지하 재즈 바 맵(WorldStage) 위에 승인 로비 틀을 얹는다 — 위쪽 가림막, 헤더([나가기]·PhaseHeader "대기실"·[공유]),
 // 위 알림(TopToast), 패널 위 방장 시작 버튼, 아래 채팅 기록과 입력줄. 방 코드는 헤더의 공유 버튼과 초대 시트에 표시한다. 읽을 글은 "대기실" 과 접히는 한 줄뿐이다(3초 규칙).
 // 채팅 위 기능 줄에는 꾸미기와 방장 전용 봇 조작을 둔다.
 // 화면은 서버가 보낸 view 만으로 다시 그린다. 닉네임(이름표)은 WorldStage 가 React 텍스트 노드로만 그린다.
-export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offset = 0, bannerVisible = false, exiting = false, onLeave, testButton, menuButton }: LobbyProps) {
+export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offset = 0, bannerVisible = false, exiting = false, onLeave, testButton, menuButton, practice = false, onPracticeStarted }: LobbyProps) {
   // 입장·퇴장·방장 변경 알림: 서버가 보낸 스냅샷 두 개의 차이로만 만든다. 처음 열 때·epoch 가 바뀐 직후(재연결)에는
   // 직전 스냅샷을 비워 지난 일을 다시 알리지 않는다. 재접속 띠가 떠 있는 동안은 알림을 띄우지 않되 기준선은 갱신한다.
   const toast = useTopToast();
@@ -197,12 +204,26 @@ export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offs
   // 서버 checkStart 와 같은 기준(연결된 사람 수)을 쓴다. 버튼 모양은 표시용이고 판정은 서버가 한다.
   const enoughPlayers = connected >= view.minPlayers;
 
-  const pressStart = () => {
-    if (!canSend || locked) return;
-    if (!enoughPlayers) {
-      show(`${view.minPlayers}명부터 시작해요`);
+  // 혼자 연습(결정 0133): 첫 화면에서 들어온 방장이 봇을 채우고 모이면 바로 시작한다. 단계마다 한 번만 보내고, 끊겼다 돌아오면 남은 단계부터 잇는다.
+  const practiceSent = useRef<"none" | "bots" | "start">("none");
+  useEffect(() => {
+    if (!practice || !isHost || !canSend || exiting) return;
+    if (view.players.length < PRACTICE_SIZE) {
+      if (practiceSent.current !== "none") return;
+      if (send({ t: "testBots", count: PRACTICE_SIZE - view.players.length }) !== false) practiceSent.current = "bots";
       return;
     }
+    if (practiceSent.current === "start") return;
+    const timer = setTimeout(() => {
+      if (send({ t: "start" }) === false) return;
+      practiceSent.current = "start";
+      onPracticeStarted?.();
+    }, PRACTICE_START_MS);
+    return () => clearTimeout(timer);
+  }, [practice, isHost, canSend, exiting, view.players.length, send, onPracticeStarted]);
+
+  const pressStart = () => {
+    if (!canSend || locked) return;
     send({ t: "start" });
     setStartPressed(true);
     setLocked(true);
@@ -214,7 +235,12 @@ export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offs
   // 사회자 줄이 [시작]을 부르는 때(방장·시작 가능 인원) + 보낼 수 있고 아직 안 눌렀을 때만 빛난다. 판정은 callTargetsOf 하나다
   const callTarget = callTargetsOf(view);
   const callStart = callTarget?.kind === "tool" && callTarget.tool === "start" && canSend && !startPressed;
-  const startLabel = enoughPlayers ? `게임 시작, ${connected}명 모임` : `게임 시작, ${connected}명 모임, ${view.minPlayers}명부터 시작할 수 있어요`;
+  const inviteLabel = `친구 초대, ${connected}명 모임, ${Math.max(0, view.minPlayers - connected)}명 더 모이면 시작할 수 있어요`;
+  const openShare = () => {
+    inputRef.current?.blur();
+    setSheet({ kind: "share" });
+  };
+  const startLabel = `게임 시작, ${connected}명 모임`;
 
   return (
     <main ref={rootRef} className="mf-root mf-lobby" data-kb-open={kbOpen ? "true" : undefined}>
@@ -240,7 +266,7 @@ export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offs
           {view.code ? (
             <label className="mf-lobby__invite">
               <span><span className="mv-sr">방 코드 </span>{view.code}</span>
-              <ToolButton name="공유" icon={<Icon name="share" />} onClick={() => setSheet({ kind: "share" })} />
+              <ToolButton name="공유" icon={<Icon name="share" />} onClick={openShare} />
             </label>
           ) : null}
           {menuButton}
@@ -248,10 +274,23 @@ export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offs
       </header>
       <TopToast {...toast.props} />
       {testButton ? <div className="mf-lobby__test">{testButton}</div> : null}
-      {isHost && !kbOpen && !dressOpen && sheet === null ? (
+      {practice || kbOpen || dressOpen || sheet !== null ? null : !enoughPlayers ? (
+        // 모자란 동안은 방장·참가자 모두에게 초대가 가장 큰 단추다. 시작은 모인 뒤에 같은 자리에 뜬다(결정 0133).
+        <div className="mf-lobby__start mf-lobby__start--invite">
+          <ActionButton
+            variant="primary"
+            label="친구 초대"
+            icon="share"
+            count={{ count: connected, total: view.minPlayers }}
+            aria-label={inviteLabel}
+            data={{ "data-lobby-invite": "" }}
+            onClick={openShare}
+          />
+        </div>
+      ) : isHost ? (
         <div className="mf-lobby__start">
           <ActionButton
-            variant={enoughPlayers && canSend && !locked ? "primary" : "inactive"}
+            variant={canSend && !locked ? "primary" : "inactive"}
             label="시작"
             icon="play"
             count={{ count: connected, total: view.maxPlayers }}

@@ -228,6 +228,8 @@ export function buildView(state: RoomState, playerId: string, now: number): Room
       if (state.phase === "ended" && p.connected && p.left !== true && isReady(p)) row.ready = true;
       // 쉬었다가 결과에 합류한 사람(결정 D-13): 역할이 없다는 사실만 공개한다.
       if (p.sat === true) row.sat = true;
+      // 봇 표시(결정 0133): 모든 단계에서 모두에게 같은 사실이다. 봇 id·계획은 싣지 않는다.
+      if (p.isBot === true) row.bot = true;
       // 판을 떠난 사람(결정 0130): 떠났다는 사실만 공개한다. 역할은 처형 공개와 달리 어디에도 싣지 않는다.
       if (p.gone === true) row.gone = true;
       // 처형된 사람이 마피아였는지(결정 0130-5): 처형 단계가 지난 뒤부터 판 끝까지. 지금 처형 중인 사람만 싣지 않는다 — 공개 순간은 day.execution 이 정한다.
@@ -292,7 +294,7 @@ export function buildView(state: RoomState, playerId: string, now: number): Room
   }
 
   // 서버 봇 수는 방장 본인의 대기실 view 에서만, 0 포함 항상 숫자로(결정 0024). 결정 0075 부터 일반 방 방장도 받는다([봇] 버튼).
-  // isBot·botPlan·봇 id 는 어디에도 싣지 않는다.
+  // 봇인지는 players[].bot 으로 알리고(결정 0133), botPlan·봇 id 는 어디에도 싣지 않는다.
   if (me.id === state.hostId && state.phase === "lobby") myInfo.testBots = botCount(state);
 
   // 본인 선택은 본인에게만(D-06) — 남의 nightPick 은 어떤 키로도 싣지 않는다. 밤에 살아 있는 본인이 고른 값이 있을 때만 키를 만든다.

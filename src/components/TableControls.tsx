@@ -35,8 +35,9 @@ export function TableControls({ players, self, focus, selected, readOnly = false
         const isSelf = self?.seat === seat;
         const isAlly = night?.allies.has(seat) === true;
         const identity = isSelf ? "나" : isAlly ? "동료" : null;
+        const badge = identity ?? (player.bot ? "봇" : null); // 동료인 봇은 동료가 먼저다
         const myNote = cards && myNoteTarget === seat;
-        const playerName = <PlayerName className="mf-table-controls__name" seat={seat}>{player.nickname}{identity !== null && !cards ? ` (${identity})` : ""}</PlayerName>;
+        const playerName = <PlayerName className="mf-table-controls__name" seat={seat}>{player.bot && !cards ? <span className="mf-table-controls__bot" data-bot-mark=""><V2Icon name="bot" size={12} label="봇" /></span> : null}{player.nickname}{identity !== null && !cards ? ` (${identity})` : ""}</PlayerName>;
         const cardName = index === 0 && pagedPlayers ? (
           <span className="mf-table-controls__name-stack">
             {playerName}
@@ -49,7 +50,7 @@ export function TableControls({ players, self, focus, selected, readOnly = false
         const portrait = cards ? (
           <span className="mf-table-controls__portrait">
             <PlayerPortrait seat={seat} animal={player.animal} variant="participant" />
-            {identity !== null ? <span className="mf-table-controls__self-badge" aria-hidden="true">{identity}</span> : null}
+            {badge !== null ? <span className="mf-table-controls__self-badge" data-bot-mark={identity === null ? "" : undefined} aria-hidden="true">{badge}</span> : null}
           </span>
         ) : <PlayerPortrait seat={seat} animal={player.animal} />;
         const countBadge = count > 0 ? (

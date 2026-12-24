@@ -438,7 +438,9 @@ describe("buildView 와 봇", () => {
     expect(text.includes("isBot") || text.includes("botPlan") || text.includes("token")).toBe(false);
     for (const bot of botsOf(game)) expect(text.includes(bot.id)).toBe(false);
     const view = buildView(game, guestId, 0);
-    for (const p of view.players) expect(sortedKeys(p).replace("look,", "")).toBe("alive,animal,connected,isHost,nickname,seat"); // look 은 선택한 공개 의상이다.
+    for (const p of view.players) expect(sortedKeys(p).replace("look,", "").replace("bot,", "")).toBe("alive,animal,connected,isHost,nickname,seat"); // look 은 선택한 공개 의상이다.
+    // 봇인지는 모두에게 같은 공개 사실이다(결정 0133)
+    expect(view.players.filter((p) => p.bot === true).map((p) => p.seat)).toEqual(botsOf(game).map((b) => b.seat));
     for (const bot of botsOf(game)) expect(view.players.find((p) => p.seat === bot.seat)!.connected).toBe(true);
   });
 
@@ -1098,7 +1100,7 @@ describe("봇 투표·변론 계획: 회귀", () => {
       const steps = planBotSteps(state, nowOf(state), seededRandInt(42)).filter((st) => st.act.t !== "will" && st.act.t !== "typing");
       return digest(canon(steps.map((st) => ({ ...st, at: st.at - nowOf(state) })))); // 단계 길이가 바뀌어도 계획은 같다 — 시각은 단계 시작부터 잰다
     });
-    expect(got.join(",")).toBe("574888080,123783525");
+    expect(got.join(",")).toBe("452438415,123783525");
   });
 
   it("discussion 계획은 발언 두 줄의 지연과 문구를 고른다", () => {

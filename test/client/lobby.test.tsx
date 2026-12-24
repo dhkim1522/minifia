@@ -352,9 +352,9 @@ describe("Lobby — 채팅 패널: 기록 + 입력줄", () => {
     expect(panel.children).toHaveLength(1);
     expect(panel.firstElementChild?.matches("[data-room-chat]")).toBe(true);
     expect(container.querySelector("[data-lobby-start]")).toBeNull();
-    const promoted = makeView(base.map(p => ({ ...p, isHost: p.seat === 1 })), 1);
+    const promoted = makeView(base.map(p => ({ ...p, isHost: p.seat === 1 })), 1, { me: { seat: 1, isHost: true, testBots: 0 } });
     rerender(lobby(promoted));
-    expect(container.querySelector(".mf-lobby__start [data-lobby-start]")).not.toBeNull();
+    expect(container.querySelector('[data-room-tool="bots"]')).not.toBeNull();
     expect(panel.children).toHaveLength(1);
     expect(panel.querySelector("[data-chat-input]")).toBe(input);
     expect(input.value).toBe("잠시만요");
@@ -507,11 +507,10 @@ describe("대기실 [시작] 빛남 (HOST-03)", () => {
     expect(lit(start(container))).toBe("false/false");
   });
 
-  it("방장 + 연결 3명(모자람): 빛나지 않는다. 누르려 해도 켜지지 않는다", () => {
+  it("방장 + 연결 3명(모자람): [시작] 이 없고 빛나는 단추도 없다", () => {
     const { container } = render(lobby(hostView(2)));
-    expect(lit(start(container))).toBe("false/false");
-    fireEvent.click(start(container)!);
-    expect(lit(start(container))).toBe("false/false");
+    expect(lit(start(container))).toBe("없음");
+    expect(container.querySelector("[data-call]")).toBeNull();
   });
 
   it("손님: [시작] 이 없고 data-call 도 없다", () => {
@@ -574,50 +573,34 @@ describe("Lobby — 행동 줄: [시작] 과 점, 손님 (ROOM-03, UI-SPEC 행�
     expect(send).toHaveBeenCalledTimes(2);
   });
 
-  it("연결 3명(모자람): 흐린 inactive — aria-disabled, 누르면 start 없이 알림 '4명부터 시작해요' 한 번", () => {
-    vi.useFakeTimers();
+  const invite = (container: HTMLElement) => container.querySelector("[data-lobby-invite]") as HTMLButtonElement | null;
+
+  it.each([
+    ["방장 혼자", 0, 0, "1 / 4", "친구 초대, 1명 모임, 3명 더 모이면 시작할 수 있어요"],
+    ["끊긴 사람은 세지 않는다", 2, 2, "3 / 4", "친구 초대, 3명 모임, 1명 더 모이면 시작할 수 있어요"],
+  ])("모자라면 [시작] 자리에 [친구 초대]가 뜬다: %s", (_, connected, away, count, label) => {
+    const { container } = render(lobby(hostView(connected, away)));
+    expect(start(container)).toBeNull();
+    expect(invite(container)?.querySelector(".mv-count")?.textContent).toBe(count);
+    expect(invite(container)?.getAttribute("aria-label")).toBe(label);
+    expect(invite(container)?.className).toContain("mf-act--primary");
+  });
+
+  it("[친구 초대]를 누르면 초대 시트가 열리고 start 는 보내지 않는다", () => {
     const send = vi.fn();
-    const { container } = render(lobby(hostView(2), { send }));
-    const b = start(container)!;
-    expect(b.getAttribute("aria-disabled")).toBe("true");
-    expect(b.disabled).toBe(false);
-    expect(b.className).toContain("mf-act--inactive");
-    expect(b.getAttribute("aria-label")).toBe("게임 시작, 3명 모임, 4명부터 시작할 수 있어요");
-    expect(countText(container)).toBe("3 / 8");
-    fireEvent.click(b);
+    const { container } = render(lobby(hostView(1), { send }));
+    fireEvent.click(invite(container)!);
+    expect(screen.getByRole("heading", { name: "친구 초대하기" })).toBeTruthy();
     expect(send).not.toHaveBeenCalled();
-    expect(toastText(container)).toBe("4명부터 시작해요");
-    expect(toastOn(container)).toBe(true);
   });
 
-  it("방장 혼자면 숫자 1 / 8 이고 흐리다", () => {
-    const { container } = render(lobby(hostView(0)));
-    expect(countText(container)).toBe("1 / 8");
-    expect(start(container)?.getAttribute("aria-disabled")).toBe("true");
-  });
-
-  it("끊긴 사람은 모인 사람 수에 들지 않는다: 연결 3 + 끊김 2 → 3 / 8, 흐림", () => {
-    const { container } = render(lobby(hostView(2, 2)));
-    expect(countText(container)).toBe("3 / 8");
-    expect(start(container)?.getAttribute("aria-disabled")).toBe("true");
-  });
-
-  it("경계: 연결 4명이면 활성, 3명이면 흐림", () => {
-    const four = render(lobby(hostView(3)));
-    expect(start(four.container)?.className).toContain("mf-act--primary");
-    four.unmount();
-    const three = render(lobby(hostView(2)));
-    expect(start(three.container)?.className).toContain("mf-act--inactive");
-  });
-
-  it("3명에서 4번째 사람이 연결되면 같은 버튼이 '4 / 8' 활성으로 바뀌고 누르면 start 를 보낸다", () => {
+  it("3명에서 4번째 사람이 연결되면 [시작] '4 / 8' 로 바뀌고 누르면 start 를 보낸다", () => {
     const send = vi.fn();
     const { container, rerender } = render(lobby(hostView(2), { send }));
-    expect(countText(container)).toBe("3 / 8");
-    expect(start(container)?.getAttribute("aria-disabled")).toBe("true");
+    expect(start(container)).toBeNull();
     rerender(lobby(hostView(3), { send }));
+    expect(invite(container)).toBeNull();
     expect(countText(container)).toBe("4 / 8");
-    expect(start(container)?.getAttribute("aria-disabled")).toBeNull();
     expect(start(container)?.className).toContain("mf-act--primary");
     fireEvent.click(start(container)!);
     expect(send).toHaveBeenCalledTimes(1);
@@ -633,10 +616,11 @@ describe("Lobby — 행동 줄: [시작] 과 점, 손님 (ROOM-03, UI-SPEC 행�
     expect(toastText(container)).toBe("");
   });
 
-  it.each([true, false])("방장 연결 여부(%s)와 관계없이 참가자에게 시작이나 대기 버튼이 없다", (connected) => {
+  it.each([true, false])("방장 연결 여부(%s)와 관계없이 참가자에게는 시작·대기 버튼이 없고, 모자란 동안 초대만 있다", (connected) => {
     const { container } = render(lobby(makeView([player(0, "민수", { connected }), player(1, "서준")], 1)));
     expect(screen.queryByRole("button", { name: /방장을 기다리는/ })).toBeNull();
-    expect(container.querySelector("[data-lobby-start], .mv-count, .mf-act-row")).toBeNull();
+    expect(container.querySelector("[data-lobby-start], .mf-act-row")).toBeNull();
+    expect(invite(container)).not.toBeNull();
   });
 
   it("시작이 거절된 뒤 같은 view 가 다시 와도 같은 모양이다(화면이 따로 상태를 기억하지 않는다)", () => {
@@ -645,6 +629,36 @@ describe("Lobby — 행동 줄: [시작] 과 점, 손님 (ROOM-03, UI-SPEC 행�
     rerender(lobby({ ...v, serverNow: 5 }));
     expect(start(container)?.className).toContain("mf-act--primary");
     expect(countText(container)).toBe("4 / 8");
+  });
+});
+
+describe("Lobby — 혼자 연습 (결정 0133)", () => {
+  const botsView = (n: number) => makeView([player(0, "나야"), ...Array.from({ length: n }, (_, i) => player(i + 1, `봇${i}`, { bot: true }))], 0);
+
+  it("봇 4명을 채우고, 다 모이면 잠깐 뒤 시작을 한 번 보낸다. 그동안 초대·시작 단추는 없다", () => {
+    vi.useFakeTimers();
+    const send = vi.fn();
+    const onPracticeStarted = vi.fn();
+    const props = { send, practice: true, onPracticeStarted };
+    const { container, rerender } = render(lobby(botsView(0), props));
+    expect(send.mock.calls).toEqual([[{ t: "testBots", count: 4 }]]);
+    rerender(lobby({ ...botsView(0), serverNow: 5 }, props));
+    expect(send).toHaveBeenCalledTimes(1);
+    rerender(lobby(botsView(4), props));
+    expect(container.querySelector("[data-lobby-start], [data-lobby-invite]")).toBeNull();
+    advance(1_499);
+    expect(send).toHaveBeenCalledTimes(1);
+    advance(1);
+    expect(send).toHaveBeenLastCalledWith({ t: "start" });
+    expect(onPracticeStarted).toHaveBeenCalledTimes(1);
+  });
+
+  it("연습이 아니면 아무것도 스스로 보내지 않는다", () => {
+    vi.useFakeTimers();
+    const send = vi.fn();
+    render(lobby(botsView(4), { send }));
+    advance(5_000);
+    expect(send).not.toHaveBeenCalled();
   });
 });
 
@@ -1002,7 +1016,7 @@ describe("Lobby — 키보드 위 입력 면과 원래 패널 치수를 유지�
   const remeasure = () => act(() => void resizeCallbacks.forEach((cb) => cb()));
   const inputOf = (container: HTMLElement) => container.querySelector("[data-chat-input]") as HTMLInputElement;
   const rootOf = (container: HTMLElement) => container.querySelector("main.mf-lobby") as HTMLElement;
-  const actionButtons = (container: HTMLElement) => container.querySelectorAll(".mf-lobby__start [data-lobby-start]").length;
+  const actionButtons = (container: HTMLElement) => container.querySelectorAll(".mf-lobby__start .mf-act").length;
 
   beforeEach(() => {
     vi.useFakeTimers();

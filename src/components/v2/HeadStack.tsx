@@ -34,6 +34,8 @@ export interface NameTagProps {
   seat: number;
   /** 내 캐릭터: 닉네임 뒤에 " (나)" 와 안쪽 테두리(이름이 "나" 면 접미 없이 테두리만) */
   me?: boolean;
+  /** 서버 봇: 이름 앞 작은 봇 그림(결정 0133) */
+  bot?: boolean;
   /** 연결 끊김: 점선 테두리 */
   away?: boolean;
   /** 내가 지목·선택한 사람: 밝은 테두리 + 손가락 */
@@ -52,12 +54,13 @@ export interface NameTagProps {
   children?: ReactNode;
 }
 
-export function NameTag({ name, seat, me, away, mine, done, blink, call, ghost, suspect, children }: NameTagProps) {
+export function NameTag({ name, seat, me, bot, away, mine, done, blink, call, ghost, suspect, children }: NameTagProps) {
   const cls = ["mv-tag", me && "is-me", away && "is-away", blink && "is-blink", call && "is-call", mine && "is-mine", ghost && "is-ghost"]
     .filter(Boolean)
     .join(" ");
   return (
     <span className={cls}>
+      {bot ? <span className="mv-tag__bot" data-bot-mark=""><V2Icon name="bot" size={14} label="봇" /></span> : null}
       <PlayerName className="mv-tag__name" seat={seat}>{name}{me && name !== ME_NAME ? <span className="mv-tag__self"> (나)</span> : null}</PlayerName>
       {mine ? <V2Icon name="point" size={16} label={MINE_LABEL} /> : null}
       {done ? (
@@ -94,7 +97,7 @@ export type HeadStackProps = NameTagProps & {
 };
 
 // 바닥 가운데를 캐릭터 머리 꼭대기에 translate(-50%, -100%) 로 놓는 일은 쓰는 쪽(이름표 층, 06-13)이 한다.
-export function HeadStack({ name, seat, me, away, typing, count, lead, mine, done, blink, call, ghost, suspect, claim, claimSwapped, claimPop, claimNotice }: HeadStackProps) {
+export function HeadStack({ name, seat, me, bot, away, typing, count, lead, mine, done, blink, call, ghost, suspect, claim, claimSwapped, claimPop, claimNotice }: HeadStackProps) {
   const hasBadge = count !== undefined && count >= 1;
   return (
     <div
@@ -114,7 +117,7 @@ export function HeadStack({ name, seat, me, away, typing, count, lead, mine, don
         </span>
       ) : null}
       {hasBadge ? <VoteBadge count={count} lead={lead} /> : null}
-      <NameTag name={name} seat={seat} me={me} away={away} mine={mine} done={done} blink={blink} call={call} ghost={ghost} suspect={suspect}>
+      <NameTag name={name} seat={seat} me={me} bot={bot} away={away} mine={mine} done={done} blink={blink} call={call} ghost={ghost} suspect={suspect}>
         {claim !== undefined ? (
           <ClaimBadge key={claimPop ?? 0} claim={claim} swapped={claimSwapped === true} pop={claimPop !== undefined && claimPop > 0} notice={claimNotice === true} />
         ) : null}

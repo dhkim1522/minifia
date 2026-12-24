@@ -1536,21 +1536,18 @@ export function lobbyHeaderChecks(m, { w, h }) {
 }
 
 /**
- * L8 [시작] 버튼 상태(ROOM-03, UI-SPEC 행동 줄): 방장의 [시작] 은 연결된 사람이 4명 미만이면 흐림(aria-disabled="true", 불투명도 < 1),
- * 4명 이상이면 활성(aria-disabled 없음, 불투명도 1)이고, 버튼 안 숫자는 "연결된 사람 수 / 최대 인원"(예: "4 / 8")이다.
- * s = browser.readLobbyFrame().start — { ariaDisabled, opacity, countText, rect, hit } | null.
+ * L8 대기실 가장 큰 단추(ROOM-03, 결정 0133): 연결된 사람이 4명 미만이면 [친구 초대] "n / 4", 4명 이상이면 방장의 [시작] "n / 8" 이다. 둘 다 흐리지 않다.
+ * s = browser.readLobbyFrame().start — { kind: "start"|"invite", ariaDisabled, opacity, countText, rect, hit } | null.
  */
 export function lobbyStartChecks(s, { n, min = 4, max = 8 }) {
-  const label = `[시작] ${n}명: ${n >= min ? "활성" : "흐림"}·숫자 ${n} / ${max}`;
-  if (!s) return result("L8", label, ["측정값 없음([시작] 버튼 없음)"]);
+  const want = n >= min ? { kind: "start", name: "시작", count: `${n} / ${max}` } : { kind: "invite", name: "친구 초대", count: `${n} / ${min}` };
+  const label = `${n}명: [${want.name}] ${want.count}`;
+  if (!s) return result("L8", label, ["측정값 없음(큰 단추 없음)"]);
   const bad = [];
-  const dim = s.ariaDisabled === "true";
-  if (n >= min && dim) bad.push("활성이어야 하는데 aria-disabled");
-  if (n < min && !dim) bad.push("흐려야 하는데 aria-disabled 아님");
-  if (n >= min && !(s.opacity >= 0.99)) bad.push(`활성인데 불투명도 ${s.opacity}`);
-  if (n < min && !(s.opacity < 0.99)) bad.push(`흐려야 하는데 불투명도 ${s.opacity}`);
-  const wantText = `${n} / ${max}`;
-  if (s.countText !== wantText) bad.push(`숫자 '${s.countText ?? ""}' ≠ '${wantText}'`);
+  if (s.kind !== want.kind) bad.push(`단추 종류 '${s.kind}' ≠ '${want.kind}'`);
+  if (s.ariaDisabled === "true") bad.push("활성이어야 하는데 aria-disabled");
+  if (!(s.opacity >= 0.99)) bad.push(`활성인데 불투명도 ${s.opacity}`);
+  if (s.countText !== want.count) bad.push(`숫자 '${s.countText ?? ""}' ≠ '${want.count}'`);
   if (s.rect.height + OVERLAP_EPS < TAP_MIN) bad.push(`높이 ${rd(s.rect.height)} < ${TAP_MIN}`);
   return result("L8", label, bad);
 }

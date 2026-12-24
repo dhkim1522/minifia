@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { validateNickname } from "../../shared/nickname";
 import { isRoomCode } from "../../shared/roomCode";
-import { WORKER_NAME } from "../../shared/version";
 
 import { unlockAudio } from "../audio/unlock";
 import { Backdrop } from "../components/Backdrop";
 import { Button } from "../components/Button";
 import { Icon } from "../components/Icon";
+import { InAppNotice } from "../components/InAppNotice";
 import { NicknameSheet } from "../components/NicknameSheet";
 import { TextField } from "../components/TextField";
 import { Toast, useToast } from "../components/Toast";
@@ -17,13 +17,14 @@ import { preloadEntryAssets } from "../net/assets";
 import { messageForApiError, nicknameErrorText } from "../net/copy";
 import { loadLastNickname, loadSession, saveLastNickname } from "../net/session";
 import { useEntryKeyboard } from "../net/useEntryKeyboard";
+import { resetFirstGameGuide } from "../net/useFirstGameGuide";
 import { preloadWorld } from "../world/runtime";
 
-/** 시험판 Worker 별 첫 화면 표식. v1.0(`minifia`)·dev 에는 없다. */
-const BUILD_LABEL: Record<string, string> = { "minifia-v2": "v2.0 시험판", "minifia-v3": "v3.0 시험판", "minifia-v4": "v4 시험판" };
+/** 이름을 아직 정한 적 없는 사람이 [혼자 연습]에서 쓰는 이름. 저장하지 않는다. */
+const PRACTICE_NICKNAME = "초보탐정";
 
 interface HomeProps {
-  onEnterRoom: (code: string, token: string) => void;
+  onEnterRoom: (code: string, token: string, practice?: boolean) => void;
 }
 
 // S-01 첫 화면. 버튼과 코드 칸만 두고, 닉네임은 [방 만들기]·[참가] 를 누른 뒤 시트에서 묻는다(결정 0014).
@@ -120,6 +121,23 @@ export function Home({ onEnterRoom }: HomeProps) {
     }
   }
 
+  // 혼자 연습(결정 0133): 이름도 묻지 않고 바로 방을 열어, 대기실이 봇을 채우고 시작한다.
+  async function handlePractice() {
+    unlockAudio();
+    if (busy) return;
+    setBusy(true);
+    const last = validateNickname(loadLastNickname());
+    const result = await createRoom(last.ok ? last.nickname : PRACTICE_NICKNAME, { testMode: testModeFromPath(window.location.pathname) });
+    setBusy(false);
+    if (!result.ok) {
+      show(messageForApiError(result.error, "create").text);
+      return;
+    }
+    resetFirstGameGuide();
+    performance.mark("room-enter");
+    onEnterRoom(result.data.code, result.data.token, true);
+  }
+
   async function handleJoin() {
     unlockAudio(); // 제출 탭이 곧 소리를 켜는 제스처다: 어떤 await 보다 먼저, 같은 틱에서(D-7, B-3)
     if (busy || !validation.ok || !isRoomCode(code)) return;
@@ -174,8 +192,11 @@ export function Home({ onEnterRoom }: HomeProps) {
           <Button variant="primary" block icon={<Icon name="plus" size={20} />} onClick={openCreate} disabled={busy}>
             방 만들기
           </Button>
+          <Button variant="text" block icon={<V2Icon name="bot" size={20} />} onClick={handlePractice} disabled={busy}>
+            혼자 연습
+          </Button>
+          <InAppNotice />
         </div>
-        {BUILD_LABEL[WORKER_NAME] ? <p className="mf-entry__build">{BUILD_LABEL[WORKER_NAME]}</p> : null}
       </main>
       {sheet ? (
         <NicknameSheet

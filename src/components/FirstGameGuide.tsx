@@ -12,11 +12,8 @@ export interface FirstGameGuideStep {
   completed?: string;
   cardBoundary?: string;
   inFlowPanel?: { selector: string; cardBoundary: string };
-  group?: boolean;
-  hold?: boolean;
   preferBelow?: boolean;
   inlineWhenShort?: string;
-  pointFromSide?: boolean;
 }
 
 interface Placement {
@@ -27,9 +24,8 @@ interface Placement {
   height: number;
   cardLeft: number;
   cardAnchor: number;
-  pointerLeft: number;
   below: boolean;
-  fit: "full" | "text" | "ring";
+  fit: "full" | "ring";
   inlineHost: HTMLElement | null;
 }
 
@@ -60,9 +56,6 @@ function locate(root: HTMLElement, target: HTMLElement, step: FirstGameGuideStep
   const width = rect.width + 4;
   const height = rect.height + 4;
   const center = left + width / 2;
-  const [first, second] = step.group ? target.querySelectorAll<HTMLElement>("button:enabled") : [];
-  // 후보가 여럿이면 가운데 인물을 추천하는 것처럼 보이지 않게 카드 사이를 가리킨다.
-  const pointer = first && second ? (first.getBoundingClientRect().right + second.getBoundingClientRect().left) / 2 - frame.left : center;
   const cardWidth = Math.min(frame.width - 20, 306);
   const cardLeft = Math.min(Math.max(10, center - cardWidth / 2), frame.width - 10 - cardWidth);
   const aboveAnchor = boundary.top - frame.top - 2;
@@ -72,14 +65,13 @@ function locate(root: HTMLElement, target: HTMLElement, step: FirstGameGuideStep
   const inlineHost = step.inlineWhenShort !== undefined && above < 180
     ? boundaryElement?.querySelector<HTMLElement>(step.inlineWhenShort) ?? null
     : null;
-  const fullGap = cardBoundary === undefined ? 32 : 8;
-  const fullSize = cardHeight + fullGap + 4;
-  const below = (step.preferBelow === true && belowSpace >= fullSize) || (above < fullSize && belowSpace > above);
+  const needed = cardHeight + 8;
+  const below = (step.preferBelow === true && belowSpace >= needed) || (above < needed && belowSpace > above);
   const space = below ? belowSpace : above;
-  const fit = inlineHost !== null || space >= fullSize ? "full" : space >= cardHeight + 8 ? "text" : "ring";
-  const gap = fit === "full" ? fullGap : 4;
+  const fit = inlineHost !== null || space >= needed ? "full" : "ring";
+  const gap = Math.max(4, Math.min(10, space - cardHeight - 4));
   const cardAnchor = below ? belowAnchor + gap : aboveAnchor - gap;
-  return { step, left, top, width, height, cardLeft, cardAnchor, pointerLeft: Math.min(Math.max(16, pointer), frame.width - 16), below, fit, inlineHost };
+  return { step, left, top, width, height, cardLeft, cardAnchor, below, fit, inlineHost };
 }
 
 /** 정보만 덧그린다. 버튼의 입력, 포커스, 카메라와 서버 단계·시간은 기존 화면이 관리한다. */
@@ -147,7 +139,7 @@ export function FirstGameGuide({ rootRef, session, scope, steps }: {
         if (next.fit !== "ring") session.markSeen(step.id);
         setPlacement((old) => old?.scope === scope && old.step === step && old.left === next.left && old.top === next.top &&
           old.width === next.width && old.height === next.height && old.cardLeft === next.cardLeft && old.cardAnchor === next.cardAnchor &&
-          old.pointerLeft === next.pointerLeft && old.below === next.below && old.fit === next.fit &&
+          old.below === next.below && old.fit === next.fit &&
           old.inlineHost === next.inlineHost ? old : { ...next, scope });
         return;
       }
@@ -189,15 +181,10 @@ export function FirstGameGuide({ rootRef, session, scope, steps }: {
   }, [rootRef, session, scope, steps, descriptionId]);
 
   if (placement === null || placement.scope !== scope || !steps.includes(placement.step)) return null;
-  const { step, left, top, width, height, cardLeft, cardAnchor, pointerLeft, below, fit, inlineHost } = placement;
+  const { step, left, top, width, height, cardLeft, cardAnchor, below, fit, inlineHost } = placement;
   return (
     <div className="mf-first-guide" data-first-game-guide={step.id} data-guide-placement={below ? "below" : "above"} data-guide-fit={fit}>
-      <div className="mf-first-guide__ring" aria-hidden="true" style={{ left, top, width, height }} />
-      {inlineHost === null ? <span key={`${step.id}:${step.target}`} className="mf-first-guide__hand" data-guide-hold={step.hold ? "" : undefined}
-        data-guide-side={step.pointFromSide ? "" : undefined} aria-hidden="true"
-        style={step.pointFromSide ? { left: left + width + 3, top: top + height / 2 } : { left: pointerLeft, top: below ? top + height + 1 : top - 1 }}>
-        {step.pointFromSide ? "👈" : below ? "👆" : "👇"}
-      </span> : null}
+      <div key={`${step.id}:${step.target}`} className="mf-first-guide__ring" aria-hidden="true" style={{ left, top, width, height }} />
       {inlineHost === null ? <div ref={cardRef} id={descriptionId} className="mf-first-guide__info" role="status" style={{ left: cardLeft, top: cardAnchor }}>
         <span className="mf-first-guide__icon" aria-hidden="true">i</span>
         <div><strong>{step.title}</strong><p>{step.text}</p></div>
