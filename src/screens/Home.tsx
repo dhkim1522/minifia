@@ -205,9 +205,9 @@ export function Home({ onEnterRoom }: HomeProps) {
           <Button variant="primary" block icon={<Icon name="plus" size={20} />} onClick={openCreate} disabled={busy}>
             방 만들기
           </Button>
-          <Button variant="text" block icon={<V2Icon name="bot" size={20} />} onClick={() => void handlePractice()} disabled={busy}>
+          <button type="button" className="mf-home__practice" onClick={() => void handlePractice()} disabled={busy}>
             혼자 연습
-          </Button>
+          </button>
           <InAppNotice />
         </div>
         <nav className="mf-home__legal" aria-label="안내">

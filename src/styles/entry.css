@@ -183,8 +183,24 @@
   }
   .mf-entry-scene .mf-home .mf-field__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .mf-entry-scene .mf-home .mf-btn--primary { min-height: 50px; background: var(--noir-accent); color: var(--noir-panel); border-color: var(--noir-accent); }
-  .mf-entry-scene .mf-home .mf-btn--text { min-height: 44px; color: var(--noir-paper); }
 }
+
+/* 혼자 연습은 보조 기능이라 카드 아래쪽 가운데에 밑줄 글자로만 둔다. 누르는 높이 44px 는 지키고 위아래 여백으로 상쇄한다. */
+.mf-home__practice {
+  align-self: center;
+  min-height: 44px;
+  margin-block: -6px -10px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--noir-silver);
+  font: var(--type-label);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.mf-home__practice:focus-visible { outline: 2px solid var(--gray-100); outline-offset: -4px; border-radius: 8px; }
+.mf-home__practice:disabled { opacity: .5; cursor: default; }
 
 /* 약관·개인정보 안내(결정 0135): 손가락 폭은 지키고 눈에는 작게 */
 .mf-home__legal {
