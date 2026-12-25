@@ -27,7 +27,7 @@ test("결과 카드는 장면 뒤 승패, 전원 역할, 한 판 더 순서로 �
 
 // ---------- 18.1 결과 화면 기록 숨김 (RH1~RH4, UI-SPEC E1·E2) ----------
 const SENT = ["오늘 밤은 조용히 정해요", "나는 유령이에요 억울해요"];
-const hiddenGood = () => ({ tabs: 0, tabRows: 0, bodies: 0, chLines: 0, domText: "시민 승리 전체 대화 안녕하세요", expanded: false, panelH: 208 });
+const hiddenGood = () => ({ tabs: 0, tabRows: 0, bodies: 0, chLines: 0, domText: "시민 승리 전체 대화 안녕하세요", expanded: false, panelH: 208, roomH: 664 });
 const rhFailing = (over, sent = SENT) => resultHiddenChecks({ ...hiddenGood(), ...over }, { sent }).filter((r) => !r.ok).map((r) => r.id);
 
 test("resultHiddenChecks: 정상 입력은 RH1~RH4 가 모두 통과한다", () => {
@@ -63,6 +63,13 @@ test("RH4: 확장 상태이거나 패널 높이가 208 ±1 이 아니면 RH4 만
   assert.deepEqual(rhFailing({ panelH: 208, tools: true }), ["RH4"]);
 });
 
+test("RH4: 높이 640 이하의 방은 기록이 줄어 152(도구 줄이 있으면 218)여야 한다", () => {
+  assert.deepEqual(rhFailing({ roomH: 640, panelH: 152 }), []);
+  assert.deepEqual(rhFailing({ roomH: 640, panelH: 218, tools: true }), []);
+  assert.deepEqual(rhFailing({ roomH: 640, panelH: 208 }), ["RH4"]);
+  assert.deepEqual(rhFailing({ roomH: 641, panelH: 152 }), ["RH4"]);
+});
+
 test("resultHiddenChecks: 입력이 없거나 값이 비면 측정값 없음으로 실패한다", () => {
   for (const r of resultHiddenChecks(null)) {
     assert.equal(r.ok, false);
@@ -71,4 +78,5 @@ test("resultHiddenChecks: 입력이 없거나 값이 비면 측정값 없음으�
   assert.deepEqual(rhFailing({ tabs: undefined }), ["RH1"]);
   assert.deepEqual(rhFailing({ expanded: null }), ["RH4"]);
   assert.deepEqual(rhFailing({ panelH: Number.NaN }), ["RH4"]);
+  assert.deepEqual(rhFailing({ roomH: undefined }), ["RH4"]);
 });

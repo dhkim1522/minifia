@@ -1,6 +1,6 @@
 // 11페이즈 결과 화면 E2E 판정·읽기 (11-05, 결정 D-1·D-11·D-25, UI-SPEC A-1·A-5).
 // 흐름 본문(resultFlow)은 flows.mjs 에 있고, 이 파일은 순수 검사 함수와 페이지 읽기 도우미만 둔다(flows.mjs 가 이미 3천 줄이다).
-import { LOG_H } from "./lib.mjs";
+import { DISCUSSION_LOG_H } from "./lib.mjs";
 
 /** 결과 화면이 더한 DOM 표식·훅 이름. test/unit/e2eContract.test.ts 가 각각이 git 추적 src/ 파일에 실제로 있는지 확인한다(이름 오타 방지). */
 export const RESULT_MARKERS = Object.freeze([
@@ -23,8 +23,10 @@ export const RESULT_MARKERS = Object.freeze([
 /** 결과 카드의 승리 문구 (src/game/verdict.ts RESULT_TEXT.title 의 사본) */
 export const RESULT_WIN_TITLE = Object.freeze({ citizenWin: "시민 승리", mafiaWin: "마피아 승리" });
 
-/** 결과 화면 아래 패널은 공용 기록, 도구 줄과 입력줄을 쓴다. */
-export const RESULT_PANEL_H = LOG_H + 140;
+/** 결과 화면 아래 패널 = 공용 기록 + 입력줄 몫 64. 낮은 방(640 이하)은 결과 목록에 자리를 주려고 기록을 88 로 줄인다(result.css). */
+export const RESULT_PANEL_H = DISCUSSION_LOG_H + 64;
+export const RESULT_SHORT_PANEL_H = 88 + 64;
+export const RESULT_SHORT_ROOM_H = 640;
 /** 역할 목록과 함께 뜨는 도구 줄(사건 기록·대기실로·옷장)의 몫. 승리 카드 때는 도구 줄이 없다. */
 export const RESULT_TOOLS_H = 66;
 /** 다시 하기 알약은 도구 줄 오른쪽에 있다. 입력줄 밖의 폭은 보내기 44 + 간격 6 + 바깥 여백과 안쪽 여백 양쪽 17씩이다. */
@@ -104,15 +106,15 @@ export function resultCardChecks({ winner, seats, recall, victory, roles, endsAt
 // ---------- 18.1 결과 화면 기록 숨김 ----------
 
 /**
- * 결과 화면 숨김 판정(18.1 P181-7, UI-SPEC E1·E2). 입력 m = { tabs, tabRows, bodies, chLines, domText, expanded, panelH, tools }
+ * 결과 화면 숨김 판정(18.1 P181-7, UI-SPEC E1·E2). 입력 m = { tabs, tabRows, bodies, chLines, domText, expanded, panelH, tools, roomH }
  *  tabs `[data-result-tab]` 수 · tabRows `.mf-result__tabs` 수 · bodies `[data-result-body]` 수 · chLines `[data-ch="mafia"]`·`[data-ch="ghost"]` 줄 수 ·
  *  domText 결과 화면 글자 전체 · expanded 아래 패널의 data-expanded가 true인지 여부 · panelH 아래 패널 높이.
  * ctx = { sent }: 판 중에 보낸 마피아·유령 채팅 문장들 — 결과 화면 글자에 없어야 한다(결과 줄에는 포함 여부만 남기고 문장은 싣지 않는다).
- * RH1 탭 행·탭 단추 0 · RH2 기록 본문 0 · RH3 마피아·유령 줄 0 이고 보낸 문장이 DOM 에 없음 · RH4 확장 없음(data-expanded 여부)이고 패널 높이 = RESULT_PANEL_H(도구 줄이 있으면 + RESULT_TOOLS_H) ±1.
+ * RH1 탭 행·탭 단추 0 · RH2 기록 본문 0 · RH3 마피아·유령 줄 0 이고 보낸 문장이 DOM 에 없음 · RH4 확장 없음(data-expanded 여부)이고 패널 높이 = RESULT_PANEL_H(roomH 640 이하는 RESULT_SHORT_PANEL_H, 도구 줄이 있으면 + RESULT_TOOLS_H) ±1.
  * 측정값이 없으면 조용히 통과하지 않고 `측정값 없음(…)` 으로 실패한다. 반환: 항목별 { id, label, ok, detail }.
  */
 export function resultHiddenChecks(m, { sent = [] } = {}) {
-  const wantedHeight = RESULT_PANEL_H + (m?.tools === true ? RESULT_TOOLS_H : 0);
+  const wantedHeight = (m?.roomH <= RESULT_SHORT_ROOM_H ? RESULT_SHORT_PANEL_H : RESULT_PANEL_H) + (m?.tools === true ? RESULT_TOOLS_H : 0);
   const L = {
     RH1: "결과 화면에 탭 행·탭 단추가 없다",
     RH2: "결과 화면에 기록 본문이 없다",
@@ -132,7 +134,7 @@ export function resultHiddenChecks(m, { sent = [] } = {}) {
     if (leaked > 0) bad.push(`보낸 문장 ${leaked}개가 화면 글자에 있음`);
     out.push(result("RH3", L.RH3, bad));
   }
-  if (typeof m.expanded !== "boolean" || !isNum(m.panelH)) {
+  if (typeof m.expanded !== "boolean" || !isNum(m.panelH) || !isNum(m.roomH)) {
     out.push(noMeasure("RH4", L.RH4, "확장 상태·패널 높이"));
   }
   else {
@@ -158,6 +160,7 @@ export function readResultHidden(page) {
       domText: root.textContent ?? "",
       expanded: panel ? panel.getAttribute("data-expanded") === "true" : null,
       tools: root.querySelector("[data-result-home]") !== null,
+      roomH: root.getBoundingClientRect().height,
       panelH: panel ? panel.getBoundingClientRect().height : Number.NaN,
     };
   });
