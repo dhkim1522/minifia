@@ -1,4 +1,4 @@
-// 공개 배지·아이콘·일지 장식을 B안의 같은 선과 팔레트로 내보낸다.
+// 앱 아이콘과 공개 배지·일지 장식을 내보낸다.
 import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
@@ -6,30 +6,45 @@ import sharp from "sharp";
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const save = (path, body) => writeFile(root(`public/${path}`), body);
 
-const signet = (radius, size = 1024) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="${size}" height="${size}">
-  <defs>
-    <linearGradient id="panel" x2="0" y2="1"><stop stop-color="#263b56"/><stop offset="1" stop-color="#101a2a"/></linearGradient>
-    <linearGradient id="moon" x2="1" y2="1"><stop stop-color="#f7e6c7"/><stop offset="1" stop-color="#bc9464"/></linearGradient>
-  </defs>
-  <rect width="128" height="128" rx="${radius}" fill="#10192b"/>
-  <path d="M64 16 105 39v49l-41 24-41-24V39Z" fill="url(#panel)" stroke="#b8966b" stroke-width="2"/>
-  <path d="M64 21 100 42v43l-36 21-36-21V42Z" fill="none" stroke="#8096b4" stroke-width="1"/>
-  <path d="M42 73c2-17 10-27 17-27 2 0 4 2 5 4 1-2 3-4 5-4 7 0 15 10 17 27Z" fill="url(#moon)"/>
-  <path d="M44 69c10 2 30 2 40 0l2 6c-12 3-32 3-44 0Z" fill="#8f5650"/>
-  <path d="M32 81c10-8 53-8 64 0-12 9-51 9-64 0Z" fill="url(#moon)"/>
-  <path d="M64 29v10m-5-5h10m-32 8v12m-6-6h12m47-6v12m-6-6h12" fill="none" stroke="#bccded" stroke-width="1.6" stroke-linecap="round"/>
-</svg>\n`;
-await save("favicon.svg", signet(27));
-for (const [name, size, opaque] of [
-  ["favicon-32.png", 32, false],
-  ["apple-touch-icon.png", 180, true],
-  ["icon-192.png", 192, false],
-  ["icon-512.png", 512, false],
-  ["icon-maskable-512.png", 512, true],
-]) {
-  const graphic = sharp(Buffer.from(signet(opaque ? 0 : 27, size)));
-  await save(name, await (opaque ? graphic.removeAlpha() : graphic).png({ palette: true }).toBuffer());
+// 앱 아이콘(결정 0137): 등불 빛 배경에 중절모와 선글라스를 쓴 여우. 원화는 scripts/render-entry-scene.mjs 가 굽는다.
+const fox = root("design/app-icon/fox.png");
+const ICON_BASE = 1024;
+const LAMP = `<svg xmlns="http://www.w3.org/2000/svg" width="${ICON_BASE}" height="${ICON_BASE}">
+  <radialGradient id="lamp" gradientUnits="userSpaceOnUse" cx="369" cy="266" r="999"><stop stop-color="#f0c988"/><stop offset=".26" stop-color="#a8793f"/><stop offset=".58" stop-color="#3a3140"/><stop offset="1" stop-color="#141b2c"/></radialGradient>
+  <rect width="100%" height="100%" fill="url(#lamp)"/></svg>`;
+const ROUND = `<svg xmlns="http://www.w3.org/2000/svg" width="${ICON_BASE}" height="${ICON_BASE}"><rect width="100%" height="100%" rx="230"/></svg>`;
+const CLEAR = { create: { width: ICON_BASE, height: ICON_BASE, channels: 4, background: "#0000" } };
+
+/** 투명한 정사각 안의 여우. shrink 로 줄이면 기기가 가장자리를 잘라도 귀와 모자가 남고, 어깨는 늘 아래 변에 닿는다. */
+async function figure(shrink = 1) {
+  const art = Math.round(ICON_BASE * 1.14 * shrink);
+  const left = Math.round(ICON_BASE / 2 - art / 2);
+  const top = Math.max(Math.round(ICON_BASE * -0.03), ICON_BASE - art);
+  const cut = { left: Math.max(0, -left), top: Math.max(0, -top) };
+  const input = await sharp(await sharp(fox).resize(art, art).toBuffer())
+    .extract({ ...cut, width: Math.min(art, ICON_BASE), height: Math.min(art - cut.top, ICON_BASE - Math.max(0, top)) }).toBuffer();
+  return sharp(CLEAR).composite([{ input, left: Math.max(0, left), top: Math.max(0, top) }]).png().toBuffer();
 }
+async function appIcon(size, { rounded = false, shrink = 1 } = {}) {
+  const layers = [{ input: await figure(shrink) }, ...(rounded ? [{ input: Buffer.from(ROUND), blend: "dest-in" }] : [])];
+  const icon = sharp(await sharp(Buffer.from(LAMP)).composite(layers).png().toBuffer()).resize(size, size);
+  return (rounded ? icon : icon.removeAlpha()).png({ compressionLevel: 9 }).toBuffer();
+}
+for (const [name, size, options] of [
+  ["favicon-32.png", 32, { rounded: true }],
+  ["favicon-96.png", 96, { rounded: true }],
+  ["apple-touch-icon.png", 180, {}],
+  ["icon-192.png", 192, { rounded: true }],
+  ["icon-512.png", 512, { rounded: true }],
+  ["icon-maskable-512.png", 512, { shrink: 0.8 }],
+]) await save(name, await appIcon(size, options));
+// 앱으로 옮길 때 쓸 원본(모서리는 기기가 자른다)
+const native = (path, bytes) => writeFile(root(`design/app-icon/${path}`), bytes);
+await native("minifia-app-icon-1024.png", await appIcon(ICON_BASE));
+await native("ios/AppIcon-1024.png", await appIcon(ICON_BASE));
+await native("android/ic_launcher-512-playstore.png", await appIcon(512));
+await native("android/ic_launcher_background-432.png", await sharp(Buffer.from(LAMP)).resize(432, 432).png().toBuffer());
+await native("android/ic_launcher_foreground-432.png", await sharp(await figure(0.62)).resize(432, 432).png().toBuffer());
 
 await save("characters/host/host_badge.svg", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
   <path d="M48 3 87 25v46L48 93 9 71V25Z" fill="#172536" stroke="#bc9464" stroke-width="4"/>

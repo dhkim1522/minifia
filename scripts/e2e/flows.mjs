@@ -139,7 +139,7 @@ import {
   graphemeCount,
   letterChecks,
   ownPenFontRequests,
-  discussionLogHeight,
+  LOBBY_LOG_H,
 } from "./lib.mjs";
 import { makeAvatarFlows } from "./avatar.mjs";
 import { makeDayFlows } from "./day.mjs";
@@ -255,7 +255,7 @@ async function lobbyFlow(ctx) {
   recOne(rec, "lobby/lobby", guideChecks(g1, { phase: "lobby" }));
   recOne(rec, "lobby/lobby", docHeightChecks(g1, { h }));
   // 공용 도구는 채팅 위에 있고 소리는 헤더 메뉴에서 연다(결정 0100).
-  const toolbar = await page.locator(".mf-lobby .mf-room-toolbar button").evaluateAll((buttons) => buttons.map((button) => {
+  const toolbar = await page.locator(".mf-lobby .mf-room-toolbar [data-room-tool]").evaluateAll((buttons) => buttons.map((button) => {
     const { left, top, width, height, right, bottom } = button.getBoundingClientRect();
     const center = document.elementFromPoint(left + width / 2, top + height / 2);
     return {
@@ -607,13 +607,13 @@ const CHAT_DRAFT_TEXT = "쓰던 글";
 
 // 로비 채팅 패널 치수(UI-SPEC 구조 표). src/game/chatUi.ts 의 값을 그대로 옮긴 사본이다 — 값을 바꾸려면 UI-SPEC 과 chatUi.ts 를 먼저 바꾼다.
 const CHAT_CONTROL = 44;
-const ROOM_CHAT_EXTRA = 130;
+const ROOM_CHAT_EXTRA = 162; // 상태 줄 24 + 도구 줄 72 + 입력줄 66(결정 0137)
 const CHAT_PANEL_EPS = 1;
 
 /** 한 페이지의 로비 채팅 패널 치수 판정. m 은 readChatPanel 의 값. 방장 패널 = 참가자 패널(19-04, P19-12). 검사 행 목록을 돌려준다. */
 function chatPanelRows(m) {
   if (!m) return [{ id: "CP0", label: "채팅 패널을 읽음", ok: false, detail: "패널·기록 칸·입력칸 중 없는 것이 있음" }];
-  const logWant = discussionLogHeight(m.roomH);
+  const logWant = LOBBY_LOG_H;
   const panelWant = logWant + ROOM_CHAT_EXTRA;
   const near = (a, b) => Math.abs(a - b) <= CHAT_PANEL_EPS;
   const r1 = (n) => Math.round(n * 10) / 10;
@@ -700,13 +700,13 @@ async function chatLobbyFlow(ctx) {
     rec(wsc, "B0", "두 화면에 채팅 기록과 긴 줄이 도착", sent.ok, sent.detail);
     for (const [who, page] of [["방장", hp], ["참가자", gp]]) {
       const dock = await readDock(page);
-      rec(wsc, `B1-${who}`, "기록을 고정하고 제자리에서 스크롤", dock.fixed && !dock.expanded && dock.height === discussionLogHeight(dock.roomH) && dock.scrollHeight > dock.height && dock.atBottom, JSON.stringify(dock));
+      rec(wsc, `B1-${who}`, "기록을 고정하고 제자리에서 스크롤", dock.fixed && !dock.expanded && dock.height === LOBBY_LOG_H && dock.scrollHeight > dock.height && dock.atBottom, JSON.stringify(dock));
     }
     const input = gp.locator("[data-chat-input]");
     await input.fill(CHAT_DRAFT_TEXT);
     await gp.locator("[data-chat-log]").evaluate((el) => { el.scrollTop = 0; });
     const older = await readDock(gp);
-    rec(wsc, "B2", "이전 기록까지 스크롤해도 기록 높이와 작성 중인 내용 유지", older.fixed && !older.atBottom && older.height === discussionLogHeight(older.roomH) && (await input.inputValue()) === CHAT_DRAFT_TEXT, JSON.stringify(older));
+    rec(wsc, "B2", "이전 기록까지 스크롤해도 기록 높이와 작성 중인 내용 유지", older.fixed && !older.atBottom && older.height === LOBBY_LOG_H && (await input.inputValue()) === CHAT_DRAFT_TEXT, JSON.stringify(older));
     await input.fill("");
     await checkState(ctx, "chat-lobby", "lobby"); // 방장 화면의 G (콘솔 오류·가로 넘침·누르기 크기·글자 크기)
   } finally {
@@ -809,7 +809,10 @@ async function farWalkableOnSurface(page, size, from) {
     .filter((c) => Number.isFinite(c.sx) && c.sx > 20 && c.sx < size.w - 20 && c.sy > 80 && c.sy < size.h - 20);
   const probe = pickTapTargets(onScreen, from, { minDist: 2 }).slice(0, 80);
   const hits = await hitsInputSurface(page, probe);
-  return probe.find((_, i) => hits[i]) ?? null;
+  // 단추 바로 옆을 누르면 브라우저가 손가락 크기만큼 보정해 단추를 누른다
+  const buttons = await page.evaluate(() => [...document.querySelectorAll("button")].map((b) => b.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })));
+  const clear = (c) => buttons.every((b) => c.sx < b.left - 20 || c.sx > b.right + 20 || c.sy < b.top - 20 || c.sy > b.bottom + 20);
+  return probe.find((c, i) => hits[i] && clear(c)) ?? null;
 }
 
 /** 보이는 영역만 줄어드는 키보드와 레이아웃도 줄어드는 키보드에서 입력 위치와 레이아웃을 비교한다. */
@@ -843,9 +846,9 @@ async function chatKeyboardFlow(ctx) {
   };
   const opened = { 300: await sampleAt(300), 1000: await sampleAt(1000) };
   const sameSize = (a, b) => !!a && !!b && near(a.width, b.width) && near(a.height, b.height);
-  const stableLayout = (k) => sameSize(k.panel, closed.panel) && near(k.panel.top, closed.panel.top)
-    && sameSize(k.chat, closed.chat) && sameSize(k.input, closed.input) && sameSize(k.send, closed.send)
-    && sameSize(k.log, closed.log);
+  const stableLayout = (k, base = closed) => sameSize(k.panel, base.panel) && near(k.panel.top, base.panel.top)
+    && sameSize(k.chat, base.chat) && sameSize(k.input, base.input) && sameSize(k.send, base.send)
+    && sameSize(k.log, base.log);
   const aboveKeyboard = (k) => {
     const bottom = k.vv.height + k.vv.offsetTop;
     return k.chatRaised && near(k.chat.bottom, bottom - 4, 1)
@@ -950,7 +953,7 @@ async function chatKeyboardFlow(ctx) {
   if (restored) {
     const stageTop = restored.headerBottom;
     const stageBottom = restored.panel.top;
-    rec(sc, "KB12", "닫힌 뒤: 시작 버튼 복귀·패널 원래 높이·카메라가 닫힌 스테이지에 다시 맞음", restored.actionButtons >= 1 && restored.kbOpen === null && !restored.chatRaised && stableLayout(restored) && restored.feet.sy >= stageTop - KB_EPS && restored.feet.sy <= stageBottom + KB_EPS, `시작 버튼 ${restored.actionButtons} · 패널 ${r1(restored.panel.height)}(기준 ${r1(closed.panel.height)}) · 발 ${r1(restored.feet.sy)} · 스테이지 ${r1(stageTop)}~${r1(stageBottom)}`);
+    rec(sc, "KB12", "닫힌 뒤: 시작 버튼 복귀·패널 원래 높이·카메라가 닫힌 스테이지에 다시 맞음", restored.actionButtons >= 1 && restored.kbOpen === null && !restored.chatRaised && !!afterSend && stableLayout(restored, afterSend) && restored.feet.sy >= stageTop - KB_EPS && restored.feet.sy <= stageBottom + KB_EPS, `시작 버튼 ${restored.actionButtons} · 패널 ${r1(restored.panel.height)}(보낸 뒤 ${r1(afterSend?.panel.height)}) · 발 ${r1(restored.feet.sy)} · 스테이지 ${r1(stageTop)}~${r1(stageBottom)}`);
     rec(sc, "KB13", "처음부터 끝까지 캔버스 크기 불변·ResizeObserver 호출 0", restored.roCalls === 0 && restored.host.w === closed.host.w && restored.host.h === closed.host.h && restored.canvas?.attrW === closed.canvas?.attrW && restored.canvas?.attrH === closed.canvas?.attrH, `호출 ${restored.roCalls} · 호스트 ${restored.host.w}x${restored.host.h}(기준 ${closed.host.w}x${closed.host.h}) · canvas ${restored.canvas?.attrW}x${restored.canvas?.attrH}(기준 ${closed.canvas?.attrW}x${closed.canvas?.attrH})`);
   } else {
     rec(sc, "KB12", "닫힌 뒤 상태를 읽음", false, "로비를 읽지 못함");
@@ -972,7 +975,7 @@ async function chatKeyboardFlow(ctx) {
     const resized = await readKeyboardState(page, mySeat);
     rec(sc, "KB15", "창과 가상 화면이 함께 줄어도 입력줄은 키보드 위에 있고 패널 치수는 고정된다",
       !!resized && resized.innerHeight === resized.vv.height && resized.kbOpen === "true" && resized.focusOnInput
-      && aboveKeyboard(resized) && stableLayout(resized) && resized.roomH === closed.roomH,
+      && aboveKeyboard(resized) && stableLayout(resized, afterSend) && resized.roomH === closed.roomH,
       `창 ${resized?.innerHeight} · 방 ${resized?.roomH} · 올림 ${resized?.lift} · 입력줄 아래 ${r1(resized?.input.bottom)}`);
   } finally {
     await page.setViewportSize({ width: w, height: h });
@@ -981,7 +984,7 @@ async function chatKeyboardFlow(ctx) {
   const resizedBack = await readKeyboardState(page, mySeat);
   rec(sc, "KB16", "키보드만 닫으면 입력 초점과 초안은 그대로이고 패널은 아래로 돌아간다",
     !!resizedBack && resizedBack.kbOpen === null && resizedBack.focusOnInput
-    && stableLayout(resizedBack) && !resizedBack.chatRaised && (await input.inputValue()) === "쓰던 글");
+    && stableLayout(resizedBack, afterSend) && !resizedBack.chatRaised && (await input.inputValue()) === "쓰던 글");
   try {
     await page.setViewportSize({ width: w, height: h - KB_LIFT });
     await sleep(200);
@@ -990,14 +993,14 @@ async function chatKeyboardFlow(ctx) {
     await sleep(200);
     const closing = await readKeyboardState(page, mySeat);
     rec(sc, "KB17", "초점이 먼저 풀려 실제 창이 복원되는 도중에도 크기를 유지한다",
-      !!closing && !closing.focusOnInput && closing.roomH === closed.roomH && stableLayout(closing));
+      !!closing && !closing.focusOnInput && closing.roomH === closed.roomH && stableLayout(closing, afterSend));
   } finally {
     await page.setViewportSize({ width: w, height: h });
   }
   await sleep(200);
   const fullyRestored = await readKeyboardState(page, mySeat);
   rec(sc, "KB18", "창 복원이 끝나면 입력 위치가 원래대로 돌아오고 초안이 남는다",
-    !!fullyRestored && !fullyRestored.chatRaised && stableLayout(fullyRestored)
+    !!fullyRestored && !fullyRestored.chatRaised && stableLayout(fullyRestored, afterSend)
     && near(fullyRestored.input.bottom, closed.input.bottom) && (await input.inputValue()) === "쓰던 글");
   await checkState(ctx, "chat-keyboard", "lobby");
   await leaveLobby(page);
@@ -3512,10 +3515,11 @@ async function hostHandoffFlow(ctx) {
       rec(stage, "HH2", "방장: 길게 끊기면 손님이 새 방장 — 알림 '방장 · 이름' 과 방장 전용 [봇] 단추가 나타남", handed && startBtn === 1 && toasts.includes(wantToast), `이양 ${handed}, [봇] ${startBtn}개, 알림 [${toasts}]`);
 
       const afterPromotion = await readChatPanel(guest.page);
-      const stableChat = beforePromotion && afterPromotion && ["panel", "log", "input"].every(
+      const stableChat = beforePromotion && afterPromotion && beforePromotion.collapsed === afterPromotion.collapsed
+        && ["panel", ...(afterPromotion.collapsed ? [] : ["log"]), "input"].every(
         (part) => ["left", "top", "width", "height"].every((key) => Math.abs(beforePromotion[part][key] - afterPromotion[part][key]) <= 1),
       );
-      rec(stage, "HH2-chat", "방장 위임 뒤에도 채팅 패널·기록·입력 위치와 크기가 유지된다", Boolean(handed && stableChat), `입력 상단 ${beforePromotion?.input.top} → ${afterPromotion?.input.top}`);
+      rec(stage, "HH2-chat", "방장 위임 뒤에도 채팅 패널·기록·입력 위치와 크기가 유지된다", Boolean(handed && stableChat), ["panel", "log", "input"].map((part) => `${part} ${[beforePromotion, afterPromotion].map((m) => m ? ["left", "top", "width", "height"].map((key) => Math.round(m[part][key])).join(",") : "없음").join(" → ")}`).join(" · "));
 
       // 옛 방장이 돌아옴: 일반 참가자(자동으로 되돌리지 않는다)
       old = await openHostPage(ctx.browser, { origin: ctx.origin, code: ctx.roomCode, token: hostToken, size: ctx.size, dpr: 1, mobile: ctx.size.mobile !== false, guest: true, initScripts: [reconnectInit] });

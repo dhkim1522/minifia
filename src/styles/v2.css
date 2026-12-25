@@ -14,6 +14,7 @@
 .mv-tag.is-away { outline: 1px dashed var(--noir-silver); outline-offset: -1px; }
 /* 유령 이름표는 불투명(09.1-09, UI-SPEC 시안과 다르게 7): 몸이 0.26 안개라 불투명하게 둔다. 글자 대비 4.5:1 이상 */
 /* .mv-tag.is-ghost: 불투명도 규칙 없음 — 클래스는 표식으로만 남는다 */
+.mv-tag__host { display: inline-flex; flex: none; color: var(--noir-accent); }
 .mv-tag__bot { display: inline-flex; align-items: center; flex: none; opacity: .8; }
 .mv-tag__done { display: inline-flex; align-items: center; flex: none; }
 

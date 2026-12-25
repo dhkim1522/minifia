@@ -102,6 +102,8 @@ export interface ChatPanelProps {
   keepLogHeightOnFocus?: boolean;
   /** 토론에서는 기록을 항상 스크롤할 수 있고 고정 높이를 유지한다. */
   fixedLog?: boolean;
+  /** 기록 칸을 화면에서만 접는다. 줄은 DOM 에 남아 화면 읽기 프로그램이 새 줄을 계속 읽는다 */
+  collapsed?: boolean;
 }
 
 interface ChannelUi {
@@ -118,7 +120,7 @@ function channelUi(channel: "all" | "mafia" | "ghost"): ChannelUi {
 }
 
 export function ChatPanel(props: ChatPanelProps) {
-  const { messages, value, onChange, onSend, channel = "all", logHeight, compact, sendDisabled, sendDim, notice, quiet, inputId, inputRef, onWill, willOpen, willSaved, callInput, callWill, trailing, locked, fixedLog } = props;
+  const { messages, value, onChange, onSend, channel = "all", logHeight, compact, sendDisabled, sendDim, notice, quiet, inputId, inputRef, onWill, willOpen, willSaved, callInput, callWill, trailing, locked, fixedLog, collapsed } = props;
   const fieldRef = useRef<HTMLInputElement | null>(null);
   const logRef = useRef<HTMLDivElement | null>(null);
   const composingRef = useRef(false);
@@ -165,7 +167,7 @@ export function ChatPanel(props: ChatPanelProps) {
     } else if (added && !quiet) {
       setNewDot(true);
     }
-  }, [messages, notice, lastKey, scrollable, quiet, logHeight]);
+  }, [messages, notice, lastKey, scrollable, quiet, logHeight, collapsed]);
 
   const onLogScroll = () => {
     const el = logRef.current;
@@ -333,7 +335,7 @@ export function ChatPanel(props: ChatPanelProps) {
   const sendOff = blank || !!sendDisabled;
   // [보내기] 는 입력 중이거나 쓴 글이 있을 때만 보이고, 보이는 동안 같은 자리의 유언 단추는 없다(0083-5)
   const showSend = !locked && (fixedLog || focused || !blank);
-  const rootCls = ["mv-chat", onSend && ui.icon && !locked && "has-chan", compact && "is-compact", fixedLog && "is-fixed"].filter(Boolean).join(" ");
+  const rootCls = ["mv-chat", onSend && ui.icon && !locked && "has-chan", compact && "is-compact", fixedLog && "is-fixed", collapsed && "is-collapsed"].filter(Boolean).join(" ");
   const sendCls = sendDim ? "mv-tool mv-chat__send is-dim" : "mv-tool mv-chat__send";
 
   return (
@@ -357,8 +359,8 @@ export function ChatPanel(props: ChatPanelProps) {
           role="log"
           aria-live="polite"
           aria-label={CHAT_TEXT.logLabel}
-          style={fixedLog || !open ? { height: logHeight } : undefined}
-          tabIndex={fixedLog ? 0 : undefined}
+          style={collapsed ? undefined : fixedLog || !open ? { height: logHeight } : undefined}
+          tabIndex={fixedLog && !collapsed ? 0 : undefined}
           onScroll={onLogScroll}
         >
           <ChatLines messages={messages} channel={channel} />
@@ -375,7 +377,7 @@ export function ChatPanel(props: ChatPanelProps) {
             </span>
           </button>
         )}
-        {scrollable && newDot ? (
+        {scrollable && newDot && !collapsed ? (
           <button type="button" className="mv-chat__newdot" data-chat-newdot="" aria-label={CHAT_TEXT.newDot} onClick={jumpToBottom}>
             <span className="mv-chat__newdot-pill">{CHAT_TEXT.newDot}</span>
           </button>

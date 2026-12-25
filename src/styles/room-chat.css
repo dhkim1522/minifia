@@ -164,7 +164,6 @@
   pointer-events: none;
 }
 .mf-game__panel--chat > :not(.mf-room-chat) { padding: 6px 12px; background: var(--noir-panel); pointer-events: auto; }
-.mf-lobby:has(.mf-room-chat__surface) .mf-lobby__start { visibility: hidden; }
 .mf-room-header__actions { display: flex; flex: none; justify-content: flex-end; min-width: var(--tap-min); gap: 6px; }
 @container mf-room (max-height: 420px) and (orientation: landscape) {
   .mf-room-chat .mv-chat__log { max-height: 48px; }

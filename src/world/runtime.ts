@@ -16,7 +16,7 @@ import { positionAt, segmentEndsAt } from "../../shared/game/world";
 import type { Segment } from "../../shared/game/world";
 import { NETWORK_TEXT } from "../net/copy";
 import { EXECUTION_DUST_MS } from "../game/dayView";
-import { BAR_FOLLOW_SHARE, BAR_TABLE_CAMERA, BAR_WALK_CAMERA, barNameTagFoot, barSeatAt, barSeatYaw, barTableZoom, cameraScale, clampTarget, DEFAULT_CAMERA, DEFAULT_TARGET, eyeTableCamera, followStep, gatherView, NAMETAG_GAP, NAMETAG_H, NAMETAG_MAX_W, PAN_BOX, RESIZE_SETTLE_MS, stageOffsetY, TABLE_EYE_FOV, tableAim, tableEyeAt, tableFramingWidth, tableHeadPitch, tableYaw, WIDE_TABLE_CAMERA } from "./camera";
+import { BAR_FOLLOW_SHARE, BAR_LOBBY_CAMERA, BAR_TABLE_CAMERA, BAR_WALK_CAMERA, barNameTagFoot, barSeatAt, barSeatYaw, barTableZoom, cameraScale, clampTarget, DEFAULT_CAMERA, DEFAULT_TARGET, eyeTableCamera, followStep, gatherView, lobbyTarget, NAMETAG_GAP, NAMETAG_H, NAMETAG_MAX_W, PAN_BOX, RESIZE_SETTLE_MS, stageOffsetY, TABLE_EYE_FOV, tableAim, tableEyeAt, tableFramingWidth, tableHeadPitch, tableYaw, WIDE_TABLE_CAMERA } from "./camera";
 import type { Canvas, TableCamera, V3 } from "./camera";
 import { figForSeat } from "./characterData";
 import type { OutfitId } from "./characterData";
@@ -1528,7 +1528,8 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
     const stageOff = stageOffsetY(s.h, rect.top, rect.bottom) - nameRoom;
     const camLook = look?.camera;
     const compactFixed = compactBar && camLook?.mode === "fixed" && camLook.barSeats === true;
-    const rig = compactFixed ? BAR_TABLE_CAMERA : compactBar && camLook?.mode !== "fixed" ? BAR_WALK_CAMERA : DEFAULT_CAMERA;
+    const lobby = compactBar && look === null;
+    const rig = compactFixed ? BAR_TABLE_CAMERA : lobby ? BAR_LOBBY_CAMERA : compactBar && camLook?.mode !== "fixed" ? BAR_WALK_CAMERA : DEFAULT_CAMERA;
     let offsetGoal = stageOff;
     let blending = false;
     if (camLook !== undefined && camLook.mode === "fixed") {
@@ -1565,7 +1566,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       }
       const mine = actors.get(deps.mySeat());
       const position = mine?.pos ?? DEFAULT_TARGET;
-      const goal = compactBar
+      const goal = lobby ? lobbyTarget(position, s, rect.bottom - rect.top) : compactBar
         ? clampTarget({ x: position.x * BAR_FOLLOW_SHARE, z: position.z * BAR_FOLLOW_SHARE }, barPan)
         : clampTarget(position, PAN_BOX);
       cam = cam === null || resync ? goal : followStep(cam, goal, dt * 1000, reduced);

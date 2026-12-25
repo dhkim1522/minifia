@@ -7,9 +7,11 @@
   "upload_source_maps": true,
   // 버전별 미리보기 주소를 만들지 않는다(옛 버전 화면이 열리지 않게, 결정 0042). 다음 배포부터 반영
   "preview_urls": false,
+  // 초대 주소(/r/*)는 Worker 가 먼저 받아 미리보기 제목에 방 번호를 넣는다(결정 0137)
   "assets": {
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/r/*"]
   },
   "durable_objects": {
     "bindings": [{ "name": "ROOM", "class_name": "Room" }]

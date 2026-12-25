@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Plane, Raycaster, Vector2, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { BAR_TABLE_CAMERA, BAR_WALK_CAMERA, barTableZoom, cameraScale, eyeTableCamera, groundToScreen, PX_PER_UNIT, screenToGround, STAGE_SIZES, stageOffsetY, stageRect, tableAim, tableEyeAt, tableHeadPitch, WIDE_TABLE_CAMERA } from "../../src/world/camera";
-import { BAR_SEATS_FX, UNIT } from "../../shared/game/map";
+import { BAR_LOBBY_CAMERA, BAR_TABLE_CAMERA, BAR_WALK_CAMERA, barTableZoom, cameraScale, eyeTableCamera, groundToScreen, lobbyTarget, PX_PER_UNIT, screenToGround, STAGE_SIZES, stageOffsetY, stageRect, tableAim, tableEyeAt, tableHeadPitch, WIDE_TABLE_CAMERA } from "../../src/world/camera";
+import { BAR_SEATS_FX, BAR_SPAWNS, UNIT } from "../../shared/game/map";
 import { nextLadderStep, UnsupportedRendererError } from "../../src/world/renderer";
 import { configureCamera, configureTableCamera, createCamera, createTableCamera } from "../../src/world/threeCamera";
 import { createThreeRenderer } from "../../src/world/threeRenderer";
@@ -110,7 +110,7 @@ describe("three 정사영 카메라 = camera.ts 순수 수학", () => {
     const ray = new Raycaster();
     const floor = new Plane(new Vector3(0, 1, 0), 0);
     forEachPhone((size, offsetY, target) => {
-      for (const rig of [BAR_TABLE_CAMERA, BAR_WALK_CAMERA]) {
+      for (const rig of [BAR_TABLE_CAMERA, BAR_WALK_CAMERA, BAR_LOBBY_CAMERA]) {
         configureCamera(cam, target, size, offsetY, 0.92, rig);
         const point = new Vector3(-1.36, 0, 1.30);
         const ndc = point.clone().project(cam);
@@ -128,6 +128,24 @@ describe("three 정사영 카메라 = camera.ts 순수 수학", () => {
     const size = { w: 390, h: 844 };
     expect(cameraScale(size, BAR_TABLE_CAMERA)).toBeCloseTo(390 / 4.52, 6);
     expect(barTableZoom({ top: 62, bottom: 620 }, size, 1)).toBe(1);
+  });
+
+  it("대기실 카메라: 가운데 있으면 멈춰 있고, 처음 서는 여덟 자리는 폰 화면 안에 들어온다 (결정 0137)", () => {
+    const size = { w: 390, h: 664 };
+    const stageH = 390;
+    expect(lobbyTarget({ x: 0, z: 0.05 }, size, stageH)).toEqual({ x: 0, z: 0.05 });
+    const target = lobbyTarget({ x: 0, z: 0.05 }, size, stageH);
+    for (const spot of BAR_SPAWNS) {
+      const at = groundToScreen(new Vector3(spot.x, 0, spot.z), target, size, 0, 1, BAR_LOBBY_CAMERA);
+      expect(at.sx, `${spot.x},${spot.z}`).toBeGreaterThan(20);
+      expect(at.sx, `${spot.x},${spot.z}`).toBeLessThan(size.w - 20);
+    }
+    // 끝까지 걸어가도 내 캐릭터는 화면 안에 남는다
+    for (const spot of [{ x: -4.4, z: -3 }, { x: 4.4, z: 3 }, { x: -4, z: 4 }]) {
+      const at = groundToScreen(new Vector3(spot.x, 0, spot.z), lobbyTarget(spot, size, stageH), size, 0, 1, BAR_LOBBY_CAMERA);
+      expect(at.sx).toBeGreaterThan(20);
+      expect(at.sx).toBeLessThan(size.w - 20);
+    }
   });
 
   it("임의 점 50개 × 폰 6개: Vector3.project 결과와 groundToScreen 의 차이가 0.01px 이하", () => {

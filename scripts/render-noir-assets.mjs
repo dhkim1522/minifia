@@ -331,5 +331,5 @@ try {
 
 if (renderEntry) {
   execFileSync(process.execPath, [root("scripts/render-entry-scene.mjs"), origin.href], { stdio: "inherit" });
-  execFileSync(process.execPath, [root("scripts/make-og.mjs")], { stdio: "inherit" });
+  execFileSync(process.execPath, [root("scripts/make-noir-brand.mjs")], { stdio: "inherit" });
 }

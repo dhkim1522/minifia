@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import "../helpers/singleLineErrors";
 import { installMemoryStorage, MemoryStorage } from "../helpers/memoryStorage";
-import { BAR_MAP, BAR_ROOM_HALF, BAR_SEATS_FX, BAR_SEAT_HEIGHT, BAR_STAGE_HEIGHT, barChairAssignment, snapToWalkable } from "../../shared/game/map";
+import { BAR_MAP, BAR_SEATS_FX, BAR_SEAT_HEIGHT, BAR_STAGE_HEIGHT, barChairAssignment, snapToWalkable } from "../../shared/game/map";
 import { PLAZA_MAP } from "../../shared/game/mapPlaza";
 import { positionAt, segmentEndsAt } from "../../shared/game/world";
 import type { Segment } from "../../shared/game/world";
@@ -16,7 +16,7 @@ import { NETWORK_TEXT } from "../../src/net/copy";
 import type { WorldStageProps } from "../../src/components/WorldStage";
 import { LIGHT_BLEND_SEC, UnsupportedRendererError } from "../../src/world/renderer";
 import type { CharacterHandle, LightingPhase, NightRestSeat, RendererStatusEvent, WorldRenderer } from "../../src/world/renderer";
-import { BAR_FOLLOW_SHARE, gatherView, stageOffsetY, ZOOM_MAJORITY } from "../../src/world/camera";
+import { BAR_FOLLOW_SHARE, gatherView, lobbyTarget, PANEL_HEIGHT, stageOffsetY, stageRect, ZOOM_MAJORITY } from "../../src/world/camera";
 import type { TableCamera } from "../../src/world/camera";
 import { predictSegment, SEG_BLEND_MS, YAW_TURN_RATE } from "../../src/world/motion";
 import { EXECUTION_DUST_MS } from "../../src/game/dayView";
@@ -26,6 +26,13 @@ import { installWorldTestHooks, WORLD_TEST_KEY, worldTestHooksEnabled } from "..
 import { WorldStore } from "../../src/world/store";
 import { cameraModeOf, sceneLook } from "../../src/world/presence";
 import type { SceneLook, SeatLook } from "../../src/world/presence";
+
+/** 이 시험 창 크기에서 대기실 카메라가 향하는 곳 */
+const lobbyAim = (pos: { x: number; z: number }) => {
+  const size = { w: window.innerWidth, h: window.innerHeight };
+  const stage = stageRect(size, PANEL_HEIGHT);
+  return lobbyTarget(pos, size, stage.bottom - stage.top);
+};
 
 // 06-13: 로비 맵 화면(WorldStage + 런타임). happy-dom 에는 WebGL 이 없어 loadModules 로 가짜 렌더러·가짜 캐릭터를 주입한다(가정 A1).
 // 실제 GL 경로는 06-14(성능 스파이크)·06-17·06-18(E2E)이 브라우저에서 확인한다.
@@ -806,14 +813,14 @@ describe("WorldStage: 서버 구간대로 걷기와 카메라 (MAP-02, MAP-03)",
     expect(s.props.onNotice).toHaveBeenCalledTimes(1);
   });
 
-  it("처음 열 때 카메라는 날아가지 않고 내 캐릭터에 바로 붙는다", async () => {
+  it("처음 열 때 대기실 카메라는 방 가운데를 넓게 담는다", async () => {
     const s = await openWalkPath();
     const first = s.world.renderers[0]!.views[0]!;
-    expect(first.target.x).toBeCloseTo(2.75 * BAR_FOLLOW_SHARE, 6);
-    expect(first.target.z).toBeCloseTo(1.25 * BAR_FOLLOW_SHARE, 6);
+    expect(first.target.x).toBeCloseTo(0, 6);
+    expect(first.target.z).toBeCloseTo(0.05, 6);
   });
 
-  it("서버 구간이 오면 캐릭터가 positionOf 위치에 서고 이동 방향을 보며 카메라가 따라간다", async () => {
+  it("서버 구간이 오면 캐릭터가 positionOf 위치에 서고 이동 방향을 보며, 화면 안에 있는 동안 대기실 카메라는 가만히 있다", async () => {
     const s = await openWalkPath();
     const r = s.world.renderers[0]!;
     const mine = r.chars.get(0)!;
@@ -827,8 +834,7 @@ describe("WorldStage: 서버 구간대로 걷기와 카메라 (MAP-02, MAP-03)",
     const yaw = (mine as FakeHandle).yaws.at(-1)!;
     expect(yaw).toBeCloseTo(Math.PI / 2, 4);
     const last = r.views.at(-1)!;
-    expect(last.target.x).toBeGreaterThan(2.75 * BAR_FOLLOW_SHARE);
-    expect(last.target.x).toBeLessThanOrEqual(pos.x * BAR_FOLLOW_SHARE + 1e-6);
+    expect(last.target.x).toBeCloseTo(lobbyAim(pos).x, 6);
   });
 
   it("도착해 멈추면 마지막 방향을 유지한다(멈춘 프레임에 yaw 를 새로 정하지 않는다)", async () => {
@@ -1736,7 +1742,7 @@ describe("WebGL 컨텍스트 소실·복구 (MAP-05)", () => {
       expect(root.position.z).toBeCloseTo(pos.z, 6);
     }
     // 복구 직후 카메라는 날아가지 않고 바로 붙는다
-    expect(r.views.at(-1)!.target.x).toBeCloseTo(2 * BAR_FOLLOW_SHARE, 6);
+    expect(r.views.at(-1)!.target.x).toBeCloseTo(lobbyAim({ x: 2, z: 1 }).x, 6);
   });
 
   it("소실 3초 뒤 렌더러를 한 번 다시 만들고, 만들어지면 다시 열린다", async () => {
@@ -1828,7 +1834,7 @@ describe("화면 숨김·복귀 (UI-SPEC 연결·복귀 상태)", () => {
     const pos = s.store.positionOf(0, Date.now())!;
     expect(r.chars.get(0)!.root.position.x).toBeCloseTo(pos.x, 6);
     // 숨어 있던 3초를 따라잡느라 걷지 않는다: 카메라는 서버 위치에 바로 붙는다
-    expect(r.views.at(-1)!.target.x).toBeCloseTo(Math.min(4.7, BAR_FOLLOW_SHARE * pos.x), 6);
+    expect(r.views.at(-1)!.target.x).toBeCloseTo(lobbyAim(pos).x, 6);
   });
 
   it("숨은 채 소실되면 숨은 시간은 세지 않는다: 오래 숨었다 돌아와도 곧바로 실패 카드가 되지 않고 돌아온 때부터 센다 (WR-02)", async () => {
@@ -2007,8 +2013,8 @@ describe("카메라: 날아가지 않고 붙는다, 크기 변화는 다시 맞�
     // 다시 연결: 새 epoch 의 snap 이 내 위치를 반대쪽 끝으로 준다
     snap(s.store, [seg(0, [-400, -300]), seg(1, [-300, 50])], 2);
     frame(16);
-    expect(r.views.at(-1)!.target.x).toBeCloseTo(-4 * BAR_FOLLOW_SHARE, 6);
-    expect(r.views.at(-1)!.target.z).toBeCloseTo(-3 * BAR_FOLLOW_SHARE, 6);
+    expect(r.views.at(-1)!.target.x).toBeCloseTo(lobbyAim({ x: -4, z: -3 }).x, 6);
+    expect(r.views.at(-1)!.target.z).toBeCloseTo(lobbyAim({ x: -4, z: -3 }).z, 6);
     // 등장 연출도 없다: 캐릭터 크기는 그대로 1
     expect(r.chars.get(0)!.root.scale.x).toBeCloseTo(0.83, 6);
   });
@@ -2051,16 +2057,16 @@ describe("카메라: 날아가지 않고 붙는다, 크기 변화는 다시 맞�
     move(s.store, seg(0, [200, 100, 600, 100], Date.now(), 180));
     frames(500);
     const pos = s.store.positionOf(0, Date.now())!;
-    expect(r.views.at(-1)!.target.x).toBeCloseTo(pos.x * BAR_FOLLOW_SHARE, 6);
+    expect(r.views.at(-1)!.target.x).toBeCloseTo(lobbyAim(pos).x, 6);
   });
 });
 
 describe("카메라 한계 (D-12)", () => {
-  it("재즈 바의 카메라는 가까운 시야 안에서 따라간다", async () => {
+  it("대기실 카메라는 내 캐릭터가 화면 안에 남을 만큼만 움직인다", async () => {
     const s = await open({}, { ents: [seg(0, [580, 580]), seg(1, [-300, 50])] });
     const r = s.world.renderers[0]!;
     frames(600);
-    expect(r.views.at(-1)!.target.x).toBeCloseTo(Math.min(BAR_ROOM_HALF, BAR_FOLLOW_SHARE * 5.8), 6);
+    expect(r.views.at(-1)!.target.x).toBeCloseTo(lobbyAim({ x: 5.8, z: 5.8 }).x, 6);
   });
 });
 

@@ -14,11 +14,12 @@ import { TextField } from "../components/TextField";
 import { Toast, useToast } from "../components/Toast";
 import { V2Icon } from "../components/v2/V2Icon";
 import { createRoom, joinRoom, testModeFromPath } from "../net/api";
-import { preloadEntryAssets } from "../net/assets";
+import { ENTRY_WIDE_QUERY, preloadEntryAssets } from "../net/assets";
 import { messageForApiError, nicknameErrorText } from "../net/copy";
 import { loadLastNickname, loadSession, saveLastNickname } from "../net/session";
 import { useEntryKeyboard } from "../net/useEntryKeyboard";
 import { resetFirstGameGuide } from "../net/useFirstGameGuide";
+import { useMediaQuery } from "../net/useMediaQuery";
 import { preloadWorld } from "../world/runtime";
 
 /** 이름을 아직 정한 적 없는 사람이 [혼자 연습]에서 쓰는 이름. 저장하지 않는다. */
@@ -46,11 +47,12 @@ export function Home({ onEnterRoom }: HomeProps) {
   const codeInputRef = useRef<HTMLInputElement>(null);
   const { entryRef, formPanelRef } = useEntryKeyboard<HTMLDivElement>(codeInputRef, sheet === null);
   const { toast, show } = useToast();
+  const wide = useMediaQuery(ENTRY_WIDE_QUERY);
   // 대기실 첫 그림(배경·인물)과 맵 청크(three)가 비어 보이지 않게 첫 화면에서 미리 받아 둔다.
   useEffect(() => {
-    preloadEntryAssets();
-    preloadWorld();
-  }, []);
+    preloadEntryAssets(wide);
+  }, [wide]);
+  useEffect(() => preloadWorld(), []);
 
   const nickname = sheet === "create" ? createNickname : joinNickname;
   const validation = validateNickname(nickname);
@@ -181,7 +183,7 @@ export function Home({ onEnterRoom }: HomeProps) {
         <header className="mf-entry__head">
           <h1 className="mf-t-display mf-home__title">미니피아</h1>
           <span className="mf-home__flourish" aria-hidden="true" />
-          <p className="mf-entry__subtitle">우리 중 누가 마피아일까?</p>
+          <p className="mf-entry__subtitle">우리 중 누가 마피아일까요?</p>
         </header>
         <div ref={formPanelRef} className="mf-entry__actions mf-entry__input-panel">
           <form className="mf-entry__form" onSubmit={openJoin}>
@@ -190,7 +192,7 @@ export function Home({ onEnterRoom }: HomeProps) {
               kind="code"
               value={code}
               onChange={handleCodeChange}
-              placeholder="6자리 숫자"
+              placeholder={wide ? "방 코드 6자리" : "6자리 숫자"}
               inputRef={codeInputRef}
               error={serverCodeError}
               trailing={

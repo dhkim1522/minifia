@@ -21,6 +21,7 @@ import {
   DISCUSSION_PANEL_EXTRA,
   KB_PANEL_H,
   KB_PANEL_REST,
+  LOBBY_LOG_H,
   LOBBY_PANEL_EXTRA,
   LOG_H,
   LOG_OPEN_MAX,
@@ -158,6 +159,7 @@ describe("E2E 채팅 패널 치수 사본과 src/game/chatUi.ts (07-20, 05-05 �
 
   it("상수가 chatUi 와 같다(LOG_H·LOBBY_PANEL_EXTRA·CHAT_PANEL_EXTRA·KB_PANEL_H 포함, 18.1 B 계약 4)", () => {
     expect(lib.LOG_H).toBe(LOG_H);
+    expect((e2eLib as { LOBBY_LOG_H?: number }).LOBBY_LOG_H).toBe(LOBBY_LOG_H);
     expect(lib.LOG_H).toBe(68);
     expect(lib.KB_PANEL_H).toBe(146);
     expect(KB_PANEL_H).toBe(146);

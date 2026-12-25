@@ -24,5 +24,5 @@
 ## 아이콘
 
 - 앱 아이콘(시안 A2 중절모, 2026-11-05 승인)은 `design/app-icon/`(원본·iOS·Android·이력서용 240px), 앱용 사본은 `public/`.
-- 포트폴리오 페이지를 만들 때 `<link rel="icon" href="favicon.svg">` 로 같은 아이콘을 넣는다.
+- 포트폴리오 페이지를 만들 때 `<link rel="icon" type="image/png" href="favicon-96.png">` 로 같은 아이콘을 넣는다.
 - 이력서 레포의 `assets/logos/minifia.png` 는 `design/app-icon/resume/minifia.png`(240x240)로 교체한다.

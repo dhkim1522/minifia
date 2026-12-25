@@ -249,6 +249,8 @@ export const LOG_H = 68;
 /** 채팅 기록의 높이 범위(chatUi.ts 사본) */
 export const DISCUSSION_LOG_H = 144;
 export const DISCUSSION_SHORT_LOG_H = 116;
+/** 대기실에서 대화가 온 뒤의 기록 칸(chatUi.LOBBY_LOG_H 사본) */
+export const LOBBY_LOG_H = 96;
 export const DISCUSSION_VIEWPORT_ALLOWANCE = 480;
 /** 로비 패널 = LOG_H + 92 */
 export const LOBBY_PANEL_EXTRA = 92;
@@ -1536,18 +1538,18 @@ export function lobbyHeaderChecks(m, { w, h }) {
 }
 
 /**
- * L8 대기실 가장 큰 단추(ROOM-03, 결정 0133): 연결된 사람이 4명 미만이면 [친구 초대] "n / 4", 4명 이상이면 방장의 [시작] "n / 8" 이다. 둘 다 흐리지 않다.
- * s = browser.readLobbyFrame().start — { kind: "start"|"invite", ariaDisabled, opacity, countText, rect, hit } | null.
+ * L8 대기실 가장 큰 단추(ROOM-03, 결정 0133): 연결된 사람이 4명 미만이면 [친구 초대], 4명 이상이면 방장의 [시작] 이고, 상태 줄이 인원을 알린다(결정 0137). 둘 다 흐리지 않다.
+ * s = browser.readLobbyFrame().start — { kind: "start"|"invite", ariaDisabled, opacity, statusText, rect, hit } | null.
  */
 export function lobbyStartChecks(s, { n, min = 4, max = 8 }) {
-  const want = n >= min ? { kind: "start", name: "시작", count: `${n} / ${max}` } : { kind: "invite", name: "친구 초대", count: `${n} / ${min}` };
-  const label = `${n}명: [${want.name}] ${want.count}`;
+  const want = n >= min ? { kind: "start", name: "시작", status: `${n}명 모였어요 · 최대 ${max}명` } : { kind: "invite", name: "친구 초대", status: `${min - n}명 더 모이면 시작할 수 있어요` };
+  const label = `${n}명: [${want.name}] "${want.status}"`;
   if (!s) return result("L8", label, ["측정값 없음(큰 단추 없음)"]);
   const bad = [];
   if (s.kind !== want.kind) bad.push(`단추 종류 '${s.kind}' ≠ '${want.kind}'`);
   if (s.ariaDisabled === "true") bad.push("활성이어야 하는데 aria-disabled");
   if (!(s.opacity >= 0.99)) bad.push(`활성인데 불투명도 ${s.opacity}`);
-  if (s.countText !== want.count) bad.push(`숫자 '${s.countText ?? ""}' ≠ '${want.count}'`);
+  if (s.statusText !== want.status) bad.push(`상태 줄 '${s.statusText ?? ""}' ≠ '${want.status}'`);
   if (s.rect.height + OVERLAP_EPS < TAP_MIN) bad.push(`높이 ${rd(s.rect.height)} < ${TAP_MIN}`);
   return result("L8", label, bad);
 }
@@ -2047,7 +2049,9 @@ export function emoteTrayChecks({ button, input, toolbar, dock, surface, tray, c
   })));
   const gap = shortLobby ? surface.top - bottom(toolbar) : toolbar.top - bottom(surface);
   const t3 = Math.abs(gap - 4) > 2 ? [`도구줄과 간격 ${fmt(gap)} (기대 4)`] : [];
-  if (shortLobby && (!rectOk(log) || !log.scrollable || Math.abs(log.height - 60) > 1 || bottom(surface) > log.top || bottom(log) > input.top)) {
+  if (shortLobby && log?.collapsed) {
+    if (bottom(surface) > input.top) t3.push("판이 입력칸을 가림");
+  } else if (shortLobby && (!rectOk(log) || !log.scrollable || Math.abs(log.height - 60) > 1 || bottom(surface) > log.top || bottom(log) > input.top)) {
     t3.push("판·60px 스크롤 기록·입력칸 배치를 확인하지 못함");
   }
   out.push(result("TR3", L.TR3, t3));
@@ -2159,11 +2163,11 @@ export function dressChecks({ float, previousTool = null, panel, sheet, cards, c
   const out = [];
   const db = [];
   if (Math.abs(float.width - TAP_MIN) > 1 || Math.abs(float.height - TAP_MIN) > 1) db.push(`${fmt(float.width)}x${fmt(float.height)}`);
-  const inset = viewport.w < 360 ? 8 : 12;
-  const gap = viewport.w < 360 ? 4 : 6;
+  const inset = 14;
+  const gap = 8;
   const start = previousTool === null ? panel.left + inset : right(previousTool) + gap;
   if (Math.abs(float.left - start) > 1) db.push(`왼쪽 ${fmt(float.left)} (빈 칸 없는 위치 ${fmt(start)})`);
-  if (float.top < panel.top - 1 || bottom(float) > panel.top + 66 + 1) db.push("버튼이 채팅 위 도구줄 밖에 있음");
+  if (float.top < panel.top - 1 || bottom(float) > panel.top + 24 + 72 + 1) db.push("버튼이 채팅 위 도구줄 밖에 있음");
   out.push(result("DB1", L.DB1, db));
   const ds1 = [];
   const panelBottom = bottom(panel);

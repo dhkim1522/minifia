@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../helpers/singleLineErrors";
 import type { ClientMessage, PublicPlayer, RoomView } from "../../shared/protocol";
 import type { WorldStageProps } from "../../src/components/WorldStage";
-import { DISCUSSION_LOG_H, DISCUSSION_PANEL_EXTRA, LOBBY_PANEL_EXTRA } from "../../src/game/chatUi";
+import { DISCUSSION_LOG_H, DISCUSSION_PANEL_EXTRA, LOBBY_LOG_H, LOBBY_PANEL_EXTRA } from "../../src/game/chatUi";
 import { ChatStore } from "../../src/net/chatStore";
 import { WorldStore } from "../../src/world/store";
 
@@ -310,11 +310,12 @@ describe("Lobby — 하단 [봇] 조작", () => {
     }
   });
 
-  it("[시작] 단추는 그대로다: 채팅 패널 위 별도 영역, 같은 클래스·접근성 이름, 방장 줄에 들어가지 않는다 (D-17)", () => {
+  it("[시작] 단추는 도구와 같은 줄의 오른쪽 끝에 놓인다 (결정 0137)", () => {
     const { container } = render(lobby(hostView()));
     const start = container.querySelector("[data-lobby-start]") as HTMLButtonElement;
-    expect(start.closest(".mf-lobby__start")).not.toBeNull();
-    expect(start.closest(".mf-lobby__panel")).toBeNull();
+    const toolbar = start.closest(".mf-lobby__panel .mf-room-toolbar")!;
+    expect(toolbar.lastElementChild?.contains(start)).toBe(true);
+    expect([...toolbar.querySelectorAll("[data-room-tool]")].map((b) => b.getAttribute("data-room-tool"))).toEqual(["reaction", "dress", "bots"]);
     expect(start.closest("[data-host-rail]")).toBeNull();
     expect(start.getAttribute("aria-label")).toBe("게임 시작, 4명 모임");
     expect(start.classList.contains("mv-hostrail-btn")).toBe(false);
@@ -360,14 +361,19 @@ describe("Lobby — 채팅 패널: 기록 + 입력줄", () => {
     expect(input.value).toBe("잠시만요");
   });
 
-  it("기록 칸 높이는 키보드 닫힘에서 공용 규격을 쓴다", () => {
+  it("첫 메시지가 오기 전에는 입력줄만 보이고, 오면 대기실 규격의 기록 칸이 열린다 (결정 0137)", () => {
     const realH = window.innerHeight;
     try {
       for (const h of [560, 640, 844, 932]) {
         Object.defineProperty(window, "innerHeight", { value: h, configurable: true, writable: true });
-        const { container, unmount } = render(lobby(makeView(base, 0)));
+        const chat = new ChatStore();
+        const { container, unmount } = render(lobby(makeView(base, 0), { chat }));
         const log = container.querySelector("[data-chat-log]") as HTMLElement;
-        expect(log.style.height).toBe(`${DISCUSSION_LOG_H}px`);
+        expect(container.querySelector("[data-chat-panel]")!.classList.contains("is-collapsed")).toBe(true);
+        expect(log.style.height).toBe("");
+        act(() => chat.apply({ t: "chat", ch: "all", seq: 1, at: 0, seat: 1, text: "안녕하세요" }, 1, 0));
+        expect(container.querySelector("[data-chat-panel]")!.classList.contains("is-collapsed")).toBe(false);
+        expect(log.style.height).toBe(`${LOBBY_LOG_H}px`);
         expect(log.classList.contains("is-fixed")).toBe(true);
         unmount();
       }
@@ -535,23 +541,23 @@ describe("Lobby — 행동 줄: [시작] 과 점, 손님 (ROOM-03, UI-SPEC 행�
     for (let i = 0; i < away; i += 1) players.push(player(connected + 1 + i, `먼친구${i}`, { connected: false }));
     return makeView(players, 0);
   };
-  const countText = (container: HTMLElement) => container.querySelector("[data-lobby-start] .mv-count")?.textContent;
+  const statusText = (container: HTMLElement) => container.querySelector("[data-lobby-status]")?.textContent;
 
-  it("방장 · 연결 5명: 활성 [시작] — aria-label '게임 시작, 5명 모임', 숫자 5 / 8", () => {
+  it("방장 · 연결 5명: 활성 [시작] — aria-label '게임 시작, 5명 모임', 상태 줄에 인원", () => {
     const { container } = render(lobby(hostView(4)));
     const b = start(container)!;
     expect(b.getAttribute("aria-label")).toBe("게임 시작, 5명 모임");
     expect(b.getAttribute("aria-disabled")).toBeNull();
     expect(b.className).toContain("mf-act--primary");
     expect(b.textContent).toContain("시작");
-    expect(countText(container)).toBe("5 / 8");
+    expect(statusText(container)).toBe("5명 모였어요 · 최대 8명");
     expect(container.querySelector(".mv-dots")).toBeNull();
-    expect(container.querySelector(".mf-lobby__start")?.contains(b)).toBe(true);
+    expect(b.closest(".mf-room-chat__advance")).not.toBeNull();
   });
 
-  it("8명이면 숫자 8 / 8 이고 별도 문구는 없다", () => {
+  it("8명이면 상태 줄에 8명이 나오고 별도 문구는 없다", () => {
     const { container } = render(lobby(hostView(7)));
-    expect(countText(container)).toBe("8 / 8");
+    expect(statusText(container)).toBe("8명 모였어요 · 최대 8명");
     expect(container.textContent).not.toContain("가득");
   });
 
@@ -576,12 +582,12 @@ describe("Lobby — 행동 줄: [시작] 과 점, 손님 (ROOM-03, UI-SPEC 행�
   const invite = (container: HTMLElement) => container.querySelector("[data-lobby-invite]") as HTMLButtonElement | null;
 
   it.each([
-    ["방장 혼자", 0, 0, "1 / 4", "친구 초대, 1명 모임, 3명 더 모이면 시작할 수 있어요"],
-    ["끊긴 사람은 세지 않는다", 2, 2, "3 / 4", "친구 초대, 3명 모임, 1명 더 모이면 시작할 수 있어요"],
-  ])("모자라면 [시작] 자리에 [친구 초대]가 뜬다: %s", (_, connected, away, count, label) => {
+    ["방장 혼자", 0, 0, "3명 더 모이면 시작할 수 있어요", "친구 초대, 1명 모임, 3명 더 모이면 시작할 수 있어요"],
+    ["끊긴 사람은 세지 않는다", 2, 2, "1명 더 모이면 시작할 수 있어요", "친구 초대, 3명 모임, 1명 더 모이면 시작할 수 있어요"],
+  ])("모자라면 [시작] 자리에 [친구 초대]가 뜬다: %s", (_, connected, away, status, label) => {
     const { container } = render(lobby(hostView(connected, away)));
     expect(start(container)).toBeNull();
-    expect(invite(container)?.querySelector(".mv-count")?.textContent).toBe(count);
+    expect(statusText(container)).toBe(status);
     expect(invite(container)?.getAttribute("aria-label")).toBe(label);
     expect(invite(container)?.className).toContain("mf-act--primary");
   });
@@ -594,13 +600,13 @@ describe("Lobby — 행동 줄: [시작] 과 점, 손님 (ROOM-03, UI-SPEC 행�
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("3명에서 4번째 사람이 연결되면 [시작] '4 / 8' 로 바뀌고 누르면 start 를 보낸다", () => {
+  it("3명에서 4번째 사람이 연결되면 [시작] 으로 바뀌고 누르면 start 를 보낸다", () => {
     const send = vi.fn();
     const { container, rerender } = render(lobby(hostView(2), { send }));
     expect(start(container)).toBeNull();
     rerender(lobby(hostView(3), { send }));
     expect(invite(container)).toBeNull();
-    expect(countText(container)).toBe("4 / 8");
+    expect(statusText(container)).toBe("4명 모였어요 · 최대 8명");
     expect(start(container)?.className).toContain("mf-act--primary");
     fireEvent.click(start(container)!);
     expect(send).toHaveBeenCalledTimes(1);
@@ -623,12 +629,19 @@ describe("Lobby — 행동 줄: [시작] 과 점, 손님 (ROOM-03, UI-SPEC 행�
     expect(invite(container)).not.toBeNull();
   });
 
+  it("인원이 모이면 참가자에게는 방장을 기다린다는 상태와 [친구 초대]가 보인다 (결정 0137)", () => {
+    const { container } = render(lobby({ ...hostView(4), me: { seat: 1, isHost: false } }));
+    expect(start(container)).toBeNull();
+    expect(statusText(container)).toBe("방장이 곧 시작해요 · 5명");
+    expect(invite(container)?.getAttribute("aria-label")).toBe("친구 초대, 5명 모임");
+  });
+
   it("시작이 거절된 뒤 같은 view 가 다시 와도 같은 모양이다(화면이 따로 상태를 기억하지 않는다)", () => {
     const v = hostView(3);
     const { container, rerender } = render(lobby(v));
     rerender(lobby({ ...v, serverNow: 5 }));
     expect(start(container)?.className).toContain("mf-act--primary");
-    expect(countText(container)).toBe("4 / 8");
+    expect(statusText(container)).toBe("4명 모였어요 · 최대 8명");
   });
 });
 
@@ -943,10 +956,10 @@ describe("Lobby — 스타일 계약 (lobby.css)", () => {
     expect(14 + 8 + 48 + 22).toBe(LOBBY_PANEL_EXTRA);
   });
 
-  it("헤더: 위 18·좌우 space-md·높이 62(윗여백 8 + 이름표 단추), 맵 탭을 가로채지 않는다 (stageBox 의 옛 대기실 바 119.2 검사를 대신한다)", () => {
+  it("헤더: 왼쪽 14·오른쪽 10·높이 62(윗여백 8 + 이름표 단추), 맵 탭을 가로채지 않는다 (stageBox 의 옛 대기실 바 119.2 검사를 대신한다)", () => {
     const rule = css.match(/\.mf-lobby__header\s*\{[^}]*\}/)?.[0] ?? "";
     expect(rule).toContain("height: 62px");
-    expect(rule).toContain("padding: var(--space-sm) var(--space-md) 0"); // 14-07: 이름표 단추(약 57)가 들어가도록 윗여백을 토큰 간격 8 로
+    expect(rule).toContain("padding: var(--space-sm) 10px 0 14px"); // 14-07: 이름표 단추(약 57)가 들어가도록 윗여백을 토큰 간격 8 로
     expect(rule).toContain("pointer-events: none");
     expect(rule).not.toContain("overflow"); // 단추 아랫변(8 + 약 57)이 62 를 넘어도 자르지 않고, HostBand 가 단추 아랫변까지 재서 띠를 붙인다
   });
@@ -1016,7 +1029,7 @@ describe("Lobby — 키보드 위 입력 면과 원래 패널 치수를 유지�
   const remeasure = () => act(() => void resizeCallbacks.forEach((cb) => cb()));
   const inputOf = (container: HTMLElement) => container.querySelector("[data-chat-input]") as HTMLInputElement;
   const rootOf = (container: HTMLElement) => container.querySelector("main.mf-lobby") as HTMLElement;
-  const actionButtons = (container: HTMLElement) => container.querySelectorAll(".mf-lobby__start .mf-act").length;
+  const actionButtons = (container: HTMLElement) => container.querySelectorAll(".mf-room-chat__advance .mf-act").length;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -1053,7 +1066,7 @@ describe("Lobby — 키보드 위 입력 면과 원래 패널 치수를 유지�
     expect(rootOf(container).getAttribute("data-kb-open")).toBe("true");
     expect(rootOf(container).style.getPropertyValue("--mf-kb-lift")).toBe("336px");
     expect(actionButtons(container)).toBe(0);
-    expect(logHeight(container)).toBe(`${DISCUSSION_LOG_H}px`);
+    expect(logHeight(container)).toBe("");
     expect(container.querySelector("[data-chat-panel][data-keyboard-raised]")).not.toBeNull();
     expect(props().stageInsets).toEqual({ top: 62, bottom: PANEL });
   });
@@ -1075,7 +1088,7 @@ describe("Lobby — 키보드 위 입력 면과 원래 패널 치수를 유지�
     focusWithKeyboard(container, vv, 60);
     expect(rootOf(container).hasAttribute("data-kb-open")).toBe(false);
     expect(actionButtons(container)).toBe(1);
-    expect(logHeight(container)).toBe(`${DISCUSSION_LOG_H}px`);
+    expect(logHeight(container)).toBe("");
     expect(container.querySelector("[data-chat-panel][data-keyboard-raised]")).toBeNull();
   });
 
@@ -1097,7 +1110,7 @@ describe("Lobby — 키보드 위 입력 면과 원래 패널 치수를 유지�
     expect(rootOf(container).style.getPropertyValue("--mf-kb-lift")).toBe("0px");
     expect(container.querySelector("[data-chat-panel][data-keyboard-raised]")).toBeNull();
     expect(actionButtons(container)).toBe(1);
-    expect(logHeight(container)).toBe(`${DISCUSSION_LOG_H}px`);
+    expect(logHeight(container)).toBe("");
     expect(props().stageInsets).toEqual({ top: 62, bottom: PANEL });
   });
 

@@ -10,6 +10,8 @@
 export const LOG_H = 68;
 /** 이름·아바타·한 줄 말풍선을 세 건 읽을 수 있는 공용 방 채팅 기록 높이 */
 export const DISCUSSION_LOG_H = 144;
+/** 대기실 기록 높이. 첫 메시지가 오기 전에는 칸을 접어 방을 넓게 보여 준다(결정 0137) */
+export const LOBBY_LOG_H = 96;
 /** 짧은 화면의 기록 기본 높이와 헤더·도구·맵 여유를 포함한 예약 높이. */
 export const DISCUSSION_SHORT_LOG_H = 116;
 export const DISCUSSION_VIEWPORT_ALLOWANCE = 480;

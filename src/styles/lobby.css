@@ -12,7 +12,7 @@
 .mf-lobby__scrim { position: absolute; top: 0; left: 0; right: 0; height: 120px; z-index: 2; pointer-events: none; background: linear-gradient(to bottom, color-mix(in srgb, var(--night-900) 88%, transparent) 0, color-mix(in srgb, var(--night-900) 60%, transparent) 70px, transparent 120px); }
 
 /* 헤더: 위 8(14-07: 이름표 단추 약 57 이 들어가도록 토큰 간격으로), 좌우 16. 단추는 아이콘 면 36 + 라벨(HostBand 가 단추 아랫변까지 재서 띠를 붙인다). 맵 탭을 가로채지 않도록 버튼만 입력을 받는다. */
-.mf-lobby__header { position: absolute; top: 0; left: 0; right: 0; z-index: var(--z-toast); box-sizing: border-box; height: 62px; padding: var(--space-sm) var(--space-md) 0; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-sm); pointer-events: none; }
+.mf-lobby__header { position: absolute; top: 0; left: 0; right: 0; z-index: var(--z-toast); box-sizing: border-box; height: 62px; padding: var(--space-sm) 10px 0 14px; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-sm); pointer-events: none; }
 .mf-lobby__header .mf-btn, .mf-lobby__header .mv-tool { pointer-events: auto; }
 .mf-lobby__header-gap { flex: none; width: var(--tap-min); height: var(--tap-min); }
 .mf-lobby__header .mv-phase { flex: 1 1 auto; min-width: 0; justify-content: flex-start; text-align: left; }
@@ -43,10 +43,26 @@
 /* [테스트] 버튼 자리: 헤더 아래 8, 왼쪽 16 (16-06: 맵 칩은 오른쪽 열로 옮겨 가 이 자리에는 [테스트]만 남는다) */
 .mf-lobby__test { position: absolute; top: calc(var(--mf-host-bottom, 62px) + 8px); left: var(--space-md); z-index: var(--z-overlay); display: flex; align-items: flex-start; gap: var(--space-sm); }
 
-/* 방장은 채팅 바로 위 가운데에서 시작한다. 좌우의 맵·옷장 조작 자리는 비워 둔다. */
-.mf-lobby__start { position: absolute; left: 50%; bottom: calc(var(--mf-panel-h, 160px) + var(--space-sm)); transform: translateX(-50%); z-index: var(--z-overlay); }
-.mf-room:has([data-sheet-layer]) .mf-lobby__start,
-.mf-lobby:has([data-emote-tray]) .mf-lobby__start { visibility: hidden; }
+/* 지금 상태 한 줄: 도구 줄 바로 위(결정 0137). 키보드·꾸미기가 열려도 자리는 지켜 패널 높이가 그대로다. */
+.mf-lobby__status { margin: 0; color: var(--noir-paper); font: var(--type-body-strong); font-variant-numeric: tabular-nums; text-align: center; text-shadow: 0 1px 6px var(--night-950), var(--shadow-text); }
+.mf-lobby__status[inert] { visibility: hidden; }
+
+/* 도구 줄: 네모 단추 옆 나머지 폭을 [시작]·[친구 초대] 하나가 채운다. */
+.mf-lobby .mf-room-toolbar { gap: 8px; padding: 10px 14px 18px; }
+.mf-lobby .mf-room-chat__advance { flex: 1 1 0; min-width: 0; margin: 0; }
+.mf-lobby .mf-room-chat__advance .mf-act { width: 100%; height: var(--tap-min); min-height: var(--tap-min); border-color: var(--noir-accent); background: var(--noir-control); }
+.mf-lobby .mf-room-chat__advance .mf-act svg { width: 20px; height: 20px; }
+.mf-lobby .mf-act.mf-act--primary[data-lobby-start] { background: var(--noir-accent); color: var(--noir-panel); box-shadow: 0 0 18px color-mix(in srgb, var(--noir-accent) 45%, transparent); }
+
+/* 아래 끝에 붙은 채팅 면. 첫 메시지가 오기 전에는 입력 한 줄만 보인다. */
+.mf-lobby .mf-room-chat { padding-bottom: 0; }
+.mf-lobby .mf-room-chat .mv-chat { margin-inline: 0; border-radius: 0; background: var(--noir-panel); box-shadow: inset 0 1px var(--noir-line); }
+.mf-lobby .mf-room-chat .mv-chat[data-keyboard-clipped] { clip-path: inset(var(--mf-chat-clip) 0 0); }
+.mf-lobby .mf-room-chat .mv-chat__log { padding-inline: 14px; }
+.mf-lobby .mf-room-chat .mv-chat__form { gap: 8px; padding: 8px 14px 14px; }
+.mf-lobby .mf-room-chat .mv-chat__form::before { inset-inline: 14px; }
+.mf-lobby .mf-room-chat .is-collapsed .mv-chat__form::before { display: none; }
+.mf-lobby .mf-room-chat .is-collapsed .mv-chat__logbox { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* 방장과 참가자는 같은 자리에 채팅 기록과 입력줄을 쓴다. 아래 안전 영역은 방 틀이 확보한다. */
 .mf-lobby__panel { position: absolute; left: 0; right: 0; bottom: 0; z-index: var(--z-overlay); box-sizing: border-box; padding: 14px var(--space-md) 22px; background: var(--noir-panel); box-shadow: inset 0 1px var(--noir-line); }

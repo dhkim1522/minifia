@@ -159,6 +159,33 @@
   }
 }
 
+/* 넓은 PC 창(결정 0137): 가로 그림이 창을 채우고 제목과 입력 카드는 가운데에 선다. 조건은 assets.ts 의 ENTRY_WIDE_QUERY 와 같다. */
+@media (min-width: 900px) and (min-height: 560px) and (min-aspect-ratio: 1 / 1) {
+  #root:has(> .mf-entry-scene) { max-width: none; }
+  .mf-entry-scene .mf-backdrop__art {
+    background-image: var(--entry-wide) !important;
+    background-size: cover;
+    mask: none;
+  }
+  .mf-entry-scene .mf-backdrop__art::after {
+    background: linear-gradient(180deg, rgb(8 12 24 / 72%), transparent 28%, transparent 58%, rgb(8 12 24 / 70%));
+  }
+  .mf-entry-scene .mf-entry { max-width: 452px; padding-inline: 16px; margin-inline: auto; }
+  .mf-entry-scene .mf-home { padding-top: 36px; padding-bottom: 8px; }
+  .mf-entry-scene .mf-entry__head { align-items: center; text-align: center; }
+  .mf-entry-scene .mf-home__flourish { display: none; }
+  .mf-entry-scene .mf-home .mf-entry__subtitle { font-size: 19px; font-weight: 600; color: var(--noir-accent); }
+  .mf-entry-scene .mf-home .mf-entry__actions {
+    padding: 18px;
+    gap: 10px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--noir-panel) 95%, transparent);
+  }
+  .mf-entry-scene .mf-home .mf-field__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .mf-entry-scene .mf-home .mf-btn--primary { min-height: 50px; background: var(--noir-accent); color: var(--noir-panel); border-color: var(--noir-accent); }
+  .mf-entry-scene .mf-home .mf-btn--text { min-height: 44px; color: var(--noir-paper); }
+}
+
 /* 약관·개인정보 안내(결정 0135): 손가락 폭은 지키고 눈에는 작게 */
 .mf-home__legal {
   display: flex;

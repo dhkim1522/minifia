@@ -33,6 +33,8 @@ export type PreloadItem = { href: string; imageSrcSet?: string };
 export const ASSET_VERSION = "noir-16";
 /** 입장 배경은 캐릭터·맵 그림과 별도로 갱신한다. */
 export const ENTRY_ART_VERSION = "home-table-5";
+/** 앱 아이콘과 공유 그림. index.html·매니페스트·약관 화면이 같은 값을 쓴다. */
+export const BRAND_ART_VERSION = "fox-1";
 export const STATIONERY_VERSION = "stationery-1";
 export const PARTICIPANT_PORTRAIT_VERSION = "bust-5";
 
@@ -127,9 +129,13 @@ export function backdropUrl(layout: BackdropLayout, scene: SceneId): string {
   return `/backgrounds/bg_${layout}_${SCENES[scene].file}.webp?v=${ASSET_VERSION}`;
 }
 
+/** 넓은 PC 창의 입장 배경은 가로 그림이다(결정 0137). entry.css 의 미디어 쿼리와 같은 조건을 쓴다. */
+export const ENTRY_WIDE_QUERY = "(min-width: 900px) and (min-height: 560px) and (min-aspect-ratio: 1 / 1)";
+export const ENTRY_WIDE_URL = `/backgrounds/noir-entry-wide.webp?v=${ENTRY_ART_VERSION}`;
+
 /** 입장·대기실 배경을 먼저 받는다. 캐릭터는 공개 명단의 동물만 읽는다. */
-export function entryPreloadList(): PreloadItem[] {
-  return [{ href: backdropUrl("entry", "lobby") }, { href: backdropUrl("game", "lobby") }];
+export function entryPreloadList(wide = false): PreloadItem[] {
+  return [{ href: wide ? ENTRY_WIDE_URL : backdropUrl("entry", "lobby") }, { href: backdropUrl("game", "lobby") }];
 }
 
 /**
@@ -176,8 +182,8 @@ function preloadImages(list: PreloadItem[]): void {
 }
 
 // react-dom preload: 같은 href 중복 호출은 한 번과 같다.
-export function preloadEntryAssets(): void {
-  preloadImages(entryPreloadList());
+export function preloadEntryAssets(wide = false): void {
+  preloadImages(entryPreloadList(wide));
 }
 
 export function preloadRoleAssets(animal?: AnimalId): void {

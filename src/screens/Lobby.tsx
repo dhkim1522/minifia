@@ -68,7 +68,7 @@ interface LobbyProps {
 }
 
 // S-03 대기실(06-15, 07-13): 지하 재즈 바 맵(WorldStage) 위에 승인 로비 틀을 얹는다 — 위쪽 가림막, 헤더([나가기]·PhaseHeader "대기실"·[공유]),
-// 위 알림(TopToast), 패널 위 방장 시작 버튼, 아래 채팅 기록과 입력줄. 방 코드는 헤더의 공유 버튼과 초대 시트에 표시한다. 읽을 글은 "대기실" 과 접히는 한 줄뿐이다(3초 규칙).
+// 위 알림(TopToast), 상태 한 줄, 도구와 큰 단추([시작] 또는 [친구 초대]) 한 줄, 맨 아래 입력줄(결정 0137). 방 코드는 헤더의 공유 버튼과 초대 시트에 표시한다. 읽을 글은 "대기실" 과 상태 한 줄뿐이다(3초 규칙).
 // 채팅 위 기능 줄에는 꾸미기와 방장 전용 봇 조작을 둔다.
 // 화면은 서버가 보낸 view 만으로 다시 그린다. 닉네임(이름표)은 WorldStage 가 React 텍스트 노드로만 그린다.
 export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offset = 0, bannerVisible = false, exiting = false, onLeave, testButton, menuButton, practice = false, onPracticeStarted }: LobbyProps) {
@@ -130,7 +130,7 @@ export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offs
   );
 
   // 키보드(07-19, CHAT-05)·스테이지 사각형 측정(06-15)·기록 칸 높이는 게임 맵(GameMap)과 같은 훅 하나가 맡는다(08-13).
-  // 키보드가 열려 있으면 방장 시작 버튼을 접고 채팅은 키보드 위에 놓는다.
+  // 키보드가 열려 있으면 큰 단추를 접고 채팅은 키보드 위에 놓는다.
   const { rootRef, headerRef, panelRef, inputRef, kbOpen, stageInsets } = useMapInsets();
   const motion = useMyMotion(store, view.me.seat, () => Date.now() + offset);
   const { typingSeats, ...binding } = useChat({ store: chat, connection: { send, canSend }, view, motion });
@@ -235,7 +235,10 @@ export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offs
   // 사회자 줄이 [시작]을 부르는 때(방장·시작 가능 인원) + 보낼 수 있고 아직 안 눌렀을 때만 빛난다. 판정은 callTargetsOf 하나다
   const callTarget = callTargetsOf(view);
   const callStart = callTarget?.kind === "tool" && callTarget.tool === "start" && canSend && !startPressed;
-  const inviteLabel = `친구 초대, ${connected}명 모임, ${Math.max(0, view.minPlayers - connected)}명 더 모이면 시작할 수 있어요`;
+  const status = !enoughPlayers ? `${view.minPlayers - connected}명 더 모이면 시작할 수 있어요`
+    : isHost ? `${connected}명 모였어요 · 최대 ${view.maxPlayers}명`
+    : `방장이 곧 시작해요 · ${connected}명`;
+  const inviteLabel = enoughPlayers ? `친구 초대, ${connected}명 모임` : `친구 초대, ${connected}명 모임, ${status}`;
   const openShare = () => {
     inputRef.current?.blur();
     setSheet({ kind: "share" });
@@ -274,38 +277,35 @@ export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offs
       </header>
       <TopToast {...toast.props} />
       {testButton ? <div className="mf-lobby__test">{testButton}</div> : null}
-      {practice || kbOpen || dressOpen || sheet !== null ? null : !enoughPlayers ? (
-        // 모자란 동안은 방장·참가자 모두에게 초대가 가장 큰 단추다. 시작은 모인 뒤에 같은 자리에 뜬다(결정 0133).
-        <div className="mf-lobby__start mf-lobby__start--invite">
-          <ActionButton
-            variant="primary"
-            label="친구 초대"
-            icon="share"
-            count={{ count: connected, total: view.minPlayers }}
-            aria-label={inviteLabel}
-            data={{ "data-lobby-invite": "" }}
-            onClick={openShare}
-          />
-        </div>
-      ) : isHost ? (
-        <div className="mf-lobby__start">
-          <ActionButton
-            variant={canSend && !locked ? "primary" : "inactive"}
-            label="시작"
-            icon="play"
-            count={{ count: connected, total: view.maxPlayers }}
-            aria-label={startLabel}
-            data={{ "data-lobby-start": "" }}
-            call={callStart}
-            onClick={pressStart}
-          />
-        </div>
-      ) : null}
       <section ref={panelRef} className="mf-lobby__panel" data-world-panel="">
         <RoomChatDock
           binding={binding}
           kbOpen={kbOpen}
           inputRef={inputRef}
+          lobby={practice ? { covered: dressOpen } : {
+            covered: dressOpen,
+            status: <p className="mf-lobby__status" data-lobby-status="" inert={kbOpen || dressOpen}>{status}</p>,
+          }}
+          advance={practice || kbOpen || dressOpen ? undefined : isHost && enoughPlayers ? (
+            <ActionButton
+              variant={canSend && !locked ? "primary" : "inactive"}
+              label="시작"
+              icon="play"
+              aria-label={startLabel}
+              data={{ "data-lobby-start": "" }}
+              call={callStart}
+              onClick={pressStart}
+            />
+          ) : (
+            <ActionButton
+              variant="primary"
+              label="친구 초대"
+              icon="share"
+              aria-label={inviteLabel}
+              data={{ "data-lobby-invite": "" }}
+              onClick={openShare}
+            />
+          )}
           actions={(
             <>
               <button ref={dressBtnRef} type="button" className="mf-room-tool" data-float="dress" data-room-tool="dress" aria-label={myAnimal ? "캐릭터 꾸미기" : DRESS_TEXT.open} inert={dressOpen || kbOpen} disabled={!canSend || exiting} onClick={openDress}>

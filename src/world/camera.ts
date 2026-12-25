@@ -94,6 +94,11 @@ export const BAR_WALK_CAMERA: CameraRig = {
   span: 4.55, maxScale: PX_PER_UNIT * 1.27,
 };
 export const BAR_FOLLOW_SHARE = 0.73;
+/** 대기실: 모인 사람과 탁자가 한눈에 들어오게 방 가운데를 넓게 담는다(결정 0137) */
+export const BAR_LOBBY_CAMERA: CameraRig = {
+  yaw: BAR_TABLE_CAMERA.yaw, dist: 13, height: 0.6 + Math.tan(35 * Math.PI / 180) * 13, lookY: 0.6,
+  span: 6.7, maxScale: PX_PER_UNIT * 1.1,
+};
 
 export type TableCamera = {
   mode: "eye" | "wide" | "shot";
@@ -178,7 +183,7 @@ function basisOf(rig: CameraRig): Basis {
   };
   return { right, up, back, len };
 }
-const BASES = new Map([DEFAULT_CAMERA, BAR_TABLE_CAMERA, BAR_WALK_CAMERA].map((rig) => [rig, basisOf(rig)] as const));
+const BASES = new Map([DEFAULT_CAMERA, BAR_TABLE_CAMERA, BAR_WALK_CAMERA, BAR_LOBBY_CAMERA].map((rig) => [rig, basisOf(rig)] as const));
 const BASIS = BASES.get(DEFAULT_CAMERA)!;
 
 const frontBarSeats = new Set([0, 3, 6, 7]);
@@ -274,6 +279,33 @@ export function screenToGround(sx: number, sy: number, target: { x: number; z: n
 /** 카메라 목표를 이동 한계 상자 안으로 자른다(축별) */
 export function clampTarget(p: { x: number; z: number }, box: typeof PAN_BOX = PAN_BOX): { x: number; z: number } {
   return { x: Math.min(box.maxX, Math.max(box.minX, p.x)), z: Math.min(box.maxZ, Math.max(box.minZ, p.z)) };
+}
+
+const LOBBY_CENTER = { x: 0, z: 0.05 };
+/** 내 캐릭터 둘레에 남기는 여유(월드 단위): 좌우 몸 반쪽, 위로 머리와 이름표, 아래로 발 */
+const LOBBY_ROOM = { side: 0.6, above: 1.95, below: 0.3 };
+
+/** 대기실 카메라 목표. 방 가운데에 머물고, 내 캐릭터가 화면 밖으로 나가는 만큼만 옮긴다. */
+export function lobbyTarget(position: { x: number; z: number }, c: Pick<Canvas, "w">, stageH: number): { x: number; z: number } {
+  const rig = BAR_LOBBY_CAMERA;
+  const { right, up } = BASES.get(rig)!;
+  const scale = cameraScale(c, rig);
+  const dx = position.x - LOBBY_CENTER.x;
+  const dz = position.z - LOBBY_CENTER.z;
+  const r = dx * right.x + dz * right.z;
+  const u = dx * up.x - rig.lookY * up.y + dz * up.z;
+  const side = Math.max(0, c.w / 2 / scale - LOBBY_ROOM.side);
+  const half = stageH / 2 / scale;
+  const top = half - LOBBY_ROOM.above;
+  const bottom = Math.min(top, LOBBY_ROOM.below - half);
+  const overR = r - Math.min(side, Math.max(-side, r));
+  const overU = u - Math.min(top, Math.max(bottom, u));
+  // 바닥을 따라 움직이면 화면에서는 기울기만큼 짧게 움직인다
+  const tilt = up.x * up.x + up.z * up.z;
+  return {
+    x: LOBBY_CENTER.x + right.x * overR + up.x * overU / tilt,
+    z: LOBBY_CENTER.z + right.z * overR + up.z * overU / tilt,
+  };
 }
 
 const ARRIVE_EPS = 0.001;

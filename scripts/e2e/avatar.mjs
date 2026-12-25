@@ -66,7 +66,7 @@ function readEmoteUi(page, seat) {
       tray: rect(tray),
       surface: rect(surface),
       shortLobby: matchMedia("(max-width: 430px) and (max-height: 600px)").matches,
-      log: chatLog ? { ...rect(chatLog), scrollable: getComputedStyle(chatLog).overflowY === "auto" } : null,
+      log: chatLog ? { ...rect(chatLog), scrollable: getComputedStyle(chatLog).overflowY === "auto", collapsed: !!chatLog.closest(".is-collapsed") } : null,
       cells: qa("[data-emote]").map((el) => {
         const r = rect(el);
         return { id: el.getAttribute("data-emote"), rect: r, hit: el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)), off: el.getAttribute("aria-disabled") === "true", playing: el.classList.contains("is-playing") };

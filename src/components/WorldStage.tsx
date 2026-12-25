@@ -491,6 +491,7 @@ export function WorldStage(props: WorldStageProps) {
               seat={p.seat}
               me={me}
               bot={p.bot}
+              host={view.phase === "lobby" && !view.resting && p.isHost ? true : undefined}
               away={away}
               typing={!hideTyping && props.typingSeats?.has(p.seat) === true}
               ghost={scene?.seats[p.seat]?.ghost === true ? true : undefined}

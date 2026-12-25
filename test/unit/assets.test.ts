@@ -13,7 +13,10 @@ import { preload } from "react-dom";
 import {
   FIGURE_IDS,
   ASSET_VERSION,
+  BRAND_ART_VERSION,
   ENTRY_ART_VERSION,
+  ENTRY_WIDE_QUERY,
+  ENTRY_WIDE_URL,
   PARTICIPANT_PORTRAIT_VERSION,
   backdropUrl,
   duskPreloadList,
@@ -196,6 +199,9 @@ describe("미리 받기 목록", () => {
     expect(hrefs).toContain(`/backgrounds/bg_game_lobby.webp?v=${ASSET_VERSION}`);
     expect(hrefs.some((h) => h.endsWith(".svg"))).toBe(false);
     expect(hrefs).toHaveLength(2);
+    const wide = entryPreloadList(true).map((item) => item.href);
+    expect(wide).toEqual([ENTRY_WIDE_URL, hrefs[1]]);
+    expect(readFileSync("src/styles/entry.css", "utf8")).toContain(`@media ${ENTRY_WIDE_QUERY} {`);
   });
 
   it("역할 화면 목록: 직업 그림 4종 전부와 아침·낮·밤 배경(역할과 무관하게 같은 목록)", () => {
@@ -316,10 +322,12 @@ describe("실제 파일과의 일치", () => {
   it("홈 아이콘과 공유 그림도 최신 그림 캐시 버전을 쓴다", () => {
     expect(ASSET_VERSION).not.toBe("noir-2");
     const html = readFileSync("index.html", "utf8");
-    for (const icon of ["favicon.svg", "favicon-32.png", "apple-touch-icon.png"]) {
-      expect(html).toContain(`/${icon}?v=${ASSET_VERSION}`);
+    for (const icon of ["favicon-32.png", "favicon-96.png", "apple-touch-icon.png", "og.png"]) {
+      expect(html).toContain(`/${icon}?v=${BRAND_ART_VERSION}`);
     }
-    expect(html).toContain(`/og.png?v=${ENTRY_ART_VERSION}`);
+    const manifest = readFileSync("public/manifest.webmanifest", "utf8");
+    for (const icon of ["icon-192.png", "icon-512.png", "icon-maskable-512.png"]) expect(manifest).toContain(`/${icon}?v=${BRAND_ART_VERSION}`);
+    for (const page of ["terms", "privacy"]) expect(readFileSync(`public/${page}.html`, "utf8")).toContain(`/favicon-32.png?v=${BRAND_ART_VERSION}`);
   });
 
   it("어떤 URL 에도 @ 문자가 없다", () => {

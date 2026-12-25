@@ -1334,25 +1334,25 @@ test("lobbyHeaderChecks L7: 두 버튼이 44px 이상·화면 안·안 겹침·�
   assert.match(lobbyHeaderChecks(null, { w: 360, h: 640 }).detail, /측정값 없음/);
 });
 
-const startBtn = (over = {}) => ({ kind: "start", ariaDisabled: null, opacity: 1, countText: "4 / 8", rect: rect(16, 540, 328, 52), hit: true, ...over });
+const startBtn = (over = {}) => ({ kind: "start", ariaDisabled: null, opacity: 1, statusText: "4명 모였어요 · 최대 8명", rect: rect(16, 540, 328, 52), hit: true, ...over });
 
-test("lobbyStartChecks L8: 3명까지는 [친구 초대] n / 4, 4명부터는 [시작] n / 8 이면 통과한다", () => {
-  const one = lobbyStartChecks(startBtn({ kind: "invite", countText: "1 / 4" }), { n: 1 });
+test("lobbyStartChecks L8: 3명까지는 [친구 초대], 4명부터는 [시작] 이고 상태 줄이 인원과 맞으면 통과한다", () => {
+  const one = lobbyStartChecks(startBtn({ kind: "invite", statusText: "3명 더 모이면 시작할 수 있어요" }), { n: 1 });
   assert.equal(one.id, "L8");
   assert.equal(one.ok, true, one.detail);
-  assert.equal(lobbyStartChecks(startBtn({ kind: "invite", countText: "3 / 4" }), { n: 3 }).ok, true);
+  assert.equal(lobbyStartChecks(startBtn({ kind: "invite", statusText: "1명 더 모이면 시작할 수 있어요" }), { n: 3 }).ok, true);
   assert.equal(lobbyStartChecks(startBtn(), { n: 4 }).ok, true);
-  assert.equal(lobbyStartChecks(startBtn({ countText: "8 / 8" }), { n: 8 }).ok, true);
+  assert.equal(lobbyStartChecks(startBtn({ statusText: "8명 모였어요 · 최대 8명" }), { n: 8 }).ok, true);
 });
 
-test("lobbyStartChecks L8: 단추 종류가 다르거나 흐리거나 숫자가 어긋나거나 측정값이 없으면 실패한다", () => {
-  assert.match(lobbyStartChecks(startBtn({ countText: "1 / 4" }), { n: 1 }).detail, /단추 종류 'start' ≠ 'invite'/);
+test("lobbyStartChecks L8: 단추 종류가 다르거나 흐리거나 상태 줄이 어긋나거나 측정값이 없으면 실패한다", () => {
+  assert.match(lobbyStartChecks(startBtn({ statusText: "3명 더 모이면 시작할 수 있어요" }), { n: 1 }).detail, /단추 종류 'start' ≠ 'invite'/);
   assert.match(lobbyStartChecks(startBtn({ kind: "invite" }), { n: 4 }).detail, /단추 종류 'invite' ≠ 'start'/);
   assert.match(lobbyStartChecks(startBtn({ ariaDisabled: "true", opacity: 0.45 }), { n: 4 }).detail, /활성이어야 하는데/);
   assert.match(lobbyStartChecks(startBtn({ opacity: 0.45 }), { n: 4 }).detail, /불투명도 0\.45/);
-  assert.match(lobbyStartChecks(startBtn({ countText: "4 / 7" }), { n: 4 }).detail, /숫자 '4 \/ 7' ≠ '4 \/ 8'/);
-  assert.match(lobbyStartChecks(startBtn({ countText: "5 / 8" }), { n: 4 }).detail, /숫자 '5 \/ 8' ≠ '4 \/ 8'/);
-  assert.match(lobbyStartChecks(startBtn({ countText: null }), { n: 4 }).detail, /숫자 '' ≠ '4 \/ 8'/);
+  assert.match(lobbyStartChecks(startBtn({ statusText: "4명 모였어요 · 최대 7명" }), { n: 4 }).detail, /상태 줄 '4명 모였어요 · 최대 7명' ≠ '4명 모였어요 · 최대 8명'/);
+  assert.match(lobbyStartChecks(startBtn({ statusText: "5명 모였어요 · 최대 8명" }), { n: 4 }).detail, /상태 줄 '5명 모였어요/);
+  assert.match(lobbyStartChecks(startBtn({ statusText: null }), { n: 4 }).detail, /상태 줄 '' ≠/);
   assert.match(lobbyStartChecks(startBtn({ rect: rect(16, 540, 328, 40) }), { n: 4 }).detail, /높이 40/);
   assert.match(lobbyStartChecks(null, { n: 4 }).detail, /측정값 없음/);
 });
@@ -2653,6 +2653,8 @@ test("emoteTrayChecks TR3: 짧은 대기실은 도구 아래 판과 스크롤 �
   assert.deepEqual(soundFails(emoteTrayChecks(g)), []);
   onlyFail(emoteTrayChecks({ ...g, log: { ...g.log, scrollable: false } }), "TR3");
   onlyFail(emoteTrayChecks({ ...g, log: { ...g.log, top: 298 } }), "TR3");
+  // 첫 메시지 전에는 기록이 접혀 있어 입력칸만 본다(결정 0137)
+  assert.deepEqual(soundFails(emoteTrayChecks({ ...g, log: { ...rect(0, 400, 28, 8), scrollable: true, collapsed: true } })), []);
 });
 
 test("emoteTrayChecks EP4: 눈높이 또는 이름표가 판에 가리면 그 항목만 실패", () => {
@@ -2693,8 +2695,8 @@ const dressGood = () => {
   const panel = rect(0, 310, 360, 250);
   const cards = Array.from({ length: 9 }, (_, i) => rect(12 + i * 80, 366, 72, 112));
   return {
-    float: rect(62, 321, 44, 44),
-    previousTool: rect(12, 321, 44, 44),
+    float: rect(66, 344, 44, 44),
+    previousTool: rect(14, 344, 44, 44),
     panel,
     sheet: rect(0, 310, 360, 250),
     cards,
@@ -2714,13 +2716,13 @@ test("dressChecks: 정상 값은 DB1·DS1~DS6 모두 통과, 줄 모양은 { id,
 
 test("dressChecks DB1: 옷장 버튼은 앞 도구 바로 옆 또는 왼쪽 처음에 있다", () => {
   const check = (box) => onlyFail(dressChecks({ ...dressGood(), float: box }), "DB1");
-  check(rect(62, 321, 52, 52));
-  check(rect(12, 321, 44, 44));
-  check(rect(62, 280, 44, 44));
-  check(rect(62, 405, 44, 44));
+  check(rect(66, 344, 52, 52));
+  check(rect(14, 344, 44, 44));
+  check(rect(66, 280, 44, 44));
+  check(rect(66, 405, 44, 44));
   const withoutReaction = { ...dressGood(), previousTool: null };
   onlyFail(dressChecks(withoutReaction), "DB1");
-  assert.equal(okOf(dressChecks({ ...withoutReaction, float: rect(12, 321, 44, 44) })).DB1, true);
+  assert.equal(okOf(dressChecks({ ...withoutReaction, float: rect(14, 344, 44, 44) })).DB1, true);
 });
 
 test("dressChecks DS1: 시트 아랫변 = 패널 아랫변 ±1 · 높이 = 패널과 최소 높이 중 큰 값 ±1", () => {

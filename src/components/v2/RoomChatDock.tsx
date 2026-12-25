@@ -5,7 +5,7 @@ import { ChatPanel } from "./ChatPanel";
 import { EmoteTray } from "./EmoteTray";
 import { V2Icon } from "./V2Icon";
 import { CHAT_TEXT, EMOTE_TEXT } from "../../game/chatText";
-import { DISCUSSION_LOG_H, DISCUSSION_SHORT_LOG_H, DISCUSSION_VIEWPORT_ALLOWANCE } from "../../game/chatUi";
+import { DISCUSSION_LOG_H, LOBBY_LOG_H, DISCUSSION_SHORT_LOG_H, DISCUSSION_VIEWPORT_ALLOWANCE } from "../../game/chatUi";
 import { SUSPECT_TEXT } from "../../game/suspectView";
 import type { SuspectApi } from "../../net/useSuspect";
 import type { ChatBinding } from "../../net/useChat";
@@ -26,6 +26,8 @@ export interface RoomChatDockProps {
   part?: "chat" | "tools";
   actions?: ReactNode;
   advance?: ReactNode;
+  /** 대기실: 첫 메시지 전에는 기록을 접고, 상태 한 줄을 도구 줄 위에 둔다(결정 0137) */
+  lobby?: { status?: ReactNode; covered?: boolean };
   callInput?: boolean;
   onInputFocus?: () => void;
   inputRef?: RefObject<HTMLInputElement | null>;
@@ -35,13 +37,15 @@ export interface RoomChatDockProps {
   will?: { open: boolean; saved: boolean; call?: boolean; request: (opener: HTMLElement) => void };
 }
 
-export function RoomChatDock({ binding, kbOpen, discussion, locked, part, actions, advance, callInput, onInputFocus, inputRef, suspect, will }: RoomChatDockProps) {
+export function RoomChatDock({ binding, kbOpen, discussion, locked, part, actions, advance, lobby, callInput, onInputFocus, inputRef, suspect, will }: RoomChatDockProps) {
   const [reactionsOpen, setReactionsOpen] = useState(false);
   const surfaceId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const focus = useRef<"reaction" | "surface" | null>(null);
   const reactions = locked ? [] : binding.emotes ?? [];
+  // 막힘 알림은 기록 칸 안에 뜨므로 그동안에는 펼친다
+  const collapsed = lobby !== undefined && !binding.notice && !binding.messages.some((message) => message.kind === "player");
   const suspectLabel = suspect?.used ? SUSPECT_TEXT.moved : SUSPECT_TEXT.ready;
 
   useLayoutEffect(() => {
@@ -68,7 +72,7 @@ export function RoomChatDock({ binding, kbOpen, discussion, locked, part, action
     if (binding.sendDisabled || locked) setReactionsOpen(false);
   }, [binding.sendDisabled, locked]);
 
-  useEffect(() => setReactionsOpen(false), [discussion]);
+  useEffect(() => setReactionsOpen(false), [discussion, lobby?.covered]);
 
   const toggleReactions = (keyboard: boolean) => {
     suspect?.off();
@@ -93,6 +97,7 @@ export function RoomChatDock({ binding, kbOpen, discussion, locked, part, action
       if (surfaceRef.current?.contains(document.activeElement)) focus.current = "reaction";
       setReactionsOpen(false);
     }}>
+      {lobby?.status}
       {part !== "chat" && ((reactions.length > 0 && binding.onEmote) || suspect || will || actions || advance) ? (
         <div className="mf-room-chat__tools">
           <div className="mf-room-toolbar" role="group" aria-label="게임 도구">
@@ -139,8 +144,9 @@ export function RoomChatDock({ binding, kbOpen, discussion, locked, part, action
       ) : null}
       {part !== "tools" ? <ChatPanel
         {...binding}
-        logHeight={DISCUSSION_LOG_H}
+        logHeight={lobby ? LOBBY_LOG_H : DISCUSSION_LOG_H}
         fixedLog
+        {...(collapsed ? { collapsed: true } : {})}
         {...(locked ? { locked: true } : {})}
         emotes={[]}
         {...(inputRef ? { inputRef } : {})}

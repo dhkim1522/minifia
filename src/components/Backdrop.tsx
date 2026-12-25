@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { SCENES, SCENE_FADE_MS, SCENE_IMAGE_WAIT_MS, headerScrimGradient, nightVignetteGradient } from "../game/scenes";
 import type { SceneId } from "../game/scenes";
-import { backdropUrl } from "../net/assets";
+import { ENTRY_WIDE_URL, backdropUrl } from "../net/assets";
 import "../styles/atmosphere.css";
 import "../styles/entry.css";
 
@@ -128,6 +128,7 @@ export function Backdrop(props: BackdropProps) {
           backgroundImage: `url("${urlOf(layout, l.scene)}")`,
           backgroundPosition: layout === "entry" ? "center center" : "center top",
         };
+        if (layout === "entry") style["--entry-wide"] = `url("${ENTRY_WIDE_URL}")`;
         if (SCENES[l.scene].scrim) style["--mf-scrim"] = headerScrimGradient();
         // 비네팅은 night 그림 층의 자식이라 층의 0.8초 크로스페이드를 그대로 따른다(재접속 instant 는 한 층이라 바로 켜진 상태).
         const vignetteStyle: CSSProperties & Record<string, string> = { "--mf-vignette": nightVignetteGradient() };

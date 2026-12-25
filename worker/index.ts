@@ -8,6 +8,7 @@ import { CreateRoomBodySchema, JoinRoomBodySchema } from "../shared/schemas";
 import { allocateRoom } from "./allocate";
 import { humanCheckKey, humanVerified, overLimit, sameOrigin, underMaintenance } from "./guard";
 import { cryptoRandInt } from "./random";
+import { inviteCode, withInvitePreview } from "./invite";
 import { deleteOldReports } from "./reports";
 
 export { Room } from "./room";
@@ -152,7 +153,12 @@ export default {
     if (pathname.startsWith("/api/")) {
       return apiError("NOT_FOUND", 404);
     }
-    // /api/* 밖은 정적 에셋이 먼저 처리한다. 여기까지 오면 에셋이 없다는 뜻이다.
+    if (pathname.startsWith("/r/")) {
+      const page = await env.ASSETS.fetch(request);
+      const code = inviteCode(pathname);
+      return code === null ? page : withInvitePreview(page, code);
+    }
+    // 그 밖은 정적 에셋이 먼저 처리한다. 여기까지 오면 에셋이 없다는 뜻이다.
     return apiError("NOT_FOUND", 404);
   },
   // 하루 한 번(wrangler.jsonc triggers): 보관 기간이 지난 신고를 지운다.
