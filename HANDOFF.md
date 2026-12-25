@@ -25,5 +25,5 @@
 
 ## 다음 할 일
 
-1. 앱 아이콘·공유 그림·대기실·PC 첫 화면은 시안(https://claude.ai/artifact/UcjFv2FFcehPYnTQ1Dc1wf)에서 고른 안으로 구현한다. 아직 고르지 않았으면 시안부터 보여 준다.
+1. 앱 아이콘·공유 그림·대기실·PC 첫 화면은 시안(Mac 의 `~/personal/minifia-lobby-icon-mockup.html`)에서 고른 안으로 구현한다. 아직 고르지 않았으면 시안부터 보여 준다.
 2. v4 공개 주소에서 실테스트를 하고 [TODO.md](TODO.md)에 결과를 적는다. `main` 반영은 그 뒤에 정한다.
