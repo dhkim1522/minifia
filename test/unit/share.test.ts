@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildRoomLink, buildShareText, canWebShare, copyLink, shareOnly, shareRoom, type ShareNavigator } from "../../src/net/share";
 
-const data = { title: "마피아", text: "민수님의 마피아 방에 들어오세요 (코드 000123)", url: "https://minifia.x.workers.dev/r/000123" };
+const data = { title: "마피아", text: "민수님의 마피아 방에 초대했어요 (코드 000123)", url: "https://minifia.x.workers.dev/r/000123" };
 
 function rejection(name: string): Error {
   return Object.assign(new Error(name), { name });
@@ -78,7 +78,7 @@ describe("buildRoomLink", () => {
 
 describe("buildShareText", () => {
   it("방장 닉네임과 코드만 들어간다", () => {
-    expect(buildShareText("민수", "000123")).toBe("민수님의 마피아 방에 들어오세요 (코드 000123)");
+    expect(buildShareText("민수", "000123")).toBe("민수님의 마피아 방에 초대했어요 (코드 000123)");
   });
 });
 

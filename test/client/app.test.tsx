@@ -175,7 +175,7 @@ describe("방에서 나온 이유별 화면 (E3, D-07)", () => {
 
   it("내보내짐(kicked)은 오류 화면 '방에서 내보내졌어요' + [처음으로]이고 입장 정보가 지워지며, [처음으로]로 첫 화면에 간다", async () => {
     await enterRoomAndClose(4003, "kicked");
-    expect(screen.queryByRole("heading", { name: "방에서 내보내졌어요" })).not.toBeNull();
+    expect(screen.queryByRole("heading", { name: "방장이 방에서 내보냈어요" })).not.toBeNull();
     expect(stored()).toBe("null");
     act(() => screen.getByRole("button", { name: "처음으로" }).click());
     expect(screen.queryByRole("button", { name: "방 만들기" })).not.toBeNull();

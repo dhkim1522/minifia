@@ -90,7 +90,7 @@ import "../styles/testtools.css";
 /** 서버가 단계 어긋난 행동을 거절했을 때 위 알림(UI-SPEC Copywriting Contract, 7페이즈 "지금은 보낼 수 없어요" 문구 계열) */
 const REJECT_TEXT = "지금은 고를 수 없어요";
 /** 지목이 단계 어긋남이 아닌 이유로 거절됐을 때 위 알림 */
-const SEND_FAIL_TEXT = "보내지 못했어요. 다시 해 보세요";
+const SEND_FAIL_TEXT = "보내지 못했어요. 다시 시도해 주세요";
 /** 쪽지 시트 입력칸 안내(UI-SPEC 쪽지: 이름 없이 아침에 공개된다) */
 const NOTE_PLACEHOLDER = "결과 발표 때 이름 없이 공개돼요";
 /** 지목·밤 선택을 보낸 뒤 이 시간 안의 오류 프레임은 그 선택의 거절로 본다(서버는 거절을 곧바로 돌려준다) */
@@ -181,7 +181,7 @@ function MapHeader({ view, offset, extra, epoch, timeless }: { view: RoomView; o
   const blocked = blockModeOf(view) !== null;
   const turn = useTurnLook(view, offset);
   const presenting = keywordPresentationOf(view) !== undefined;
-  const title = presenting ? "답안 공개" : headerFor(view).title;
+  const title = presenting ? "단서 공개" : headerFor(view).title;
   const showTurnGauge = !timeless && turn !== null && (turn.stage === "turn" || turn.stage === "done");
   const turnEndsAt = turn?.mode === "runoff" ? view.phaseEndsAt : view.day?.showdown?.endsAt ?? view.phaseEndsAt;
   return (
@@ -518,7 +518,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
         ...(mine !== undefined ? { mine } : {}),
         // 연결이 끊긴 동안은 버튼이 aria-disabled 이고 눌러도 보내지 않는다(UI-SPEC "연결 끊김")
         ...(canSend ? {} : { disabled: true as const }),
-        label: (nickname) => (runoffVoting ? `${nickname} 님에게 투표` : showdownPointing ? SHOWDOWN_COPY.pointLabel(nickname) : `${nickname} 님 가리키기`),
+        label: (nickname) => (runoffVoting ? `${nickname}님에게 투표` : showdownPointing ? SHOWDOWN_COPY.pointLabel(nickname) : `${nickname}님 지목하기`),
         onPick: (seat) => {
           if (!canSend || !pickSeats.has(seat) || seat === mine) return;
           if (send({ t: "point", target: seat }) === false) return; // 소켓이 닫혀 못 보냈으면 표시도 바꾸지 않는다

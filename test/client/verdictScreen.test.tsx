@@ -264,8 +264,8 @@ describe("생사 투표 던지기 — 동시에, 이름 없이", () => {
     for (const mySeat of [0, 1, 4]) {
       const { container, unmount } = mount(makeView({ mySeat }));
       expect(verdictBtns(container).map((b) => b.getAttribute("data-verdict")), `seat ${mySeat}`).toEqual(["no", "yes"]);
-      expect(verdictBtns(container).map((b) => b.textContent)).toEqual(["살린다", "처형"]);
-      expect(momentTitle(container, "verdict")).toBe("지아, 살릴까 처형할까");
+      expect(verdictBtns(container).map((b) => b.textContent)).toEqual(["살리기", "처형하기"]);
+      expect(momentTitle(container, "verdict")).toBe("지아님을 처형할까요?");
       expect(pressed(container)).toEqual([]);
       unmount();
     }
@@ -329,7 +329,7 @@ describe("생사 투표 던지기 — 동시에, 이름 없이", () => {
     expect(flips(m.container)).toEqual([]);
     expect(m.container.querySelectorAll("[data-done], .mv-head[data-count], .mv-head[data-sure]").length).toBe(0);
     expect(moment(m.container, "verdict")!.textContent).not.toMatch(/영희|서준|도윤/);
-    expect(m.container.querySelector(".mf-world__tags")!.innerHTML).not.toMatch(/data-verdict|살린다|처형/);
+    expect(m.container.querySelector(".mf-world__tags")!.innerHTML).not.toMatch(/data-verdict|살리기|처형/);
   });
 
   it("내 역할이 무엇이든 생사 투표 카드는 글자 하나까지 같다", () => {
@@ -408,9 +408,9 @@ describe("생사 투표 공개 — 표를 하나씩 뒤집는다", () => {
   it("살아나면 '살았다'와 함께 정체는 끝까지 비밀이라고만 말한다", () => {
     const { container } = mount(makeView({ tally: spared }));
     advance(FLIP_RESULT_AT);
-    expect(momentTitle(container, "verdict-result")).toBe("살았다");
-    expect(moment(container, "verdict-result")!.textContent).toContain("정체는 끝까지 비밀");
-    expect(container.textContent).not.toMatch(/마피아였다|마피아가 아니었다/);
+    expect(momentTitle(container, "verdict-result")).toBe("살아남았어요");
+    expect(moment(container, "verdict-result")!.textContent).toContain("정체는 끝까지 비밀이에요");
+    expect(container.textContent).not.toMatch(/마피아였어요|마피아가 아니었어요/);
   });
 
   it("누가 어느 쪽에 던졌는지는 공개 중에도 없다", () => {
@@ -443,11 +443,11 @@ describe("처형 — 정체 공개", () => {
       return out;
     });
     expect(shots[0]).toEqual(shots[1]);
-    expect(shots[0]!.join("")).not.toMatch(/마피아였다|마피아가 아니었다/);
+    expect(shots[0]!.join("")).not.toMatch(/마피아였어요|마피아가 아니었어요/);
   });
 
   it("4.0초에 정체가 크게 열리고 채팅에 한 줄 남는다", () => {
-    for (const [mafia, text, cls] of [[true, "마피아였다", "mf-moment--red"], [false, "마피아가 아니었다", "mf-moment--cold"]] as const) {
+    for (const [mafia, text, cls] of [[true, "마피아였어요", "mf-moment--red"], [false, "마피아가 아니었어요", "mf-moment--cold"]] as const) {
       vi.setSystemTime(NOW);
       const m = enter(exec({ mafia }));
       expect(hotLines(m.container)).toEqual([]);
@@ -484,12 +484,12 @@ describe("처형 — 정체 공개", () => {
     expect(lastScene().seats[4]).toMatchObject({ show: true, ghost: false, fadeAt: NOW - 1000 + EXEC_VANISH_AT });
     expect(lastScene().camera).toMatchObject({ zoom: 1.1 });
     advance(EXEC_REVEAL_AT - 1000);
-    expect(momentTitle(before.container, "execution")).toBe("마피아였다");
+    expect(momentTitle(before.container, "execution")).toBe("마피아였어요");
     before.unmount();
 
     vi.setSystemTime(NOW);
     const after = mount(exec({ left: EXECUTION_MS - 5000 }));
-    expect(momentTitle(after.container, "execution")).toBe("마피아였다");
+    expect(momentTitle(after.container, "execution")).toBe("마피아였어요");
     after.unmount();
 
     const tail = mount(exec({ left: 300 }));
@@ -566,7 +566,7 @@ describe("처형 — 정체 공개", () => {
     expect((lastScene().camera as { zoomMs?: number }).zoomMs).toBeUndefined();
     expect(dimOf(m.container)).toBe("verdict");
     advance(EXEC_REVEAL_AT);
-    expect(momentTitle(m.container, "execution")).toBe("마피아였다");
+    expect(momentTitle(m.container, "execution")).toBe("마피아였어요");
   });
 
   it("도중에 닫아도 남는 타이머가 없다", () => {

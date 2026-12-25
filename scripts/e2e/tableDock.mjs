@@ -96,7 +96,7 @@ export function makeWideRosterFlow({ recorder, startHost, openGuest, shotPath })
       await openTableDockPane(page, "people");
       const openingTarget = await showPeopleTarget(page, `[data-table-seat="${seat}"][data-suspect-holdable]`);
       await holdCard(page, openingTarget, ctx.size.mobile !== false, () => sleep(800));
-      await tracker.waitFor((view) => view.me.suspectTo === seat, 3500, "역할 카드에서 의심 표시");
+      await tracker.waitFor((view) => view.me.suspectTo === seat, 3500, "직업 카드에서 의심 표시");
       rec(id, "FB-ROLE-SUSPECT", "역할을 확인하는 동안에도 참가자 카드로 의심을 표시할 수 있다", tracker.last().phase === "roleReveal");
       if (ctx.size.mobile === false) {
         const role = page.locator(".mf-card");
@@ -104,7 +104,7 @@ export function makeWideRosterFlow({ recorder, startHost, openGuest, shotPath })
         await role.click();
         if (await page.locator(".mf-card--front").count() === 0) await role.click();
         await page.locator("[data-role-ready]").click();
-        await tracker.waitFor((view) => view.me.roleReady === true, 3500, "낮은 창의 내 역할 확인");
+        await tracker.waitFor((view) => view.me.roleReady === true, 3500, "낮은 창의 내 직업 확인");
         const keptOpenForRole = await dockMode(page, "people").count() === 1;
         await page.locator('[data-dock-tab="people"]').click();
         await skipTo(page, tracker, "keyword");
@@ -116,7 +116,7 @@ export function makeWideRosterFlow({ recorder, startHost, openGuest, shotPath })
         await input.fill(answer);
         await page.locator("[data-answer-send]").click();
         await tracker.waitFor((view) => view.me.answer?.text === answer && view.me.answer.final === true, 3500, "낮은 창의 단서 접수");
-        rec(id, "FB-PREGAME-ACTIONS", "낮은 PC 창에서 참가자 판을 연 채 역할 확인과 단서 제출을 완료한다",
+        rec(id, "FB-PREGAME-ACTIONS", "낮은 PC 창에서 참가자 판을 연 채 직업 확인과 단서 제출을 완료한다",
           keptOpenForRole && await dockMode(page, "people").count() === 1);
         await page.setViewportSize({ width: ctx.size.w, height: ctx.size.h });
       }
@@ -374,7 +374,7 @@ export function makeTableDockFlow({ recorder, openGame, closeGame, writeSheet, g
       await hp.locator("[data-game-menu]").click();
       const menu = hp.getByRole("dialog", { name: "게임 메뉴" });
       rec(sc, "TD2", "상단 메뉴에서 역할과 기록, 소리, 나가기에 접근할 수 있다",
-        await menu.getByRole("button", { name: "내 역할" }).count() === 1
+        await menu.getByRole("button", { name: "내 직업" }).count() === 1
         && await menu.locator("[data-sound-button]").count() === 1
         && await menu.getByRole("button", { name: "방 나가기" }).count() === 1);
       await closeSheet(hp, "게임 메뉴");
@@ -448,21 +448,21 @@ export function makeTableDockFlow({ recorder, openGame, closeGame, writeSheet, g
         && chatColors.every((color, i) => color === peopleColors[i])
         && await hp.locator(".mv-tag__dot").count() === 0,
         JSON.stringify({ peopleColors, worldColors, chatColors }));
-      await closeSheet(hp, "역할 카드");
+      await closeSheet(hp, "직업 카드");
 
       const journalOwner = [{ page: hp, tracker: ht }, ...guests].find(({ tracker }) => tracker.last().me.role !== "citizen");
       if (!journalOwner) throw new SetupError("개인 활동 기록이 있는 역할을 찾지 못함");
       const journalPage = journalOwner.page;
       await openRoleCard(journalPage);
-      const journalSheet = journalPage.locator('dialog[aria-label="역할 카드"] .mf-sheet--rolecard');
+      const journalSheet = journalPage.locator('dialog[aria-label="직업 카드"] .mf-sheet--rolecard');
       const roleBox = await journalSheet.boundingBox();
       await selectRoleCardTab(journalPage, "활동 기록");
       const journalBox = await journalSheet.boundingBox();
-      rec(sc, "TD-ROLE-SHEET", "빈 개인 활동 기록으로 바꿔도 역할 카드 크기가 같고 공용 기록 탭이 없다",
+      rec(sc, "TD-ROLE-SHEET", "빈 개인 활동 기록으로 바꿔도 직업 카드 크기가 같고 공용 기록 탭이 없다",
         !!roleBox && !!journalBox && Math.abs(roleBox.width - journalBox.width) <= 1 && Math.abs(roleBox.height - journalBox.height) <= 1 &&
         await journalSheet.locator(".mf-journal__empty").count() === 1 &&
         await journalSheet.locator('[data-rolecard-tab="records"]').count() === 0);
-      await closeSheet(journalPage, "역할 카드");
+      await closeSheet(journalPage, "직업 카드");
       await openTableDockPane(hp, "people");
       const secondCard = roster.locator(`[data-table-seat="${second.seat}"]`);
       const mobile = ctx.size.mobile !== false;

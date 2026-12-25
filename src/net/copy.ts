@@ -36,14 +36,14 @@ export function messageForApiError(error: ApiFailure, context: Context): Message
       return roomStateMessage(context, "이미 게임이 시작된 방이에요");
     case "CODE_EXHAUSTED":
       return context === "create"
-        ? { place: "toast", text: "지금은 방을 만들 수 없어요. 잠시 후 다시 해 주세요" }
+        ? { place: "toast", text: "지금은 방을 만들 수 없어요. 잠시 후 다시 시도해 주세요" }
         : NETWORK_MESSAGE;
     case "TOO_MANY":
-      return { place: "toast", text: "잠시 후 다시 해 주세요" };
+      return { place: "toast", text: "잠시 후 다시 시도해 주세요" };
     case "MAINTENANCE":
-      return { place: "toast", text: "지금은 점검 중이에요. 잠시 후 다시 해 주세요" };
+      return { place: "toast", text: "지금은 점검 중이에요. 잠시 후 다시 시도해 주세요" };
     case "HUMAN_CHECK":
-      return { place: "toast", text: "사람인지 확인하지 못했어요. 다시 해 주세요" };
+      return { place: "toast", text: "사람인지 확인하지 못했어요. 다시 시도해 주세요" };
     case "KICKED":
       return context === "home-code"
         ? { place: "code", text: "이 방에는 다시 들어갈 수 없어요" }
@@ -57,14 +57,16 @@ export function messageForApiError(error: ApiFailure, context: Context): Message
 }
 
 export function nicknameErrorText(reason: NicknameError): string {
-  if (reason === "RUDE") return "다른 이름을 써 주세요";
+  if (reason === "RUDE") return "다른 이름으로 바꿔 주세요";
   return reason === "INVALID_CHARS" ? "쓸 수 없는 글자가 있어요" : NICKNAME_RANGE_TEXT;
 }
 
-export function exitReasonText(reason: "kicked" | "room_closed" | "invalid_token"): string {
+export function exitReasonText(reason: "kicked" | "votedOut" | "room_closed" | "invalid_token"): string {
   switch (reason) {
     case "kicked":
-      return "방에서 내보내졌어요";
+      return "방장이 방에서 내보냈어요";
+    case "votedOut":
+      return "투표로 방에서 나가게 됐어요";
     case "room_closed":
       return "방이 닫혔어요";
     case "invalid_token":

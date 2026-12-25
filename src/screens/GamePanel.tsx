@@ -114,7 +114,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
     chooseNightPick(seat);
     onCallUsed?.();
   };
-  const nightTitle = myRole === "police" ? "조사할 사람" : myRole === "doctor" ? "보호할 사람" : myRole === "mafia" ? "암살할 사람" : "가장 의심되는 사람";
+  const nightTitle = myRole === "police" ? "조사할 사람" : myRole === "doctor" ? "지킬 사람" : myRole === "mafia" ? "암살할 사람" : "가장 의심되는 사람";
   const nightAction: PeopleAction | undefined = dock && !introActive && !pauseNightEvent && nightPlayers.length > 0 ? {
     kind: "night",
     title: nightTitle,
@@ -265,7 +265,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
           />
         ) : showChat ? roomChat() : roleTool ? <div className="mf-room-toolbar">{roleTool}</div> : null}
         {showNoteRow && !noteReady ? (
-          <span id={noteHintId} className="mf-sr-only">암살 대상을 모두 같게 고르면 쓸 수 있어요</span>
+          <span id={noteHintId} className="mf-sr-only">모두 같은 사람을 고르면 쓸 수 있어요</span>
         ) : null}
       </section>
     </>

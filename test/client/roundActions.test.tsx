@@ -86,7 +86,7 @@ it("일반방에서는 카드를 펼친 뒤 역할 확인을 보낼 수 있다",
   const node = (room: RoomView) => <RoleReveal view={room} offset={0} myRoleButton={null} onSeenFront={() => {}} send={send} canSend />;
   const { rerender } = render(node(view));
   expect(screen.queryByRole("button", { name: "확인" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "역할 카드 뒤집기" }));
+  fireEvent.click(screen.getByRole("button", { name: "직업 카드 뒤집기" }));
   fireEvent.click(screen.getByRole("button", { name: "확인" }));
   expect(send).toHaveBeenCalledWith({ t: "roleReady" });
   rerender(node({ ...view, me: { ...view.me, roleReady: true } }));

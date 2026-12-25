@@ -313,7 +313,7 @@ describe("행동 대상 목록과 시민의 완료", () => {
       expect(pickSeats(container)).toEqual([]);
       expect(container.querySelector("[data-chat-panel]")).toBeNull();
       expect(container.querySelectorAll("[data-face][data-call]"), `seat ${mySeat}: 빛남`).toHaveLength(6 - disabledCount);
-      expect(titleText(container)).toBe("소등");
+      expect(titleText(container)).toBe("밤");
       cleanup();
     }
   });
@@ -378,7 +378,7 @@ describe("행동 대상 목록과 시민의 완료", () => {
     fireEvent.click(faceOf(m.container, 3)!);
     expect(pressed(m.container, 3)).toBe("true");
     act(() => handlers.forEach((h) => h({ t: "error", code: "BAD_MESSAGE" } as never, { epoch: 1 })));
-    expect(m.container.querySelector(".mv-toast__text")?.textContent).toBe("보내지 못했어요. 다시 해 보세요");
+    expect(m.container.querySelector(".mv-toast__text")?.textContent).toBe("보내지 못했어요. 다시 시도해 주세요");
     expect(pressed(m.container, 3)).toBe("false");
     expect(pressed(m.container, 4)).toBe("true");
   });
@@ -563,7 +563,7 @@ describe("아침 알림 (MORN-03, UI-SPEC 아침)", () => {
     advance(399);
     expect(announceText(m.container)).toBe("");
     advance(1);
-    expect(announceText(m.container)).toBe("서준 님이 탈락했어요");
+    expect(announceText(m.container)).toBe("서준님이 탈락했어요");
     expect(m.container.querySelector('[data-announce]')?.getAttribute("role")).toBe("status");
     const icon = m.container.querySelector<SVGElement>("[data-announce] svg");
     expect(icon?.getAttribute("width")).toBe("22");
@@ -577,14 +577,14 @@ describe("아침 알림 (MORN-03, UI-SPEC 아침)", () => {
     expect(chatChannel(m.container)).toBe("all");
     expect(titleText(m.container)).toBe("결과 발표");
     // 같은 시각 채팅에 같은 문장의 hot 줄(범위 all)
-    expect([...m.container.querySelectorAll("[data-chat-log] > p.is-hot")].map((p) => (p.textContent ?? "").trim())).toEqual(["서준 님이 탈락했어요"]);
+    expect([...m.container.querySelectorAll("[data-chat-log] > p.is-hot")].map((p) => (p.textContent ?? "").trim())).toEqual(["서준님이 탈락했어요"]);
   });
 
   it("무사한 아침: 0.4초에 아이콘 없는 '아무 일도 없었습니다', 전원이 그대로 서 있다", () => {
     const m = mount(night());
     m.show(morning(3));
     advance(400);
-    expect(announceText(m.container)).toBe("아무 일도 없었습니다");
+    expect(announceText(m.container)).toBe("아무 일도 없었어요");
     expect(m.container.querySelector("[data-announce] svg")).toBeNull();
     expect(rosterSeats(m.container)).toEqual([0, 1, 2, 3, 4, 5]);
   });
@@ -605,9 +605,9 @@ describe("아침 알림 (MORN-03, UI-SPEC 아침)", () => {
     const saved = seenBy(2); // 의사가 지킨 좌석 자리의 시민 편 화면이라고 가정(공개 view 는 누구인지 싣지 않는다)
     const other = seenBy(3);
     expect(saved).toEqual(other);
-    expect(saved[0]).toBe("누군가를 지켜냈어요");
+    expect(saved[0]).toBe("누군가를 지켜 냈어요");
     expect(saved[1]).not.toContain("is-death");
-    expect(saved[2]).toBe("누군가를 지켜냈어요");
+    expect(saved[2]).toBe("누군가를 지켜 냈어요");
     expect(saved[3]).toBe("gone");
   });
 
@@ -658,13 +658,13 @@ describe("아침 알림 (MORN-03, UI-SPEC 아침)", () => {
     advance(699);
     expect(announceText(m.container)).toBe("");
     advance(1);
-    expect(announceText(m.container)).toBe("암살당했습니다");
+    expect(announceText(m.container)).toBe("암살당했어요");
     const icon = m.container.querySelector<SVGElement>("[data-announce] svg");
     expect(icon?.getAttribute("width")).toBe("56");
     expect(icon?.classList.contains("is-death")).toBe(false);
-    expect([...m.container.querySelectorAll("[data-chat-log] > p.is-hot")].map((p) => (p.textContent ?? "").trim())).toEqual(["서준 님이 탈락했어요"]);
+    expect([...m.container.querySelectorAll("[data-chat-log] > p.is-hot")].map((p) => (p.textContent ?? "").trim())).toEqual(["서준님이 탈락했어요"]);
     advance(1_999);
-    expect(announceText(m.container)).toBe("암살당했습니다");
+    expect(announceText(m.container)).toBe("암살당했어요");
     advance(1);
     expect(announceText(m.container)).toBe("");
   });
@@ -688,9 +688,9 @@ describe("아침 알림 (MORN-03, UI-SPEC 아침)", () => {
       advance(199);
       expect(announceText(m.container)).toBe("");
       advance(1);
-      expect(announceText(m.container)).toBe("아무 일도 없었습니다");
+      expect(announceText(m.container)).toBe("아무 일도 없었어요");
       advance(2_199);
-      expect(announceText(m.container)).toBe("아무 일도 없었습니다");
+      expect(announceText(m.container)).toBe("아무 일도 없었어요");
       advance(1);
       expect(announceText(m.container)).toBe("");
       expect(cards(m.container)).toHaveLength(1);
@@ -707,7 +707,7 @@ describe("아침 알림 (MORN-03, UI-SPEC 아침)", () => {
       const m = mount(police("night", []));
       m.show(police("morning", [], { morning: {} }));
       advance(400);
-      expect(announceText(m.container)).toBe("아무 일도 없었습니다");
+      expect(announceText(m.container)).toBe("아무 일도 없었어요");
       advance(3_000);
       expect(cards(m.container)).toHaveLength(0);
     });
@@ -725,7 +725,7 @@ describe("아침 알림 (MORN-03, UI-SPEC 아침)", () => {
       expect(investigation()).toBeNull();
       expect(cards(m.container)).toHaveLength(1);
       advance(200);
-      expect(announceText(m.container)).toBe("암살당했습니다");
+      expect(announceText(m.container)).toBe("암살당했어요");
     });
 
     it("시민 화면에는 카드도 결과 문구도 없다", () => {

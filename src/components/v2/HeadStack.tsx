@@ -20,7 +20,7 @@ import { VoteBadge } from "./VoteBadge";
 // 최대 폭이 없고(white-space: nowrap) 전각 8자 + " (나)" 도 잘리지 않는다(MAP-07, 결정 0052-2).
 
 // 이름표 위 아이콘의 읽을 이름(승인 bundle.js NameTag 와 같은 문구)
-const MINE_LABEL = "내가 가리킨 사람";
+const MINE_LABEL = "내가 지목한 사람";
 const DONE_LABEL = "투표함";
 /** 첫 사건(튜토리얼)의 내 이름표는 이름이 이미 "나" 라 접미를 붙이지 않는다(0080-16) */
 const ME_NAME = "나";

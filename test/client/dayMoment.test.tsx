@@ -106,18 +106,18 @@ describe("동시 지목 공개", () => {
     advance(POINT_NAME_AT - POINT_FOCUS_AT);
     expect(kind(container)).toBe("point-result");
     expect(title(container)).toBe("지아");
-    expect(container.querySelector("[data-point-votes]")?.textContent).toBe("3명이 가리켰다");
+    expect(container.querySelector("[data-point-votes]")?.textContent).toBe("3명이 지목했어요");
   });
 
   it("동률이면 손가락이 갈렸다고, 아무도 안 골랐으면 아무도 가리키지 않았다고 말한다", () => {
     const split = render(<Harness view={pointed([[0, 3], [1, 2]])} />);
     advance(POINT_NAME_AT);
-    expect(title(split.container)).toBe("손가락이 갈렸다");
+    expect(title(split.container)).toBe("의견이 갈렸어요");
     expect(split.container.querySelector("[data-point-votes]")).toBeNull();
     split.unmount();
     const none = render(<Harness view={pointed([])} />);
     advance(POINT_NAME_AT);
-    expect(title(none.container)).toBe("아무도 가리키지 않았다");
+    expect(title(none.container)).toBe("아무도 지목하지 않았어요");
   });
 });
 
@@ -204,8 +204,8 @@ describe("생사 투표 공개", () => {
     advance(FLIP_LAST_AT);
     expect(title(close.container)).toBe("마지막 한 표");
     advance(FLIP_RESULT_AT - FLIP_LAST_AT);
-    expect(title(close.container)).toBe("살았다");
-    expect(close.container.textContent).toContain("정체는 끝까지 비밀");
+    expect(title(close.container)).toBe("살아남았어요");
+    expect(close.container.textContent).toContain("정체는 끝까지 비밀이에요");
     close.unmount();
     const wide = render(<Harness view={flip(4, 0)} />);
     advance(FLIP_LAST_AT);
@@ -216,13 +216,13 @@ describe("생사 투표 공개", () => {
     const { container } = render(<Harness view={flip(0, 0)} />);
     expect(flips(container)).toEqual([]);
     advance(FLIP_RESULT_AT);
-    expect(title(container)).toBe("살았다");
+    expect(title(container)).toBe("살아남았어요");
   });
 });
 
 describe("정체 공개", () => {
   it("열리기 전까지는 아무것도 그리지 않고, 열리면 마피아 여부만 말하며, 끝나면 걷힌다", () => {
-    for (const [mafia, text] of [[true, "마피아였다"], [false, "마피아가 아니었다"]] as const) {
+    for (const [mafia, text] of [[true, "마피아였어요"], [false, "마피아가 아니었어요"]] as const) {
       const { container, unmount } = render(<Harness view={fate(mafia)} />);
       expect(container.innerHTML).toBe("");
       advance(EXEC_HUSH_AT);
@@ -244,9 +244,9 @@ describe("박자 시계", () => {
     const early = render(<Harness view={fate(true, 1000)} />);
     expect(early.container.innerHTML).toBe("");
     advance(EXEC_REVEAL_AT - 1000);
-    expect(title(early.container)).toBe("마피아였다");
+    expect(title(early.container)).toBe("마피아였어요");
     early.unmount();
-    expect(title(render(<Harness view={fate(true, EXEC_REVEAL_AT + 500)} />).container)).toBe("마피아였다");
+    expect(title(render(<Harness view={fate(true, EXEC_REVEAL_AT + 500)} />).container)).toBe("마피아였어요");
     cleanup();
     expect(title(render(<Harness view={flip(3, 1, FLIP_RESULT_AT)} />).container)).toBe("처형");
     cleanup();
@@ -259,7 +259,7 @@ describe("박자 시계", () => {
     advance(EXEC_REVEAL_AT - 1);
     expect(container.innerHTML).toBe("");
     advance(1);
-    expect(title(container)).toBe("마피아였다");
+    expect(title(container)).toBe("마피아였어요");
   });
 
   it("화면을 껐다 켜 타이머가 밀렸어도 돌아온 순간의 박자로 맞춘다", () => {
@@ -267,7 +267,7 @@ describe("박자 시계", () => {
     vi.setSystemTime(NOW + EXEC_REVEAL_AT + 1000);
     expect(container.innerHTML).toBe("");
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
-    expect(title(container)).toBe("마피아였다");
+    expect(title(container)).toBe("마피아였어요");
   });
 
   it("닫으면 남는 타이머가 없다", () => {

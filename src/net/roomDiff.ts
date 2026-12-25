@@ -42,8 +42,8 @@ export function diffRoomViews(prev: RoomView | null, next: RoomView): RoomDiff {
 export function toastForDiff(diff: RoomDiff): LobbyToast | null {
   if (diff.newHost) return { text: `방장 · ${diff.newHost.nickname}`, icon: "crown" };
   const joined = diff.joined[diff.joined.length - 1];
-  if (joined) return { text: `${joined.nickname} 님 입장` };
+  if (joined) return { text: `${joined.nickname}님 입장` };
   const left = diff.left[diff.left.length - 1];
-  if (left) return { text: `${left.nickname} 님 퇴장` };
+  if (left) return { text: `${left.nickname}님 퇴장` };
   return null;
 }

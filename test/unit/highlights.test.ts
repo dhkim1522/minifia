@@ -41,8 +41,8 @@ describe("highlightsOf", () => {
     expect(kinds(result([{ n: 1, exec: vote([0, 1, 2, 4], [5], 3) }, { n: 2, exec: CAUGHT }]))).toEqual(["2:caught"]);
   });
 
-  it("다른 장면이 없는 라운드는 손가락이 가장 많이 몰린 지목이다", () => {
+  it("다른 장면이 없는 날은 표가 가장 많이 몰린 지목이다", () => {
     const crowd = highlightsOf(result([{ n: 1, points: [{ seat: 1, target: 4 }, { seat: 2, target: 4 }, { seat: 3, target: 5 }] }, { n: 2, exec: CAUGHT }]), living)[0];
-    expect(crowd).toMatchObject({ kind: "crowd", title: "손가락 2개가 모였다", focus: 4, faces: [1, 2] });
+    expect(crowd).toMatchObject({ kind: "crowd", title: "2명이 한 사람을 지목했어요", focus: 4, faces: [1, 2] });
   });
 });

@@ -458,7 +458,7 @@ describe("useRoomConnection + Lobby: 재연결 직후 토스트 (WR-03)", () => 
     const toast = () => document.querySelector(".mv-toast__text")?.textContent ?? "";
     expect(toast()).toBe("");
     act(() => sockets[1]!.message({ t: "state", view: withPlayers(["민수", "서준", "하윤", "지아"]) }));
-    expect(toast()).toBe("지아 님 입장");
+    expect(toast()).toBe("지아님 입장");
   });
 
   it("재접속 띠가 떠 있는 동안(restored 2초)에는 알림이 없고, 띠가 사라진 뒤의 변화부터 다시 알린다 (CONN-04)", () => {
@@ -492,7 +492,7 @@ describe("useRoomConnection + Lobby: 재연결 직후 토스트 (WR-03)", () => 
     expect(toast()).toBe("");
     advance(RESTORED_MS);
     act(() => sockets[1]!.message({ t: "state", view: withPlayers(["민수", "서준", "하윤", "지아", "도현"]) }));
-    expect(toast()).toBe("도현 님 입장");
+    expect(toast()).toBe("도현님 입장");
   });
 });
 

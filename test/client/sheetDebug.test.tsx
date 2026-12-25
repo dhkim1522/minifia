@@ -55,7 +55,7 @@ afterEach(() => {
 });
 
 const plain = () => (
-  <Sheet label="내 역할" onClose={() => {}}>
+  <Sheet label="내 직업" onClose={() => {}}>
     <p>내용</p>
   </Sheet>
 );
@@ -137,7 +137,7 @@ describe("G-01-9 시트 계측 — Sheet 훅 순서", () => {
     const dlg = dialogOf(container);
     expect(starts).toBe(1);
     expect(startOpen).toBe(false);
-    expect(startLabel).toBe("내 역할");
+    expect(startLabel).toBe("내 직업");
     expect(marks.join(",")).toBe("shown,focused");
     expect(shownOpen).toBe(true);
     runFrame();
@@ -209,7 +209,7 @@ function smp(t: number, ev: string, over: SampleOver = {}): SheetSample {
 function rec(samples: SheetSample[]): SheetTraceRecord {
   return {
     n: 1,
-    label: "내 역할",
+    label: "내 직업",
     screen: "day",
     ua: "test",
     dpr: 3,
@@ -361,7 +361,7 @@ describe("G-01-9 계측 기록 전체 값", () => {
     const storage = new MemoryStorage();
     setSheetProbe(createSheetProbe({ storage }));
     const view = render(
-      <Sheet label="내 역할" onClose={() => {}}>
+      <Sheet label="내 직업" onClose={() => {}}>
         {children}
       </Sheet>,
     );
@@ -412,7 +412,7 @@ describe("G-01-9 계측 기록 전체 값", () => {
     expect(info.mock.calls[0][0]).toBe("[sheetdebug]");
     const json = info.mock.calls[0][1];
     expect(typeof json).toBe("string");
-    expect(JSON.parse(json as string).label).toBe("내 역할");
+    expect(JSON.parse(json as string).label).toBe("내 직업");
   });
 
   it("G-01-9: 시트 안 글자·그림 주소는 기록과 패널에 없다 (T-01-62)", () => {
@@ -442,6 +442,6 @@ describe("G-01-9 계측 기록 전체 값", () => {
     expect(text.includes("#1")).toBe(true);
     expect(verdict !== "").toBe(true);
     expect(text.includes(verdict)).toBe(true);
-    expect(text.includes("내 역할")).toBe(true);
+    expect(text.includes("내 직업")).toBe(true);
   });
 });

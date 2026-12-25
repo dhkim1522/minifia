@@ -26,7 +26,7 @@ export const SHOWDOWN_COPY = {
   max: LAST_WORD_MAX_GRAPHEMES,
   /** 동시 지목 이름표 버튼 묶음 이름과 접근성 이름 */
   pointGroup: "지목",
-  pointLabel: (name: string): string => `${name} 님 가리키기`,
+  pointLabel: (name: string): string => `${name}님 지목하기`,
 } as const;
 
 /** gather 모이는 중(i −1) · speak 한마디 차례(0..2, 확정 뒤 사이 포함) · point 동시 지목(3) · reveal 공개(4) */

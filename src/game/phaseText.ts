@@ -1,5 +1,5 @@
-export const PRIVATE_ACTION_TITLE = "소등";
+export const PRIVATE_ACTION_TITLE = "밤";
 export const RESULT_ANNOUNCEMENT_TITLE = "결과 발표";
 
 /** 같은 판 안에서 토론과 소등이 이어지는 라운드 번호. */
-export const roundLabel = (n: number): string => `${n}라운드`;
+export const roundLabel = (n: number): string => `${n}일째`;

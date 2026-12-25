@@ -63,9 +63,10 @@ export function App() {
           goHome();
           return;
         case "kicked":
+        case "votedOut":
         case "room_closed": {
           const session = loadSession();
-          if (reason === "kicked" && session !== null) markKicked(session.code);
+          if (reason !== "room_closed" && session !== null) markKicked(session.code);
           clearSession();
           window.history.replaceState(null, "", "/");
           setCurrent({ screen: "error", message: exitReasonText(reason) });

@@ -45,7 +45,7 @@ const MASK = "???";
  * 첫날은 답안 발표 직후 제시어를 공개한 뒤 토론한다. 이후 같은 판에서 다시 공개하지 않는다.
  */
 export function kw1PhaseColumns(m) {
-  const label = "첫날 단계 열: 역할 확인 → 단서 입력 → 답안 발표 → 제시어 공개 → 토론, 이후 중복 공개 없음";
+  const label = "첫날 단계 열: 직업 확인 → 단서 입력 → 답안 발표 → 제시어 공개 → 토론, 이후 중복 공개 없음";
   const seq = m?.seq;
   if (!Array.isArray(seq) || seq.length === 0) return noMeasure("KW1", label, "단계 열");
   const bad = [];
@@ -184,11 +184,11 @@ export function kw8AnswerTurns(pages, expectedOrder) {
 }
 
 export function kw9Reconnect(m) {
-  const label = "재접속해도 답안 발표는 다시 열리지 않고 역할 카드에 공용 기록이 없다";
+  const label = "재접속해도 답안 발표는 다시 열리지 않고 직업 카드에 공용 기록이 없다";
   if (!m) return noMeasure("KW9", label, "재접속 화면");
   const bad = [];
   if (m.autoOpened !== false) bad.push("재접속 뒤 답안 발표가 다시 열림");
-  if (m.publicRecords !== 0) bad.push(`역할 카드의 공용 기록 표식 ${m.publicRecords}개`);
+  if (m.publicRecords !== 0) bad.push(`직업 카드의 공용 기록 표식 ${m.publicRecords}개`);
   return result("KW9", label, bad);
 }
 
@@ -657,7 +657,7 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
       rec1(rec, `${id}/leak`, kw13Leak({ mafia: keyBefore.mafia, citizen: keyBefore.citizen, mafiaFrameHits: mafiaHits, citizenFrameHits: citizenHits, hostOnlyMe: HOST_ONLY_ME_KEYS, roleMe: ROLE_ME_KEYS }));
       await Promise.all(pages.map(p => p.tracker.waitFor(v => v.phase === "discussion", ANSWER_REVEAL_MS_COPY + 3500, "제시어 공개 → 첫 토론")));
       const discussionView = ht.last();
-      rec(`${id}/reveal`, "KW10-TIME", `제시어와 답안은 ${ANSWER_REVEAL_MS_COPY / 1000}초 공개 후 첫 토론으로 넘어간다`,
+      rec(`${id}/reveal`, "KW10-TIME", `제시어와 단서는 ${ANSWER_REVEAL_MS_COPY / 1000}초 공개 후 첫 토론으로 넘어간다`,
         revealView.phaseDurationMs === ANSWER_REVEAL_MS_COPY && typeof revealView.phaseEndsAt === "number" &&
         discussionView.serverNow >= revealView.phaseEndsAt,
         `공개 ${revealView.phaseDurationMs}ms · 토론 수신 ${discussionView.serverNow - revealView.phaseEndsAt}ms`);
@@ -708,8 +708,8 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
       const beforeOpen = await readDiscussionTools(gp);
       rec(`${id}/reconnect`, "KW9-MENU", "상단 헤더에는 답과 의심 바로가기가 없다",
         await gp.locator(".mf-game__header").getByRole("button", { name: "답과 의심" }).count() === 0);
-      await at("KW9 내 역할", () => openRoleCard(gp));
-      const publicRecords = await gp.locator('dialog[aria-label="역할 카드"]')
+      await at("KW9 내 직업", () => openRoleCard(gp));
+      const publicRecords = await gp.locator('dialog[aria-label="직업 카드"]')
         .locator('[data-rolecard-tab="records"], [data-answer-row], [data-answer-correct], [data-suspect-list]').count();
       rec1(rec, `${id}/reconnect`, kw9Reconnect({
         autoOpened: beforeOpen.clueCount !== 0 || beforeOpen.dialogOpen,

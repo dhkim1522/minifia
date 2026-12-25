@@ -386,7 +386,7 @@ describe("피해자 암살 이펙트 (NIGHT-11, E4 #25~#27, UI-SPEC 247~252행)"
     expect(curtain()?.classList.contains("is-covered")).toBe(true);
     m.show(morningOf(VICTIM, VICTIM));
     advance(1_999);
-    expect(announceText(m.container)).toBe("암살당했습니다");
+    expect(announceText(m.container)).toBe("암살당했어요");
     expect(curtain()?.classList.contains("is-held")).toBe(true);
     advance(800);
     expect(curtain()?.classList.contains("is-covered")).toBe(true);
@@ -435,7 +435,7 @@ describe("피해자 암살 이펙트 (NIGHT-11, E4 #25~#27, UI-SPEC 247~252행)"
     expect(m.container.querySelector("[data-curtain]")).toBeNull();
     expect(m.container.querySelector("main.mf-game")?.getAttribute("data-ghost-view")).toBe("true");
     advance(700);
-    expect(announceText(m.container)).toBe("암살당했습니다");
+    expect(announceText(m.container)).toBe("암살당했어요");
     advance(5_000);
     expect(killFx(m.container)).toBeNull();
     expect(rt.surprises.join(",")).toBe("");

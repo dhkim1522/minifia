@@ -587,7 +587,7 @@ export function makeSoundFlows({ recorder, attempt, startHost, openGame, closeGa
         await hp.waitForFunction(() => window.__mfSound?.log.some((e) => e.id === "role.flip"), null, { timeout: 2000 });
         await sleep(350);
       });
-      rec(sc, "SR1", "전원 역할 단계가 열리고 공개 효과음이 로그에 남는다", roles.ok, roles.detail);
+      rec(sc, "SR1", "모두의 직업 단계가 열리고 공개 효과음이 로그에 남는다", roles.ok, roles.detail);
       const log = await readLog(hp);
 
       // 결과를 보는 중에 새로고침하여 일회성 소리 재생 여부를 관찰한다.

@@ -322,9 +322,9 @@ export function mount(root: HTMLElement, _params: URLSearchParams, deps: LabDeps
     scriptBtn("동시에 가리킴", "point:reveal", () => play("day", pointedScript(true), "bed.vote")),
     scriptBtn("투표 마감", "verdict:cast", () => play("day", untilEnd(castScript(), VERDICT_CAST_MS), "bed.vote")),
     scriptBtn("표 공개 · 처형", "verdict:pass", () => play("day", flipScript({ yes: 3, no: 2, passed: true }), "bed.vote")),
-    scriptBtn("표 공개 · 살았다", "verdict:reject", () => play("day", flipScript({ yes: 2, no: 3, passed: false }), "bed.vote")),
-    scriptBtn("마피아였다", "fate:red", () => play("day", verdictScript("red"), "bed.vote")),
-    scriptBtn("마피아가 아니었다", "fate:cold", () => play("day", verdictScript("cold"), "bed.vote")),
+    scriptBtn("표 공개 · 살아남았어요", "verdict:reject", () => play("day", flipScript({ yes: 2, no: 3, passed: false }), "bed.vote")),
+    scriptBtn("마피아였어요", "fate:red", () => play("day", verdictScript("red"), "bed.vote")),
+    scriptBtn("마피아가 아니었어요", "fate:cold", () => play("day", verdictScript("cold"), "bed.vote")),
   );
   let seed = 1;
   const seedEl = el("span", { "data-lab-seed": "1" }, `시드 ${seed}`, `color:${MUTED};`);

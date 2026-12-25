@@ -138,7 +138,7 @@ describe("dayEvents — 단계 진입 줄 (DAY-05·06)", () => {
 
   it("낮 시작(U-5 띠가 대신 말한다): 채팅에 '{N}라운드' 구분선이 있고 별도 결과 알림은 없다", () => {
     const events = dayEvents(viewOf("morning", { day: { n: 1 } }), viewOf("dayAnnounce", { day: { n: 2 } }));
-    same(events.lines, [{ kind: "system", text: "2라운드" }]);
+    same(events.lines, [{ kind: "system", text: "2일째" }]);
     same(events.announces, []);
   });
 
@@ -150,7 +150,7 @@ describe("dayEvents — 단계 진입 줄 (DAY-05·06)", () => {
 
 describe("dayEvents — 처형·처형 없음 (DAY-06, 22-12 P22-13)", () => {
   it("생사 투표 → 처형: 정체가 열리는 순간에 채팅 한 줄, 사라지는 순간에 먼지. 큰 글은 화면 박자의 몫이다", () => {
-    for (const [mafia, text] of [[true, "지호 님 처형 · 마피아였다"], [false, "지호 님 처형 · 마피아가 아니었다"]] as const) {
+    for (const [mafia, text] of [[true, "지호님 처형 · 마피아였어요"], [false, "지호님 처형 · 마피아가 아니었어요"]] as const) {
       const events = dayEvents(verdictView(), executionView(mafia));
       same(events.lines, [{ kind: "hot", text, at: EXEC_REVEAL_AT }]);
       same(events.announces, []);
@@ -322,7 +322,7 @@ describe("headerFor — 단계표의 제목·안내 (UI-SPEC)", () => {
   it("처형·아침은 제목만, 역할이 없는 산 사람의 밤은 시민 안내", () => {
     same(hdr(executionView()), { title: "처형" });
     same(hdr(viewOf("morning")), { title: "결과 발표" });
-    same(hdr(viewOf("night")), { title: "소등", hint: "가장 의심되는 사람을 골라요" });
+    same(hdr(viewOf("night")), { title: "밤", hint: "가장 의심되는 사람을 골라요" });
   });
 
   it("유령은 같은 제목에 '모두의 직업이 보여요'(밤은 '모두의 직업과 움직임이 보여요')", () => {
@@ -333,17 +333,17 @@ describe("headerFor — 단계표의 제목·안내 (UI-SPEC)", () => {
     same(hdr(verdictView(g)), { title: "생사 투표", hint: "모두의 직업이 보여요" });
     same(hdr(executionView(false, g)), { title: "처형", hint: "모두의 직업이 보여요" });
     same(hdr(viewOf("morning", g)), { title: "결과 발표", hint: "모두의 직업이 보여요" });
-    same(hdr(viewOf("night", g)), { title: "소등", hint: "모두의 직업과 움직임이 보여요" });
+    same(hdr(viewOf("night", g)), { title: "밤", hint: "모두의 직업과 움직임이 보여요" });
   });
 
   it("밤 안내는 역할마다 한 줄: 마피아 '대상에게 다가가요', 경찰 '조사할 사람을 골라요', 의사 '지킬 사람을 골라요', 시민 '가장 의심되는 사람을 골라요'", () => {
     const night = (role: "mafia" | "police" | "doctor" | "citizen"): RoomView => ({ ...viewOf("night"), me: { seat: 0, isHost: false, role } });
-    same(hdr(night("mafia")), { title: "소등", hint: "대상에게 다가가요" });
-    same(hdr(night("police")), { title: "소등", hint: "조사할 사람을 골라요" });
-    same(hdr(night("doctor")), { title: "소등", hint: "지킬 사람을 골라요" });
-    same(hdr(night("citizen")), { title: "소등", hint: "가장 의심되는 사람을 골라요" });
+    same(hdr(night("mafia")), { title: "밤", hint: "대상에게 다가가요" });
+    same(hdr(night("police")), { title: "밤", hint: "조사할 사람을 골라요" });
+    same(hdr(night("doctor")), { title: "밤", hint: "지킬 사람을 골라요" });
+    same(hdr(night("citizen")), { title: "밤", hint: "가장 의심되는 사람을 골라요" });
     const ghost = { ...viewOf("night", { players: ghostPlayers, mySeat: 0 }), me: { seat: 0, isHost: false, role: "mafia" as const } };
-    same(hdr(ghost), { title: "소등", hint: "모두의 직업과 움직임이 보여요" });
+    same(hdr(ghost), { title: "밤", hint: "모두의 직업과 움직임이 보여요" });
   });
 
   it("낮 틀이 아닌 단계는 빈 제목", () => {
@@ -376,23 +376,23 @@ describe("dayEvents — 아침 알림 (MORN-03)", () => {
 
   it("밤 → 아침(피해자 3): 0.4초 target 알림 '지호 님이 탈락했어요' 2.4초, 같은 문장의 hot 줄(범위 all) 0.4초", () => {
     const events = dayEvents(nightView(), morningView({ eliminated: 3 }));
-    same(events.announces, [{ text: "지호 님이 탈락했어요", icon: "target", at: 400, ms: 2400 }]);
-    same(events.lines, [{ kind: "hot", text: "지호 님이 탈락했어요", at: 400 }]);
+    same(events.announces, [{ text: "지호님이 탈락했어요", icon: "target", at: 400, ms: 2400 }]);
+    same(events.lines, [{ kind: "hot", text: "지호님이 탈락했어요", at: 400 }]);
     expect(events.lines[0]?.scope).toBeUndefined();
   });
 
   it("밤 → 아침(saved): heal 알림 '누군가를 지켜냈어요'. 누가 살아났는지 어디에도 없다", () => {
     const events = dayEvents(nightView(), morningView({ saved: true }));
-    same(events.announces, [{ text: "누군가를 지켜냈어요", icon: "heal", at: 400, ms: 2400 }]);
-    same(events.lines, [{ kind: "hot", text: "누군가를 지켜냈어요", at: 400 }]);
+    same(events.announces, [{ text: "누군가를 지켜 냈어요", icon: "heal", at: 400, ms: 2400 }]);
+    same(events.lines, [{ kind: "hot", text: "누군가를 지켜 냈어요", at: 400 }]);
     for (const n of NAMES) expect(text(events).includes(n)).toBe(false);
   });
 
   it("밤 → 아침(아무 일 없음): 아이콘 없는 '아무 일도 없었습니다'", () => {
     const events = dayEvents(nightView(), morningView({}));
-    same(events.announces, [{ text: "아무 일도 없었습니다", at: 400, ms: 2400 }]);
+    same(events.announces, [{ text: "아무 일도 없었어요", at: 400, ms: 2400 }]);
     expect("icon" in events.announces[0]!).toBe(false);
-    same(events.lines, [{ kind: "hot", text: "아무 일도 없었습니다", at: 400 }]);
+    same(events.lines, [{ kind: "hot", text: "아무 일도 없었어요", at: 400 }]);
   });
 
   it("첫 스냅샷(prev 없음)·reset 은 알림도 줄도 없다 (MORN-03 재접속)", () => {
@@ -416,27 +416,27 @@ describe("dayEvents — 피해자 본인 '암살당했습니다' (NIGHT-11, 결�
 
   it("밤의 산 사람 → 아침의 탈락(같은 연결): 0.7초에 ghost 아이콘 '암살당했습니다' 2초 하나뿐이고 다른 알림이 없다", () => {
     const events = dayEvents(nightOfMe(), morningOfMe());
-    same(events.announces, [{ text: "암살당했습니다", icon: "ghost", at: 700, ms: 2000 }]);
+    same(events.announces, [{ text: "암살당했어요", icon: "ghost", at: 700, ms: 2000 }]);
     same([ANNOUNCE_VICTIM_AT, ANNOUNCE_VICTIM_MS], [700, 2000]);
   });
 
   it("채팅 hot 줄은 다른 사람과 같은 '{닉네임} 님이 탈락했어요'(0.4초)다", () => {
     const events = dayEvents(nightOfMe(), morningOfMe());
-    same(events.lines, [{ kind: "hot", text: "민준 님이 탈락했어요", at: 400 }]);
+    same(events.lines, [{ kind: "hot", text: "민준님이 탈락했어요", at: 400 }]);
   });
 
   it("처형으로 이미 탈락한 유령 화면(밤에도 탈락)은 세 문장 중 하나를 받는다 (가정 A3)", () => {
     const ghostNight = viewOf("night", { mySeat: 1, players: deadMe });
     const ghostMorning = viewOf("morning", { mySeat: 1, players: deadMe, day: { morning: { eliminated: 3 } } });
     const events = dayEvents(ghostNight, ghostMorning);
-    same(events.announces, [{ text: "지호 님이 탈락했어요", icon: "target", at: 400, ms: 2400 }]);
+    same(events.announces, [{ text: "지호님이 탈락했어요", icon: "target", at: 400, ms: 2400 }]);
   });
 
   it("의사가 살린 사람(아침에도 산 사람) 화면은 다른 시민과 같은 '누군가를 지켜냈어요' 다 (T-09-41)", () => {
     const saved = (mySeat: number) => dayEvents(viewOf("night", { mySeat }), viewOf("morning", { mySeat, day: { morning: { saved: true } } }));
     same(saved(2).announces, saved(3).announces);
     same(saved(2).lines, saved(3).lines);
-    same(saved(2).announces, [{ text: "누군가를 지켜냈어요", icon: "heal", at: 400, ms: 2400 }]);
+    same(saved(2).announces, [{ text: "누군가를 지켜 냈어요", icon: "heal", at: 400, ms: 2400 }]);
   });
 });
 
@@ -486,21 +486,21 @@ describe("dayEvents — 경찰 화면 순서 (UI-SPEC 245·266행, E6 #35)", () 
 
   it("경찰 화면: 알림 2.6초 2.2초, 채팅 hot 줄도 2.6초, 2.4초에 로컬 카드 { 대상 닉네임, '마피아 아님' }", () => {
     const events = dayEvents(police("night", []), police("morning", [{ n: 1, target: 2, isMafia: false }], undefined, { morning: {} }));
-    same(events.announces, [{ text: "아무 일도 없었습니다", at: 2600, ms: 2200 }]);
-    same(events.lines, [{ kind: "hot", text: "아무 일도 없었습니다", at: 2600 }]);
+    same(events.announces, [{ text: "아무 일도 없었어요", at: 2600, ms: 2200 }]);
+    same(events.lines, [{ kind: "hot", text: "아무 일도 없었어요", at: 2600 }]);
     same(events.localCards, [{ at: 2400, seat: 2, title: "도윤", text: "마피아 아님" }]);
     same([ANNOUNCE_POLICE_AT, ANNOUNCE_POLICE_MS, POLICE_CARD_AT], [2600, 2200, 2400]);
   });
 
   it("대상이 마피아면 본문 '마피아', 피해자 문장도 2.6초", () => {
     const events = dayEvents(police("night", []), police("morning", [{ n: 1, target: 4, isMafia: true }], undefined, { morning: { eliminated: 3 } }));
-    same(events.announces, [{ text: "지호 님이 탈락했어요", icon: "target", at: 2600, ms: 2200 }]);
+    same(events.announces, [{ text: "지호님이 탈락했어요", icon: "target", at: 2600, ms: 2200 }]);
     same(events.localCards, [{ at: 2400, seat: 4, title: "하윤", text: "마피아" }]);
   });
 
   it("경찰이 그 밤에 고르지 않았으면 0.4초 보통 순서이고 카드가 없다", () => {
     const events = dayEvents(police("night", []), police("morning", [], undefined, { morning: {} }));
-    same(events.announces, [{ text: "아무 일도 없었습니다", at: 400, ms: 2400 }]);
+    same(events.announces, [{ text: "아무 일도 없었어요", at: 400, ms: 2400 }]);
     expect(events.localCards ?? []).toEqual([]);
   });
 
@@ -508,7 +508,7 @@ describe("dayEvents — 경찰 화면 순서 (UI-SPEC 245·266행, E6 #35)", () 
     const alive = NAMES.map((n, seat) => pl(seat, n));
     const dead = NAMES.map((n, seat) => pl(seat, n, seat !== 1));
     const events = dayEvents(police("night", [], alive), police("morning", [{ n: 1, target: 2, isMafia: false }], dead, { morning: { eliminated: 1 } }));
-    same(events.announces, [{ text: "암살당했습니다", icon: "ghost", at: 2600, ms: 2000 }]);
+    same(events.announces, [{ text: "암살당했어요", icon: "ghost", at: 2600, ms: 2000 }]);
     same(events.localCards, [{ at: 2400, seat: 2, title: "도윤", text: "마피아 아님" }]);
   });
 
@@ -659,7 +659,7 @@ describe("headerFor — 단계 제목 (22-04: 원인 흐름 제목을 지웠다,
 
   it("토론과 소등은 단계 이름을 표시한다", () => {
     same(headerFor(viewOf("discussion")), { title: "토론", hint: "이야기하며 마피아를 찾아요" });
-    same(headerFor(viewOf("night")).title, "소등");
+    same(headerFor(viewOf("night")).title, "밤");
   });
 });
 
@@ -669,7 +669,7 @@ describe("처형 없이 밤이 될 때 (부결·동점·0표)", () => {
 
   it("생사 투표 → 밤(부결): 공개 화면이 이미 '살았다'를 보였으므로 '{이름} 님 생존' 줄만 남는다", () => {
     const events = dayEvents(verdictView(), night("rejected"));
-    same(events.lines, [{ kind: "system", text: "지호 님 생존" }]);
+    same(events.lines, [{ kind: "system", text: "지호님 생존" }]);
     same([events.announces, events.fx], [[], []]);
   });
 
@@ -736,12 +736,12 @@ describe("정답 공개 알림 시간표 (23-07, D-22, P23-20)", () => {
   it("둘째 날 부결 → 밤도 '{이름} 님 생존' 줄뿐이다", () => {
     const night = viewOf("night", { day: { n: 2, noExecution: { reason: "rejected" } } });
     const events = dayEvents(verdictView(), night);
-    same([events.lines, events.announces], [[{ kind: "system", text: "지호 님 생존" }], []]);
+    same([events.lines, events.announces], [[{ kind: "system", text: "지호님 생존" }], []]);
   });
 
   it("판을 떠난 사람은 정체 없이 떠났다는 줄 하나만 남는다 (결정 0130-10)", () => {
     const left = viewOf("discussion", { players: NAMES.map((name, seat) => (seat === 2 ? { ...pl(seat, name, false), gone: true as const } : pl(seat, name))) });
-    same(dayEvents(viewOf("discussion"), left).lines, [{ kind: "system", text: "도윤 · 판을 떠났어요" }]);
+    same(dayEvents(viewOf("discussion"), left).lines, [{ kind: "system", text: "도윤 · 게임을 떠났어요" }]);
     same(dayEvents(left, left).lines, []);
   });
 

@@ -240,7 +240,7 @@ function onState(bot, view) {
       setTimeout(() => {
         if (bot.view?.phase !== "verdict") return;
         sendTo(bot, { t: "verdict", agree });
-        log(`${bot.nickname}: 생사 투표 ${agree ? "처형" : "살린다"}`);
+        log(`${bot.nickname}: 생사 투표 ${agree ? "처형" : "살리기"}`);
       }, 1000 + Math.random() * 3000);
     }
   } else if (view.phase === "runoff") {

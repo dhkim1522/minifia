@@ -402,8 +402,8 @@ describe("Lobby — 채팅 패널: 기록 + 입력줄", () => {
     const { container, rerender } = render(lobby(makeView(base, 0), { epoch: 0 }));
     expect(sysTexts(container)).toBe("");
     rerender(lobby(makeView([...base, player(2, "하윤")], 0), { epoch: 0 }));
-    expect(sysTexts(container)).toBe("하윤 님 입장");
-    expect(toastText(container)).toBe("하윤 님 입장");
+    expect(sysTexts(container)).toBe("하윤님 입장");
+    expect(toastText(container)).toBe("하윤님 입장");
   });
 
   it("WR-02: 입장·퇴장 시스템 줄의 시각은 서버 시각 추정(Date.now() + offset)이고 offset 이 바뀌어도 효과가 다시 돌지 않는다", () => {
@@ -414,7 +414,7 @@ describe("Lobby — 채팅 패널: 기록 + 입력줄", () => {
     rerender(lobby(makeView(three, 0), { epoch: 0, offset: 5000 }));
     rerender(lobby(makeView(base, 0), { epoch: 0, offset: 5000 }));
     const sys = chatStore.lines().filter((l) => l.kind === "system");
-    expect(sys.map((l) => `${l.text}@${l.at}`).join("|")).toBe("영희 님 입장@1005000|영희 님 퇴장@1005000");
+    expect(sys.map((l) => `${l.text}@${l.at}`).join("|")).toBe("영희님 입장@1005000|영희님 퇴장@1005000");
     // offset 만 바뀐 다시 그리기는 줄을 더하지 않는다
     rerender(lobby(makeView(base, 0), { epoch: 0, offset: 9000 }));
     expect(chatStore.lines().filter((l) => l.kind === "system").length).toBe(2);
@@ -423,14 +423,14 @@ describe("Lobby — 채팅 패널: 기록 + 입력줄", () => {
   it("한 번에 둘이 들어오면 둘 다 기록에 남는다", () => {
     const { container, rerender } = render(lobby(makeView(base, 0), { epoch: 0 }));
     rerender(lobby(makeView([...base, player(2, "하윤"), player(3, "지아")], 0), { epoch: 0 }));
-    expect(sysTexts(container)).toBe("하윤 님 입장|지아 님 입장");
+    expect(sysTexts(container)).toBe("하윤님 입장|지아님 입장");
   });
 
   it("퇴장은 '{닉네임} 님 퇴장'", () => {
     const three = [...base, player(2, "영희")];
     const { container, rerender } = render(lobby(makeView(three, 0), { epoch: 0 }));
     rerender(lobby(makeView(base, 0), { epoch: 0 }));
-    expect(sysTexts(container)).toBe("영희 님 퇴장");
+    expect(sysTexts(container)).toBe("영희님 퇴장");
   });
 
   it("epoch 가 바뀐 첫 view(재연결 직후)에서는 입장 줄을 만들지 않는다", () => {
@@ -438,14 +438,14 @@ describe("Lobby — 채팅 패널: 기록 + 입력줄", () => {
     rerender(lobby(makeView([...base, player(2, "하윤")], 0), { epoch: 1 }));
     expect(sysTexts(container)).toBe("");
     rerender(lobby(makeView([...base, player(2, "하윤"), player(3, "지아")], 0), { epoch: 1 }));
-    expect(sysTexts(container)).toBe("지아 님 입장");
+    expect(sysTexts(container)).toBe("지아님 입장");
   });
 
   it("재접속 띠가 떠 있는 동안에도 기록에는 남는다 (알림만 억제)", () => {
     const { container, rerender } = render(lobby(makeView(base, 0), { epoch: 0, bannerVisible: true }));
     rerender(lobby(makeView([...base, player(2, "하윤")], 0), { epoch: 0, bannerVisible: true }));
     expect(toastText(container)).toBe("");
-    expect(sysTexts(container)).toBe("하윤 님 입장");
+    expect(sysTexts(container)).toBe("하윤님 입장");
   });
 
   it("방장이 바뀌면 기록에 같은 문구의 crown 시스템 줄이 한 줄 남는다 (UI-SPEC E.1, 위 알림과 같은 글)", () => {
@@ -478,7 +478,7 @@ describe("Lobby — 채팅 패널: 기록 + 입력줄", () => {
   it("StrictMode 이중 효과에서도 입장 줄이 한 번만 남는다", () => {
     const { container, rerender } = render(<StrictMode>{lobby(makeView(base, 0), { epoch: 0 })}</StrictMode>);
     rerender(<StrictMode>{lobby(makeView([...base, player(2, "하윤")], 0), { epoch: 0 })}</StrictMode>);
-    expect(sysTexts(container)).toBe("하윤 님 입장");
+    expect(sysTexts(container)).toBe("하윤님 입장");
   });
 });
 
@@ -675,7 +675,7 @@ describe("Lobby — 알림은 TopToast 하나 (D-10, CONN-04 WR-03)", () => {
     vi.useFakeTimers();
     const { container, rerender } = render(lobby(makeView(base, 0), { epoch: 0 }));
     rerender(lobby(makeView([...base, player(2, "하윤")], 0), { epoch: 0 }));
-    expect(toastText(container)).toBe("하윤 님 입장");
+    expect(toastText(container)).toBe("하윤님 입장");
     expect(toastOn(container)).toBe(true);
     advance(1499);
     expect(toastOn(container)).toBe(true);
@@ -691,7 +691,7 @@ describe("Lobby — 알림은 TopToast 하나 (D-10, CONN-04 WR-03)", () => {
     rerender(lobby(makeView([...base, player(2, "하윤")], 0), { epoch: 0 }));
     rerender(lobby(makeView([...base, player(2, "하윤"), player(3, "지아")], 0), { epoch: 0 }));
     expect(container.querySelectorAll(".mv-toast").length).toBe(1);
-    expect(toastText(container)).toBe("지아 님 입장");
+    expect(toastText(container)).toBe("지아님 입장");
   });
 
   it("epoch 를 바꾸며 사람이 더해진 view 를 주면(재연결 직후) 알림이 없다", () => {
@@ -704,7 +704,7 @@ describe("Lobby — 알림은 TopToast 하나 (D-10, CONN-04 WR-03)", () => {
     const { container, rerender } = render(lobby(makeView(base, 0), { epoch: 0 }));
     rerender(lobby(makeView([...base, player(2, "하윤")], 0), { epoch: 1 }));
     rerender(lobby(makeView([...base, player(2, "하윤"), player(3, "지아")], 0), { epoch: 1 }));
-    expect(toastText(container)).toBe("지아 님 입장");
+    expect(toastText(container)).toBe("지아님 입장");
   });
 
   it("방장이 바뀌면 왕관 아이콘과 함께 '방장 · 서준'", () => {
@@ -717,7 +717,7 @@ describe("Lobby — 알림은 TopToast 하나 (D-10, CONN-04 WR-03)", () => {
   it("입장 알림에는 아이콘이 없다", () => {
     const { container, rerender } = render(lobby(makeView(base, 0)));
     rerender(lobby(makeView([...base, player(2, "하윤")], 0)));
-    expect(toastText(container)).toBe("하윤 님 입장");
+    expect(toastText(container)).toBe("하윤님 입장");
     expect(container.querySelector(".mv-toast svg") === null).toBe(true);
   });
 
@@ -725,7 +725,7 @@ describe("Lobby — 알림은 TopToast 하나 (D-10, CONN-04 WR-03)", () => {
     const three = [player(0, "민수"), player(1, "서준"), player(2, "영희")];
     const { container, rerender } = render(lobby(makeView(three, 0)));
     rerender(lobby(makeView([player(0, "민수"), player(1, "서준")], 0)));
-    expect(toastText(container)).toBe("영희 님 퇴장");
+    expect(toastText(container)).toBe("영희님 퇴장");
   });
 
   it("같은 변화에 입장과 방장 변경이 함께면 방장 변경을 보인다", () => {
@@ -748,7 +748,7 @@ describe("Lobby — 알림은 TopToast 하나 (D-10, CONN-04 WR-03)", () => {
     rerender(lobby(makeView([...base, player(2, "하윤")], 0), { epoch: 0, bannerVisible: false }));
     expect(toastText(container)).toBe("");
     rerender(lobby(makeView([...base, player(2, "하윤"), player(3, "지아")], 0), { epoch: 0, bannerVisible: false }));
-    expect(toastText(container)).toBe("지아 님 입장");
+    expect(toastText(container)).toBe("지아님 입장");
   });
 
   it("맵이 알리는 글(onNotice)도 같은 알림 자리에 뜬다", () => {

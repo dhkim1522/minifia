@@ -262,7 +262,7 @@ const emitError = (handlers: Array<(e: never, meta: { epoch: number }) => void>,
 };
 const toastText = (c: ParentNode): string => c.querySelector(".mv-toast__text")?.textContent ?? "";
 const noteBtn = (c: ParentNode): HTMLButtonElement | null => c.querySelector<HTMLButtonElement>("[data-note-button]");
-const FAIL = "보내지 못했어요. 다시 해 보세요";
+const FAIL = "보내지 못했어요. 다시 시도해 주세요";
 
 describe("깃펜 배선 (WILL-01, UI-SPEC 281행)", () => {
   it("낮 토론 산 사람: 도구 줄 깃펜을 누르면 유언 시트가 열리고, 닫으면 초점이 돌아간다", () => {
@@ -478,7 +478,7 @@ describe("마피아 [쪽지] (NIGHT-12, E2 #18·#19)", () => {
     const note = noteBtn(m.container)!;
     expect(note.getAttribute("aria-disabled")).toBe("true");
     const desc = m.container.querySelector(`[id="${note.getAttribute("aria-describedby")}"]`);
-    expect(desc?.textContent).toBe("암살 대상을 모두 같게 고르면 쓸 수 있어요");
+    expect(desc?.textContent).toBe("모두 같은 사람을 고르면 쓸 수 있어요");
     expect(desc?.classList.contains("mf-sr-only")).toBe(true);
     fireEvent.click(note);
     expect(sheet(m.container, "note")).toBeNull();

@@ -1080,7 +1080,7 @@ async function stageFull(url, args) {
       if (vp.length > 0) fail(`${c.nickname} 의 night view 에 ${key} 키가 남아 있음: ${vp.join(",")}`);
     }
   }
-  info(`처형 1일차: 토론 끝내기 → 동시 지목 ${trial1.lines.length}줄 → 변론 → 생사 투표 처형 ${trial1.yes} 살린다 ${trial1.no} → 처형 seat ${trial1.victimSeat}`);
+  info(`처형 1일차: 토론 끝내기 → 동시 지목 ${trial1.lines.length}줄 → 변론 → 생사 투표 처형 ${trial1.yes} 살리기 ${trial1.no} → 처형 seat ${trial1.victimSeat}`);
   for (const c of clients) {
     const nv = firstState(c, "night").msg.view;
     if (nv.day?.n !== 1) fail(`${c.nickname} 의 night 의 day.n 이 1 이 아님: ${nv.day?.n}`);

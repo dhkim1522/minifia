@@ -108,11 +108,11 @@ describe("useChat: 시스템 줄 종류 전달 (DAY-04·06)", () => {
     const { result } = mount();
     act(() => {
       store.addSystem("민준 → 도윤", { scope: "all", kind: "vote", at: 1000 });
-      store.addSystem("도윤 님이 앞서요", { scope: "all", kind: "hot", at: 1001 });
+      store.addSystem("도윤님이 앞서요", { scope: "all", kind: "hot", at: 1001 });
       store.addSystem("지목 시작", { scope: "all", at: 1002 });
     });
     expect(result.current.messages.map((m) => m.kind).join(",")).toBe("vote,hot,system");
-    expect(result.current.messages.map((m) => m.text).join("|")).toBe("민준 → 도윤|도윤 님이 앞서요|지목 시작");
+    expect(result.current.messages.map((m) => m.text).join("|")).toBe("민준 → 도윤|도윤님이 앞서요|지목 시작");
   });
 });
 
@@ -488,8 +488,8 @@ describe("useChat: 카드 줄 매핑 (MORN-02)", () => {
     const { result, receive } = mount(cardView());
     receive({ t: "chatLog", lines: [line(1, 3, "범인은 2번", { k: "will" }), line(2, 3, "다음은 너", { k: "note" })] });
     const [will, note] = result.current.messages;
-    expect(`${will?.kind}|${will?.card}|${will?.title}|${will?.icon}|${will?.text}|${will?.tone}`).toBe("card|will|서연 님의 유언|quill|범인은 2번|undefined");
-    expect(will?.titleParts).toEqual([{ seat: 3, name: "서연" }, " 님의 유언"]);
+    expect(`${will?.kind}|${will?.card}|${will?.title}|${will?.icon}|${will?.text}|${will?.tone}`).toBe("card|will|서연님의 유언|quill|범인은 2번|undefined");
+    expect(will?.titleParts).toEqual([{ seat: 3, name: "서연" }, "님의 유언"]);
     expect(`${note?.kind}|${note?.card}|${note?.title}|${note?.icon}|${note?.text}|${note?.tone}`).toBe("card|note|쪽지|note|다음은 너|mafia");
     expect(note?.titleParts).toBeUndefined();
   });

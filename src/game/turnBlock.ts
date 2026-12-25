@@ -8,7 +8,7 @@ import { SHOWDOWN_COPY, isMySpeakTurn, showdownOf, showdownStageOf } from "./sho
 /** 알약·위 한 줄 문구 표. 해요체, 마침표·느낌표 없음. */
 export const TURN_COPY = {
   count: (no: number, total: number): string => `${no} / ${total}`,
-  turnOf: (name: string): string => `${name} 님 차례`,
+  turnOf: (name: string): string => `${name}님 차례`,
   seconds: (n: number): string => `${n}초`,
   tie: "동점이에요",
   /** 결선 알약의 단계 이름 */
@@ -17,7 +17,7 @@ export const TURN_COPY = {
   runoffWait: "결과를 기다려요",
   /** 후보가 아닌 산 사람의 헤더 안내 */
   runoffPick: "둘 중 한 명을 눌러요",
-  runoffVotes: (name: string, votes: number): string => `${name} 님 ${votes}표`,
+  runoffVotes: (name: string, votes: number): string => `${name}님 ${votes}표`,
   runoffTie: "또 동점이에요",
 } as const;
 

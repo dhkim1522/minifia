@@ -140,9 +140,9 @@ describe("장면 그림 6장 × 폰 폭 360·390·430 × 헤더 글씨 구역 p9
           const code = await contrastOf(scene, w, codeZone(w), "textHalo");
           expect(code, `lobby@${w} 대기실 코드 ${code.toFixed(2)}`).toBeGreaterThanOrEqual(HEADER_CONTRAST_MIN);
           const revealTitle = await contrastOf(scene, w, titleZone(), "revealScrim");
-          expect(revealTitle, `lobby@${w} 역할 확인 제목 ${revealTitle.toFixed(2)}`).toBeGreaterThanOrEqual(HEADER_CONTRAST_MIN);
+          expect(revealTitle, `lobby@${w} 직업 확인 제목 ${revealTitle.toFixed(2)}`).toBeGreaterThanOrEqual(HEADER_CONTRAST_MIN);
           const revealTimer = await contrastOf(scene, w, timerZone(w), "revealScrim");
-          expect(revealTimer, `lobby@${w} 역할 확인 타이머 ${revealTimer.toFixed(2)}`).toBeGreaterThanOrEqual(HEADER_CONTRAST_MIN);
+          expect(revealTimer, `lobby@${w} 직업 확인 타이머 ${revealTimer.toFixed(2)}`).toBeGreaterThanOrEqual(HEADER_CONTRAST_MIN);
           return;
         }
         const timer = await contrastOf(scene, w, timerZone(w), overlay);

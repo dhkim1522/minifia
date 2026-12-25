@@ -107,8 +107,8 @@ const advance = (ms: number): void => {
 
 const headBtn = (): HTMLElement | null => document.querySelector<HTMLElement>(".mf-rolecard-btn, [data-game-menu]");
 const headDot = (): boolean => headBtn()?.querySelector(".mf-rolecard-btn__dot") != null;
-const sheet = (): HTMLElement | null => document.querySelector<HTMLElement>('dialog[aria-label="역할 카드"]');
-const tabs = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('dialog[aria-label="역할 카드"] [role="tab"]'));
+const sheet = (): HTMLElement | null => document.querySelector<HTMLElement>('dialog[aria-label="직업 카드"]');
+const tabs = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('dialog[aria-label="직업 카드"] [role="tab"]'));
 const tabNamed = (label: string): HTMLElement | null => tabs().find((t) => t.textContent?.startsWith(label)) ?? null;
 const selectedTab = (): string => tabs().find((t) => t.getAttribute("aria-selected") === "true")?.textContent ?? "(선택 없음)";
 const tabDot = (): boolean => document.querySelector(".mf-rolecard__tab .mf-rolecard__dot") != null;
@@ -131,7 +131,7 @@ function openActivity() {
   fireEvent.click(t!);
 }
 function closeSheet() {
-  const x = document.querySelector<HTMLElement>('dialog[aria-label="역할 카드"] .mf-sheet__close');
+  const x = document.querySelector<HTMLElement>('dialog[aria-label="직업 카드"] .mf-sheet__close');
   expect(x === null ? "(닫기 없음)" : "닫기").toBe("닫기");
   fireEvent.click(x!);
   advance(400);
@@ -164,7 +164,7 @@ describe("인게임 단계의 공통 메뉴", () => {
       expect(`${phase}:${head[0]!.getAttribute("aria-label")}`).toBe(`${phase}:메뉴`);
       expect(`${phase}:${head[0]!.hasAttribute("data-tool-label")}`).toBe(`${phase}:false`);
       expect(`${phase}:${names.some((x) => x.includes("수사 기록"))}`).toBe(`${phase}:false`);
-      expect(`${phase}:${names.some((x) => x === "역할 카드")}`).toBe(`${phase}:false`);
+      expect(`${phase}:${names.some((x) => x === "직업 카드")}`).toBe(`${phase}:false`);
       r.unmount();
     }
   });
@@ -230,7 +230,7 @@ describe("앰버 점과 읽음 (D-11)", () => {
     renderRoom(makeView({ records: POLICE_TWO }));
     openSheet();
     expect(sheet() === null ? "닫힘" : "열림").toBe("열림");
-    expect(selectedTab()).toBe("내 역할");
+    expect(selectedTab()).toBe("내 직업");
     expect(headDot()).toBe(true);
     expect(tabNamed("활동 기록")?.getAttribute("aria-label")).toBe("활동 기록, 새 기록");
     expect(tabDot()).toBe(true);
@@ -301,7 +301,7 @@ describe("앰버 점과 읽음 (D-11)", () => {
     const r = renderRoom(makeView({ phase: "night", records: [] }));
     openSheet();
     feed(r, makeView({ phase: "morning", records: POLICE_ONE }));
-    expect(selectedTab()).toBe("내 역할");
+    expect(selectedTab()).toBe("내 직업");
     expect(headDot()).toBe(true);
     expect(storage.getItem(KEY) ?? "(저장 없음)").toBe("(저장 없음)");
   });

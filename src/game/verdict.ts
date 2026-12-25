@@ -8,6 +8,9 @@ import type { GameWinner, NoExecutionReason } from "../../shared/protocol";
 /** 하단 결과 카드에 쓰는 승리 문구 */
 export const RESULT_TEXT = {
   title: { citizenWin: "시민 승리", mafiaWin: "마피아 승리" },
+  /** 내 편의 결과. 승리 팀보다 먼저 크게 읽힌다(결정 0136) */
+  won: "승리했어요",
+  lost: "패배했어요",
 } as const;
 
 /** 처형 없음 문구(P22-4, D-14): 부결·동점·0표를 이유와 무관하게 같은 글 한 가지로 알린다 — 이유를 구별해 보이지 않는다 */
@@ -21,11 +24,11 @@ export function noExecutionPrefix(reason: NoExecutionReason): string {
 
 /** 종료 단계 읽기 문구 */
 export function endedAnnounce(winner: GameWinner): string {
-  return `게임이 끝났습니다. ${winner === "citizenWin" ? "시민 팀" : "마피아 팀"} 승리`;
+  return `게임이 끝났어요. ${winner === "citizenWin" ? "시민 팀" : "마피아 팀"} 승리`;
 }
 /** 승리 배너 제목·부제와 읽기 문구 */
 export function winnerText(winner: GameWinner): { title: string; sub: string; announce: string } {
   return winner === "citizenWin"
     ? { title: "시민 팀 승리", sub: "마피아가 모두 탈락했어요", announce: endedAnnounce(winner) }
-    : { title: "마피아 팀 승리", sub: "마피아 수가 나머지 생존자 수와 같아졌어요", announce: endedAnnounce(winner) };
+    : { title: "마피아 팀 승리", sub: "마피아와 남은 시민의 수가 같아졌어요", announce: endedAnnounce(winner) };
 }

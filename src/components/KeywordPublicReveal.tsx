@@ -15,17 +15,17 @@ export function KeywordPublicReveal({ view, still, suspect }: { view: RoomView; 
   if (keyword?.answer === undefined) return null;
   return (
     <div className="mf-phase-event mf-keyword-review" data-phase-event="keyword-public-reveal">
-      <section className="mf-phase-event__card mf-keyword-review__card" aria-label="제시어와 답안">
+      <section className="mf-phase-event__card mf-keyword-review__card" aria-label="제시어와 단서">
         <div className={still ? "mf-keyword-review__word is-still" : "mf-keyword-review__word"} data-announce="" role="status">
           <span data-announce-label="" className="mf-keyword-review__label">제시어</span>{" "}
           <strong className="mf-announce__text">{keyword.answer}</strong>
         </div>
         {!!keyword.answers?.length && (<>
           <div className="mf-keyword-review__summary">
-            <span>참가자 답안</span>
+            <span>모두의 단서</span>
             <span>{keyword.answers.length}명</span>
           </div>
-          <ol className="mf-keyword-review__answers" tabIndex={0} aria-label="참가자 답안">
+          <ol className="mf-keyword-review__answers" tabIndex={0} aria-label="모두의 단서">
             {keyword.answers.map(({ order, seat, text }) => {
               const name = view.players.find(p => p.seat === seat)?.nickname ?? `${seat + 1}번 자리`;
               const marked = view.me.suspectTo === seat;

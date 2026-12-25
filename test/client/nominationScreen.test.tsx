@@ -183,7 +183,7 @@ describe("지목 고르기 — 이름표 하나 누르기", () => {
       const others = [0, 1, 2, 3].filter((s) => s !== mySeat);
       expect(picks(container).map((b) => Number(b.getAttribute("data-pick"))).sort()).toEqual(others);
       expect(blinking(container)).toBe(others.length);
-      expect(pickOf(container, 2)?.getAttribute("aria-label")).toBe("서준 님 가리키기");
+      expect(pickOf(container, 2)?.getAttribute("aria-label")).toBe("서준님 지목하기");
       expect(container.querySelector('[role="group"][aria-label="지목"]')).not.toBeNull();
       unmount();
     }
@@ -314,11 +314,11 @@ describe("지목 공개", () => {
     const { container } = mount(makeView({ points: votes }));
     expect(moment(container, "point-result")).toBeNull();
     advance(POINT_NAME_AT);
-    expect(moment(container, "point-result")?.textContent).toBe("서준3명이 가리켰다");
+    expect(moment(container, "point-result")?.textContent).toBe("서준3명이 지목했어요");
   });
 
   it("표가 갈리거나 아무도 고르지 않으면 이름 없이 알린다", () => {
-    for (const [points, text] of [[[[0, 2], [1, 3]], "손가락이 갈렸다"], [[], "아무도 가리키지 않았다"]] as Array<[Array<[number, number]>, string]>) {
+    for (const [points, text] of [[[[0, 2], [1, 3]], "의견이 갈렸어요"], [[], "아무도 지목하지 않았어요"]] as Array<[Array<[number, number]>, string]>) {
       const { container, unmount } = mount(makeView({ points }));
       advance(POINT_NAME_AT);
       expect(moment(container, "point-result")?.textContent).toBe(text);
@@ -376,7 +376,7 @@ describe("지목 화면 — 거절·끊김", () => {
     fireEvent.click(pickOf(container, 3)!);
     expect(mineSeats(container)).toEqual([3]);
     emit("RATE_LIMITED");
-    expect(toastText(container)).toBe("보내지 못했어요. 다시 해 보세요");
+    expect(toastText(container)).toBe("보내지 못했어요. 다시 시도해 주세요");
     expect(mineSeats(container)).toEqual([2]);
   });
 
@@ -414,7 +414,7 @@ describe("지목 화면 — 8명·긴 닉네임", () => {
     const nicknames = ["민수", "<b>영희</b>", "가나다라마바사아", "지아", "도윤"];
     const m = mount(makeView({ nicknames }));
     expect(pickOf(m.container, 2)?.textContent).toContain("가나다라마바사아");
-    expect(pickOf(m.container, 2)?.getAttribute("aria-label")).toBe("가나다라마바사아 님 가리키기");
+    expect(pickOf(m.container, 2)?.getAttribute("aria-label")).toBe("가나다라마바사아님 지목하기");
     m.show(makeView({ nicknames, points: [[0, 1], [2, 1]] }));
     advance(POINT_NAME_AT);
     expect(moment(m.container, "point-result")?.textContent).toContain("<b>영희</b>");

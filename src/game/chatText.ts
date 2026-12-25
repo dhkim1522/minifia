@@ -28,16 +28,16 @@ export const CHAT_TEXT = {
     repeat: "같은 말은 잠시 뒤에 보내요",
     length: "100자까지 보낼 수 있어요",
     phase: "지금은 보낼 수 없어요",
-    other: "보내지 못했어요. 다시 해 보세요",
+    other: "보내지 못했어요. 다시 시도해 주세요",
   },
   channelStart: { mafia: "마피아 채팅", ghost: "유령 채팅 · 산 사람에게 안 보여요" },
   // 6페이즈 TopToast 와 같은 문구
-  joined: (name: string) => `${name} 님 입장`,
-  left: (name: string) => `${name} 님 퇴장`,
+  joined: (name: string) => `${name}님 입장`,
+  left: (name: string) => `${name}님 퇴장`,
   // 방장이 바뀐 줄(UI-SPEC E.1, 11-04): 위 알림(roomDiff 의 toastForDiff)과 같은 글이다
   hostChanged: (name: string) => `방장 · ${name}`,
   // 9페이즈 카드 제목 (09-UI-SPEC 427행)
-  cardWill: (name: string) => `${name} 님의 유언`,
+  cardWill: (name: string) => `${name}님의 유언`,
   cardNote: "쪽지",
   // 입력줄 깃펜 버튼의 접근성 이름 (09-UI-SPEC 281행)
   will: "유언 쓰기",
@@ -51,7 +51,7 @@ export const EMOTE_LABEL: Readonly<Record<EmoteId, string>> = {
   clap: "박수",
   cry: "엉엉",
   handshake: "악수",
-  point: "손가락질",
+  point: "가리키기",
   praise: "최고",
   surprise: "깜짝",
   dance: "춤",
@@ -70,7 +70,7 @@ export const EMOTE_SHORT: Readonly<Record<EmoteId, string>> = {
   cry: "엉엉",
   deny: "손사래",
   point: "손가락",
-  throat: "목긋기",
+  throat: "목 긋기",
 };
 
 /** 입력줄 동작 버튼의 접근성 이름과 판(group)의 이름 */

@@ -179,7 +179,7 @@ describe("Home 방 만들기 시트", () => {
     fireEvent.click(createRoomButton());
     type(nicknameInput(), "민수");
     fireEvent.click(submitCreate());
-    expect((await screen.findByRole("status")).textContent).toBe("지금은 방을 만들 수 없어요. 잠시 후 다시 해 주세요");
+    expect((await screen.findByRole("status")).textContent).toBe("지금은 방을 만들 수 없어요. 잠시 후 다시 시도해 주세요");
   });
 
   it("서버가 닉네임을 거부(NICKNAME_INVALID)하면 시트의 칸 아래에 알리고, 칸을 고치면 사라진다", async () => {

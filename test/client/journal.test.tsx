@@ -92,8 +92,8 @@ describe("Journal 줄", () => {
     const { container } = renderJournal("police");
     const rows = rowsOf(container);
     expect(rows.length).toBe(2);
-    expect(cell(rows[0]!, "d").textContent).toBe("2라운드");
-    expect(cell(rows[1]!, "d").textContent).toBe("1라운드");
+    expect(cell(rows[0]!, "d").textContent).toBe("2일째");
+    expect(cell(rows[1]!, "d").textContent).toBe("1일째");
     expect(cell(rows[0]!, "w").querySelector("b")?.textContent).toBe("민지");
     expect(cell(rows[0]!, "rz").textContent).toBe("마피아");
     expect(cell(rows[0]!, "rz").className).toContain("mf-journal__rz--bad");
@@ -148,8 +148,8 @@ describe("Journal 줄", () => {
   it("줄 aria-label 은 `{N}라운드, {이름}, {결과}` 이다", () => {
     const { container } = renderJournal("police");
     const rows = rowsOf(container);
-    expect(rows[0]!.getAttribute("aria-label")).toBe("2라운드, 민지, 마피아");
-    expect(rows[1]!.getAttribute("aria-label")).toBe("1라운드, 하윤, 마피아 아님");
+    expect(rows[0]!.getAttribute("aria-label")).toBe("2일째, 민지, 마피아");
+    expect(rows[1]!.getAttribute("aria-label")).toBe("1일째, 하윤, 마피아 아님");
   });
 });
 
@@ -160,7 +160,7 @@ describe("Journal NEW", () => {
     expect(container.querySelectorAll(".mf-journal__new").length).toBe(1);
     expect(rows[0]!.querySelector(".mf-journal__new")?.textContent).toBe("NEW");
     expect(rows[1]!.querySelector(".mf-journal__new")).toBeNull();
-    expect(rows[0]!.getAttribute("aria-label")).toBe("새 기록, 2라운드, 민지, 마피아");
+    expect(rows[0]!.getAttribute("aria-label")).toBe("새 기록, 2일째, 민지, 마피아");
     expect(rows[1]!.getAttribute("aria-label")?.startsWith("새 기록")).toBe(false);
     // NEW 는 줄의 맨 오른쪽 칸이다
     expect(rows[0]!.lastElementChild?.className).toContain("mf-journal__nw");
@@ -185,7 +185,7 @@ describe("Journal 빈 상태", () => {
   it.each([
     ["police", "아직 조사한 사람이 없어요"],
     ["mafia", "아직 지목한 사람이 없어요"],
-    ["doctor", "아직 보호한 사람이 없어요"],
+    ["doctor", "아직 지킨 사람이 없어요"],
   ] as const)("%s: 줄 없이 한 줄 문구", (role, text) => {
     const { container } = renderJournal(role, { records: [] });
     expect(rowsOf(container).length).toBe(0);

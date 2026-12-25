@@ -478,10 +478,10 @@ describe("방 화면 전수 — 이름표 0건·접근성 이름 (TOOL-04)", () 
     expect(menu, "메뉴 단추").not.toBeNull();
     act(() => void fireEvent.click(menu!));
     const role = document.body.querySelector<HTMLElement>("[data-game-menu-role]");
-    expect(role, "내 역할 단추").not.toBeNull();
+    expect(role, "내 직업 단추").not.toBeNull();
     act(() => void fireEvent.click(role!));
-    expect(document.body.querySelector('dialog[aria-label="역할 카드"]'), "내 역할 시트").not.toBeNull();
-    expect(violations("내 역할 시트")).toEqual([]);
+    expect(document.body.querySelector('dialog[aria-label="직업 카드"]'), "내 직업 시트").not.toBeNull();
+    expect(violations("내 직업 시트")).toEqual([]);
     day.unmount();
     // 유언 시트(낮 토론 — [유언] 단추)
     const will = renderRoom(makeView({ phase: "discussion", viewpoint: "citizen" }));
@@ -523,7 +523,7 @@ describe("방 화면 전수 — 이름표 0건·접근성 이름 (TOOL-04)", () 
       '<button class="이름없음"><svg></svg></button>' +
       '<button data-tool-label="공유" aria-label="공유"><svg></svg></button>' +
       '<button aria-label="라벨있음"><svg></svg><span class="mv-tool__label">라벨</span></button>' +
-      '<button class="mf-world__kick" aria-label="지우 님 내보내기"><svg></svg></button>' +
+      '<button class="mf-world__kick" aria-label="지우님 내보내기"><svg></svg></button>' +
       '<button aria-hidden="true"></button>';
     document.body.appendChild(host);
     const found = violations("가짜");

@@ -93,20 +93,20 @@ describe("toastForDiff — 한 번에 하나, v2 말투 (결정 0051 · UI-SPEC 
         left: [],
         newHost: null,
       }),
-      { text: "지아 님 입장" },
+      { text: "지아님 입장" },
     );
-    same(toastForDiff({ joined: [{ seat: 2, nickname: "하윤" }], left: [], newHost: null }), { text: "하윤 님 입장" });
+    same(toastForDiff({ joined: [{ seat: 2, nickname: "하윤" }], left: [], newHost: null }), { text: "하윤님 입장" });
   });
 
   it("입장과 퇴장이 함께면 입장이 우선이다", () => {
     same(
       toastForDiff({ joined: [{ seat: 1, nickname: "지아" }], left: [{ seat: 1, nickname: "서준" }], newHost: null }),
-      { text: "지아 님 입장" },
+      { text: "지아님 입장" },
     );
   });
 
   it("퇴장만이면 마지막 사람 '{닉네임} 님 퇴장'", () => {
-    same(toastForDiff({ joined: [], left: [{ seat: 1, nickname: "영희" }], newHost: null }), { text: "영희 님 퇴장" });
+    same(toastForDiff({ joined: [], left: [{ seat: 1, nickname: "영희" }], newHost: null }), { text: "영희님 퇴장" });
     same(
       toastForDiff({
         joined: [],
@@ -116,7 +116,7 @@ describe("toastForDiff — 한 번에 하나, v2 말투 (결정 0051 · UI-SPEC 
         ],
         newHost: null,
       }),
-      { text: "철수 님 퇴장" },
+      { text: "철수님 퇴장" },
     );
   });
 

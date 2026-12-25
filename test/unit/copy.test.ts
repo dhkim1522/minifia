@@ -17,7 +17,7 @@ describe("messageForApiError (Error state 표)", () => {
     ["ROOM_FULL", "link", "card", "이미 8명이 모였어요"],
     ["GAME_STARTED", "home-code", "code", "이미 게임이 시작된 방이에요"],
     ["GAME_STARTED", "link", "card", "이미 게임이 시작된 방이에요"],
-    ["CODE_EXHAUSTED", "create", "toast", "지금은 방을 만들 수 없어요. 잠시 후 다시 해 주세요"],
+    ["CODE_EXHAUSTED", "create", "toast", "지금은 방을 만들 수 없어요. 잠시 후 다시 시도해 주세요"],
     ["NETWORK", "create", "toast", NETWORK_TEXT],
     ["NETWORK", "home-code", "toast", NETWORK_TEXT],
     ["NETWORK", "link", "toast", NETWORK_TEXT],
@@ -51,7 +51,8 @@ describe("nicknameErrorText", () => {
 
 describe("exitReasonText", () => {
   it.each([
-    ["kicked", "방에서 내보내졌어요"],
+    ["kicked", "방장이 방에서 내보냈어요"],
+    ["votedOut", "투표로 방에서 나가게 됐어요"],
     ["room_closed", "방이 닫혔어요"],
     ["invalid_token", "이 방의 입장 정보가 없어요. 다시 들어와 주세요"],
   ] as const)("%s → %s", (reason, text) => {

@@ -49,8 +49,8 @@ describe("RoleCard 뒷면 (ROLE-02, Pitfall 20)", () => {
     const root = cardRoot(container);
     expect(root.getAttribute("role")).toBe("button");
     expect(root.tabIndex).toBe(0);
-    expect(root.getAttribute("aria-label")).toBe("역할 카드 뒤집기");
-    expect(screen.getByRole("button", { name: "역할 카드 뒤집기" })).toBe(root);
+    expect(root.getAttribute("aria-label")).toBe("직업 카드 뒤집기");
+    expect(screen.getByRole("button", { name: "직업 카드 뒤집기" })).toBe(root);
   });
 
   it("카드 안에 힌트 글자가 없다(안내는 카드 밖)", () => {
@@ -136,7 +136,7 @@ describe("RoleCard 앞면 (D-14, E8)", () => {
     rerender(<RoleCard role="doctor" face="back" allies={null} onFlip={vi.fn()} />);
     const root = cardRoot(container);
     expect(root.className).not.toContain("mf-card--front");
-    expect(root.getAttribute("aria-label")).toBe("역할 카드 뒤집기");
+    expect(root.getAttribute("aria-label")).toBe("직업 카드 뒤집기");
     expect(container.querySelector(".mf-card__front")?.getAttribute("aria-hidden")).toBe("true");
   });
 
@@ -204,10 +204,10 @@ describe("RoleCard 입력", () => {
 
 describe("roleText (역할 문구 한 곳)", () => {
   const CONFIRMED = {
-    citizen: "단서와 행동을 살펴 마피아를 찾으세요.",
-    mafia: "불이 꺼지면 노릴 사람을 고르세요.",
-    police: "불이 꺼지면 한 사람을 조사하세요.",
-    doctor: "불이 꺼지면 지킬 사람을 고르세요.",
+    citizen: "단서와 행동을 살펴 마피아를 찾아요.",
+    mafia: "밤이 되면 없앨 사람을 골라요.",
+    police: "밤이 되면 한 사람을 조사해요.",
+    doctor: "밤이 되면 지킬 사람을 골라요.",
   } as const;
   const ROLES = ["mafia", "police", "doctor", "citizen"] as const;
 

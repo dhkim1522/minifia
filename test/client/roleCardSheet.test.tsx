@@ -84,9 +84,9 @@ const activityTab = (): HTMLElement => tabs()[1]!;
 describe("RoleCardSheet 제목과 탭 줄", () => {
   it("시트 이름과 제목은 `역할 카드`다", () => {
     renderSheet({ role: "police" });
-    expect(document.querySelector("dialog")?.getAttribute("aria-label")).toBe("역할 카드");
+    expect(document.querySelector("dialog")?.getAttribute("aria-label")).toBe("직업 카드");
     const h = document.querySelector("h2.mf-sheet__title");
-    expect(h?.textContent).toBe("역할 카드");
+    expect(h?.textContent).toBe("직업 카드");
     expect(document.querySelector(".mf-sheet")?.className).toContain("mf-sheet--rolecard");
     expect(screen.getByRole("button", { name: "닫기" })).toBeTruthy();
   });
@@ -94,9 +94,9 @@ describe("RoleCardSheet 제목과 탭 줄", () => {
   it.each(TABBED)("%s: tablist 안에 탭 `내 역할`·`활동 기록` 둘이 있다", (role) => {
     renderSheet({ role });
     const list = tablist()!;
-    expect(list.getAttribute("aria-label")).toBe("역할 카드 탭");
+    expect(list.getAttribute("aria-label")).toBe("직업 카드 탭");
     const names = tabs().map((t) => t.textContent);
-    expect(names).toEqual(["내 역할", "활동 기록"]);
+    expect(names).toEqual(["내 직업", "활동 기록"]);
     expect(tabs().every((t) => list.contains(t))).toBe(true);
   });
 
@@ -230,7 +230,7 @@ describe("RoleCardSheet 앰버 점 (D-11)", () => {
 
   it("숫자가 어디에도 안 보인다", () => {
     renderSheet({ role: "police", unread: 3, newCount: 3, tab: "role" });
-    expect(tablist()?.textContent).toBe("내 역할활동 기록");
+    expect(tablist()?.textContent).toBe("내 직업활동 기록");
     expect(tablist()?.textContent).not.toMatch(/\d/);
   });
 });
@@ -286,7 +286,7 @@ describe("RoleCardSheet 뒷면·역할 없음", () => {
 
   it("역할 없음: `아직 역할이 없어요`, 탭 없음", () => {
     renderSheet({ role: null });
-    expect(document.querySelector(".mf-rolecard__empty")?.textContent).toBe("아직 역할이 없어요");
+    expect(document.querySelector(".mf-rolecard__empty")?.textContent).toBe("아직 직업이 없어요");
     expect(tablist()).toBeNull();
     expect(document.querySelector("img")).toBeNull();
   });
@@ -434,8 +434,8 @@ describe("RoleCardSheet 공용 기록 제거", () => {
       },
     };
     render(<RoleCardSheet view={view} showBack={false} tab="role" onTab={vi.fn()} unread={0} newCount={0} onClose={vi.fn()} />);
-    expect(tabs().map((t) => t.textContent)).toEqual(role === "citizen" ? [] : ["내 역할", "활동 기록"]);
-    const sheet = screen.getByRole("dialog", { name: "역할 카드" });
+    expect(tabs().map((t) => t.textContent)).toEqual(role === "citizen" ? [] : ["내 직업", "활동 기록"]);
+    const sheet = screen.getByRole("dialog", { name: "직업 카드" });
     expect(sheet.querySelector("[data-answer-correct], [data-answer-row], [data-suspect-list]")).toBeNull();
     expect(sheet.textContent).not.toContain("해리포터");
   });

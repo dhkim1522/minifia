@@ -55,11 +55,11 @@ afterEach(() => {
 describe("useWillLetter", () => {
   it("밤 → 아침에 유언 카드가 이미 있으면 편지(T0 = 렌더 + 400)를 돌려주고 채팅 공개 시각을 맞춘다", () => {
     const s = setup();
-    s.give(card("will", 3, 1, "현우 님 말투가\n이상해요"));
+    s.give(card("will", 3, 1, "현우님 말투가\n이상해요"));
     s.rerender(morning());
     const letter = s.hook.result.current;
-    expect(letter).toMatchObject({ seat: 3, name: "지호", text: "현우 님 말투가 이상해요", t0: T + 400 });
-    expect(letter?.announce).toMatchObject({ text: "지호 님이 탈락했어요", icon: "target" });
+    expect(letter).toMatchObject({ seat: 3, name: "지호", text: "현우님 말투가 이상해요", t0: T + 400 });
+    expect(letter?.announce).toMatchObject({ text: "지호님이 탈락했어요", icon: "target" });
     expect(s.chat.visibleLines("all", T + 400 + LETTER_CHAT_AT_MS - 1)).toHaveLength(0);
     expect(s.chat.visibleLines("all", T + 400 + LETTER_CHAT_AT_MS)).toHaveLength(1);
   });

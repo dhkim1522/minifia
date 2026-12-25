@@ -1501,7 +1501,7 @@ async function sandboxParityFlow(ctx) {
       await page.locator("[data-answer-input]").waitFor();
       return { role, keyword: keyword.phaseDurationMs, map: keyword.map };
     }));
-    record(id, "SP-PARITY", "테스트 도구를 쓸 필요 없이 동일한 재즈 바·역할 확인·단서 입력 규칙을 쓴다",
+    record(id, "SP-PARITY", "테스트 도구를 쓸 필요 없이 동일한 재즈 바·직업 확인·단서 입력 규칙을 쓴다",
       states[0].map === "bar" && states[0].keyword === 35_000 && states[0].role > 0
       && JSON.stringify(states[0]) === JSON.stringify(states[1]), JSON.stringify(states));
   } finally {
@@ -1549,7 +1549,7 @@ async function botFillFlow(ctx) {
     rec(`${id}/mixed`, "BF3", "테스트 도구에서도 친구를 유지하며 봇만 채우고 줄인다", shrunk.me.seat === seat && shrunk.players.some(p => p.seat === seat));
     await fill("테스트 도구", 8, 2);
     await startGame(page, tracker);
-    rec(`${id}/mixed`, "BF4", "친구 둘과 봇 여섯이 역할 확인까지 들어간다", tracker.last().players.length === 8);
+    rec(`${id}/mixed`, "BF4", "친구 둘과 봇 여섯이 직업 확인까지 들어간다", tracker.last().players.length === 8);
   } finally {
     await guest.context.close().catch(() => {});
   }
@@ -1600,7 +1600,7 @@ async function seatedOpeningFlow(ctx) {
   const assigning = await tracker.waitFor((v) => v.phase === "assigning", 5000, "착석 시작");
   rec(`${id}/assigning`, "SO1", "재즈 바에서 착석 중에는 역할과 동료를 공개하지 않는다", assigning.map === "bar" && assigning.me.role === undefined && assigning.me.allies === undefined);
 
-  const reveal = await tracker.waitFor((v) => v.phase === "roleReveal", 8000, "역할 확인 도착");
+  const reveal = await tracker.waitFor((v) => v.phase === "roleReveal", 8000, "직업 확인 도착");
   await waitForPhaseStart(page, reveal);
   await page.locator(".mf-reveal__stage .mf-card").waitFor({ state: "visible", timeout: 8000 });
   const roleStart = reveal.phaseEndsAt - reveal.phaseDurationMs;
@@ -1608,7 +1608,7 @@ async function seatedOpeningFlow(ctx) {
     seats: reveal.players.map(p => p.seat), at: roleStart,
   });
   const chairCount = new Set(chairs.filter(Boolean).map(({ x, z }) => `${x.toFixed(2)}:${z.toFixed(2)}`)).size;
-  rec(`${id}/role`, "SO2", `역할 확인 시점에는 ${total}명이 서로 다른 테이블 의자에 있다`,
+  rec(`${id}/role`, "SO2", `직업 확인 시점에는 ${total}명이 서로 다른 테이블 의자에 있다`,
     chairCount === total && chairs.every(p => p !== null && Math.abs(Math.hypot(p.x, p.z) - 2.04) < 0.03));
   const eye = (projection = "eye") => page.waitForFunction((want) => window.__mfCamera?.projection === want, projection, { timeout: 8000 });
   await eye();
@@ -1616,7 +1616,7 @@ async function seatedOpeningFlow(ctx) {
   const roleFace = page.locator(".mf-reveal__stage .mf-card--front");
   if (!(await roleFace.isVisible())) await page.locator(".mf-reveal__stage .mf-card").click();
   await roleFace.waitFor({ state: "visible", timeout: 5000 });
-  rec(`${id}/role`, "SO3", "내 자리 눈높이에서 역할 카드를 열 수 있다", true);
+  rec(`${id}/role`, "SO3", "내 자리 눈높이에서 직업 카드를 열 수 있다", true);
   await checkRoomWidth(ctx, `${id}/role`, page, [".mf-reveal__header"], [".mf-reveal__stage .mf-card"]);
 
   const sameStage = () => page.evaluate(() => window.__seatedOpeningCanvas !== null
@@ -1652,13 +1652,13 @@ async function seatedOpeningFlow(ctx) {
       shown.ok && centered.ok && delayed && await banner.count() === 0, [shown.detail, centered.detail].filter(Boolean).join(" · "));
     return sameChair;
   };
-  await verifyIntro("keyword", /라이어\s*게임/);
+  await verifyIntro("keyword", /첫 단서/);
   await page.locator("[data-keyword-card]").waitFor({ state: "visible", timeout: 6000 });
   await checkRoomWidth(ctx, `${id}/keyword`, page, [".mf-reveal__header"], ["[data-keyword-card]"]);
   await eye();
-  rec(`${id}/keyword`, "SO4", "라이어게임까지 역할 확인과 같은 눈높이 장면이 이어진다", await sameStage() && await atOwnChair());
+  rec(`${id}/keyword`, "SO4", "라이어게임까지 직업 확인과 같은 눈높이 장면이 이어진다", await sameStage() && await atOwnChair());
 
-  await verifyIntro("dayAnnounce", /답안\s*공개|답안\s*발표/);
+  await verifyIntro("dayAnnounce", /단서 공개/);
   const presenting = await tracker.waitFor(v => v.day?.keyword?.presentation?.order === 1, 4000, "첫 답 발표");
   await page.locator("[data-answer-presentation]").waitFor({ state: "visible", timeout: 4500 });
   await eye();
@@ -1676,7 +1676,7 @@ async function seatedOpeningFlow(ctx) {
     && await page.locator("[data-table-view]").count() === 0);
   await checkRoomWidth(ctx, `${id}/discussion`, page, [".mf-game__header", ".mf-game__panel"], ['[data-dock-pane="chat"]']);
 
-  for (const [phase, title, projection] of [["nomination", "지목", "shot"], ["defense", "최후 변론", "shot"], ["verdict", "생사 투표", "shot"], ["execution", "처형", "shot"], ["night", "소등", "eye"]]) {
+  for (const [phase, title, projection] of [["nomination", "지목", "shot"], ["defense", "최후 변론", "shot"], ["verdict", "생사 투표", "shot"], ["execution", "처형", "shot"], ["night", "밤", "eye"]]) {
     let sameChair;
     if (phase === "execution") {
       await skipTo(page, tracker, phase);
@@ -1872,7 +1872,7 @@ async function dayFlow(ctx) {
       rec(sc, "NM4", `이름표를 누르면 고른 것으로 표시된다 (${humans[N - 1].who})`, last.ok, last.detail);
       const shown = await attempt(() => Promise.all(humans.map((x) => untilGame(x.page, (g) => g.moment?.kind === "point-result", 9000, "지목 공개"))));
       const reveal = await Promise.all(humans.map((x) => readGame(x.page)));
-      rec(sc, "NM8", `모두 고르면 모든 화면이 '${N - 1}명이 가리켰다' 와 방장 이름을 보여 준다`, shown.ok && reveal.every((g) => g.moment?.votes === N - 1 && g.moment.title === GAME_HOST_NICK), shown.ok ? JSON.stringify(reveal.map((g) => [g.moment?.title, g.moment?.votes])) : shown.detail);
+      rec(sc, "NM8", `모두 고르면 모든 화면이 '${N - 1}명이 지목했어요' 와 방장 이름을 보여 준다`, shown.ok && reveal.every((g) => g.moment?.votes === N - 1 && g.moment.title === GAME_HOST_NICK), shown.ok ? JSON.stringify(reveal.map((g) => [g.moment?.title, g.moment?.votes])) : shown.detail);
       await gameGH(ctx, id, "point-result", guests[0]);
       const toDefense = await attempt(() => ht.waitFor((v) => v.phase === "defense", 9000, "지목 공개 → 최후 변론"));
       rec(sc, "NM9", "가장 많이 가리킨 사람(방장)이 최후 변론을 한다", toDefense.ok && ht.last().day?.candidate === hostSeat, `단계 ${ht.last().phase} · 후보 ${ht.last().day?.candidate}`);
@@ -2269,8 +2269,8 @@ async function noexecFlow(ctx) {
       await skipTo(hp, ht, "defense");
       await armAnnounceWatch(hp, { nightSummary: true });
       await skipTo(hp, ht, "verdict");
-      const spared = await attempt(() => untilGame(hp, (g) => g.moment?.kind === "verdict-result" && g.moment.title === "살았다", 16_000, "부결 결과"));
-      rec(sc, "NE8", "과반이 살리면 화면이 '살았다' 고 말한다", spared.ok, spared.detail);
+      const spared = await attempt(() => untilGame(hp, (g) => g.moment?.kind === "verdict-result" && g.moment.title === "살아남았어요", 16_000, "부결 결과"));
+      rec(sc, "NE8", "과반이 살리면 화면이 '살아남았어요' 라고 말한다", spared.ok, spared.detail);
       await noExecChecks(rec, sc, { ht, pages: [hp], watch: hp, from, reason: "rejected", forbidden: ["execution"], big: false });
     } finally {
       await closeGame(game);
@@ -2291,7 +2291,7 @@ async function noexecFlow(ctx) {
       const picks = await Promise.all(humans.map((x, i) => attempt(() => tapTurnPick(x.page, seats[(i + 1) % seats.length]))));
       rec(sc, "NE0", "사람 넷이 함께 다음 사람을 가리킨다(1·1·1·1)", picks.every((r) => r.ok), picks.map((r) => r.detail).filter(Boolean).join("; "));
       const split = await attempt(() => untilGame(hp, (g) => g.moment?.kind === "point-result", 9000, "지목 공개"));
-      rec(sc, "NE9", "공개에서 손가락이 갈렸다고 말한다", split.ok && (await readGame(hp)).moment?.title === "손가락이 갈렸다", split.detail);
+      rec(sc, "NE9", "공개에서 의견이 갈렸다고 말한다", split.ok && (await readGame(hp)).moment?.title === "의견이 갈렸어요", split.detail);
       await noExecChecks(rec, sc, { ht, pages: humans.map((x) => x.page), watch: guests[0].page, from, reason: "tie", forbidden: ["defense", "verdict", "execution"] });
     } finally {
       await closeGame(game);
@@ -2527,8 +2527,8 @@ async function nightUntil(page, pred, ms = 6000) {
   }
 }
 
-const MORNING_SAVED = "누군가를 지켜냈어요";
-const MORNING_SENTENCE_RE = /님이 탈락했어요$|^누군가를 지켜냈어요$|^아무 일도 없었습니다$/;
+const MORNING_SAVED = "누군가를 지켜 냈어요";
+const MORNING_SENTENCE_RE = /님이 탈락했어요$|^누군가를 지켜 냈어요$|^아무 일도 없었어요$/;
 
 /** 결과 발표 문장(탈락·지켜냄·아무 일도)이 나올 때까지 알림 기록을 본다. 밤 진입 때 남은 알림('처형 없음' 등)은 건너뛴다. */
 async function waitMorningAnnounce(page, ms, re = MORNING_SENTENCE_RE) {
@@ -2605,7 +2605,7 @@ async function morningLetterChecks(ctx, sc, rec, game, { appearMaxMs, announceRe
     await shot(hp, join(OUT_DIR, `morning-letter-${ctx.size.label}.png`));
   }
   if (snap) {
-    rec(sc, "LT12", "머리글이 '{이름} 님의 유언' 이고 글 줄을 이으면 저장한 유언과 같다(줄이 잘리지 않았다)", snap.head?.text === `${name} 님의 유언` && snap.lines.length > 0 && wills.some((w) => (snap.lineTexts ?? []).join("").replace(/\s/g, "") === w.replace(/\s/g, "")), `머리글 ${snap.head?.text}, 줄 ${JSON.stringify(snap.lineTexts)}`);
+    rec(sc, "LT12", "머리글이 '{이름}님의 유언' 이고 글 줄을 이으면 저장한 유언과 같다(줄이 잘리지 않았다)", snap.head?.text === `${name}님의 유언` && snap.lines.length > 0 && wills.some((w) => (snap.lineTexts ?? []).join("").replace(/\s/g, "") === w.replace(/\s/g, "")), `머리글 ${snap.head?.text}, 줄 ${JSON.stringify(snap.lineTexts)}`);
     rec(sc, "LT13", "편지 본문은 30px 이상의 손글씨로 가운데 정렬되며 넘칠 때 스크롤할 수 있다",
       snap.lineFontPx >= 30 && (snap.scrollGap <= 1 || snap.canReadByScrolling) && snap.align === "center" && snap.penLoaded,
       `글꼴 ${snap.family}, ${snap.lineFontPx}px/${snap.lineHeightPx}px, 로드 ${snap.penLoaded}, ${snap.align}, 넘침 ${snap.scrollGap}px, 스크롤 ${snap.canReadByScrolling}`);
@@ -2725,7 +2725,7 @@ async function nightAssassin(ctx) {
     if (morning?.text === MORNING_SAVED) throw new SetupError("의사 봇이 우연히 이 밤의 대상을 지킴");
     const chalk = await nightUntil(hp, (x) => x.chalk !== null, 2000);
     rec(sc, "MA1", "아침에 암살 현장 분필([data-chalk])이 있다", !!chalk && /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(chalk.chalk), `chalk ${chalk?.chalk ?? "없음"}`);
-    rec(sc, "MA2", `아침 알림이 '${victim} 님이 탈락했어요' 이다`, morning?.text === `${victim} 님이 탈락했어요`, `알림 ${log.filter((a) => a.text).map((a) => a.text).join(" → ") || "없음"}`);
+    rec(sc, "MA2", `아침 알림이 '${victim}님이 탈락했어요' 이다`, morning?.text === `${victim}님이 탈락했어요`, `알림 ${log.filter((a) => a.text).map((a) => a.text).join(" → ") || "없음"}`);
     if (morning) {
       recMany(rec, sc, announceChecks(morning, { fontPx: ctx.size.w <= 350 ? 16 : 20 }), " (아침)");
       rec(sc, "MA2b", "탈락 문장 옆 조준 아이콘이 22px이다", morning.iconWidth === 22, `폭 ${morning.iconWidth}px`);
@@ -2875,7 +2875,7 @@ async function nightSaved(ctx, shared) {
     await skipTo(hp, ht, "morning");
     await untilGame(hp, (x) => x.phase === "morning", 6000, "아침 도착");
     const { log, morning } = await waitMorningAnnounce(hp, 6000);
-    rec(sc, "SV5", "아침 알림이 '누군가를 지켜냈어요' 이다", morning?.text === MORNING_SAVED, `알림 ${log.filter((a) => a.text).map((a) => a.text).join(" → ") || "없음"}`);
+    rec(sc, "SV5", "아침 알림이 '누군가를 지켜 냈어요' 이다", morning?.text === MORNING_SAVED, `알림 ${log.filter((a) => a.text).map((a) => a.text).join(" → ") || "없음"}`);
     if (morning) recMany(rec, sc, announceChecks(morning), " (구출)");
     await sleep(3300); // 카드 공개(2.8초)가 지난 뒤에도 없어야 한다
     await openTableDockPane(hp, "chat");
@@ -2929,7 +2929,7 @@ async function nightMismatch(ctx) {
     await skipTo(hp, ht, "morning");
     await untilGame(hp, (x) => x.phase === "morning", 6000, "아침 도착");
     const { log, morning } = await waitMorningAnnounce(hp, 6000);
-    rec(sc, "MM4", "아침 알림이 '아무 일도 없었습니다' 이다", morning?.text === "아무 일도 없었습니다", `알림 ${log.filter((a) => a.text).map((a) => a.text).join(" → ") || "없음"}`);
+    rec(sc, "MM4", "아침 알림이 '아무 일도 없었어요' 이다", morning?.text === "아무 일도 없었어요", `알림 ${log.filter((a) => a.text).map((a) => a.text).join(" → ") || "없음"}`);
     await sleep(3300);
     await openTableDockPane(hp, "chat");
     const after = await readNight(hp);
@@ -2991,7 +2991,7 @@ async function nightPolice(ctx, shared) {
         const row = hp.locator(".mf-journal__row").first();
         const text = await row.locator(".mf-journal__d").textContent({ timeout: 3000 });
         const accessibleName = await row.getAttribute("aria-label");
-        return text === `${round}라운드` && (accessibleName ?? "").includes(`${round}라운드,`)
+        return text === `${round}일째` && (accessibleName ?? "").includes(`${round}일째,`)
           ? true : { ok: false, detail: `기록의 라운드 표기 '${text}'` };
       } finally {
         await closeRoleCard(hp);
@@ -3035,7 +3035,7 @@ async function nightWill(ctx) {
 }
 
 /** 피해자 편지용 유언(짧은 두 줄감) */
-const VICTIM_WILL = "범인은 분명히 도윤 님이에요";
+const VICTIM_WILL = "범인은 분명히 도윤님이에요";
 
 /** 피해자: 방장 시민이 봇 마피아에게 당한다(4명판). 생사 투표가 부결된 밤과 다음 아침의 막·피해자 연출·유령 화면을 확인한다. */
 async function nightVictim(ctx, shared) {
@@ -3084,10 +3084,10 @@ async function nightVictim(ctx, shared) {
     const cues = await hp.evaluate(() => window.__mfTension ?? null);
     const cueCount = Array.isArray(cues) ? cues.length : 0;
     rec(sc, "VC11", n.tableNight ? "공통 밤 무대는 개인용 맥박 큐를 기록하지 않는다" : "시민 밤에 맥박 큐가 2~4개 기록된다", n.tableNight ? cueCount === 0 : cueCount >= 2 && cueCount <= 4, `큐 ${cueCount}개`);
-    const { log, morning: victimAnn } = await waitMorningAnnounce(hp, 6000, /^암살당했습니다$/);
-    rec(sc, "VC6", "피해자 본인 화면 알림이 '암살당했습니다' 이다", !!victimAnn, `알림 ${log.filter((a) => a.text).map((a) => a.text).join(" → ") || "없음"}`);
+    const { log, morning: victimAnn } = await waitMorningAnnounce(hp, 6000, /^암살당했어요$/);
+    rec(sc, "VC6", "피해자 본인 화면 알림이 '암살당했어요' 이다", !!victimAnn, `알림 ${log.filter((a) => a.text).map((a) => a.text).join(" → ") || "없음"}`);
     if (victimAnn) recMany(rec, sc, announceChecks(victimAnn, { fontPx: ctx.size.w <= 350 ? 16 : 20 }), " (편지가 있는 피해자)");
-    await morningLetterChecks(ctx, sc, rec, game, { appearMaxMs: 700 + 600, announceRe: /^암살당했습니다$/, wills: [VICTIM_WILL], name: nickOf(ht.last(), hostSeat) });
+    await morningLetterChecks(ctx, sc, rec, game, { appearMaxMs: 700 + 600, announceRe: /^암살당했어요$/, wills: [VICTIM_WILL], name: nickOf(ht.last(), hostSeat) });
     const kill = await attempt(async () => {
       const start = performance.now();
       for (;;) {
@@ -3102,7 +3102,7 @@ async function nightVictim(ctx, shared) {
     rec(sc, "VC7", "아침에 암살 번쩍임([data-kill-fx])이 한 번 나타난다", kill.ok && seenNow.kill === 1, `${kill.detail} 나타난 횟수 ${seenNow.kill}`);
     await gameGH(ctx, id, "morning-victim", host);
     const ghost = await nightUntil(hp, (x) => x.ghostView, 9000);
-    rec(sc, "VC9", "'암살당했습니다' 뒤 유령 화면([data-ghost-view])이 된다", !!ghost, "유령 화면이 되지 않음");
+    rec(sc, "VC9", "'암살당했어요' 뒤 유령 화면([data-ghost-view])이 된다", !!ghost, "유령 화면이 되지 않음");
     if (ghost) {
       await settle(hp);
       const appearance = await ghostViewSettled(hp, ht.last(), 4000);
@@ -3161,7 +3161,7 @@ async function nightSizesLetter(ctx, rec) {
     await skipTo(hp, ht, "morning");
     await untilGame(hp, (x) => x.phase === "morning", 6000, "아침 도착");
     if (aliveOf(ht.last()).includes(hostSeat)) throw new SetupError("방장이 이번 밤에 당하지 않음");
-    await morningLetterChecks(ctx, sc, rec, game, { appearMaxMs: 700 + 600, announceRe: /^암살당했습니다$/, wills: [WILL_AT_LIMIT], name: nickOf(ht.last(), hostSeat), earlyClose: true });
+    await morningLetterChecks(ctx, sc, rec, game, { appearMaxMs: 700 + 600, announceRe: /^암살당했어요$/, wills: [WILL_AT_LIMIT], name: nickOf(ht.last(), hostSeat), earlyClose: true });
   } finally {
     await closeGame(game);
   }
@@ -3429,7 +3429,7 @@ async function resultRematchFlow(ctx) {
     await C.page.reload({ waitUntil: "domcontentloaded" });
     const rejoined = await C.tracker.waitFor((v) => C.tracker.seq > beforeReload && v.phase === "ended", 3000, "결과 중 원래 자리로 다시 연결");
     const rejoinedCard = await readResultCard(C.page, "roles");
-    rec(sc, "RM3", "결과 중 재입장해도 원래 자리와 전원 역할이 이어진다",
+    rec(sc, "RM3", "결과 중 재입장해도 원래 자리와 모두의 직업이 이어진다",
       rejoined.me.seat === C.seat && rejoined.code === before.code && rejoinedCard.roles.length === before.result.seats.length);
 
     await step("결과에서 꾸미기 열기", () => A.page.locator('.mf-result [data-room-tool="dress"]').click({ timeout: 4000 }));
@@ -3445,7 +3445,7 @@ async function resultRematchFlow(ctx) {
     rec(sc, "RM4", "누른 사람의 얼굴 줄이 다른 화면에서도 켜지고, 한 사람이라도 남으면 기다린다", lit.ok && ht.last().phase === "ended", lit.detail);
     await checkState(ctx, id, "again-three", game.host);
     await press(hp);
-    const next = await Promise.all(trackers.map((t) => t.waitFor((v) => v.phase === "roleReveal", 12_000, "모두 두 번째 판 역할 확인")));
+    const next = await Promise.all(trackers.map((t) => t.waitFor((v) => v.phase === "roleReveal", 12_000, "모두 두 번째 판 직업 확인")));
     rec(sc, "RM6", "마지막 한 사람이 누르면 대기실 없이 같은 방·같은 좌석으로 새 판 역할 공개까지 간다",
       next.every((v, i) => v.code === before.code && v.me.seat === results[i].me.seat && (v.round ?? 1) === round + 1 && v.result === undefined));
     rec(sc, "RM8", "결과에서 선택한 의상이 다음 판에 이어진다",

@@ -14,7 +14,7 @@ export interface RoleCardButtonProps {
 // 헤더 오른쪽 슬롯의 유일한 버튼(결정 0026, UI-SPEC A·TOOL-01 목록 6). 14페이즈: 두 모양을 아이콘 면 하나(글 없음, 이름은 aria-label)로 통일한다.
 // 모든 역할·모든 시점에 같은 마크업이고 점만 다르다. 점은 장식(aria-hidden)이라 새 기록 여부는 이름이 읽는다 — 이름은 보이는 글자로 시작한다.
 export function RoleCardButton({ unread, onOpen }: RoleCardButtonProps): ReactElement {
-  const label = unread ? "내 역할, 새 기록" : "내 역할";
+  const label = unread ? "내 직업, 새 기록" : "내 직업";
   return (
     <button type="button" className="mf-btn mf-rolecard-btn" aria-label={label} onClick={onOpen}>
       <span className="mf-rolecard-btn__face">

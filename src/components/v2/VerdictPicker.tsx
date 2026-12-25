@@ -21,7 +21,7 @@ export interface VerdictPickerProps {
   call?: boolean;
 }
 
-const VERDICT_TEXT = { group: "생사 투표", yes: "처형", no: "살린다" } as const;
+const VERDICT_TEXT = { group: "생사 투표", yes: "처형하기", no: "살리기" } as const;
 
 export function VerdictPicker({ value, onChange, disabled, call }: VerdictPickerProps) {
   const button = (v: Verdict) => (

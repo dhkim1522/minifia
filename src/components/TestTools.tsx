@@ -22,7 +22,7 @@ import "../styles/testtools.css";
 export const TEST_PHASE_LABEL: Readonly<Record<PhaseId, string>> = {
   lobby: "대기실",
   assigning: "직업 배정",
-  roleReveal: "역할 확인",
+  roleReveal: "직업 확인",
   keyword: "키워드",
   dayAnnounce: "토론 시작",
   discussion: "토론",
@@ -66,7 +66,7 @@ type Pick = RoleId | null;
 const BOT_EXEC_CHIPS: ReadonlyArray<{ value: BotVoteExec; label: string }> = [
   { value: "random", label: "무작위" },
   { value: "yes", label: "모두 처형" },
-  { value: "no", label: "모두 살린다" },
+  { value: "no", label: "모두 살리기" },
 ];
 const BOT_PICK_CHIPS: ReadonlyArray<{ value: BotVotePick; label: string }> = [
   { value: "random", label: "무작위" },

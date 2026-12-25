@@ -166,10 +166,12 @@ function RecallCard({ scene, cast, players }: { scene: Highlight; cast: readonly
   );
 }
 
-function ResultSummary({ cast, players, winner, rolesVisible, mine, again }: {
+function ResultSummary({ cast, players, winner, won, rolesVisible, mine, again }: {
   cast: readonly CastMember[];
   players: RoomView["players"];
   winner: NonNullable<RoomView["result"]>["winner"];
+  /** 내 편이 이겼는가. 이 판에 없던 사람은 undefined */
+  won: boolean | undefined;
   rolesVisible: boolean;
   /** 내 결과 한 줄 */
   mine: string | null;
@@ -178,23 +180,26 @@ function ResultSummary({ cast, players, winner, rolesVisible, mine, again }: {
 }) {
   const icon = winner === "mafiaWin" ? "roleMafia" : "roleCitizen";
   const title = RESULT_TEXT.title[winner];
+  const outcome = won === undefined ? null : <p className="mf-result__outcome" data-result-outcome={won ? "win" : "lose"}>{won ? RESULT_TEXT.won : RESULT_TEXT.lost}</p>;
   const style = { "--mf-result-rows": Math.ceil(cast.length / 2) } as CSSProperties;
   return (
     <section className="mf-result__summary" data-result-summary="" data-winner={winner}
       data-result-summary-step={rolesVisible ? "roles" : "winner"} style={style} aria-label="게임 결과">
       {rolesVisible ? <>
-        <h1 className="mf-result__summary-title">{title}</h1>
+        <div className="mf-result__summary-title">{outcome}<h1>{title}</h1></div>
         {mine === null ? null : <p className="mf-result__mine" data-result-mine="">{mine}</p>}
-        <ol className="mf-result__roles" aria-label="전원 역할">
+        <ol className="mf-result__roles" aria-label="모두의 직업">
           {cast.map(({ seat, job }) => {
             const player = players.find((entry) => entry.seat === seat);
+            const ready = player?.connected === true && player.ready === true;
             return (
-              <li key={seat} className="mf-result__role" data-result-role-row={seat} data-again={player?.connected && player.ready ? "true" : undefined}>
+              <li key={seat} className="mf-result__role" data-result-role-row={seat} data-again={ready ? "true" : undefined}>
                 <PlayerPortrait className="mf-result__role-face" seat={seat} animal={player?.animal} />
                 <div className="mf-result__role-identity">
                   <PlayerName seat={seat}>{player?.nickname ?? `${seat + 1}번 자리`}</PlayerName>
                   <span className={job === "mafia" ? "is-mafia" : undefined}>{ROLE_TEXT[job].name}</span>
                 </div>
+                {ready ? <V2Icon className="mf-result__role-again" name="check" size={18} label={READY_TEXT.ready} /> : null}
               </li>
             );
           })}
@@ -203,6 +208,7 @@ function ResultSummary({ cast, players, winner, rolesVisible, mine, again }: {
       </> : (
         <div className="mf-result__winner-card" data-result-announce="">
           <V2Icon name={icon} size={48} />
+          {outcome}
           <h1>{title}</h1>
         </div>
       )}
@@ -456,7 +462,7 @@ export function ResultScreen({ view, store, chat, send, canSend, offset, epoch, 
         <RecallCard scene={recalled} cast={cast} players={view.players} />
       </> : null}
       {mark >= tl.lightAtMs ? (
-        <ResultSummary cast={cast} players={view.players} winner={winner} rolesVisible={skipped || !state.announce} mine={mine} again={readyPill} />
+        <ResultSummary cast={cast} players={view.players} winner={winner} won={myCast === undefined ? undefined : iWin} rolesVisible={skipped || !state.announce} mine={mine} again={readyPill} />
       ) : null}
       <section ref={panelRef} className="mf-result__panel" data-world-panel="" data-result-panel="">
         <RoomChatDock

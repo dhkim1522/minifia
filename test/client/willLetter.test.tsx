@@ -24,7 +24,7 @@ const { RoomScreen } = await import("../../src/screens/RoomScreen");
 
 const NOW = 1_700_000_000_000;
 const NAMES = ["민수", "영희", "서준", "지아", "도윤", "하은"];
-const WILL = "현우 님 말투가 이상해요";
+const WILL = "현우님 말투가 이상해요";
 
 function viewOf(phase: PhaseId, o: { dead?: number[]; eliminated?: number; saved?: boolean } = {}): RoomView {
   const players: PublicPlayer[] = NAMES.map((nickname, seat) => ({ seat, nickname, connected: true, isHost: seat === 0, ...(o.dead?.includes(seat) ? { alive: false } : {}) }));
@@ -105,10 +105,10 @@ describe("유언 편지 — 암살 아침 (0063-3, C-1·C-2)", () => {
     const reads = [...letter.querySelectorAll("[data-will-read]")];
     expect(reads.length).toBe(1);
     expect(reads[0]!.getAttribute("role")).toBe("status");
-    expect(reads[0]!.textContent).toBe(`지아 님의 유언: ${WILL}`);
+    expect(reads[0]!.textContent).toBe(`지아님의 유언: ${WILL}`);
     expect(reads[0]!.closest("[aria-hidden='true']")).toBeNull();
     const head = letter.querySelector("[data-will-head]")!;
-    expect(head.textContent).toBe("지아 님의 유언");
+    expect(head.textContent).toBe("지아님의 유언");
     expect(head.closest("[aria-hidden='true']")).not.toBeNull();
     const lines = [...letter.querySelectorAll("[data-will-line]")];
     expect(lines.map((l) => l.textContent).join(" ")).toBe(WILL);
@@ -237,7 +237,7 @@ describe("유언 편지 — 암살 아침 (0063-3, C-1·C-2)", () => {
     s.advance(400);
     const letter = letterOf(s.container)!;
     expect(letter.querySelector(".mf-letter__text :is(img, b, script), [data-will-read] :is(img, b, script)")).toBeNull();
-    expect(letter.querySelector("[data-will-read]")!.textContent).toBe(`지아 님의 유언: ${evil}`);
+    expect(letter.querySelector("[data-will-read]")!.textContent).toBe(`지아님의 유언: ${evil}`);
     expect([...letter.querySelectorAll("[data-will-line]")].map((l) => l.textContent).join("")).toContain("<img");
     expect((window as unknown as { __pwn?: number }).__pwn).toBeUndefined();
   });
@@ -269,7 +269,7 @@ const letterOf2 = (over: Partial<WillLetterState> = {}): WillLetterState => ({
   name: "지아",
   text: WILL,
   t0: T + 400,
-  announce: { text: "지아 님이 암살당했습니다", icon: "target" },
+  announce: { text: "지아님이 암살당했어요", icon: "target" },
   ...over,
 });
 const tick = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
@@ -293,7 +293,7 @@ describe("공개 유언 본문과 시간표", () => {
     const body = letter.querySelector("[data-will-line]")!;
     expect(body.textContent).toBe(text);
     expect(letter.querySelectorAll("[data-will-line]")).toHaveLength(1);
-    expect(letter.querySelector("[data-will-head]")!.textContent).toBe(name + " 님의 유언");
+    expect(letter.querySelector("[data-will-head]")!.textContent).toBe(name + "님의 유언");
     expect(letter.querySelector("[data-will-seal]")!.parentElement).toBe(letter.querySelector("[data-will-head]")!.parentElement);
     expect(body.hasAttribute("data-write-at")).toBe(false);
   });

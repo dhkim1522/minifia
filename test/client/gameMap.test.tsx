@@ -197,7 +197,7 @@ describe("GameMap — 토론·밤 도구", () => {
     const activeSurface = () => container.querySelector("[data-room-surface]")?.getAttribute("data-room-surface");
     const input = container.querySelector<HTMLInputElement>("[data-chat-input]")!;
 
-    expect(container.querySelector("[data-guide]")?.textContent).toBe("의심 가는 사람을 이야기해 주세요");
+    expect(container.querySelector("[data-guide]")?.textContent).toBe("의심되는 사람을 이야기해 주세요");
     expect(container.querySelectorAll('[role="timer"]')).toHaveLength(1);
     expect(input).not.toBeNull();
     expect(container.querySelector("[data-chat-open]")).toBeNull();
@@ -232,7 +232,7 @@ describe("GameMap — 토론·밤 도구", () => {
       expect(suspect.getAttribute("aria-disabled")).toBe("true");
       expect(stage.props?.canWalk).toBe(true);
       expect(stage.props?.pick).toBeUndefined();
-      expect(container.textContent).toContain("조금 더 가까이 가 보세요");
+      expect(container.textContent).toContain("조금 더 가까이 가야 해요");
       act(() => vi.advanceTimersByTime(2999));
       expect(endButton(container)).toBeNull();
       act(() => vi.advanceTimersByTime(1));
@@ -678,7 +678,7 @@ describe("GameMap — 헤더·[역할 카드] (UI-SPEC A2)", () => {
     const { container } = mount(makeView());
     fireEvent.click(container.querySelector("[data-game-menu]")!);
     fireEvent.click(container.querySelector("[data-game-menu-role]")!);
-    expect(document.querySelector('dialog[aria-label="역할 카드"]')).not.toBeNull();
+    expect(document.querySelector('dialog[aria-label="직업 카드"]')).not.toBeNull();
   });
 });
 
@@ -710,7 +710,7 @@ describe("GameMap — 단계 제목과 남은 시간", () => {
     ["defense", "최후 변론"],
     ["verdict", "생사 투표"],
     ["execution", "처형"],
-    ["night", "소등"],
+    ["night", "밤"],
     ["morning", "결과 발표"],
   ] as const)("%s 단계에는 제목 %s만 표시한다", (phase, title) => {
     const { container } = mount(makeView({ phase, candidate: 1 }));
@@ -792,7 +792,7 @@ describe("GameMap — 낮 시작 결과 알림과 채팅 줄 (E5 #17~#19)", () =
     expect(announces(m.container).length).toBe(0);
     m.show(makeView({ phase: "dayAnnounce", n: 2, noClock: true }));
     expect(announces(m.container).length).toBe(0);
-    expect(logText(m.container)).toContain("2라운드");
+    expect(logText(m.container)).toContain("2일째");
     advance(2000);
     expect(announces(m.container).length).toBe(0);
   });
@@ -811,14 +811,14 @@ describe("GameMap — 낮 시작 결과 알림과 채팅 줄 (E5 #17~#19)", () =
   it("처음 받은 스냅샷이 낮 시작이면(재접속·새로 고침) 알림도 '일차' 줄도 없다", () => {
     const { container } = mount(makeView({ phase: "dayAnnounce", n: 2, noClock: true }));
     expect(announces(container).length).toBe(0);
-    expect(logText(container)).not.toContain("2라운드");
+    expect(logText(container)).not.toContain("2일째");
   });
 
   it("연결 번호(epoch)가 바뀐 첫 낮 시작 스냅샷도 이펙트 없이 정상 상태로 그린다", () => {
     const m = mount(makeView({ phase: "night" }));
     m.show(makeView({ phase: "dayAnnounce", n: 2, noClock: true }), { epoch: 2 });
     expect(announces(m.container).length).toBe(0);
-    expect(logText(m.container)).not.toContain("2라운드");
+    expect(logText(m.container)).not.toContain("2일째");
   });
 
   it("처형은 큰 알림을 띄우지 않고, 정체가 열리는 순간 채팅에 한 줄이 남는다(그 전에는 결과를 알리지 않는다)", () => {
@@ -826,7 +826,7 @@ describe("GameMap — 낮 시작 결과 알림과 채팅 줄 (E5 #17~#19)", () =
     m.show(makeView({ phase: "execution", candidate: 1, execution: { seat: 1, mafia: true } }));
     advance(EXEC_REVEAL_AT - 1);
     expect(logText(m.container)).not.toContain(DAY_COPY.executedText("영희", true));
-    expect(m.container.textContent).not.toContain("마피아였다");
+    expect(m.container.textContent).not.toContain("마피아였어요");
     advance(1);
     expect(logText(m.container)).toContain(DAY_COPY.executedText("영희", true));
     expect(announces(m.container).length).toBe(0);
@@ -1360,7 +1360,7 @@ describe("GameMap — 동시 지목 이름표 (결정 0130)", () => {
     const pick = stage.props?.pick;
     expect([...(pick?.seats ?? [])].sort()).toEqual([1, 2, 3]);
     expect(pick?.group).toBe("지목");
-    expect(pick?.label("영희")).toBe("영희 님 가리키기");
+    expect(pick?.label("영희")).toBe("영희님 지목하기");
     expect(pick?.mine).toBeUndefined();
   });
 
@@ -1521,7 +1521,7 @@ describe("GameMap — 꺼진 장치의 화면 (19-02, D-09, 22-07)", () => {
   it("토론: [기록] 머리 단추·목격 기록 카드·증거 카드·이름표 표시가 DOM 에 없고 [내 역할] 과 사회자 줄(토론 문구)은 그대로다", () => {
     const { container } = mount(modeView({ phase: "discussion" }));
     expect(census(container)).toBe(NONE);
-    expect(container.querySelector("[data-host-line]")?.textContent).toBe("의심 가는 사람을 이야기해 주세요");
+    expect(container.querySelector("[data-host-line]")?.textContent).toBe("의심되는 사람을 이야기해 주세요");
     expect(container.querySelectorAll("[data-end-discussion]").length).toBe(1);
   });
 
@@ -1530,7 +1530,7 @@ describe("GameMap — 꺼진 장치의 화면 (19-02, D-09, 22-07)", () => {
     expect(census(container)).toBe(NONE);
     advance(2500);
     expect(census(container)).toBe(NONE);
-    expect(container.textContent).toContain("서준 님이 탈락했어요");
+    expect(container.textContent).toContain("서준님이 탈락했어요");
   });
 
   it("낮 단계(지목·변론·생사 투표·처형) 어디에도 기록·흔적·증거 요소가 없다", () => {

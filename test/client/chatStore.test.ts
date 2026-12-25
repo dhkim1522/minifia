@@ -330,10 +330,10 @@ describe("ChatStore: 막힘 알림", () => {
 describe("ChatStore: 시스템 줄·reset (A1)", () => {
   it("시스템 줄은 epoch 가 바뀌어도 남는다", () => {
     const store = ready();
-    store.addSystem("지호 님 입장", { scope: "all", at: 1000, icon: "check" });
+    store.addSystem("지호님 입장", { scope: "all", at: 1000, icon: "check" });
     store.setContext({ pk: "1:0:lobby", channel: "all", epoch: 2 });
     const [line] = store.visibleLines("all");
-    expect(line).toMatchObject({ kind: "system", text: "지호 님 입장", scope: "all", icon: "check" });
+    expect(line).toMatchObject({ kind: "system", text: "지호님 입장", scope: "all", icon: "check" });
   });
 
   it("addSystem 은 구독자를 부르고 revision 을 올린다", () => {
@@ -341,7 +341,7 @@ describe("ChatStore: 시스템 줄·reset (A1)", () => {
     const cb = vi.fn();
     store.subscribe(cb);
     const r = store.revision();
-    store.addSystem("지호 님 입장", { scope: "all", at: 1000 });
+    store.addSystem("지호님 입장", { scope: "all", at: 1000 });
     expect(cb).toHaveBeenCalledTimes(1);
     expect(store.revision()).toBeGreaterThan(r);
   });
@@ -349,7 +349,7 @@ describe("ChatStore: 시스템 줄·reset (A1)", () => {
   it("addSystem 에 kind 를 주면 그 종류로 남고(vote·hot), 안 주면 system 이다 (DAY-04·06)", () => {
     const store = ready();
     store.addSystem("민준 → 도윤", { scope: "all", kind: "vote", at: 1000 });
-    store.addSystem("도윤 님이 앞서요", { scope: "all", kind: "hot", at: 1001 });
+    store.addSystem("도윤님이 앞서요", { scope: "all", kind: "hot", at: 1001 });
     store.addSystem("지목 시작", { scope: "all", at: 1002 });
     expect(store.visibleLines("all").map((l) => l.kind).join(",")).toBe("vote,hot,system");
   });

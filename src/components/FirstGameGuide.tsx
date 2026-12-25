@@ -10,8 +10,12 @@ export interface FirstGameGuideStep {
   text: string;
   target: string;
   completed?: string;
+  /** 대상을 품은 상자. 안내는 이 상자 밖에 놓는다 */
   cardBoundary?: string;
-  inFlowPanel?: { selector: string; cardBoundary: string };
+  /** 대상을 품지 않지만 덮으면 안 되는 카드 */
+  avoid?: string;
+  /** 화면 아래에 이어진 판. 안내는 이 판 위까지만 내려온다 */
+  inFlowPanel?: string;
   preferBelow?: boolean;
   inlineWhenShort?: string;
 }
@@ -43,9 +47,10 @@ function visibleTarget(root: HTMLElement, selector: string): HTMLElement | undef
 function locate(root: HTMLElement, target: HTMLElement, step: FirstGameGuideStep, cardHeight: number, panel: HTMLElement | null): Placement {
   const frame = root.getBoundingClientRect();
   const rect = target.getBoundingClientRect();
-  const cardBoundary = panel === null ? step.cardBoundary : step.inFlowPanel?.cardBoundary;
-  const boundaryElement = cardBoundary === undefined ? null : target.closest(cardBoundary);
-  const boundary = boundaryElement?.getBoundingClientRect() ?? rect;
+  const boundaryElement = step.cardBoundary === undefined ? null : target.closest(step.cardBoundary);
+  const box = boundaryElement?.getBoundingClientRect() ?? rect;
+  const avoided = step.avoid === undefined ? undefined : root.querySelector(step.avoid)?.getBoundingClientRect();
+  const boundary = { top: Math.min(box.top, avoided?.top ?? box.top), bottom: Math.max(box.bottom, avoided?.bottom ?? box.bottom) };
   const viewport = window.visualViewport;
   const safeTop = Math.max(0, (viewport?.offsetTop ?? 0) - frame.top) + 64;
   const panelTop = panel === null ? frame.bottom : panel.getBoundingClientRect().top;
@@ -55,7 +60,7 @@ function locate(root: HTMLElement, target: HTMLElement, step: FirstGameGuideStep
   const top = rect.top - frame.top - 2;
   const width = rect.width + 4;
   const height = rect.height + 4;
-  const center = left + width / 2;
+  const center = box.left + box.width / 2 - frame.left;
   const cardWidth = Math.min(frame.width - 20, 306);
   const cardLeft = Math.min(Math.max(10, center - cardWidth / 2), frame.width - 10 - cardWidth);
   const aboveAnchor = boundary.top - frame.top - 2;
@@ -131,7 +136,7 @@ export function FirstGameGuide({ rootRef, session, scope, steps }: {
           target.setAttribute("aria-describedby", previous === null ? descriptionId : `${previous} ${descriptionId}`);
           described = { element: target, previous };
         }
-        const candidate = step.inFlowPanel ? root.querySelector<HTMLElement>(step.inFlowPanel.selector) : null;
+        const candidate = step.inFlowPanel ? root.querySelector<HTMLElement>(step.inFlowPanel) : null;
         const panel = candidate !== null && !["absolute", "fixed"].includes(getComputedStyle(candidate).position) ? candidate : null;
         watchPanel(panel);
         const next = locate(root, target, step, cardRef.current?.offsetHeight || 60, panel);

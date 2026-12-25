@@ -36,7 +36,7 @@ describe("판 순서와 고정 문구 (O-6, T-10-17)", () => {
   });
 
   it("보이는 이름은 모두 3글자 이하 고정 문구다", () => {
-    expect(ORDER.map((id) => EMOTE_SHORT[id]).join(",")).toBe("박수,최고,악수,춤,깜짝,엉엉,손사래,손가락,목긋기");
+    expect(ORDER.map((id) => EMOTE_SHORT[id]).join(",")).toBe("박수,최고,악수,춤,깜짝,엉엉,손사래,손가락,목 긋기");
     expect(ORDER.every((id) => [...EMOTE_SHORT[id]].length <= 4)).toBe(true);
   });
 

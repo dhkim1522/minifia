@@ -134,5 +134,5 @@ function endsWithBatchim(word: string): boolean {
 /** 스크린리더 live 한 줄: "{이름} 님이 {직업|말 안 함}이라고 말했어요"(받침에 맞는 조사) */
 export function sayLine(nickname: string, claim: BadgeId): string {
   const word = nameOf(claim);
-  return `${nickname} 님이 ${word}${endsWithBatchim(word) ? "이라고" : "라고"} 말했어요`;
+  return `${nickname}님이 ${word}${endsWithBatchim(word) ? "이라고" : "라고"} 말했어요`;
 }

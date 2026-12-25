@@ -255,7 +255,7 @@ describe("게임 중: 버튼 자리와 두 동작 (U-03, U-04)", () => {
     connectionMock.current = conn(makeView({ phase: "night", testMode: true }));
     const { rerender } = render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     fireEvent.click(testBtn() as HTMLElement);
-    expect(within(sheet()).getByText("지금: 소등").textContent).toBe("지금: 소등");
+    expect(within(sheet()).getByText("지금: 밤").textContent).toBe("지금: 밤");
     connectionMock.current = conn(makeView({ phase: "morning", testMode: true }));
     rerender(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(within(sheet()).getByText("지금: 결과 발표").textContent).toBe("지금: 결과 발표");
@@ -402,7 +402,7 @@ describe("대기실: 시트의 봇 생사 투표·봇 지목 (P-13)", () => {
   const execChip = (name: string) => within(execGroup()).getByRole("button", { name }) as HTMLButtonElement;
   const pickChip = (name: string) => within(pickGroup()).getByRole("button", { name }) as HTMLButtonElement;
   const pressed = (b: HTMLButtonElement) => b.getAttribute("aria-pressed");
-  const EXEC_NAMES = ["무작위", "모두 처형", "모두 살린다"];
+  const EXEC_NAMES = ["무작위", "모두 처형", "모두 살리기"];
   const PICK_NAMES = ["무작위", "방장", "방장 아닌 사람"];
 
   it("두 그룹이 role=group 과 aria-label 을 가지고 칩 이름이 계약대로이며 기본은 둘 다 무작위다", () => {
@@ -448,7 +448,7 @@ describe("대기실: 시트의 봇 생사 투표·봇 지목 (P-13)", () => {
 
   it("이미 눌린 칩을 다시 눌러도 보내지 않는다", () => {
     const { conn: c } = openSheet({ testBotVote: { exec: "no", pick: "host" } });
-    fireEvent.click(execChip("모두 살린다"));
+    fireEvent.click(execChip("모두 살리기"));
     fireEvent.click(pickChip("방장"));
     expect(sent(c)).toBe("[]");
     cleanup();

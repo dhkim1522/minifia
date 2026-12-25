@@ -44,7 +44,7 @@ describe("WillSheet — 유언 한 번 쓰기 (WILL-01, 트레이서)", () => {
     expect(root.getAttribute("aria-label")).toBe("유언");
     expect(root.getAttribute("data-will-sheet")).toBe("will");
     expect(document.activeElement).toBe(area(container));
-    expect(area(container).getAttribute("placeholder")).toBe("죽으면 모두에게 보여요");
+    expect(area(container).getAttribute("placeholder")).toBe("내가 탈락하면 모두에게 공개돼요");
     expect(count(container)).toBe("0/20");
   });
 

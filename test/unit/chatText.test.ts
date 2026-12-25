@@ -15,7 +15,7 @@ describe("EMOTE_LABEL (UI-SPEC 동작 종류 표)", () => {
       clap: "박수",
       cry: "엉엉",
       handshake: "악수",
-      point: "손가락질",
+      point: "가리키기",
       praise: "최고",
       surprise: "깜짝",
       dance: "춤",

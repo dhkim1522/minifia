@@ -276,7 +276,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
       close();
     }}>
       {!paused && pane === "closed" && latest?.seat !== undefined ? (
-        <button type="button" className="mf-game-dock__peek" aria-label={`${latest.name ? `${latest.name} 님의 메시지` : "최근 메시지"}, ${latest.text}, 채팅 열기`} data-dock-peek="" onClick={() => {
+        <button type="button" className="mf-game-dock__peek" aria-label={`${latest.name ? `${latest.name}님의 메시지` : "최근 메시지"}, ${latest.text}, 채팅 열기`} data-dock-peek="" onClick={() => {
           tabs.current.chat?.focus({ preventScroll: true });
           open("chat");
         }}>

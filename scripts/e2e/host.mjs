@@ -176,9 +176,9 @@ export function makeHostFlows({ recorder, attempt, startHost, openGuest, closeGa
       const round = view.day?.n ?? 1;
       const correctAnnouncement = header.announcementCount === 1 && header.announcementReady &&
         (phase === "lobby" ? header.announcement === "" : header.announcement !== "") &&
-        (phase !== "dayAnnounce" || header.announcement === (presenting ? "답안 공개" : `${round}라운드 토론 시작`)) &&
+        (phase !== "dayAnnounce" || header.announcement === (presenting ? "단서 공개" : `${round}일째 토론 시작`)) &&
         (phase !== "answerReveal" || header.announcement === "제시어 공개") &&
-        (phase !== "night" || header.announcement.includes(`${round}라운드 소등. `)) &&
+        (phase !== "night" || header.announcement.includes(`${round}일째 밤. `)) &&
         (phase !== "morning" || header.announcement.startsWith("결과 발표. "));
       const correctGuide = header.guideCount === 1 && header.guideReady && (!GUIDED_PHASES.includes(phase) || header.guideAccessible);
       rec(sc, "HB", `헤더와 화면 읽기 안내가 현재 단계에 맞는다 (${phase})`,
@@ -186,7 +186,7 @@ export function makeHostFlows({ recorder, attempt, startHost, openGuest, closeGa
         correctTimer && correctAnnouncement && correctGuide && header.obsolete === 0,
         `헤더 ${header.headers} · 게이지 ${header.timers.length}/${expectTimers[0]} · 타이머 ${correctTimer} · 단계 안내 ${correctAnnouncement} · 사회자 줄 ${correctGuide} · 구형 요소 ${header.obsolete}`);
       announcements.set(phase, header.announcement);
-      const titleText = presenting ? "답안 공개" : undefined;
+      const titleText = presenting ? "단서 공개" : undefined;
       await recordPhaseHeader(hp, rec, sc, phase, titleText);
       if (GH_PHASES.includes(phase)) await gameGH(ctx, id, phase, host);
     };
@@ -290,7 +290,7 @@ export function makeHostFlows({ recorder, attempt, startHost, openGuest, closeGa
       }
       await startGame(hp, ht);
       await settle(hp);
-      await readTools(hp, rec, `${id}/roleReveal`, "역할 확인");
+      await readTools(hp, rec, `${id}/roleReveal`, "직업 확인");
       await skipTo(hp, ht, "discussion");
       await settleBand(hp, ht, "discussion").catch(() => {});
       await readTools(hp, rec, `${id}/discussion`, "토론");
@@ -298,9 +298,9 @@ export function makeHostFlows({ recorder, attempt, startHost, openGuest, closeGa
       const roleSheet = await attempt(async () => {
         await openRoleCard(hp);
       });
-      rec(`${id}/discussion-sheet`, "TL0", "토론에서 [내 역할] 을 눌러 시트가 열린다", roleSheet.ok, roleSheet.detail);
+      rec(`${id}/discussion-sheet`, "TL0", "토론에서 [내 직업] 을 눌러 시트가 열린다", roleSheet.ok, roleSheet.detail);
       if (roleSheet.ok) {
-        await readTools(hp, rec, `${id}/discussion-sheet`, "내 역할 시트");
+        await readTools(hp, rec, `${id}/discussion-sheet`, "내 직업 시트");
         await closeRoleCard(hp).catch(async () => closeTopSheet(hp));
       }
       // 유언 시트
@@ -411,7 +411,7 @@ export function makeHostFlows({ recorder, attempt, startHost, openGuest, closeGa
             items.push({ role, ownRole: role, phase: "discussion-sheet", domText: await readRoomText(hp), callCount: await readCallCount(hp), line: maskNames(band.text, view), idle: false });
             await closeRoleCard(hp);
           });
-          rec(`${flowId}/${role}`, "LK0", `${role}: 토론에서 [내 역할] 시트를 읽는다`, sheet.ok, sheet.detail);
+          rec(`${flowId}/${role}`, "LK0", `${role}: 토론에서 [내 직업] 시트를 읽는다`, sheet.ok, sheet.detail);
         }
         if (phase === "morning") break;
       }

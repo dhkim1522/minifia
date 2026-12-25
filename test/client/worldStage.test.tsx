@@ -1252,7 +1252,7 @@ describe("이름표 맨 앞 겹침 data-front (G-06-4)", () => {
     expect(tagPoint(0)).toEqual({ x: mineX, y: mineY });
     expect(tagPoint(1).x).toBe(54);
     expect(Math.abs(tagPoint(1).y - mineY)).toBeGreaterThanOrEqual(28);
-    fireEvent.click(screen.getByRole("button", { name: "아자차카타파하가 님 내보내기" }));
+    fireEvent.click(screen.getByRole("button", { name: "아자차카타파하가님 내보내기" }));
     expect(s.props.onKick).toHaveBeenCalledWith(1, "아자차카타파하가");
   });
 
@@ -1280,7 +1280,7 @@ describe("접근성 목록과 내보내기 이름표 (MAP-07)", () => {
     const s = await open({}, { players, mySeat: 1, ents });
     const list = screen.getByRole("list", { name: "방에 있는 사람 3명" });
     const items = [...list.querySelectorAll("li")].map((li) => li.textContent);
-    expect(items).toEqual(["민지 님, 방장", "철수 님, 나", "영희 님, 연결 끊김"]);
+    expect(items).toEqual(["민지님, 방장", "철수님, 나", "영희님, 연결 끊김"]);
     expect(s.utils.container.querySelector(".mf-world__tags [data-seat]")?.getAttribute("aria-hidden")).toBe("true");
   });
 
@@ -1291,7 +1291,7 @@ describe("접근성 목록과 내보내기 이름표 (MAP-07)", () => {
 
   it("방장은 끊긴 다른 사람 이름표를 44×44 이상 누르기 영역의 버튼으로 눌러 내보내기를 시작한다", async () => {
     const s = await open({}, { players, mySeat: 0, ents });
-    const btn = screen.getByRole("button", { name: "영희 님 내보내기" });
+    const btn = screen.getByRole("button", { name: "영희님 내보내기" });
     expect(btn.classList.contains("mf-world__kick")).toBe(true);
     fireEvent.click(btn);
     expect(s.props.onKick).toHaveBeenCalledWith(2, "영희");
@@ -1679,12 +1679,12 @@ describe("맵 상태 카드: 실패 (E1 error)", () => {
     world.createThreeRenderer.mockRejectedValue(new UnsupportedRendererError("no webgl"));
     const onPick = vi.fn();
     const onReady = vi.fn();
-    const s = await open({ loadModules: world.loadModules, onReady, pick: { seats: new Set([1]), label: (n) => `${n} 님 가리키기`, onPick, group: "지목할 사람" } });
+    const s = await open({ loadModules: world.loadModules, onReady, pick: { seats: new Set([1]), label: (n) => `${n}님 지목하기`, onPick, group: "지목할 사람" } });
     expect(s.utils.container.querySelector("canvas")).toBeNull();
     expect(s.utils.container.querySelector(".mf-mapcard")).toBeNull();
     expect(s.utils.container.querySelectorAll("[data-flat-seat]")).toHaveLength(2);
     expect(onReady).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: /가리키기/ }));
+    fireEvent.click(screen.getByRole("button", { name: /지목하기/ }));
     expect(onPick).toHaveBeenCalledWith(1);
   });
 
@@ -3135,7 +3135,7 @@ describe("게임 이름표: 지목 버튼·tagProps·canWalk (DAY-04, MAP-04)", 
   const pickOf = (over: Partial<NonNullable<WorldStageProps["pick"]>> = {}): NonNullable<WorldStageProps["pick"]> => ({
     seats: new Set([1, 2, 4]),
     mine: 2,
-    label: (n) => `${n} 님 가리키기`,
+    label: (n) => `${n}님 지목하기`,
     onPick: vi.fn(),
     group: "지목",
     ...over,
@@ -3173,7 +3173,7 @@ describe("게임 이름표: 지목 버튼·tagProps·canWalk (DAY-04, MAP-04)", 
     it("pick 좌석의 이름표만 button[data-pick] 이 되고 aria-label·aria-pressed 가 붙는다", async () => {
       const s = await openPick();
       expect(s.utils.container.querySelectorAll("button[data-pick]")).toHaveLength(3);
-      expect(pickBtn(s, 1).getAttribute("aria-label")).toBe("철수 님 가리키기");
+      expect(pickBtn(s, 1).getAttribute("aria-label")).toBe("철수님 지목하기");
       expect(pickBtn(s, 1).getAttribute("type")).toBe("button");
       expect(pickBtn(s, 2).getAttribute("aria-pressed")).toBe("true");
       expect(pickBtn(s, 1).getAttribute("aria-pressed")).toBe("false");
@@ -3345,7 +3345,7 @@ describe("게임 이름표: 지목 버튼·tagProps·canWalk (DAY-04, MAP-04)", 
 
     it("밤 선택 효과(aim)가 없다: 후보 이름표 버튼은 늘 mf-world__pick 하나이고 누르는 중에도 클래스·data-night-pick·표식이 없다", async () => {
       const s = await open(
-        { scene: SCENE5, pick: { seats: new Set([2, 3, 4]), mine: 3, label: (n: string) => `${n} 님 가리키기`, onPick: () => {}, group: "지목" } },
+        { scene: SCENE5, pick: { seats: new Set([2, 3, 4]), mine: 3, label: (n: string) => `${n}님 지목하기`, onPick: () => {}, group: "지목" } },
         { players: FIVE, ents: FIVE_ENTS() },
       );
       expect(s.utils.container.querySelector("[data-night-pick], [data-night-mark]")).toBeNull();

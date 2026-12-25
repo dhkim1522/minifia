@@ -15,19 +15,19 @@ export const WHISPER_TEXT = {
   modeHint: "귓속말할 사람을 눌러요",
   /** 이름표 묶음의 접근성 이름 */
   groupLabel: "귓속말",
-  tagLabel: (nickname: string): string => `${nickname} 님에게 귓속말`,
-  floatReady: "귓속말 보내기, 이번 라운드에 1번 남음",
-  floatUsed: "이번 라운드에 귓속말을 이미 보냈어요",
-  placeholder: (name: string): string => `${name} 님에게만 보여요`,
+  tagLabel: (nickname: string): string => `${nickname}님에게 귓속말`,
+  floatReady: "귓속말 보내기, 오늘 1번 남음",
+  floatUsed: "오늘은 귓속말을 이미 보냈어요",
+  placeholder: (name: string): string => `${name}님에게만 보여요`,
   inputLabel: "귓속말 입력",
   send: "보내기",
   close: "닫기",
   /** 받은 순간 위 알림(본문 없음) */
-  received: (name: string): string => `${name} 님의 귓속말`,
+  received: (name: string): string => `${name}님의 귓속말`,
   /** 마감 직후 보냈을 때(단계 어긋남) */
   rejectPhase: "지금은 보낼 수 없어요",
   /** 그 밖의 거절 */
-  rejectOther: "보내지 못했어요. 다시 해 보세요",
+  rejectOther: "보내지 못했어요. 다시 시도해 주세요",
   fact: (from: string, to: string): string => `${from}${between}${to}${factSuffix}`,
   toMe: (from: string): string => `${from}${between}나`,
   fromMe: (to: string): string => `나${between}${to}`,

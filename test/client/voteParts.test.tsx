@@ -215,8 +215,8 @@ describe("VerdictPicker (DAY-06, 결정 0053)", () => {
     expect(yes?.type).toBe("button");
     expect(no?.type).toBe("button");
     expect(yes?.classList.contains("mv-verdict__btn")).toBe(true);
-    expect(yes?.textContent).toBe("처형");
-    expect(no?.textContent).toBe("살린다");
+    expect(yes?.textContent).toBe("처형하기");
+    expect(no?.textContent).toBe("살리기");
   });
 
   it("버튼 아이콘은 살린다 thumbUp·처형 thumbDown, 32 크기다", () => {

@@ -40,7 +40,7 @@ export interface WillSheetProps {
   disabled?: boolean;
 }
 
-const WILL_TEXT = { title: "유언", placeholder: "죽으면 모두에게 보여요", close: "닫기", save: "저장", saved: "저장됨" } as const;
+const WILL_TEXT = { title: "유언", placeholder: "내가 탈락하면 모두에게 공개돼요", close: "닫기", save: "저장", saved: "저장됨" } as const;
 /** 기본은 유언 상한(서버 saveWill 과 같은 값). 쪽지는 부르는 쪽이 채팅 상한을 준다. */
 const DEFAULT_MAX = WILL_MAX_GRAPHEMES;
 

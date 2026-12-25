@@ -251,13 +251,13 @@ test("phaseHeaderChecks: 모든 맵 단계의 기대 입력이 통과", () => {
 });
 
 test("phaseHeaderChecks: 제목이 다르거나 옛 시간대 표식이 있으면 D1 실패", () => {
-  assert.deepEqual(failing(phaseHeaderChecks({ ...headerGood("night"), titleText: "밤" }, { phase: "night" })), ["D1"]);
+  assert.deepEqual(failing(phaseHeaderChecks({ ...headerGood("night"), titleText: "소등" }, { phase: "night" })), ["D1"]);
   assert.deepEqual(failing(phaseHeaderChecks({ ...headerGood("morning"), titleText: "아침" }, { phase: "morning" })), ["D1"]);
   assert.deepEqual(failing(phaseHeaderChecks({ ...headerGood(), timeLabels: 1 }, { phase: "discussion" })), ["D1"]);
 });
 
-test("phaseHeaderChecks: 답안 발표와 1라운드 특별투표의 제목도 확인한다", () => {
-  for (const [phase, titleText] of [["dayAnnounce", "답안 공개"], ["verdict", "투표"]]) {
+test("phaseHeaderChecks: 단서 공개와 첫 투표의 제목도 확인한다", () => {
+  for (const [phase, titleText] of [["dayAnnounce", "단서 공개"], ["verdict", "투표"]]) {
     assert.deepEqual(failing(phaseHeaderChecks({ ...headerGood(phase), titleText }, { phase, titleText })), []);
   }
 });

@@ -205,7 +205,7 @@ describe("결선 화면 — 알약·막대·헤더 게이지·위 한 줄 (UI-SP
     expect(m.container.querySelector(".mf-turn__pill")).toBeNull();
     expect(gauge(m.container)).toBeNull();
     expect(line(m.container)).toBeUndefined();
-    expect(result(m.container)?.textContent).toBe("서준 님 3표");
+    expect(result(m.container)?.textContent).toBe("서준님 3표");
     m.show(makeRunoff({ step: 2, left: 1500, tally: [2, 2] }));
     expect(result(m.container)?.textContent).toBe("또 동점이에요");
   });
@@ -221,7 +221,7 @@ describe("결선 화면 — 알약·막대·헤더 게이지·위 한 줄 (UI-SP
     const nicknames = ["민수", "영희", "<b>서준</b>", "지아", "도윤"];
     const m = mount(makeRunoff({ step: 1, nicknames }));
     m.show(makeRunoff({ step: 2, left: 1500, tally: [3, 1], nicknames }));
-    expect(result(m.container)?.textContent).toBe("<b>서준</b> 님 3표");
+    expect(result(m.container)?.textContent).toBe("<b>서준</b>님 3표");
     expect(result(m.container)?.querySelector("b")).toBeNull();
   });
 });
@@ -267,8 +267,8 @@ describe("결선 투표 — 후보 이름표 직접 누르기 (UI-SPEC D-2)", ()
   it("후보가 아닌 산 사람 투표 중: 후보 둘(2·3)만 버튼이고 이름은 '{닉네임} 님에게 투표', 묶음 role=group '결선', 둘 다 깜빡인다", () => {
     const { container } = mount(makeRunoff());
     expect(picks(container).map((b) => b.getAttribute("data-pick"))).toEqual(["2", "3"]);
-    expect(pickOf(container, 2)?.getAttribute("aria-label")).toBe("서준 님에게 투표");
-    expect(pickOf(container, 3)?.getAttribute("aria-label")).toBe("지아 님에게 투표");
+    expect(pickOf(container, 2)?.getAttribute("aria-label")).toBe("서준님에게 투표");
+    expect(pickOf(container, 3)?.getAttribute("aria-label")).toBe("지아님에게 투표");
     expect(container.querySelector('[role="group"][aria-label="결선"]')).not.toBeNull();
     expect(container.querySelectorAll(".mv-tag.is-blink").length).toBe(2);
   });
@@ -389,7 +389,7 @@ describe("결선 — 장면 (UI-SPEC D-1, D-4)", () => {
   it("닉네임은 글자로 그린다: 버튼 이름에 '<b>' 가 HTML 이 되지 않는다", () => {
     const nicknames = ["민수", "영희", "<b>서준</b>", "지아", "도윤"];
     const { container } = mount(makeRunoff({ nicknames }));
-    expect(pickOf(container, 2)?.getAttribute("aria-label")).toBe("<b>서준</b> 님에게 투표");
+    expect(pickOf(container, 2)?.getAttribute("aria-label")).toBe("<b>서준</b>님에게 투표");
     expect(container.querySelector(".mf-world__tags b")).toBeNull();
   });
 });

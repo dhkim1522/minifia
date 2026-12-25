@@ -29,7 +29,7 @@ function rulesFor(css: string, selector: string): string[] {
 
 const TWO_LINES: ChatPanelMessage[] = [
   { key: "a", kind: "player", seat: 2, name: "지호", text: "안녕", ch: "all" },
-  { key: "b", kind: "system", text: "지호 님 입장" },
+  { key: "b", kind: "system", text: "지호님 입장" },
 ];
 
 interface HarnessProps extends Partial<ChatPanelProps> {
@@ -91,7 +91,7 @@ describe("ChatPanel 기록 칸 (CHAT-01)", () => {
     expect(first.textContent).toContain("안녕");
     const second = lines[1] as HTMLElement;
     expect(second.classList.contains("mv-chat__sys")).toBe(true);
-    expect(second.textContent).toBe("지호 님 입장");
+    expect(second.textContent).toBe("지호님 입장");
   });
 
   it("기록 칸 형제로 투명 열기 단추 button[data-chat-open] 이 하나 있고 이름은 '채팅 기록 열기' 이다 (18.1 P181-4)", () => {
@@ -518,7 +518,7 @@ describe("ChatPanel 시스템 줄 종류 vote·hot (DAY-04·05·06)", () => {
   const KINDS: ChatPanelMessage[] = [
     { key: "s", kind: "system", text: "지목 시작" },
     { key: "v", kind: "vote", text: "민준 → 도윤" },
-    { key: "h", kind: "hot", text: "도윤 님이 앞서요" },
+    { key: "h", kind: "hot", text: "도윤님이 앞서요" },
   ];
 
   it("vote 줄은 p.mv-chat__sys.is-vote 안에 point 아이콘 14 와 글자", () => {
@@ -541,12 +541,12 @@ describe("ChatPanel 시스템 줄 종류 vote·hot (DAY-04·05·06)", () => {
   });
 
   it("hot 줄은 p.mv-chat__sys.is-hot 이고 아이콘 요소가 없다 (icon 을 줘도)", () => {
-    const msgs: ChatPanelMessage[] = [{ key: "h", kind: "hot", icon: "check", text: "도윤 님 과반" }];
+    const msgs: ChatPanelMessage[] = [{ key: "h", kind: "hot", icon: "check", text: "도윤님 과반" }];
     const { container } = render(<Harness messages={msgs} />);
     const p = container.querySelector("p.mv-chat__sys.is-hot");
     expect(p).not.toBeNull();
     expect(p?.querySelectorAll("svg").length).toBe(0);
-    expect(p?.textContent).toBe("도윤 님 과반");
+    expect(p?.textContent).toBe("도윤님 과반");
   });
 
   it("기존 system 줄 모양은 그대로다: is-vote·is-hot 없음", () => {
@@ -963,14 +963,14 @@ describe("ChatPanel 보내기 상태와 키보드 열림 (UI-SPEC 입력 상태�
 
 // 09-11 (MORN-02): 유언·쪽지·경찰 카드 블록
 describe("ChatPanel card 메시지 (MORN-02)", () => {
-  const will: ChatPanelMessage = { key: "c1", kind: "card", card: "will", title: "서연 님의 유언", icon: "quill", text: "범인은 2번" };
+  const will: ChatPanelMessage = { key: "c1", kind: "card", card: "will", title: "서연님의 유언", icon: "quill", text: "범인은 2번" };
 
   it("유언 카드는 [data-card=will] 안에 아이콘 16·제목·본문을 그린다", () => {
     const { container } = render(<Harness messages={[will]} />);
     const card = container.querySelector('[data-card="will"]');
     expect(card, "[data-card=will]").toBeInstanceOf(HTMLElement);
     expect(card?.classList.contains("mv-chat__card")).toBe(true);
-    expect(card?.querySelector(".mv-chat__card-title")?.textContent).toBe("서연 님의 유언");
+    expect(card?.querySelector(".mv-chat__card-title")?.textContent).toBe("서연님의 유언");
     expect(card?.querySelector(".mv-chat__card-title svg")?.getAttribute("width")).toBe("16");
     expect(card?.querySelector(".mv-chat__card-text")?.textContent).toBe("범인은 2번");
   });

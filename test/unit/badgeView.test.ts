@@ -190,11 +190,11 @@ describe("badgeFxOf — 두 view 의 차이로 만드는 효과 (UI-SPEC A-1)", 
 
 describe("문구", () => {
   it("sayLine — 받침에 맞는 조사(이라고/라고), 말 안 함도 같은 줄", () => {
-    expect(sayLine("민수", "citizen")).toBe("민수 님이 시민이라고 말했어요");
-    expect(sayLine("민수", "police")).toBe("민수 님이 경찰이라고 말했어요");
-    expect(sayLine("민수", "doctor")).toBe("민수 님이 의사라고 말했어요");
-    expect(sayLine("민수", "mafia")).toBe("민수 님이 마피아라고 말했어요");
-    expect(sayLine("민수", "none")).toBe("민수 님이 말 안 함이라고 말했어요");
+    expect(sayLine("민수", "citizen")).toBe("민수님이 시민이라고 말했어요");
+    expect(sayLine("민수", "police")).toBe("민수님이 경찰이라고 말했어요");
+    expect(sayLine("민수", "doctor")).toBe("민수님이 의사라고 말했어요");
+    expect(sayLine("민수", "mafia")).toBe("민수님이 마피아라고 말했어요");
+    expect(sayLine("민수", "none")).toBe("민수님이 말 안 함이라고 말했어요");
   });
 
   it("UI-SPEC Copywriting Contract 원문", () => {

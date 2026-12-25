@@ -174,7 +174,7 @@ export function useDayFx({ view, epoch, chat }: { view: RoomView | null; epoch: 
       later(line.at ?? 0, () => chat.addSystem(line.text, { scope: line.scope ?? "all", kind: line.kind, ...(line.icon !== undefined ? { icon: line.icon } : {}), at: Date.now() }));
     }
     // 결과 알림: 한 번에 하나, 새 알림이 이전 것을 바꾼다. 첫 스냅샷·재접속은 dayEvents 가 알림을 만들지 않는다.
-    // 밤에 당한 사람은 아침 알림("암살당했습니다")과 함께 산 사람 화면에서 코트 안개 유령으로 남는다(떠오름 없음 — dayEvents 에 fx 가 없다, 18.1 P181-6).
+    // 밤에 당한 사람은 아침 알림("암살당했어요")과 함께 산 사람 화면에서 코트 안개 유령으로 남는다(떠오름 없음 — dayEvents 에 fx 가 없다, 18.1 P181-6).
     const announces = ev.announces;
     // 경찰 조사 결과 카드(NIGHT-09): 본인 기록(me.records)의 같은 연결 view 차이에서만 만든다 — 첫 스냅샷·재접속은 prev 가 없어 null
     const police = reset ? null : policeResultOf(prev, view);

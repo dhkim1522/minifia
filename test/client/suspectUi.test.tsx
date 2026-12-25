@@ -301,7 +301,7 @@ describe("useSuspect — 서버 확인", () => {
     expect(r.result.current.api.said).toBe("");
     r.rerender({ view: makeView({ suspectTo: 1 }), segs });
     expect(r.result.current.guard.peek()).toBeNull();
-    expect(r.result.current.api.said).toBe("영희 님에게 의심을 표시했어요");
+    expect(r.result.current.api.said).toBe("영희님에게 의심 표시를 했어요");
   });
   it("처음 마운트 때 이미 붙어 있던 것은 안내하지 않는다", () => {
     const r = mountHook({ view: makeView({ suspectTo: 1 }), segs: { 0: at(0), 1: at(50) } });
@@ -411,11 +411,11 @@ describe("GameMap — 의심 모드 (P24-5·P24-8)", () => {
     fireEvent.click(suspectBtn(container)!);
     expect(stageEl(container).getAttribute("data-suspect-mode")).toBe("on");
     expect(suspectBtn(container)?.getAttribute("aria-pressed")).toBe("true");
-    expect(hintOf(container)).toBe("의심 가는 캐릭터를 눌러요");
+    expect(hintOf(container)).toBe("의심되는 캐릭터를 눌러요");
     const pick = stage.props!.pick!;
     expect([...pick.seats].sort()).toEqual([1, 2]);
     expect(pick.group).toBe("의심!");
-    expect(pick.label("영희")).toBe("영희 님에게 의심 표시");
+    expect(pick.label("영희")).toBe("영희님에게 의심 표시");
     expect(pick.attr).toBe("data-suspect-tag");
     expect(pick.hit).toBe("body");
   });
@@ -434,7 +434,7 @@ describe("GameMap — 의심 모드 (P24-5·P24-8)", () => {
     fireEvent.click(suspectBtn(container)!);
     expect(stageEl(container).getAttribute("data-suspect-mode")).toBe("off");
     expect(stage.props!.pick).toBeUndefined();
-    expect(hintOf(container)).not.toBe("의심 가는 캐릭터를 눌러요");
+    expect(hintOf(container)).not.toBe("의심되는 캐릭터를 눌러요");
   });
   it("대상을 고르면 suspect 가 한 번 나가고 같은 프레임에 모드가 끝난다(낙관 그림 없음)", () => {
     const { container, send } = mountMap(makeView());
@@ -457,8 +457,8 @@ describe("GameMap — 의심 모드 (P24-5·P24-8)", () => {
     fireEvent.click(suspectBtn(r.container)!);
     expect(hintOf(r.container)).toBeUndefined();
     const pick = stage.props!.pick!;
-    expect(pick.label("영희", 1)).toBe("영희 님에 대한 의심 해제 (내 표시)");
-    expect(pick.label("철수", 2)).toBe("철수 님에게 의심 표시");
+    expect(pick.label("영희", 1)).toBe("영희님 의심 표시 지우기");
+    expect(pick.label("철수", 2)).toBe("철수님에게 의심 표시");
     act(() => {
       pick.onPick(1);
       pick.onPick(1);
@@ -467,7 +467,7 @@ describe("GameMap — 의심 모드 (P24-5·P24-8)", () => {
     expect(suspectBtn(r.container)?.hasAttribute("data-suspect-stuck")).toBe(true);
     r.show(makeView({ day: 1 }));
     expect(suspectBtn(r.container)?.hasAttribute("data-suspect-stuck")).toBe(false);
-    expect(r.container.querySelector("[data-suspect-said]")?.textContent).toBe("영희 님에 대한 내 의심 표시를 해제했어요");
+    expect(r.container.querySelector("[data-suspect-said]")?.textContent).toBe("영희님 의심 표시를 지웠어요");
   });
   it("대상이 죽으면 그 이름표가 버튼에서 빠진다", () => {
     const r = mountMap(makeView());
@@ -481,7 +481,7 @@ describe("GameMap — 의심 모드 (P24-5·P24-8)", () => {
     r.show(makeView({ suspectTo: 1 }));
     const said = r.container.querySelector("[data-suspect-said]");
     expect(said?.getAttribute("role")).toBe("status");
-    expect(said?.textContent).toBe("영희 님에게 의심을 표시했어요");
+    expect(said?.textContent).toBe("영희님에게 의심 표시를 했어요");
   });
 });
 
@@ -492,7 +492,7 @@ describe("GameMap — 근처 0명과 거절 알림 (P24-5·P24-7)", () => {
     expect(suspectBtn(container)?.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(suspectBtn(container)!);
     expect(stageEl(container).getAttribute("data-suspect-mode")).toBe("off");
-    expect(noticeOf(container)?.textContent).toContain("조금 더 가까이 가 보세요");
+    expect(noticeOf(container)?.textContent).toContain("조금 더 가까이 가야 해요");
     expect(sentOf(send).filter((m) => m.t === "suspect")).toEqual([]);
   });
   it("알림은 2.5초 뒤 접힌다", () => {
@@ -512,7 +512,7 @@ describe("GameMap — 근처 0명과 거절 알림 (P24-5·P24-7)", () => {
     act(() => stage.props!.pick!.onPick(1));
     signals.length = 0;
     r.emitError("BAD_MESSAGE");
-    expect(noticeOf(r.container)?.textContent).toContain("조금 더 가까이 가 보세요");
+    expect(noticeOf(r.container)?.textContent).toContain("조금 더 가까이 가야 해요");
     expect(stageEl(r.container).getAttribute("data-suspect-mode")).toBe("off");
     expect(signals).toEqual([{ kind: "deny" }]);
   });

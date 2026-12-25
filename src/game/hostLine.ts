@@ -40,23 +40,23 @@ export interface HostLocal {
 }
 
 /**
- * 문구 표(결정 0083-8, 합쇼체, 마침표 없음). 보이는 줄은 할 일 한 구절이고 공백 포함 19자 이하다(폭 360 한 줄).
+ * 문구 표(결정 0083-8, 해요체, 마침표 없음). 보이는 줄은 할 일 한 구절이고 공백 포함 19자 이하다(폭 360 한 줄).
  * lobby.*·ended 는 띠 면이 보이지 않아 화면에 나오지 않는다(옛 문장 그대로). 빈 문자열은 큰 글·시작 카드가 말하는 동안이다.
  */
 export const HOST_LINES: Readonly<Record<HostKey, string>> = {
-  "lobby.ready": "모두 모였습니다. 시작 단추를 눌러 주세요.",
-  "lobby.gather": "대기실입니다. 친구들이 모일 때까지 기다려 주세요.",
-  "lobby.guest": "대기실입니다. 방장이 시작할 때까지 기다려 주세요.",
+  "lobby.ready": "모두 모였어요. 시작 단추를 눌러 주세요.",
+  "lobby.gather": "친구들이 모일 때까지 기다려 주세요.",
+  "lobby.guest": "방장이 시작할 때까지 기다려 주세요.",
   assigning: "잠시만 기다려 주세요",
-  "roleReveal.act": "내 역할 카드를 확인해 주세요",
+  "roleReveal.act": "내 직업 카드를 확인해 주세요",
   "roleReveal.wait": "그대로 기다려 주세요",
   // 첫날 키워드(P23-8): 역할과 무관한 두 줄 — 문구가 키워드를 말하지 않아야 마피아 화면과 같은 줄이 된다. 제출 전 act, 제출 뒤 wait(23-09).
   "keyword.act": "단서를 한 줄 써요",
   "keyword.wait": "곧 모두의 단서가 나와요",
   "dayAnnounce.wait": "모두 모여 주세요",
   "dayAnnounce.ghost": "지켜봐 주세요",
-  "discussion.act": "의심 가는 사람을 이야기해 주세요",
-  "discussion.ghost": "유령끼리 이야기할 수 있습니다",
+  "discussion.act": "의심되는 사람을 이야기해 주세요",
+  "discussion.ghost": "유령끼리 이야기할 수 있어요",
   "nomination.act": "의심되는 한 명을 골라요",
   "nomination.ghost": "지켜봐 주세요",
   "defense.act": "마지막 변론을 해요",
@@ -76,7 +76,7 @@ export const HOST_LINES: Readonly<Record<HostKey, string>> = {
   "night.ghost": "어둠 속을 지켜봐 주세요",
   // 큰 글(아침 결과)이 말한다
   morning: "",
-  ended: "게임이 끝났습니다. 다음 판을 준비해 주세요.",
+  ended: "게임이 끝났어요. 다음 판을 준비해 주세요.",
   fallback: HOST_FALLBACK,
 };
 

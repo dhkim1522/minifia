@@ -40,7 +40,7 @@ function view(o: Opts = {}): RoomView {
 describe("TURN_COPY", () => {
   it("알약 문구: 마침표·느낌표 없음", () => {
     expect(TURN_COPY.count(2, 4)).toBe("2 / 4");
-    expect(TURN_COPY.turnOf("민준")).toBe("민준 님 차례");
+    expect(TURN_COPY.turnOf("민준")).toBe("민준님 차례");
     expect(TURN_COPY.seconds(6)).toBe("6초");
     for (const s of [TURN_COPY.count(1, 2), TURN_COPY.turnOf("x"), TURN_COPY.seconds(1)]) expect(s).not.toMatch(/[.!]/);
   });
@@ -125,8 +125,8 @@ describe("blockLook — 결선 (UI-SPEC D-1·D-3)", () => {
   it("결과(step 2): end, 알약 없음. 많이 받은 사람이 있으면 '{이름} 님 {k}표', 아니면 '또 동점이에요'", () => {
     const win0 = runoffView(2, { tally: [3, 1] });
     expect(blockLook(win0, RT)).toMatchObject({ mode: "runoff", stage: "end" });
-    expect(turnTopLine(win0)).toBe("도윤 님 3표");
-    expect(turnTopLine(runoffView(2, { tally: [1, 2] }))).toBe("지호 님 2표");
+    expect(turnTopLine(win0)).toBe("도윤님 3표");
+    expect(turnTopLine(runoffView(2, { tally: [1, 2] }))).toBe("지호님 2표");
     expect(turnTopLine(runoffView(2, { tally: [2, 2] }))).toBe("또 동점이에요");
     expect(turnTopLine(runoffView(2, { tally: [0, 0] }))).toBe("또 동점이에요");
   });
@@ -145,7 +145,7 @@ describe("TURN_COPY — 결선 문구 (UI-SPEC Copywriting Contract 원문)", ()
     expect(TURN_COPY.runoffPill).toBe("결선");
     expect(TURN_COPY.runoffWait).toBe("결과를 기다려요");
     expect(TURN_COPY.runoffPick).toBe("둘 중 한 명을 눌러요");
-    expect(TURN_COPY.runoffVotes("민준", 3)).toBe("민준 님 3표");
+    expect(TURN_COPY.runoffVotes("민준", 3)).toBe("민준님 3표");
     expect(TURN_COPY.runoffTie).toBe("또 동점이에요");
     for (const s of [TURN_COPY.tie, TURN_COPY.runoffPill, TURN_COPY.runoffWait, TURN_COPY.runoffPick, TURN_COPY.runoffTie]) expect(s).not.toMatch(/[.!]/);
   });

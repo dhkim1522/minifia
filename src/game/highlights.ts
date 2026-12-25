@@ -34,24 +34,24 @@ function pickOf(row: SummaryRow, isMafia: IsMafia): Highlight | null {
   if (exec?.candidate !== undefined) {
     const seat = exec.candidate;
     if (!exec.passed && isMafia(seat)) {
-      return { n, kind: "spared", title: "마피아를 살려 줬다", focus: seat, faces: sorted(votes.filter((v) => !v.agree && v.seat !== seat).map((v) => v.seat)) };
+      return { n, kind: "spared", title: "마피아를 살려 줬어요", focus: seat, faces: sorted(votes.filter((v) => !v.agree && v.seat !== seat).map((v) => v.seat)) };
     }
     const mafiaYes = votes.filter((v) => v.agree && isMafia(v.seat)).map((v) => v.seat);
     // 마피아가 던지지 않았으면 과반이 안 됐을 때만 '마피아의 표'라고 부른다
     if (exec.passed && !isMafia(seat) && mafiaYes.length > 0 && (exec.yes - mafiaYes.length) * 2 <= exec.yes + exec.no) {
-      return { n, kind: "framed", title: "마피아의 표로 쫓겨났다", focus: seat, faces: sorted(mafiaYes) };
+      return { n, kind: "framed", title: "마피아의 표에 시민이 쫓겨났어요", focus: seat, faces: sorted(mafiaYes) };
     }
   }
   if (night?.target !== undefined && !night.died) {
     const guard = night.guards?.find((g) => g.target === night.target);
-    if (guard !== undefined) return { n, kind: "saved", title: "의사가 막아 냈다", focus: guard.seat, faces: [night.target].filter((s) => s !== guard.seat) };
+    if (guard !== undefined) return { n, kind: "saved", title: "의사가 지켜 냈어요", focus: guard.seat, faces: [night.target].filter((s) => s !== guard.seat) };
   }
   const check = night?.checks?.find((c) => c.isMafia);
-  if (check !== undefined) return { n, kind: "found", title: "경찰이 마피아를 찾았다", focus: check.seat, faces: [check.target] };
+  if (check !== undefined) return { n, kind: "found", title: "경찰이 마피아를 찾았어요", focus: check.seat, faces: [check.target] };
   if (points !== undefined) {
     const { seat, votes: count } = pointedOf(points);
     if (seat !== undefined && count >= 2) {
-      return { n, kind: "crowd", title: `손가락 ${count}개가 모였다`, focus: seat, faces: sorted(points.filter((p) => p.target === seat && p.seat !== seat).map((p) => p.seat)) };
+      return { n, kind: "crowd", title: `${count}명이 한 사람을 지목했어요`, focus: seat, faces: sorted(points.filter((p) => p.target === seat && p.seat !== seat).map((p) => p.seat)) };
     }
   }
   return null;
@@ -68,15 +68,15 @@ function lastOf(row: SummaryRow | undefined, result: GameResult, isMafia: IsMafi
   if (night === undefined && exec?.passed && exec.candidate !== undefined) {
     const seat = exec.candidate;
     const faces = sorted((exec.votes ?? []).filter((v) => v.agree && v.seat !== seat).map((v) => v.seat));
-    if (result.winner === "citizenWin" && isMafia(seat)) return { n, kind: "caught", title: "마지막 마피아를 잡았다", focus: seat, faces };
-    if (result.winner === "mafiaWin" && !isMafia(seat)) return { n, kind: "missed", title: "마지막 투표가 빗나갔다", focus: seat, faces };
+    if (result.winner === "citizenWin" && isMafia(seat)) return { n, kind: "caught", title: "마지막 마피아를 잡았어요", focus: seat, faces };
+    if (result.winner === "mafiaWin" && !isMafia(seat)) return { n, kind: "missed", title: "마지막 투표에서 시민을 잃었어요", focus: seat, faces };
   }
   const mafiaWon = result.winner === "mafiaWin";
   const team = result.seats.filter((s) => isMafia(s.seat) === mafiaWon).map((s) => s.seat);
   const living = team.filter(isLiving);
   const focus = living[0] ?? team[0];
   if (focus === undefined) return null;
-  return { n, kind: "gone", title: mafiaWon ? "마피아가 끝까지 남았다" : "마피아가 자리를 떴다", focus, faces: sorted(living.filter((s) => s !== focus)) };
+  return { n, kind: "gone", title: mafiaWon ? "마피아가 끝까지 살아남았어요" : "마피아가 게임을 떠났어요", focus, faces: sorted(living.filter((s) => s !== focus)) };
 }
 
 export function highlightsOf(result: GameResult, isLiving: (seat: number) => boolean): Highlight[] {

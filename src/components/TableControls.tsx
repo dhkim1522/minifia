@@ -75,7 +75,7 @@ export function TableControls({ players, self, focus, selected, readOnly = false
         const call = !chooseDisabled && night?.callSeats?.has(seat) === true;
         const canHold = cards && identity === null && suspectHold?.seats.has(seat) === true;
         const disabled = chooseDisabled && !canHold;
-        const actionName = chooseDisabled ? player.nickname : pick?.label(player.nickname, player.seat) ?? `${player.nickname} 님 바라보기`;
+        const actionName = chooseDisabled ? player.nickname : pick?.label(player.nickname, player.seat) ?? `${player.nickname}님 바라보기`;
         const name = identity !== null ? `${actionName}, ${identity}` : actionName;
         const label = count > 0 ? `${name}, ${SUSPECT_TEXT.count(count)}${myNote ? ", 내 딱지 있음" : ""}`
           : sure ? `${name}, 확정` : tally > 0 ? `${name}, ${tally}명 선택` : name;

@@ -1282,7 +1282,7 @@ export async function startGame(page, tracker, { onAssigning } = {}) {
     }
     if (caught) await onAssigning();
   }
-  const reveal = await tracker.waitFor((v) => v.phase === "roleReveal", 8000, "역할 확인 도달");
+  const reveal = await tracker.waitFor((v) => v.phase === "roleReveal", 8000, "직업 확인 도달");
   await waitForPhaseStart(page, reveal);
 }
 
@@ -1383,7 +1383,7 @@ export async function skipDayToExecution(page, tracker, voters = []) {
 }
 
 export async function openRoleCard(page) {
-  if ((await dialogOf(page, "역할 카드").count()) === 0) {
+  if ((await dialogOf(page, "직업 카드").count()) === 0) {
     const menu = page.locator("[data-game-menu]");
     if (await menu.count()) {
       if ((await dialogOf(page, "게임 메뉴").count()) === 0) await menu.click({ timeout: 4000 });
@@ -1392,25 +1392,25 @@ export async function openRoleCard(page) {
       await page.locator(".mf-rolecard-btn").click({ timeout: 4000 });
     }
   }
-  await page.locator('dialog[aria-label="역할 카드"].mf-dialog--open').waitFor({ state: "attached", timeout: 5000 });
+  await page.locator('dialog[aria-label="직업 카드"].mf-dialog--open').waitFor({ state: "attached", timeout: 5000 });
   await page.waitForTimeout(300);
 }
 
 /** 열린 역할 카드의 탭을 이름(부분 일치: 점이 있으면 「활동 기록, 새 기록」)으로 누른다. */
 export async function selectRoleCardTab(page, name) {
-  await dialogOf(page, "역할 카드").getByRole("tab", { name }).click();
+  await dialogOf(page, "직업 카드").getByRole("tab", { name }).click();
   await page.waitForTimeout(300);
 }
 
 export async function closeRoleCard(page) {
-  await closeSheet(page, "역할 카드");
+  await closeSheet(page, "직업 카드");
 }
 
 /** 최선 노력: 열린 시트를 닫고 [대기실로 되돌리기] → 대기실에서 [나가기]. 실패는 무시한다. */
 export async function resetAndLeave(page, tracker) {
   try {
     const open = await page.evaluate(() => [...document.querySelectorAll("dialog[open]")].map((d) => d.getAttribute("aria-label") ?? ""));
-    if (open.includes("역할 카드")) await closeRoleCard(page).catch(() => {});
+    if (open.includes("직업 카드")) await closeRoleCard(page).catch(() => {});
     await openTestSheet(page);
     await clickInDialog(page, TT_LABEL, "대기실로 되돌리기");
     await tracker.waitFor((v) => v.phase === "lobby", 3000, "대기실 복귀");
@@ -1429,7 +1429,7 @@ export async function resetAndLeave(page, tracker) {
  * 두 그룹의 칩을 누르고 view 의 me.testBotVote 가 기대와 같아질 때까지 기다린다(둘 다 random 이면 키가 없다).
  */
 export async function setBotVote(page, tracker, { exec = "random", pick = "random" } = {}) {
-  const execLabel = { random: "무작위", yes: "모두 처형", no: "모두 살린다" }[exec];
+  const execLabel = { random: "무작위", yes: "모두 처형", no: "모두 살리기" }[exec];
   const pickLabel = { random: "무작위", host: "방장", other: "방장 아닌 사람" }[pick];
   if (execLabel === undefined || pickLabel === undefined) throw new Error(`setBotVote 값이 올바르지 않음: exec=${exec}, pick=${pick}`);
   const press = (group, label) => dialogOf(page, TT_LABEL).getByRole("group", { name: group, exact: true }).getByRole("button", { name: label, exact: true }).click();

@@ -767,7 +767,7 @@ export const SHOWDOWN_CHIP_ROWS_MAX = 3;
 
 /**
  * 마지막 3인 화면 기하 판정(SH1~SH6). 입력 { mode: "speak"|"point", pill: { rect, minFontPx, parts }, bar, sheet, chips, quote, buttons, panel, viewport: { w, h }, compact }.
- * SH1 알약·막대가 화면 안·알약 글자 ≥ 14 · SH2 알약 조각: speak = `n / 3`·`{이름} 님 차례`·`{초}초`, point = `지목`·`모두 동시에`·`{초}초`
+ * SH1 알약·막대가 화면 안·알약 글자 ≥ 14 · SH2 알약 조각: speak = `n / 3`·`{이름}님 차례`·`{초}초`, point = `지목`·`모두 동시에`·`{초}초`
  * SH3(speak 이고 sheet 가 있을 때) 시트 윗변 = 패널 윗변 ±1·높이 = 패널 높이 ±1·칩 높이 ≥ 44·칩 3줄 이하
  * SH4(quote 가 있을 때) 인용 카드가 알약·막대 아랫변 + 8 ±2 에서 시작·폭 = 화면 폭 − 32 ±2·글자 16 ±0.5·두 줄 이하
  * SH5(point 이고 buttons 가 있을 때) 지목 버튼이 정확히 둘·각 44×44 이상·교차 없음 · SH6 알약·막대 아랫변이 160(압축형 124) ±2 안.
@@ -777,7 +777,7 @@ export function showdownChecks(input) {
   const { mode, pill, bar, sheet, chips, quote, buttons, panel, viewport, compact } = input ?? {};
   const suffix = compact === true ? " (압축형)" : "";
   const L1 = `마지막 3인 알약·막대가 화면 안이고 알약 글자 ${TURN_FONT_MIN}px 이상${suffix}`;
-  const L2 = mode === "point" ? "알약 조각이 `지목`·`모두 동시에`·`{초}초` 이다" : "알약 조각이 `n / 3`·`{이름} 님 차례`·`{초}초` 이다";
+  const L2 = mode === "point" ? "알약 조각이 `지목`·`모두 동시에`·`{초}초` 이다" : "알약 조각이 `n / 3`·`{이름}님 차례`·`{초}초` 이다";
   const L3 = `내 한마디 시트가 패널을 덮는다(윗변·높이 ±1), 칩 높이 ${SHOWDOWN_CHIP_MIN_H} 이상·${SHOWDOWN_CHIP_ROWS_MAX}줄 이하`;
   const L4 = `인용 카드가 알약 아래 ${SHOWDOWN_QUOTE_GAP}±2·폭 화면−${SHOWDOWN_QUOTE_SIDE * 2}±2·글자 ${SHOWDOWN_QUOTE_FONT}±0.5·두 줄 이하`;
   const L5 = `지목 버튼 둘이 각각 ${TAP_MIN}×${TAP_MIN} 이상이고 겹치지 않는다`;
@@ -809,7 +809,7 @@ export function showdownChecks(input) {
   if (!Array.isArray(parts)) out.push(noMeasure("SH2", L2, "parts"));
   else {
     const secOk = parts.length === 3 && /^\d+초$/.test(parts[2]);
-    const ok = mode === "point" ? secOk && parts[0] === "지목" && parts[1] === "모두 동시에" : secOk && /^[1-3] \/ 3$/.test(parts[0]) && / 님 차례$/.test(parts[1]) && parts[1].length > " 님 차례".length;
+    const ok = mode === "point" ? secOk && parts[0] === "지목" && parts[1] === "모두 동시에" : secOk && /^[1-3] \/ 3$/.test(parts[0]) && /님 차례$/.test(parts[1]) && parts[1].length > "님 차례".length;
     out.push(result("SH2", L2, ok ? [] : [`조각 ${mode === "point" ? JSON.stringify(parts) : JSON.stringify([parts[0], parts[1] === undefined ? undefined : "(이름)", parts[2]]).replace(/null/g, "없음")}`]));
   }
   // 알약·막대 아랫변(인용 카드와 SH6 의 기준)
@@ -1641,7 +1641,7 @@ export const CONSOLE_ALLOW = [
     pattern: /was preloaded using link preload but not used within a few seconds/,
     kinds: null,
     localOnly: false,
-    reason: "v1.0 index.html 의 링크 프리로드(역할 카드·일지·배경 그림)가 로비에서 안 쓰여 브라우저가 17개 한 묶음으로 알리는 경고 — 재접속과 무관한 v1.0 의 기존 동작(로비에 머무는 동안 반복해 나옴)",
+    reason: "v1.0 index.html 의 링크 프리로드(직업 카드·일지·배경 그림)가 로비에서 안 쓰여 브라우저가 17개 한 묶음으로 알리는 경고 — 재접속과 무관한 v1.0 의 기존 동작(로비에 머무는 동안 반복해 나옴)",
   },
   {
     id: "offline-net",
@@ -2769,10 +2769,10 @@ export const HOST_ACT_LINES = {
 };
 /** 역할 카드 문구 사본 — src/game/roleText.ts ROLE_TEXT[role].desc, 할 일 한 문장(줄바꿈 없음, 2026-11-12 첫 문장 제거). e2eContract 가 같음을 고정한다. */
 export const ROLE_LINES = {
-  mafia: "불이 꺼지면 노릴 사람을 고르세요.",
-  police: "불이 꺼지면 한 사람을 조사하세요.",
-  doctor: "불이 꺼지면 지킬 사람을 고르세요.",
-  citizen: "단서와 행동을 살펴 마피아를 찾으세요.",
+  mafia: "밤이 되면 없앨 사람을 골라요.",
+  police: "밤이 되면 한 사람을 조사해요.",
+  doctor: "밤이 되면 지킬 사람을 골라요.",
+  citizen: "단서와 행동을 살펴 마피아를 찾아요.",
 };
 const isStr = (x) => typeof x === "string";
 

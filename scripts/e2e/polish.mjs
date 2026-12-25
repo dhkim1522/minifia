@@ -37,7 +37,7 @@ export const MAP_PHASE_TITLES = Object.freeze({
   verdict: "생사 투표",
   execution: "처형",
   answerReveal: "제시어",
-  night: "소등",
+  night: "밤",
   morning: "결과 발표",
 });
 
@@ -818,7 +818,7 @@ export function makePolishFlows({ recorder, attempt, openGame, closeGame }) {
           const f = fold(revealStageChecks(m));
           return { ok: f.ok, detail: f.detail };
         });
-        rec(sc, "A2", `역할 확인 무대: 이름표 0·카드가 단추·띠·소리 단추와 겹치지 않음(${ctx.size.label}, ${role})`, stage.ok, stage.detail);
+        rec(sc, "A2", `직업 확인 무대: 이름표 0·카드가 단추·띠·소리 단추와 겹치지 않음(${ctx.size.label}, ${role})`, stage.ok, stage.detail);
 
         // 뒤집기: 카드를 눌러 앞면을 연다
         const flipped = await attempt(async () => {
@@ -844,12 +844,12 @@ export function makePolishFlows({ recorder, attempt, openGame, closeGame }) {
         const sheet = await attempt(async () => {
           await skipTo(hp, ht, "dayAnnounce");
           await openRoleCard(hp);
-          const boxes = await readRoleLineBoxes(hp, 'dialog[aria-label="역할 카드"] .mf-rolecard__desc');
+          const boxes = await readRoleLineBoxes(hp, 'dialog[aria-label="직업 카드"] .mf-rolecard__desc');
           const r = roleLineBoxChecks(boxes, { max: ROLE_SHEET_MAX_LINES, id: "A1s", count: 1 });
-          rec(sc, r.id, `[내 역할] 시트 ${r.label} (${ctx.size.label}, ${role})`, r.ok, r.detail);
+          rec(sc, r.id, `[내 직업] 시트 ${r.label} (${ctx.size.label}, ${role})`, r.ok, r.detail);
           await closeRoleCard(hp);
         });
-        if (!sheet.ok) rec(sc, "A1t", `[내 역할] 시트를 연다(${ctx.size.label}, ${role})`, false, sheet.detail);
+        if (!sheet.ok) rec(sc, "A1t", `[내 직업] 시트를 연다(${ctx.size.label}, ${role})`, false, sheet.detail);
       } finally {
         await closeGame(game);
       }

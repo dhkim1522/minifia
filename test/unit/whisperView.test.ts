@@ -106,7 +106,7 @@ describe("whisperLine: 줄 모델 (UI-SPEC B-3)", () => {
   });
 
   it("귓속말 줄이 아니면 null (to 없는 시스템 줄·사람 줄)", () => {
-    expect(whisperLine({ kind: "system", text: "민수 님 입장" }, 0, nameOf)).toBeNull();
+    expect(whisperLine({ kind: "system", text: "민수님 입장" }, 0, nameOf)).toBeNull();
     expect(whisperLine({ kind: "player", seat: 1, text: "안녕" }, 0, nameOf)).toBeNull();
   });
 });
@@ -114,16 +114,16 @@ describe("whisperLine: 줄 모델 (UI-SPEC B-3)", () => {
 describe("문구 단일 출처 (UI-SPEC Copywriting Contract 원문)", () => {
   it("헤더 안내·placeholder·알림·거절", () => {
     expect(WHISPER_TEXT.modeHint).toBe("귓속말할 사람을 눌러요");
-    expect(WHISPER_TEXT.placeholder("민수")).toBe("민수 님에게만 보여요");
-    expect(WHISPER_TEXT.received("영희")).toBe("영희 님의 귓속말");
+    expect(WHISPER_TEXT.placeholder("민수")).toBe("민수님에게만 보여요");
+    expect(WHISPER_TEXT.received("영희")).toBe("영희님의 귓속말");
     expect(WHISPER_TEXT.rejectPhase).toBe("지금은 보낼 수 없어요");
-    expect(WHISPER_TEXT.rejectOther).toBe("보내지 못했어요. 다시 해 보세요");
-    expect(WHISPER_TEXT.tagLabel("민수")).toBe("민수 님에게 귓속말");
+    expect(WHISPER_TEXT.rejectOther).toBe("보내지 못했어요. 다시 시도해 주세요");
+    expect(WHISPER_TEXT.tagLabel("민수")).toBe("민수님에게 귓속말");
     expect(WHISPER_TEXT.groupLabel).toBe("귓속말");
   });
 
   it("버튼 이름: 가능 '귓속말 보내기, 이번 라운드에 1번 남음' / 불가 '이번 라운드에 귓속말을 이미 보냈어요'", () => {
-    expect(WHISPER_TEXT.floatReady).toBe("귓속말 보내기, 이번 라운드에 1번 남음");
-    expect(WHISPER_TEXT.floatUsed).toBe("이번 라운드에 귓속말을 이미 보냈어요");
+    expect(WHISPER_TEXT.floatReady).toBe("귓속말 보내기, 오늘 1번 남음");
+    expect(WHISPER_TEXT.floatUsed).toBe("오늘은 귓속말을 이미 보냈어요");
   });
 });

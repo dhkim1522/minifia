@@ -110,9 +110,9 @@ describe("ResultAnnounce label (23-07, P23-20)", () => {
   });
 
   it("label 이 없으면 지금 모양 그대로다 — data-announce-label 0건", () => {
-    const { container } = render(<ResultAnnounce text="영희 님 처형" />);
+    const { container } = render(<ResultAnnounce text="영희님 처형" />);
     expect(container.querySelectorAll("[data-announce-label]")).toHaveLength(0);
-    expect(announceEl(container)?.textContent).toBe("영희 님 처형");
+    expect(announceEl(container)?.textContent).toBe("영희님 처형");
     expect(announceEl(container)?.classList.contains("has-label")).toBe(false);
   });
 
@@ -193,9 +193,9 @@ describe("정답 공개 화면 — 큰 글 (23-07, P23-20, D-22)", () => {
       day: { ...base.day!, keyword: { ...base.day!.keyword!, answers } },
     };
     const m = mount({ ...view, phase: "dayAnnounce" });
-    expect(m.queryByRole("list", { name: "참가자 답안" })).toBeNull();
+    expect(m.queryByRole("list", { name: "모두의 단서" })).toBeNull();
     m.show(view);
-    const list = m.getByRole("list", { name: "참가자 답안" });
+    const list = m.getByRole("list", { name: "모두의 단서" });
     expect(list.children).toHaveLength(8);
     expect(list.querySelectorAll(".mf-keyword-review__dot[aria-hidden='true']")).toHaveLength(8);
     expect(list.querySelectorAll(".mf-keyword-review__name")).toHaveLength(8);
@@ -206,7 +206,7 @@ describe("정답 공개 화면 — 큰 글 (23-07, P23-20, D-22)", () => {
     expect(list.textContent).toContain("가나다라마바사아자차카타파하");
     expect(m.getByText("8명")).not.toBeNull();
     m.show({ ...view, phase: "discussion" });
-    expect(m.queryByRole("list", { name: "참가자 답안" })).toBeNull();
+    expect(m.queryByRole("list", { name: "모두의 단서" })).toBeNull();
   });
 
   it("공개 답안에서는 다른 생존자만 고르고 서버 확인 뒤 표시가 갱신된다", () => {
@@ -246,7 +246,7 @@ describe("정답 공개 화면 — 큰 글 (23-07, P23-20, D-22)", () => {
     const base = makeView({ role: "citizen" });
     const answers = base.players.map(({ seat }) => ({ seat, order: seat + 1, text: "공개 단서" }));
     const m = mount({ ...base, day: { ...base.day!, keyword: { ...base.day!.keyword!, answers } } });
-    const list = m.getByRole("list", { name: "참가자 답안" });
+    const list = m.getByRole("list", { name: "모두의 단서" });
     expect(m.queryByText("아래에 답안 더 있음")).toBeNull();
     expect(m.getAllByRole("listitem")).toHaveLength(answers.length);
     expect(list.tabIndex).toBe(0);
@@ -262,13 +262,13 @@ describe("정답 공개 화면 — 큰 글 (23-07, P23-20, D-22)", () => {
     opener.focus();
     fireEvent.click(opener);
 
-    fireEvent.click(m.getByRole("button", { name: "내 역할" }));
-    const sheet = m.getByRole("dialog", { name: "역할 카드" });
-    expect(m.queryByRole("tablist", { name: "역할 카드 탭" })).toBeNull();
+    fireEvent.click(m.getByRole("button", { name: "내 직업" }));
+    const sheet = m.getByRole("dialog", { name: "직업 카드" });
+    expect(m.queryByRole("tablist", { name: "직업 카드 탭" })).toBeNull();
     expect(sheet.textContent).not.toContain(ANSWER);
     fireEvent(sheet, new Event("cancel", { cancelable: true }));
     advance(260);
-    expect(m.queryByRole("dialog", { name: "역할 카드" })).toBeNull();
+    expect(m.queryByRole("dialog", { name: "직업 카드" })).toBeNull();
     expect(document.activeElement).toBe(opener);
 
   });

@@ -95,16 +95,16 @@ function makeView(o: Spec): RoomView {
 
 describe("사회자 문구 표 (D-03, UI-SPEC)", () => {
   const cases: Array<[string, Spec, string, HostKey, HostLocal?]> = [
-    ["대기실 방장·시작 가능", { phase: "lobby", host: true }, "모두 모였습니다. 시작 단추를 눌러 주세요.", "lobby.ready"],
-    ["대기실 방장·인원 부족", { phase: "lobby", host: true, connected: 3 }, "대기실입니다. 친구들이 모일 때까지 기다려 주세요.", "lobby.gather"],
-    ["대기실 손님", { phase: "lobby", seat: 1, host: false }, "대기실입니다. 방장이 시작할 때까지 기다려 주세요.", "lobby.guest"],
+    ["대기실 방장·시작 가능", { phase: "lobby", host: true }, "모두 모였어요. 시작 단추를 눌러 주세요.", "lobby.ready"],
+    ["대기실 방장·인원 부족", { phase: "lobby", host: true, connected: 3 }, "친구들이 모일 때까지 기다려 주세요.", "lobby.gather"],
+    ["대기실 손님", { phase: "lobby", seat: 1, host: false }, "방장이 시작할 때까지 기다려 주세요.", "lobby.guest"],
     ["배정", { phase: "assigning" }, "잠시만 기다려 주세요", "assigning"],
-    ["역할 확인, 카드 안 봄", { phase: "roleReveal" }, "내 역할 카드를 확인해 주세요", "roleReveal.act", { cardSeen: false }],
-    ["역할 확인, 카드 봄", { phase: "roleReveal" }, "그대로 기다려 주세요", "roleReveal.wait", { cardSeen: true }],
+    ["직업 확인, 카드 안 봄", { phase: "roleReveal" }, "내 직업 카드를 확인해 주세요", "roleReveal.act", { cardSeen: false }],
+    ["직업 확인, 카드 봄", { phase: "roleReveal" }, "그대로 기다려 주세요", "roleReveal.wait", { cardSeen: true }],
     ["낮 시작 산 사람", { phase: "dayAnnounce" }, "모두 모여 주세요", "dayAnnounce.wait"],
     ["낮 시작 유령", { phase: "dayAnnounce", ghost: true }, "지켜봐 주세요", "dayAnnounce.ghost"],
-    ["토론 산 사람", { phase: "discussion" }, "의심 가는 사람을 이야기해 주세요", "discussion.act"],
-    ["토론 유령", { phase: "discussion", ghost: true }, "유령끼리 이야기할 수 있습니다", "discussion.ghost"],
+    ["토론 산 사람", { phase: "discussion" }, "의심되는 사람을 이야기해 주세요", "discussion.act"],
+    ["토론 유령", { phase: "discussion", ghost: true }, "유령끼리 이야기할 수 있어요", "discussion.ghost"],
     ["지목 산 사람", { phase: "nomination", picked: 1 }, "의심되는 한 명을 골라요", "nomination.act"],
     ["지목 유령", { phase: "nomination", ghost: true }, "지켜봐 주세요", "nomination.ghost"],
     ["최후 변론 변론자", { phase: "defense", candidate: 0 }, "마지막 변론을 해요", "defense.act"],
@@ -126,7 +126,7 @@ describe("사회자 문구 표 (D-03, UI-SPEC)", () => {
     ["아침 구출", { phase: "morning", morning: { saved: true } }, "", "morning"],
     ["아침 무사", { phase: "morning", morning: {} }, "", "morning"],
     ["아침 유령(같은 문장)", { phase: "morning", morning: {}, ghost: true }, "", "morning"],
-    ["결과", { phase: "ended", endsAt: null }, "게임이 끝났습니다. 다음 판을 준비해 주세요.", "ended"],
+    ["결과", { phase: "ended", endsAt: null }, "게임이 끝났어요. 다음 판을 준비해 주세요.", "ended"],
   ];
 
   it.each(cases)("%s", (_label: string, spec: Spec, line: string, key: HostKey, local?: HostLocal) => {
@@ -168,7 +168,7 @@ describe("사회자 문구 표 (D-03, UI-SPEC)", () => {
     const empty = (Object.keys(HOST_LINES) as HostKey[]).filter((key) => HOST_LINES[key] === "").sort();
     expect(empty).toEqual(["answerReveal", "execution.passed", "morning"]);
     for (const key of Object.keys(HOST_LINES) as HostKey[]) expect(typeof HOST_LINES[key], key).toBe("string");
-    expect(HOST_LINES["discussion.act"]).toBe("의심 가는 사람을 이야기해 주세요");
+    expect(HOST_LINES["discussion.act"]).toBe("의심되는 사람을 이야기해 주세요");
     expect(HOST_FALLBACK).toBe("잠시만 기다려 주세요");
     expect(Object.keys(HOST_LINES)).not.toContain("errand");
     expect(new Set(matrixKeys())).toContain("discussion.act");
@@ -255,7 +255,7 @@ describe("18.1-12 띠 상태 hostBandModeOf (0083-8)", () => {
   });
 
   it("줄이 있으면 숨는 단계가 아닌 한 show — 시간 행이 없어도", () => {
-    expect(hostBandModeOf(makeView({ phase: "discussion", endsAt: null }), "의심 가는 사람을 이야기해 주세요")).toBe("show");
+    expect(hostBandModeOf(makeView({ phase: "discussion", endsAt: null }), "의심되는 사람을 이야기해 주세요")).toBe("show");
     expect(hostBandModeOf(makeView({ phase: "lobby", host: true, endsAt: null }), HOST_LINES["lobby.ready"])).toBe("off");
   });
 });
@@ -602,7 +602,7 @@ describe("사회자 줄은 판 종류를 읽지 않는다 (19-02, E-3, 22-07: �
   it("낮 시작 발표는 dayAnnounce.wait, 토론은 discussion.act 다", () => {
     const view = (phase: PhaseId): RoomView => makeView({ phase });
     expect(`${hostKeyOf(view("dayAnnounce"))}/${hostKeyOf(view("discussion"))}`).toBe("dayAnnounce.wait/discussion.act");
-    expect(`${hostLineOf(view("dayAnnounce"))}/${hostLineOf(view("discussion"))}`).toBe("모두 모여 주세요/의심 가는 사람을 이야기해 주세요");
+    expect(`${hostLineOf(view("dayAnnounce"))}/${hostLineOf(view("discussion"))}`).toBe("모두 모여 주세요/의심되는 사람을 이야기해 주세요");
   });
 
   it("첫날 답안 발표 동안에는 발표 카드와 헤더 게이지만 사용한다", () => {

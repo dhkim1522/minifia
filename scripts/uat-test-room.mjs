@@ -187,7 +187,7 @@ async function main() {
   check("d", "방장 me.role 이 mafia (지정한 직업)", lastView(host).me.role === "mafia", String(lastView(host).me.role));
   check("d", "손님 프레임 원문에 testMode·testRole 이 없음", guests.every((g) => !g.frames.some((f) => f.raw.includes("testMode") || f.raw.includes("testRole"))), "");
   const revealRole = summary(await act(host, { t: "testRole", role: "police" }));
-  check("d", "역할 확인에서 방장 testRole → WRONG_PHASE", revealRole === "[error:WRONG_PHASE,state:roleReveal]", revealRole);
+  check("d", "직업 확인에서 방장 testRole → WRONG_PHASE", revealRole === "[error:WRONG_PHASE,state:roleReveal]", revealRole);
 
   // ---- e. 단계를 거듭 넘기기 ----
   // 순서 확인은 "허용된 다음 단계 중 하나" 로 본다. 표는 위 PHASE_NEXT 하나다.

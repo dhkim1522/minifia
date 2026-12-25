@@ -27,7 +27,7 @@ function blocksOf({ points, exec, night }: SummaryRow): { title: string; lines: 
   ];
   return [
     { title: "지목", lines: (points ?? []).map((p) => ({ key: `p${p.seat}`, from: p.seat, verb: "→", to: p.target })) },
-    { title: exec === undefined ? "생사 투표" : `생사 투표 · 처형 ${exec.yes} 살린다 ${exec.no}`, lines: (exec?.votes ?? []).map((v) => ({ key: `v${v.seat}`, from: v.seat, verb: v.agree ? "처형" : "살린다" })) },
+    { title: exec === undefined ? "생사 투표" : `생사 투표 · 처형 ${exec.yes} 살리기 ${exec.no}`, lines: (exec?.votes ?? []).map((v) => ({ key: `v${v.seat}`, from: v.seat, verb: v.agree ? "처형" : "살리기" })) },
     { title: "밤", lines: nights },
   ].filter((block) => block.lines.length > 0);
 }

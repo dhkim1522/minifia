@@ -63,7 +63,7 @@ import "../styles/room.css";
 import "../styles/room-menu.css";
 
 // gaveUp: 30초 연결 실패 뒤 [처음으로]. App 은 default 분기로 입장 정보를 지우지 않고 첫 화면으로 간다.
-export type ExitReason = RemovedReason | "replaced" | "gaveUp";
+export type ExitReason = RemovedReason | "votedOut" | "replaced" | "gaveUp";
 
 interface RoomScreenProps {
   code: string;
@@ -76,10 +76,10 @@ interface RoomScreenProps {
 // 단계가 바뀔 때만 보이지 않는 aria-live 영역이 읽는 문구. 대기실은 읽을 것이 없다.
 const PHASE_ANNOUNCE: Record<PhaseId, (view: RoomView) => string> = {
   lobby: () => "",
-  assigning: (view) => view.map === "bar" ? "테이블로 모이고 있어요" : "직업을 배정하고 있습니다",
-  roleReveal: () => "역할 확인",
-  keyword: () => "라이어 게임",
-  dayAnnounce: (view) => keywordPresentationOf(view) === undefined ? `${roundLabel(view.day?.n ?? 1)} 토론 시작` : "답안 공개",
+  assigning: (view) => view.map === "bar" ? "테이블로 모이고 있어요" : "직업을 나눠 주고 있어요",
+  roleReveal: () => "직업 확인",
+  keyword: () => "첫 단서",
+  dayAnnounce: (view) => keywordPresentationOf(view) === undefined ? `${roundLabel(view.day?.n ?? 1)} 토론 시작` : "단서 공개",
   discussion: () => "토론",
   night: nightAnnounce,
   morning: morningAnnounce,
@@ -91,7 +91,7 @@ const PHASE_ANNOUNCE: Record<PhaseId, (view: RoomView) => string> = {
   showdown: () => "마지막 셋", // 09.1.1-15: 마지막 3인 결전 화면(GameMap)
   verdict: () => "생사 투표",
   // 결과가 있으면 승리 팀까지 읽는다(result 없는 옛 서버 프레임은 연결 중… 화면이라 짧은 문구)
-  ended: (view) => (view.result ? winnerText(view.result.winner).announce : "게임이 끝났습니다"),
+  ended: (view) => (view.result ? winnerText(view.result.winner).announce : "게임이 끝났어요"),
 };
 
 // 결과 발표에서는 화면의 공개 결과 또는 본인의 탈락 결과를 읽는다.
@@ -115,11 +115,11 @@ function nightAnnounceBase(view: RoomView): string {
   if (me && !isAlive(me)) return `${head}탈락했어요, 관전 중`;
   switch (view.me.role) {
     case "mafia":
-      return `${head}함께 지목하세요`;
+      return `${head}함께 없앨 사람을 골라요`;
     case "police":
-      return `${head}조사할 사람을 고르세요`;
+      return `${head}조사할 사람을 골라요`;
     case "doctor":
-      return `${head}지킬 사람을 고르세요`;
+      return `${head}지킬 사람을 골라요`;
     case "citizen":
       return `${head}${DAY_COPY.nightHintCitizen}`;
     default:
@@ -132,7 +132,7 @@ function nightAnnounceBase(view: RoomView): string {
 function executionAnnounceOf(view: RoomView): string {
   const seat = view.day?.execution?.seat ?? view.day?.candidate;
   const nickname = seat === undefined ? undefined : view.players.find((p) => p.seat === seat)?.nickname;
-  return nickname === undefined ? "처형" : `${nickname} 님 처형`;
+  return nickname === undefined ? "처형" : `${nickname}님 처형`;
 }
 
 // 장면 키: 낮 시작·토론·지목·최후 변론·생사 투표·처형(지도 단계)은 같은 장면(GameMap)이라 같은 키를 쓴다 — 단계가 바뀌어도 맵(three 렌더러)을 다시 만들지 않는다(DAY-07).
@@ -212,7 +212,7 @@ export function RoomScreen({ code, token, onExit, practice = false }: RoomScreen
           if (e.k === "snap") worldSnaps.current += 1;
           store.applyFrame(e, meta.epoch);
         }
-        else if (e.t === "reported") showPeopleToast(e.ok ? "신고했어요" : "신고하지 못했어요. 다시 해 주세요", e.ok ? "check" : undefined);
+        else if (e.t === "reported") showPeopleToast(e.ok ? "신고했어요" : "신고하지 못했어요. 다시 시도해 주세요", e.ok ? "check" : undefined);
         else if (e.t === "emote") {
           store.applyEmote(e, meta.epoch); // 동작은 채팅 저장소로 보내지 않는다(10-03)
           // 12-10: 몸 동작을 재생하는 바로 그 자리에서 소리 신호 하나. 받지 못한 프레임·옛 연결 번호의 프레임(저장소가 버리는 것)은 신호도 없다(LS-4)
@@ -419,9 +419,11 @@ export function RoomScreen({ code, token, onExit, practice = false }: RoomScreen
   const testTools = view?.me.isHost === true && testFeaturesEnabled(view.me);
 
   // 쫓겨난 이유별 화면은 App 이 고른다(오류 화면·링크 참가 화면).
+  // 방장 내보내기는 대기실에서만 된다. 판 중에 온 kicked 는 참가자 투표다(결정 0135).
+  const inLobby = phase === undefined || phase === "lobby";
   useEffect(() => {
-    if (status === "removed") onExit(removedReason ?? "room_closed");
-  }, [status, removedReason, onExit]);
+    if (status === "removed") onExit(removedReason === "kicked" && !inLobby ? "votedOut" : removedReason ?? "room_closed");
+  }, [status, removedReason, inLobby, onExit]);
 
   const inGame = shown !== null && (MAP_PHASES.has(shown.phase) || shown.phase === "roleReveal" || shown.phase === "keyword");
   // 산 사람이 판 도중에 나가면 탈락이다(결정 0130). 구경하던 사람과 대기실·결과에서는 그냥 나간다
@@ -492,7 +494,7 @@ export function RoomScreen({ code, token, onExit, practice = false }: RoomScreen
                 setGameMenu(null);
                 setRoleCard({ open: true, tab: "role" });
               }}>
-                <span>내 역할</span><V2Icon name="chevronRight" size={18} />
+                <span>내 직업</span><V2Icon name="chevronRight" size={18} />
               </Button>
             ) : null}
             <Button variant="secondary" className="mf-room-menu__row" data-game-menu-settings="" icon={<V2Icon name="more" size={22} />} onClick={() => setGameMenu("settings")}>

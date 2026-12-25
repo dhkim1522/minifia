@@ -172,7 +172,7 @@ describe("마지막 3인 화면 — 알약·위 한 줄·헤더 (UI-SPEC E-1, �
     expect(b.getAttribute("data-turn-mode")).toBe("speak");
     expect(b.getAttribute("data-showdown-step")).toBe("speak");
     expect(b.querySelector(".mf-turn__count")?.textContent).toBe("1 / 3");
-    expect(b.querySelector(".mf-turn__name")?.textContent).toBe("서연 님 차례");
+    expect(b.querySelector(".mf-turn__name")?.textContent).toBe("서연님 차례");
     expect(b.querySelector(".mf-turn__sec")).toBeNull();
     expect(container.querySelector("[data-phase-gauge]")?.getAttribute("aria-label")).toBe("남은 시간 8초");
     expect(b.querySelector(".mf-turn__bar")).toBeNull();
@@ -211,7 +211,7 @@ describe("마지막 3인 화면 — 알약·위 한 줄·헤더 (UI-SPEC E-1, �
 
   it("닉네임은 글자로 그린다: 알약 이름에 '<b>서연</b>' 이 HTML 이 되지 않는다", () => {
     const { container } = mount(makeShowdown({ i: 0, mySeat: 2, nicknames: ["<b>서연</b>", "민준", "도윤", "지호", "하윤"] }));
-    expect(block(container)!.querySelector(".mf-turn__name")?.textContent).toBe("<b>서연</b> 님 차례");
+    expect(block(container)!.querySelector(".mf-turn__name")?.textContent).toBe("<b>서연</b>님 차례");
     expect(block(container)!.querySelector("b")).toBeNull();
   });
 });
@@ -368,8 +368,8 @@ describe("마지막 3인 — 동시 지목 (UI-SPEC E-3)", () => {
   it("나를 뺀 두 사람의 이름표가 버튼(그룹 '지목', '{닉네임} 님 가리키기')이고 깜빡인다", () => {
     const { container } = mount(makeShowdown({ i: 3, mySeat: 0 }));
     expect(picks(container).map((b) => b.getAttribute("data-pick"))).toEqual(["2", "3"]);
-    expect(pickOf(container, 2)?.getAttribute("aria-label")).toBe("도윤 님 가리키기");
-    expect(pickOf(container, 3)?.getAttribute("aria-label")).toBe("지호 님 가리키기");
+    expect(pickOf(container, 2)?.getAttribute("aria-label")).toBe("도윤님 지목하기");
+    expect(pickOf(container, 3)?.getAttribute("aria-label")).toBe("지호님 지목하기");
     expect(container.querySelector('[role="group"][aria-label="지목"]')).not.toBeNull();
     expect(container.querySelectorAll(".mv-tag.is-blink").length).toBe(2);
   });

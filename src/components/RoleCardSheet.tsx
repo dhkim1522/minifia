@@ -29,7 +29,7 @@ export interface RoleCardSheetProps {
   onClose: () => void;
 }
 
-const TAB_LABEL: Record<RoleCardTab, string> = { role: "내 역할", activity: "활동 기록" };
+const TAB_LABEL: Record<RoleCardTab, string> = { role: "내 직업", activity: "활동 기록" };
 const TABS: readonly RoleCardTab[] = ["role", "activity"];
 
 // 활동 기록(일지)이 있는 역할. 시민은 기록이 없어 탭 줄도 없다(결정 0026).
@@ -94,7 +94,7 @@ export function RoleCardSheet({ view, showBack, tab, onTab, unread, newCount, ke
 
   let content: ReactElement;
   if (role === null) {
-    content = <p className="mf-rolecard__empty">아직 역할이 없어요</p>;
+    content = <p className="mf-rolecard__empty">아직 직업이 없어요</p>;
   } else if (showBack) {
     content = (
       <div className="mf-rolecard__body mf-rolecard__body--back">
@@ -118,7 +118,7 @@ export function RoleCardSheet({ view, showBack, tab, onTab, unread, newCount, ke
     content = <Front view={view} role={role} />;
   }
 
-  const title = "역할 카드";
+  const title = "직업 카드";
   return (
     <Sheet
       label={title}
@@ -130,7 +130,7 @@ export function RoleCardSheet({ view, showBack, tab, onTab, unread, newCount, ke
     >
       <h2 className="mf-t-heading mf-sheet__title">{title}</h2>
       {journalRole !== null ? (
-        <div role="tablist" aria-label="역할 카드 탭" className="mf-rolecard__tabs">
+        <div role="tablist" aria-label="직업 카드 탭" className="mf-rolecard__tabs">
           {TABS.map((t) => tabButton(t))}
         </div>
       ) : null}

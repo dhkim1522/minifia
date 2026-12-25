@@ -95,12 +95,12 @@ export function WillLetter({ letter, reducedMotion, withAnnounce, ref, onLive }:
         "--lw-rise-delay": delay(0), "--lw-rise-duration": `${LETTER_RISE_MS}ms`,
         "--lw-fold-duration": `${LETTER_FOLD_MS}ms`, "--lw-read-duration": `${LETTER_READ_MS}ms`,
       })}>
-      <span className="mf-letter__read" data-will-read="" role="status">{name} 님의 유언: {text}</span>
+      <span className="mf-letter__read" data-will-read="" role="status">{name}님의 유언: {text}</span>
       <div key={run.key} className="mf-letter__fold">
         <div className="mf-letter__rise">
           <div className="mf-letter__paper">
             <p className="mf-letter__head" data-will-head="" aria-hidden="true">
-              <span className="mf-letter__author">{name}</span>{" "}<span>님의 유언</span>
+              <span className="mf-letter__author">{name}</span><span>님의 유언</span>
             </p>
             <div ref={bodyRef} className="mf-letter__text" aria-hidden={scrollable ? undefined : true}
               data-will-scroll={scrollable ? "" : undefined} tabIndex={scrollable ? 0 : undefined}

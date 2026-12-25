@@ -25,7 +25,7 @@ export function Assigning({ view, menuButton, embedded = false }: { view: RoomVi
           </div>
         </div> : null}
         <h1 className="mf-t-heading">
-          {seats ? "테이블로 모이고 있어요" : "직업을 배정하고 있습니다…"}
+          {seats ? "테이블로 모이고 있어요" : "직업을 나눠 주고 있어요…"}
         </h1>
       </div>
     </Frame>

@@ -21,26 +21,26 @@ export const DAY_COPY = {
   // ---- 채팅 시스템 줄 ----
   /** 결선(09.1.1-14) 시작 채팅 시스템 줄 */
   runoffStart: "결선 시작",
-  executedText: (name: string, mafia: boolean): string => `${name} 님 처형 · ${mafia ? "마피아였다" : "마피아가 아니었다"}`,
+  executedText: (name: string, mafia: boolean): string => `${name}님 처형 · ${mafia ? "마피아였어요" : "마피아가 아니었어요"}`,
   /** 정체 공개 큰 글(결정 0130-5) */
-  fateMafia: "마피아였다",
-  fateClear: "마피아가 아니었다",
+  fateMafia: "마피아였어요",
+  fateClear: "마피아가 아니었어요",
   /** 생사 투표 부결 */
-  pointedBy: (votes: number): string => `${votes}명이 가리켰다`,
-  pointedSplit: "손가락이 갈렸다",
-  pointedNobody: "아무도 가리키지 않았다",
-  verdictAsk: (name: string): string => `${name}, 살릴까 처형할까`,
+  pointedBy: (votes: number): string => `${votes}명이 지목했어요`,
+  pointedSplit: "의견이 갈렸어요",
+  pointedNobody: "아무도 지목하지 않았어요",
+  verdictAsk: (name: string): string => `${name}님을 처형할까요?`,
   lastVote: "마지막 한 표",
   condemned: "처형",
-  spared: "살았다",
-  sparedSub: "정체는 끝까지 비밀",
-  sparedLine: (name: string): string => `${name} 님 생존`,
+  spared: "살아남았어요",
+  sparedSub: "정체는 끝까지 비밀이에요",
+  sparedLine: (name: string): string => `${name}님 생존`,
   noExecution: "처형 없음",
   /** 첫날 정답 공개 큰 글의 위 줄(23-07, P23-20) — 아래 줄이 키워드다 */
   answerLabel: "제시어",
   // ---- 단계 제목 ----
   titles: {
-    keyword: "라이어 게임", // 첫날 키워드 카드(23-01, P23-2) — PreGame 틀이라 시간대 낱말이 없다
+    keyword: "첫 단서", // 첫날 키워드 카드(23-01, P23-2) — PreGame 틀이라 시간대 낱말이 없다
     dayAnnounce: "토론",
     discussion: "토론",
     nomination: "지목",
@@ -63,7 +63,7 @@ export const DAY_COPY = {
   nightHintDoctor: "지킬 사람을 골라요",
   /** 마피아 전원 일치 확정이 새로 섰을 때 마피아 채팅의 hot 줄(UI-SPEC 330행) */
   sureLine: (name: string): string => `${name} · 확정`,
-  goneLine: (name: string): string => `${name} · 판을 떠났어요`,
+  goneLine: (name: string): string => `${name} · 게임을 떠났어요`,
   ghostHint: "모두의 직업이 보여요",
   ghostNightHint: "모두의 직업과 움직임이 보여요",
 } as const;
@@ -82,7 +82,7 @@ export const ANNOUNCE_MORNING_AT = 400;
 export const ANNOUNCE_MORNING_MS = 2400;
 /** 밤 진입 알림 길이. 14 U-5 로 36px 알림은 없어졌고 상수만 남는다 */
 export const ANNOUNCE_NIGHT_MS = 1600;
-/** 피해자 본인 화면: 0.7초에 "암살당했습니다" 2초(다른 문장 대신) */
+/** 피해자 본인 화면: 0.7초에 "암살당했어요" 2초(다른 문장 대신) */
 export const ANNOUNCE_VICTIM_AT = 700;
 export const ANNOUNCE_VICTIM_MS = 2000;
 /** 경찰 화면 순서(그 사람 화면 안의 일, 서버 길이·메시지는 같다): 결과 카드 2.4초, 36px 알림 2.6초에 시작해 2.2초 */

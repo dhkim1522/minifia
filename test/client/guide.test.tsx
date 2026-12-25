@@ -162,7 +162,7 @@ describe("UX-01 띠 문장: night·morning (14-02)", () => {
 describe("18.1-12 띠 한 구절 (0083-8)", () => {
   it("토론·밤: 띠 문장은 앞말 없는 한 구절이고 띠 안에 종 아이콘(svg)이 없다", () => {
     const discussion = renderRoom(makeView({ phase: "discussion", viewpoint: "citizen", endsIn: 90_000 }));
-    expect(squish(onlyGuide(discussion.container, "discussion").textContent)).toBe("의심 가는 사람을 이야기해 주세요");
+    expect(squish(onlyGuide(discussion.container, "discussion").textContent)).toBe("의심되는 사람을 이야기해 주세요");
     expect(discussion.container.querySelectorAll("[data-host-band] svg")).toHaveLength(0);
     discussion.unmount();
     const night = renderRoom(makeView({ phase: "night", viewpoint: "police", endsIn: 30_000 }));

@@ -184,7 +184,7 @@ export function makeDayFlows({ recorder, attempt, openGame, closeGame, allAt, un
       await ht.waitFor((v) => v.phase === "defense", 9000, "최후 변론");
       await skipTo(hp, ht, "verdict");
       const open = await attempt(() => Promise.all([ga, gb].map((g) => untilGame(g.page, (x) => x.verdictBtns.length === 2, 5000, "투표 단추"))));
-      rec(`${id}/cast`, "VS5", "참가자 둘에게 [처형]·[살린다] 단추가 나온다", open.ok, open.detail);
+      rec(`${id}/cast`, "VS5", "참가자 둘에게 [처형]·[살리기] 단추가 나온다", open.ok, open.detail);
       if (!open.ok) return;
       await chooseVerdict(ga.page, true);
       const c2 = await untilDots("2/3");
@@ -199,7 +199,7 @@ export function makeDayFlows({ recorder, attempt, openGame, closeGame, allAt, un
       const flips = await attempt(() => Promise.all(humans.map((x) => untilGame(x.page, (g) => g.moment?.kind === "verdict-result" && g.moment.flips.covered === 0, 14_000, "표가 모두 뒤집힘"))));
       const fin = await Promise.all(humans.map((x) => readGame(x.page)));
       // 투표자 셋(참가자 둘·봇)의 표가 뒤집힌다. 봇은 [처형], 바꿔 던진 참가자는 [살린다], 안 던진 한 명은 살린다로 센다
-      rec(`${id}/flip`, "VS8", "공개에서 모든 화면이 같은 표(처형 1 · 살린다 2)를 이름 없이 본다", flips.ok && fin.every((g) => g.moment?.flips.yes === 1 && g.moment.flips.no === 2), flips.ok ? JSON.stringify(fin.map((g) => g.moment?.flips)) : flips.detail);
+      rec(`${id}/flip`, "VS8", "공개에서 모든 화면이 같은 표(처형 1 · 살리기 2)를 이름 없이 본다", flips.ok && fin.every((g) => g.moment?.flips.yes === 1 && g.moment.flips.no === 2), flips.ok ? JSON.stringify(fin.map((g) => g.moment?.flips)) : flips.detail);
       const night = await attempt(() => ht.waitFor((v) => v.phase !== "verdict", 14_000, "부결 뒤 다음 단계"));
       rec(`${id}/flip`, "VS9", "과반에 못 미치면 처형 없이 넘어간다", night.ok && ht.last().phase !== "execution" && ht.last().day?.noExecution?.reason === "rejected", `단계 ${ht.last().phase}`);
       await gameGH(ctx, id, "verdict", game.host);

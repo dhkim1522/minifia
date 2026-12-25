@@ -340,9 +340,9 @@ describe("말 바꿈 효과 (UI-SPEC A-1, O-22)", () => {
     expect(line.getAttribute("role")).toBe("status");
     expect(line.classList.contains("mf-sr-only")).toBe(true);
     m.show(makeView({ badges: { 1: "mafia" }, swapped: [1] }));
-    expect(live(m.container)).toBe("영희 님이 마피아라고 말했어요");
+    expect(live(m.container)).toBe("영희님이 마피아라고 말했어요");
     m.show(makeView({ badges: { 1: "none" }, swapped: [1] }));
-    expect(live(m.container)).toBe("영희 님이 말 안 함이라고 말했어요");
+    expect(live(m.container)).toBe("영희님이 말 안 함이라고 말했어요");
   });
 });
 

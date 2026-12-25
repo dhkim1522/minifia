@@ -10,8 +10,8 @@ import {
 // 08-20: 결과 화면·밤 패널·단계 안내가 쓰는 문구와 결과 연출 시각만 검사한다(후보 공개 시간표·테이블 기하·후광은 v1.0 테이블 화면과 함께 지웠다).
 // DOM 없는 순수 모듈이라 직접 부른다.
 describe("결과 화면 문구 (11-05, 결정 0051)", () => {
-  it("제목 세 개뿐이다: 결과 · 시민 승리 · 마피아 승리 (읽는 글은 승리 한 줄)", () => {
-    expect(RESULT_TEXT).toEqual({ title: { citizenWin: "시민 승리", mafiaWin: "마피아 승리" } });
+  it("승리 팀 두 문구와 내 편의 결과 두 문구뿐이다", () => {
+    expect(RESULT_TEXT).toEqual({ title: { citizenWin: "시민 승리", mafiaWin: "마피아 승리" }, won: "승리했어요", lost: "패배했어요" });
   });
 
   it("옛 결과 화면 전용 연출 시각·요약 함수는 없다", async () => {
@@ -35,8 +35,8 @@ describe("순수 모듈 검사 (D-38)", () => {
 
 describe("verdict 문구 함수 — UI-SPEC 7.2·7.3", () => {
   it("읽기용 단계 안내와 보조 문구 함수", () => {
-    expect(endedAnnounce("citizenWin")).toBe("게임이 끝났습니다. 시민 팀 승리");
-    expect(endedAnnounce("mafiaWin")).toBe("게임이 끝났습니다. 마피아 팀 승리");
+    expect(endedAnnounce("citizenWin")).toBe("게임이 끝났어요. 시민 팀 승리");
+    expect(endedAnnounce("mafiaWin")).toBe("게임이 끝났어요. 마피아 팀 승리");
     expect(noExecutionPrefix("tie")).toBe("처형 없음. ");
     expect(noExecutionPrefix("rejected")).toBe("처형 없음. ");
   });
@@ -47,11 +47,11 @@ describe("noExecutionText · winnerText (D-34, UI-SPEC 7.2)", () => {
     for (const reason of ["tie", "noVotes", "rejected"] as const) expect(noExecutionText(reason)).toBe("처형 없음");
   });
   it("승리 배너", () => {
-    expect(winnerText("citizenWin")).toEqual({ title: "시민 팀 승리", sub: "마피아가 모두 탈락했어요", announce: "게임이 끝났습니다. 시민 팀 승리" });
+    expect(winnerText("citizenWin")).toEqual({ title: "시민 팀 승리", sub: "마피아가 모두 탈락했어요", announce: "게임이 끝났어요. 시민 팀 승리" });
     expect(winnerText("mafiaWin")).toEqual({
       title: "마피아 팀 승리",
-      sub: "마피아 수가 나머지 생존자 수와 같아졌어요",
-      announce: "게임이 끝났습니다. 마피아 팀 승리",
+      sub: "마피아와 남은 시민의 수가 같아졌어요",
+      announce: "게임이 끝났어요. 마피아 팀 승리",
     });
   });
 });

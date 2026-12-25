@@ -144,7 +144,7 @@ export const EMOTES: Readonly<Record<EmoteId, EmoteDef>> = {
     ],
   },
   point: {
-    label: "손가락질",
+    label: "가리키기",
     seg: 0.3,
     cycles: 1,
     hold: 1.1,

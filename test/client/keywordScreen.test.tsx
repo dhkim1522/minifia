@@ -44,7 +44,7 @@ function makeView(me: RoomView["me"], elapsed = 0): RoomView {
 }
 
 const renderKeyword = (view: RoomView) =>
-  render(<Keyword view={view} offset={0} myRoleButton={<button type="button">역할 카드</button>} send={() => true} canSend onEvent={() => () => {}} />);
+  render(<Keyword view={view} offset={0} myRoleButton={<button type="button">직업 카드</button>} send={() => true} canSend onEvent={() => () => {}} />);
 
 describe("키워드 카드 — 시민 편", () => {
   it("장르 줄·키워드·각주가 카드에 있고 카드는 '제시어 카드' 그룹이다", () => {
@@ -97,7 +97,7 @@ function renderAnswer(view: RoomView, opts: { canSend?: boolean } = {}): Run {
     listeners.add(l);
     return () => listeners.delete(l);
   };
-  const tree = (v: RoomView) => <Keyword view={v} offset={0} myRoleButton={<button type="button">역할 카드</button>} send={send} canSend={opts.canSend ?? true} onEvent={onEvent} />;
+  const tree = (v: RoomView) => <Keyword view={v} offset={0} myRoleButton={<button type="button">직업 카드</button>} send={send} canSend={opts.canSend ?? true} onEvent={onEvent} />;
   const r = render(tree(view));
   return { sent, emit: (e) => listeners.forEach((l) => l(e, { epoch: 0 })), container: r.container, rerenderWith: (v) => r.rerender(tree(v)) };
 }

@@ -95,7 +95,7 @@ export function RoleReveal({ view, offset, epoch = 0, myRoleButton, onSeenFront,
     <Frame className="mf-root mf-reveal">
       <div className="mf-reveal__dim" aria-hidden="true" />
       <header className="mf-reveal__header">
-        <GamePhaseHeader title="역할 확인" view={view} offset={offset} epoch={epoch} extra={myRoleButton} timeless={introActive}
+        <GamePhaseHeader title="직업 확인" view={view} offset={offset} epoch={epoch} extra={myRoleButton} timeless={introActive}
           skipControls={send && !introActive ? { send, canSend: canSend === true } : undefined} />
       </header>
       <section className={`mf-reveal__stage${readyControl ? " mf-reveal__stage--ready" : ""}`} hidden={introActive}>

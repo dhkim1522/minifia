@@ -53,7 +53,7 @@ export function RoleCard({ role, animal, face, allies, call = false, onFlip, act
   return (
     <div
       className={classes}
-      {...(onFlip ? { role: "button", tabIndex: 0, "aria-label": showFront ? undefined : "역할 카드 뒤집기" } : {})}
+      {...(onFlip ? { role: "button", tabIndex: 0, "aria-label": showFront ? undefined : "직업 카드 뒤집기" } : {})}
       {...(call ? { "data-call": "" } : {})}
       onClick={onFlip}
       onKeyDown={onFlip ? onKeyDown : undefined}

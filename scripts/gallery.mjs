@@ -57,7 +57,7 @@ await step("lobby-chat", async () => {
 await startGame(page, tracker, { onAssigning: async () => { await snap(page, `04-assigning-${ROLE}`); } });
 await sleep(900);
 await snap(page, `05-role-back-${ROLE}`);
-await step("flip", async () => { await page.getByRole("button", { name: "역할 카드 뒤집기" }).click(); await sleep(1100); await snap(page, `06-role-front-${ROLE}`); });
+await step("flip", async () => { await page.getByRole("button", { name: "직업 카드 뒤집기" }).click(); await sleep(1100); await snap(page, `06-role-front-${ROLE}`); });
 
 // 낮 시작 → 토론(순차 주장 단계는 없다, CHAT-06)
 await tracker.waitFor((x) => x.phase === "dayAnnounce", 20_000, "낮 시작");

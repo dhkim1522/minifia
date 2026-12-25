@@ -329,16 +329,16 @@ describe("결과 화면: 3D 무대 위 한 장면의 최종 상태 (D-1, A-5)", 
     const r = renderRoom(makeView({ withResult: false }));
     expect(screen.getByText("연결 중…")).toBeTruthy();
     expect(r.container.querySelector("[data-result-panel]")).toBeNull();
-    expect(r.container.querySelector("[data-room-announcement]")?.textContent).toBe("게임이 끝났습니다");
+    expect(r.container.querySelector("[data-room-announcement]")?.textContent).toBe("게임이 끝났어요");
   });
 
   it("읽기용 안내는 RoomScreen 한 곳이 한다: 승리 팀을 읽고 결과 화면은 live 영역을 더하지 않는다", () => {
     const a = renderRoom(makeView());
-    expect(a.container.querySelector("[data-room-announcement]")?.textContent).toBe("게임이 끝났습니다. 시민 팀 승리");
+    expect(a.container.querySelector("[data-room-announcement]")?.textContent).toBe("게임이 끝났어요. 시민 팀 승리");
     expect(a.container.querySelector("[data-result-announce]")).toBeNull(); // 최종 상태에는 승리 알림 오버레이가 없다
     a.unmount();
     const b = renderRoom(makeView({ winner: "mafiaWin" }));
-    expect(b.container.querySelector("[data-room-announcement]")?.textContent).toBe("게임이 끝났습니다. 마피아 팀 승리");
+    expect(b.container.querySelector("[data-room-announcement]")?.textContent).toBe("게임이 끝났어요. 마피아 팀 승리");
   });
 
   it("판이 끝나면 열려 있던 테스트 시트·역할 카드 시트를 닫는다", () => {
@@ -355,7 +355,7 @@ describe("결과 화면: 3D 무대 위 한 장면의 최종 상태 (D-1, A-5)", 
     r.rerenderRoom(after);
     expect(r.container.querySelector("dialog")).toBeNull();
     expect(screen.queryByRole("button", { name: "테스트" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /내 역할/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /내 직업/ })).toBeNull();
   });
 });
 
@@ -642,7 +642,7 @@ describe("결과 시간표 연출 (A-1)", () => {
     expect(new Set(cues.map((c) => c.nonce)).size).toBe(cues.length);
     const a = announce(r.container)!;
     expect(a).not.toBeNull();
-    expect(text(a)).toBe("시민 승리");
+    expect(text(a)).toBe("승리했어요시민 승리");
     expect(a.querySelector("svg")).not.toBeNull();
     expect(title(r.container)).toBe("시민 승리");
     expect(hookOf()).toMatchObject({ stage: "light", dimmed: [3] });
@@ -653,7 +653,7 @@ describe("결과 시간표 연출 (A-1)", () => {
     const r = reveal({ winner: "mafiaWin" });
     advance(4600);
     const a = announce(r.container)!;
-    expect(text(a)).toBe("마피아 승리");
+    expect(text(a)).toBe("패배했어요마피아 승리");
     expect(a.closest("[data-result-summary]")?.getAttribute("data-winner")).toBe("mafiaWin");
     expect(Object.entries(scene().seats).filter(([, l]) => l.dim).map(([k]) => Number(k))).toEqual([0, 1, 2, 4]);
     expect(stage.props!.emoteCues!.map((c) => c.seat)).toEqual([3]);
@@ -1505,7 +1505,7 @@ describe("사건의 전말 (결정 0132)", () => {
     const { container } = arrive();
     expect(card(container)!.dataset.recall).toBe("spared");
     expect(text(card(container))).toContain("1일째");
-    expect(text(card(container)!.querySelector("h1"))).toBe("마피아를 살려 줬다");
+    expect(text(card(container)!.querySelector("h1"))).toBe("마피아를 살려 줬어요");
     expect(scene().table).toMatchObject({ mode: "eye", shots: [{ frame: { seat: 3 } }, { frame: { seat: 3 } }] });
     advance(HIGHLIGHT_MS);
     expect(card(container)!.dataset.recall).toBe("caught");
@@ -1554,8 +1554,25 @@ describe("사건의 전말 (결정 0132)", () => {
     expect(mine({ suspect: { hits: 0, of: 1 }, next: { hits: 2, of: 3 } })).toBe("내 의심 빗나감 · 내 예측 3번 중 2번 적중");
   });
 
-  it("한 판 더를 누른 연결된 사람만 얼굴 칸이 켜진다", () => {
+  it("내 편의 결과를 승리 팀과 함께 보여 준다. 이 판에 없던 사람에게는 없다", () => {
+    const outcome = (seat: number, winner: "citizenWin" | "mafiaWin") => {
+      const v = makeView({ winner });
+      v.me = { ...v.me, seat };
+      const el = renderRoom(v).container.querySelector<HTMLElement>("[data-result-outcome]");
+      const out = el === null ? null : `${el.dataset.resultOutcome}:${text(el)}`;
+      cleanup();
+      return out;
+    };
+    expect(outcome(0, "citizenWin")).toBe("win:승리했어요");
+    expect(outcome(3, "citizenWin")).toBe("lose:패배했어요");
+    expect(outcome(0, "mafiaWin")).toBe("lose:패배했어요");
+    expect(outcome(3, "mafiaWin")).toBe("win:승리했어요");
+    expect(outcome(99, "citizenWin")).toBeNull();
+  });
+
+  it("한 판 더를 누른 연결된 사람의 칸에만 체크가 붙는다", () => {
     const { container } = renderRoom(makeView({ ready: [0, 2, 3], offline: [3] }));
+    expect(roleRows(container).filter((row) => row.querySelector(".mf-result__role-again") !== null).map((row) => row.dataset.resultRoleRow)).toEqual(["0", "2"]);
     expect(roleRows(container).filter((row) => row.dataset.again === "true").map((row) => row.dataset.resultRoleRow)).toEqual(["0", "2"]);
   });
 
@@ -1573,7 +1590,7 @@ describe("사건의 전말 (결정 0132)", () => {
     const days = [...document.querySelectorAll<HTMLDetailsElement>("[data-case-day]")];
     expect(days.map((d) => d.dataset.caseDay)).toEqual(["1", "2"]);
     expect(days.every((d) => !d.open)).toBe(true);
-    expect(text(days[0])).toContain("생사 투표 · 처형 1 살린다 2");
+    expect(text(days[0])).toContain("생사 투표 · 처형 1 살리기 2");
     expect(text(days[0])).toContain("치료");
     expect(text(days[1])).not.toContain("밤");
   });

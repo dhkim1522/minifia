@@ -82,7 +82,7 @@ export interface WorldPick {
   hit?: "body";
   /** 지금 고른 좌석(aria-pressed) */
   mine?: number;
-  /** 버튼의 접근성 이름. 닉네임을 받아 문장을 만든다("{닉네임} 님 가리키기") */
+  /** 버튼의 접근성 이름. 닉네임을 받아 문장을 만든다("{닉네임}님 지목하기") */
   label(nickname: string, seat?: number): string;
   onPick(seat: number): void;
   /** 이름표 층(role=group)의 접근성 이름 */
@@ -150,7 +150,7 @@ export interface WorldStageProps {
 
 /** 접근성 목록 항목: "{닉네임} 님" + ", 방장" · ", 나" · ", 연결 끊김" */
 function listLabel(p: PublicPlayer, mySeat: number): string {
-  return `${p.nickname} 님${p.isHost ? ", 방장" : ""}${p.seat === mySeat ? ", 나" : ""}${p.bot ? ", 봇" : ""}${p.connected ? "" : ", 연결 끊김"}`;
+  return `${p.nickname}님${p.isHost ? ", 방장" : ""}${p.seat === mySeat ? ", 나" : ""}${p.bot ? ", 봇" : ""}${p.connected ? "" : ", 연결 끊김"}`;
 }
 
 export function WorldStage(props: WorldStageProps) {
@@ -544,7 +544,7 @@ export function WorldStage(props: WorldStageProps) {
                   {stack}
                 </button>
               ) : kickable ? (
-                <button type="button" className="mf-world__kick" aria-label={`${p.nickname} 님 내보내기`} onClick={() => live.current.props.onKick?.(p.seat, p.nickname)}>
+                <button type="button" className="mf-world__kick" aria-label={`${p.nickname}님 내보내기`} onClick={() => live.current.props.onKick?.(p.seat, p.nickname)}>
                   {stack}
                 </button>
               ) : (

@@ -622,7 +622,7 @@ test("EXPECTED_SCENE: 단계 열여섯 개(23-05 에서 answerReveal, 23-01 에�
   assert.deepEqual(Object.keys(EXPECTED_SCENE).sort(), [
     "answerReveal", "assigning", "dayAnnounce", "defense", "discussion", "ended", "execution", "keyword", "lobby", "morning", "night", "nomination", "roleReveal", "runoff", "showdown", "verdict",
   ]);
-  assert.equal(EXPECTED_SCENE.keyword, "lobby", "키워드 카드는 역할 확인과 같은 PreGame 무대(23-01)");
+  assert.equal(EXPECTED_SCENE.keyword, "lobby", "키워드 카드는 직업 확인과 같은 PreGame 무대(23-01)");
   for (const p of ["nomination", "defense", "verdict", "execution", "runoff", "showdown"]) assert.equal(EXPECTED_SCENE[p], "dusk", p);
   assert.equal(EXPECTED_SCENE.answerReveal, "day");
   assert.equal(EXPECTED_SCENE.ended, "night");
@@ -660,7 +660,7 @@ test("gamePanelHeight: 토론 246~274 · 채팅 160", () => {
   assert.deepEqual({ ...GAME_PANEL_EXTRA }, { talk: 130, chat: 92 });
   assert.equal(GAME_PANEL_EXTRA.chat, CHAT_PANEL_EXTRA);
   assert.throws(() => gamePanelHeight(640, "table"), /알 수 없는 패널 종류/);
-  assert.throws(() => gamePanelHeight(640, "toString"), /알 수 없는 패널 종류/);
+  assert.throws(() => gamePanelHeight(640, undefined), /알 수 없는 패널 종류/);
 });
 
 // ---- 09-21: 밤 패널 세 종류의 기대 높이 (UI-SPEC "아래 패널 종류와 높이", 149~172행) ----
@@ -1568,9 +1568,9 @@ test("reconnectChecks RC3: 두 페이지 차나 복구 전 대비 어긋남이 0
 });
 
 test("reconnectChecks RC4: 복구 뒤 입장·퇴장 알림이 다시 뜨면 실패한다", () => {
-  const r = reconnectChecks(rounds10((n) => (n === 7 ? { replayed: ["손님 님 입장"] } : {})));
+  const r = reconnectChecks(rounds10((n) => (n === 7 ? { replayed: ["손님님 입장"] } : {})));
   assert.equal(r.find((x) => x.id === "RC4").ok, false);
-  assert.match(r.find((x) => x.id === "RC4").detail, /7회 손님 님 입장/);
+  assert.match(r.find((x) => x.id === "RC4").detail, /7회 손님님 입장/);
 });
 
 test("reconnectChecks RC6·RC7: 끊겨도 띠가 안 뜨거나 다시 그리지 못한 회가 있으면 해당 종류만 실패한다", () => {
@@ -1962,7 +1962,7 @@ test("runoffChecks RF3: 두 버튼이 겹치지 않고 중심 거리가 140 이�
 test("runoffChecks RF4: 알약 안은 `결선` 과 `{초}초` 두 조각뿐 — 이름 조각이나 n / N 이 있으면 실패", () => {
   const p = goodRunoff().pill;
   assert.equal(runoffOk(goodRunoff({ pill: { ...p, parts: ["결선", "0초"] } })).RF4, true);
-  assert.equal(runoffOk(goodRunoff({ pill: { ...p, parts: ["결선", "가나다라 님 차례", "5초"] } })).RF4, false);
+  assert.equal(runoffOk(goodRunoff({ pill: { ...p, parts: ["결선", "가나다라님 차례", "5초"] } })).RF4, false);
   assert.equal(runoffOk(goodRunoff({ pill: { ...p, parts: ["1 / 4", "5초"] } })).RF4, false);
   assert.equal(runoffOk(goodRunoff({ pill: { ...p, parts: ["결선"] } })).RF4, false);
   assert.equal(runoffOk(goodRunoff({ pill: { ...p, parts: ["결선", "다섯초"] } })).RF4, false);
@@ -1993,7 +1993,7 @@ test("runoffChecks: 압축형(compact)도 같은 문턱이다 — 알약 글자 
 
 const goodShowdownSpeak = (over = {}) => ({
   mode: "speak",
-  pill: { rect: { left: 100, top: 100, right: 290, bottom: 148 }, minFontPx: 16, parts: ["1 / 3", "가나다 님 차례", "8초"], tone: "calm" },
+  pill: { rect: { left: 100, top: 100, right: 290, bottom: 148 }, minFontPx: 16, parts: ["1 / 3", "가나다님 차례", "8초"], tone: "calm" },
   bar: { left: 20, top: 152, right: 370, bottom: 158 },
   panel: { left: 0, top: 600, right: 390, bottom: 844, height: 244 },
   sheet: { left: 0, top: 600, right: 390, bottom: 844, height: 244 },
@@ -2053,12 +2053,12 @@ test("showdownChecks SH1: 알약이 화면 밖이거나 글자가 14px 미만이
 
 test("showdownChecks SH2: speak 는 `n / 3`·`{이름} 님 차례`·`{초}초`, point 는 `지목`·`모두 동시에`·`{초}초` 세 조각이어야 한다", () => {
   const p = goodShowdownSpeak().pill;
-  assert.equal(shOk(goodShowdownSpeak({ pill: { ...p, parts: ["3 / 3", "나 님 차례", "0초"] } })).SH2, true);
-  assert.equal(shOk(goodShowdownSpeak({ pill: { ...p, parts: ["1 / 4", "가나다 님 차례", "8초"] } })).SH2, false);
+  assert.equal(shOk(goodShowdownSpeak({ pill: { ...p, parts: ["3 / 3", "나님 차례", "0초"] } })).SH2, true);
+  assert.equal(shOk(goodShowdownSpeak({ pill: { ...p, parts: ["1 / 4", "가나다님 차례", "8초"] } })).SH2, false);
   assert.equal(shOk(goodShowdownSpeak({ pill: { ...p, parts: ["1 / 3", "8초"] } })).SH2, false);
   assert.equal(shOk(goodShowdownSpeak({ pill: { ...p, parts: ["1 / 3", "모두 동시에", "8초"] } })).SH2, false);
   const q = goodShowdownPoint().pill;
-  assert.equal(shOk(goodShowdownPoint({ pill: { ...q, parts: ["지목", "가나다 님 차례", "8초"] } })).SH2, false);
+  assert.equal(shOk(goodShowdownPoint({ pill: { ...q, parts: ["지목", "가나다님 차례", "8초"] } })).SH2, false);
   assert.equal(shOk(goodShowdownPoint({ pill: { ...q, parts: ["1 / 3", "모두 동시에", "8초"] } })).SH2, false);
   assert.equal(shOk(goodShowdownPoint({ pill: { ...q, parts: ["지목", "모두 동시에", "여덟초"] } })).SH2, false);
 });
@@ -2499,7 +2499,7 @@ test("announceClearChecks: 측정값이 없으면 통과시키지 않는다", ()
 });
 
 /** 정체 공개 기록(변할 때만): t 는 ms, 처형 진입 관찰 시각 1000 을 0 으로 본다(결정 0130-5, 11.5초 시간표) */
-const FATE = "마피아였다";
+const FATE = "마피아였어요";
 const tl = (over = {}) => [
   { t: 900, phase: "verdict", announce: null, seat: 4, strength: 1, zoom: 1, dim: "off" },
   { t: 1000, phase: "execution", announce: null, seat: 4, strength: 0.6, zoom: 1, dim: "verdict" },
@@ -2530,7 +2530,7 @@ test("executionTimelineChecks VT1·VT2: 정체 글이 3.6초 전에 있으면 �
   assert.deepEqual([vtIds(executionTimelineChecks(late, VT)).VT1, vtIds(executionTimelineChecks(late, VT)).VT2], [true, false]);
   const never = tl().map((e) => ({ ...e, announce: null }));
   assert.equal(vtIds(executionTimelineChecks(never, VT)).VT2, false);
-  assert.equal(vtIds(executionTimelineChecks(tl(), { ...VT, want: "마피아가 아니었다" })).VT2, false);
+  assert.equal(vtIds(executionTimelineChecks(tl(), { ...VT, want: "마피아가 아니었어요" })).VT2, false);
 });
 
 test("executionTimelineChecks VT3: 핀이 처형자에게 켜지고 10.9초(±0.4)에 꺼지기 시작한다 — 다른 좌석·일찍 꺼짐·안 켜짐은 실패", () => {
@@ -3610,7 +3610,7 @@ test("SOUND_SCRIPT_STEPS: 새 낮 순서(결정 0130) — 지목 진입 bed.vote
 const bandOk = (over = {}) => ({
   bands: 1, lineCount: 1, lineH: 20, lineLH: 20, guideCount: 1, guideInBand: true,
   timeText: "42초", barShown: true, oldHint: 0, oldRing: 0, oldTimer: 0,
-  text: "의심 가는 사람을 이야기해 주세요", bells: 0, faceHidden: false, ...over,
+  text: "의심되는 사람을 이야기해 주세요", bells: 0, faceHidden: false, ...over,
 });
 
 test("hostBandChecks: 시간 있는 단계 — 띠 하나·문장 하나·data-guide 띠 안·한 줄·막대+초·종 0·면 보임·글 있음 은 통과(HB1~HB7)", () => {
@@ -3689,7 +3689,7 @@ test("hostBandChecks HB7: 비는 단계(처형·아침)는 빈 글, 그 밖 보�
   assert.equal(hb7("  ", "night").ok, false);
   assert.equal(hb7("모두 모여 주세요", "dayAnnounce").ok, true);
   // 숨는 단계의 숨은 문장은 이 판정이 보지 않는다
-  assert.equal(hostBandChecks(bandOk({ text: "대기실입니다. 친구들이 모일 때까지 기다려 주세요.", timeText: "", barShown: false, faceHidden: true }), { phase: "lobby", timed: false }).find((r) => r.id === "HB7").ok, true);
+  assert.equal(hostBandChecks(bandOk({ text: "친구들이 모일 때까지 기다려 주세요.", timeText: "", barShown: false, faceHidden: true }), { phase: "lobby", timed: false }).find((r) => r.id === "HB7").ok, true);
 });
 
 test("hostBandChecks: 측정값이 없거나 숫자가 아니면 조용히 통과하지 않고 측정값 없음으로 실패", () => {
@@ -3746,7 +3746,7 @@ test("toolLabelChecks TL1: 접근성 이름이 있으면 글 단추·아이콘 �
 test("toolLabelChecks: 면제 목록은 없다 — 이름이 있는 내보내기 ×·봇 ± 는 이름 덕에 통과하고 이름이 없으면 실패", async () => {
   assert.equal("TOOL_LABEL_EXEMPT" in (await import("./lib.mjs")), false);
   const named = [
-    { name: "민수 님 내보내기", text: "×", hasIcon: true },
+    { name: "민수님 내보내기", text: "×", hasIcon: true },
     { name: "봇 줄이기", text: "−", hasIcon: true },
   ];
   assert.equal(toolLabelChecks(named, NO_LABELS).find((r) => r.id === "TL1").ok, true);
@@ -3754,7 +3754,7 @@ test("toolLabelChecks: 면제 목록은 없다 — 이름이 있는 내보내기
 });
 
 test("toolLabelChecks TL2: 이름표 속성·아이콘 아래 라벨 요소가 0건이어야 통과", () => {
-  const ok = [{ name: "내 역할, 새 기록", text: "", hasIcon: true }];
+  const ok = [{ name: "내 직업, 새 기록", text: "", hasIcon: true }];
   assert.equal(toolLabelChecks(ok, NO_LABELS).find((r) => r.id === "TL2").ok, true);
   const attrs = toolLabelChecks(ok, { labelAttrs: 2, labelEls: 0 }).find((r) => r.id === "TL2");
   assert.equal(attrs.ok, false);
@@ -4057,7 +4057,7 @@ import * as libAll from "./lib.mjs";
 test("단계 그래프 사본: 첫날 답안 발표 뒤 제시어 공개로 갈 수 있고 심부름 단계가 없다", () => {
   const g = libAll.PHASE_GRAPH;
   assert.ok(g, "단계 그래프가 있어야 한다");
-  assert.deepEqual(g.roleReveal, ["keyword"], "역할 확인 다음은 첫날 키워드 카드(23-01)");
+  assert.deepEqual(g.roleReveal, ["keyword"], "직업 확인 다음은 첫날 키워드 카드(23-01)");
   assert.deepEqual(g.keyword, ["dayAnnounce"]);
   assert.deepEqual(g.dayAnnounce, ["discussion", "answerReveal"]);
   assert.deepEqual(g.answerReveal, ["night", "discussion"]);
@@ -4078,6 +4078,6 @@ test("basicOrderChecks(phases): 단계 그래프로 판정한다(errand 를 지�
   assert.ok(basicOrderChecks(["lobby", "assigning", "roleReveal", "keyword", "dayAnnounce", "answerReveal", "discussion", "nomination", "defense", "verdict", "execution", "night", "morning", "dayAnnounce"]).every((x) => x.ok), "첫날 답안 발표 → 제시어 공개 → 토론");
   assert.ok(basicOrderChecks(["discussion", "nomination", "answerReveal", "night"]).every((x) => x.ok), "첫날 동률·0표 → answerReveal → night");
   assert.ok(basicOrderChecks(["answerReveal", "morning"]).some((x) => !x.ok), "제시어 공개에서 아침으로 바로 갈 수 없음");
-  assert.ok(basicOrderChecks(["roleReveal", "discussion"]).some((x) => !x.ok), "역할 확인 다음은 키워드 카드다");
+  assert.ok(basicOrderChecks(["roleReveal", "discussion"]).some((x) => !x.ok), "직업 확인 다음은 키워드 카드다");
   assert.ok(basicOrderChecks(["roleReveal", "dayAnnounce"]).some((x) => !x.ok), "키워드 카드를 건너뛰면 어긋난다(23-01)");
 });

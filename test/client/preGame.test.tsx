@@ -116,7 +116,7 @@ describe("PreGame 무대 틀", () => {
       const { container, unmount } = render(
         <PreGame view={view} store={new WorldStore()} send={vi.fn()} canSend offset={0} onLeave={vi.fn()}>
           {phase === "roleReveal" ? (
-            <RoleReveal view={view} offset={0} myRoleButton={<button type="button">역할 카드</button>} onSeenFront={vi.fn()} />
+            <RoleReveal view={view} offset={0} myRoleButton={<button type="button">직업 카드</button>} onSeenFront={vi.fn()} />
           ) : (
             <Assigning view={view} />
           )}
@@ -134,7 +134,7 @@ describe("PreGame 무대 틀", () => {
     const view = makeView("roleReveal");
     const { container } = render(
       <PreGame view={view} store={new WorldStore()} send={vi.fn()} canSend offset={0} onLeave={vi.fn()}>
-        <RoleReveal view={view} offset={0} myRoleButton={<button type="button">역할 카드</button>} onSeenFront={vi.fn()} />
+        <RoleReveal view={view} offset={0} myRoleButton={<button type="button">직업 카드</button>} onSeenFront={vi.fn()} />
       </PreGame>,
     );
     expect(container.querySelector(".mf-reveal__dim")).not.toBeNull();
@@ -142,8 +142,8 @@ describe("PreGame 무대 틀", () => {
     const gauge = container.querySelector('.mf-reveal__header [data-phase-gauge][role="timer"]');
     expect(gauge).not.toBeNull();
     expect(gauge?.textContent).toBe("");
-    expect(container.querySelector(".mf-reveal__header .mv-phase__title")?.textContent).toBe("역할 확인");
-    expect(container.textContent).toContain("역할 카드");
+    expect(container.querySelector(".mf-reveal__header .mv-phase__title")?.textContent).toBe("직업 확인");
+    expect(container.textContent).toContain("직업 카드");
   });
 });
 
@@ -172,7 +172,7 @@ describe("역할 확인 무대 CSS (P181-1·P181-2)", () => {
     const view = makeView("roleReveal");
     const { container } = render(
       <PreGame view={view} store={new WorldStore()} send={vi.fn()} canSend offset={0} onLeave={vi.fn()}>
-        <RoleReveal view={view} offset={0} myRoleButton={<button type="button">역할 카드</button>} onSeenFront={vi.fn()} />
+        <RoleReveal view={view} offset={0} myRoleButton={<button type="button">직업 카드</button>} onSeenFront={vi.fn()} />
       </PreGame>,
     );
     expect(container.querySelector(".mf-pregame__stage [data-world-stage-fake]")).not.toBeNull();

@@ -19,7 +19,7 @@ export interface ShareSheetProps {
 }
 
 const COPIED_MS = 2000;
-const SHARE_TITLE = "Minifia";
+const SHARE_TITLE = "미니피아";
 
 // C-03 공유 시트 "친구 초대하기": 방 코드, 읽기 전용 초대 링크, [공유하기], [링크 복사].
 // 공유 데이터와 링크에는 title·text·url 뿐이다 — 플레이어 토큰이나 세션 값은 들어가지 않는다(T-01-42).
@@ -102,7 +102,7 @@ export function ShareSheet({ code, hostNickname, full, onClose, origin, nav }: S
           />
           {copyFailed ? (
             <p className="mf-share__hint" role="status">
-              길게 눌러 복사하세요
+              길게 눌러 복사해 주세요
             </p>
           ) : null}
         </div>

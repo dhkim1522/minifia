@@ -513,9 +513,9 @@ describe("TopToast (UI-SPEC E7)", () => {
     vi.useFakeTimers();
     const api = { current: null as ReturnType<typeof useTopToast> | null };
     const { container } = render(<Harness api={api} />);
-    act(() => api.current?.show("철수 님 입장"));
+    act(() => api.current?.show("철수님 입장"));
     expect(container.querySelector(".mv-toast")?.classList.contains("is-on")).toBe(true);
-    expect(container.querySelector(".mv-toast__text")?.textContent).toBe("철수 님 입장");
+    expect(container.querySelector(".mv-toast__text")?.textContent).toBe("철수님 입장");
     expect(container.querySelector(".mv-toast__text svg")).toBeNull();
     act(() => api.current?.show("방장 · 영희", "crown"));
     expect(container.querySelectorAll(".mv-toast__text").length).toBe(1);
@@ -538,8 +538,8 @@ describe("TopToast (UI-SPEC E7)", () => {
   });
 
   it("전각 8자 닉네임의 입장 알림이 글자 그대로 한 줄(nowrap)이다", () => {
-    const { container } = render(<TopToast visible text="가나다라마바사아 님 입장" />);
-    expect(container.querySelector(".mv-toast__text")?.textContent).toBe("가나다라마바사아 님 입장");
+    const { container } = render(<TopToast visible text="가나다라마바사아님 입장" />);
+    expect(container.querySelector(".mv-toast__text")?.textContent).toBe("가나다라마바사아님 입장");
     expect(rulesFor(V2_CSS, ".mv-toast__text").join(";")).toContain("white-space: nowrap");
   });
 

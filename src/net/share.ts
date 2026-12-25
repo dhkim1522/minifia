@@ -22,7 +22,7 @@ export function buildRoomLink(origin: string, code: string): string {
 }
 
 export function buildShareText(hostNickname: string, code: string): string {
-  return `${hostNickname}님의 마피아 방에 들어오세요 (코드 ${code})`;
+  return `${hostNickname}님의 마피아 방에 초대했어요 (코드 ${code})`;
 }
 
 function isAbort(error: unknown): boolean {

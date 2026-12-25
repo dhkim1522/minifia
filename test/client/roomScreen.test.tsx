@@ -80,7 +80,7 @@ describe("RoomScreen: 게임 메뉴", () => {
       const r = render(ui);
       const openRole = () => {
         fireEvent.click(screen.getByRole("button", { name: "메뉴" }));
-        fireEvent.click(screen.getByRole("button", { name: "내 역할" }));
+        fireEvent.click(screen.getByRole("button", { name: "내 직업" }));
         fireEvent.click(screen.getByRole("tab", { name: "활동 기록" }));
       };
       openRole();
@@ -91,15 +91,15 @@ describe("RoomScreen: 게임 메뉴", () => {
       };
       connectionMock.current = conn({ view: verdict });
       r.rerender(<RoomScreen {...ui.props} />);
-      expect(screen.queryByRole("dialog", { name: "역할 카드" })).not.toBeNull();
+      expect(screen.queryByRole("dialog", { name: "직업 카드" })).not.toBeNull();
       act(() => vi.advanceTimersByTime(1_000));
-      expect(screen.queryByRole("dialog", { name: "역할 카드" })).toBeNull();
+      expect(screen.queryByRole("dialog", { name: "직업 카드" })).toBeNull();
       expect(document.activeElement).toBe(screen.getByRole("button", { name: "메뉴" }));
 
       openRole();
       connectionMock.current = conn({ view: { ...verdict, serverNow: 2_100 } });
       r.rerender(<RoomScreen {...ui.props} />);
-      expect(screen.queryByRole("dialog", { name: "역할 카드" })).not.toBeNull();
+      expect(screen.queryByRole("dialog", { name: "직업 카드" })).not.toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -130,7 +130,7 @@ describe("RoomScreen: 게임 메뉴", () => {
       expect(menu.classList.contains("mf-dialog--centered")).toBe(true);
       expect(document.activeElement).toBe(within(menu).getByRole("button", { name: "닫기" }));
       expect(open.getAttribute("aria-expanded")).toBe("true");
-      expect(within(menu).queryByRole("button", { name: "내 역할" })).toBeNull();
+      expect(within(menu).queryByRole("button", { name: "내 직업" })).toBeNull();
 
       fireEvent(menu, new Event("cancel", { cancelable: true }));
       act(() => vi.advanceTimersByTime(260));
@@ -264,7 +264,7 @@ describe("RoomScreen: 헤더 역할 카드 버튼 (03.1-11, D-08)", () => {
   it("대기실에는 `역할 카드`·`내 역할`·`수사 기록` 버튼이 없다", () => {
     render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     expect(document.querySelector(".mf-rolecard-btn") === null ? "없음" : "있음").toBe("없음");
-    expect(screen.queryByRole("button", { name: "내 역할" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "내 직업" })).toBeNull();
     expect(screen.queryByRole("button", { name: /수사 기록/ })).toBeNull();
   });
 });
@@ -986,7 +986,7 @@ describe("RoomScreen: 첫날 답안 발표", () => {
     expect(stage.props?.scene?.notes).toEqual({ 1: [0] });
     act(() => vi.advanceTimersByTime(SUSPECT_MIN_GAP_MS));
     expect(suspect()?.disabled).toBe(false);
-    expect(suspect()?.getAttribute("aria-label")).toBe("하윤 님에 대한 의심 해제 (내 표시)");
+    expect(suspect()?.getAttribute("aria-label")).toBe("하윤님 의심 표시 지우기");
     fireEvent.click(suspect()!);
     expect(send).toHaveBeenLastCalledWith({ t: "suspect", target: 1, remove: true });
     expect(suspect()?.getAttribute("aria-pressed")).toBe("true");
@@ -1106,7 +1106,7 @@ describe("RoomScreen: 단계 안내", () => {
     const { container, rerender } = render(ui());
     const world = container.querySelector("[data-world-stage-fake]");
     const intro = () => container.querySelector("[data-phase-intro='dayAnnounce']");
-    expect(intro()?.textContent).toBe("답안 공개");
+    expect(intro()?.textContent).toBe("단서 공개");
     expect(intro()?.querySelector<HTMLSpanElement>("span")?.style.getPropertyValue("--mf-intro-delay")).toBe("-700ms");
     expect(stage.props?.scene?.table).toMatchObject({ mode: "eye", centerTable: true });
     expect(stage.props?.scene?.table?.focus).toBeUndefined();

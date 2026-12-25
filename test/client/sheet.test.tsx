@@ -35,13 +35,13 @@ const pressEsc = (dlg: HTMLDialogElement) => {
 describe("Sheet — <dialog> 하단 시트 틀 (C-01·C-03 공통, 리서치 Pattern 9)", () => {
   it("마운트하면 dialog 가 열려 있고 aria-label 이 label 이다", () => {
     const { container } = render(
-      <Sheet label="내 역할" onClose={() => {}}>
+      <Sheet label="내 직업" onClose={() => {}}>
         <p>내용</p>
       </Sheet>,
     );
     const dlg = dialogOf(container);
     expect(dlg.open).toBe(true);
-    expect(dlg.getAttribute("aria-label")).toBe("내 역할");
+    expect(dlg.getAttribute("aria-label")).toBe("내 직업");
     expect(screen.getByText("내용")).toBeTruthy();
   });
 
@@ -286,7 +286,7 @@ describe("ShareSheet — C-03 친구 초대하기 (ROOM-01, R10)", () => {
     setup({ share });
     fireEvent.click(screen.getByRole("button", { name: "공유하기" }));
     expect(share).toHaveBeenCalledTimes(1);
-    expect(share).toHaveBeenCalledWith({ title: "Minifia", text: buildShareText("민수", "000042"), url: "https://x/r/000042" });
+    expect(share).toHaveBeenCalledWith({ title: "미니피아", text: buildShareText("민수", "000042"), url: "https://x/r/000042" });
   });
 
   it("공유를 취소해도(AbortError) 아무 표시도 없고 시트는 그대로다", async () => {
@@ -294,7 +294,7 @@ describe("ShareSheet — C-03 친구 초대하기 (ROOM-01, R10)", () => {
     const { onClose } = setup({ share });
     fireEvent.click(screen.getByRole("button", { name: "공유하기" }));
     await flush();
-    expect(screen.queryByText("길게 눌러 복사하세요")).toBeNull();
+    expect(screen.queryByText("길게 눌러 복사해 주세요")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -326,7 +326,7 @@ describe("ShareSheet — C-03 친구 초대하기 (ROOM-01, R10)", () => {
     setup({ clipboard: { writeText } });
     fireEvent.click(screen.getByRole("button", { name: "링크 복사" }));
     await flush();
-    expect(screen.getByText("길게 눌러 복사하세요")).toBeTruthy();
+    expect(screen.getByText("길게 눌러 복사해 주세요")).toBeTruthy();
     const input = linkInput();
     expect(document.activeElement).toBe(input);
     expect(input.selectionStart).toBe(0);
@@ -435,7 +435,7 @@ describe("G-01-9 시트 진입 모션 — CSS 값 규칙", () => {
   });
 
   it("연속해서 열리는 시트는 진입 전에 배경 막을 켜 두고 닫히면서 막도 걷는다", () => {
-    const { container } = render(<Sheet label="역할 카드" keepBackdrop onClose={() => {}}><p>내용</p></Sheet>);
+    const { container } = render(<Sheet label="직업 카드" keepBackdrop onClose={() => {}}><p>내용</p></Sheet>);
     expect(dialogOf(container).classList).toContain("mf-dialog--keep-backdrop");
     expect(cssDecl(".mf-dialog--keep-backdrop:not(.mf-dialog--closing) .mf-sheet-scrim", "opacity")).toBe("1");
     expect(cssDecl(".mf-dialog--closing .mf-sheet-scrim", "opacity")).toBe("0");
@@ -448,7 +448,7 @@ describe("G-01-9 Sheet 열림 클래스 시점", () => {
   it("G-01-9: 시트는 열린 직후 진입 전 상태이고 두 프레임 뒤 열림 클래스가 붙는다", () => {
     const { runFrame } = stubFrames();
     const { container } = render(
-      <Sheet label="내 역할" onClose={() => {}}>
+      <Sheet label="내 직업" onClose={() => {}}>
         <p>내용</p>
       </Sheet>,
     );
@@ -469,7 +469,7 @@ describe("G-01-9 Sheet 안전장치", () => {
   });
 
   const plain = (onClose: () => void = () => {}) => (
-    <Sheet label="내 역할" onClose={onClose}>
+    <Sheet label="내 직업" onClose={onClose}>
       <p>내용</p>
     </Sheet>
   );

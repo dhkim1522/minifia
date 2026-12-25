@@ -163,7 +163,7 @@ const RUNOFF_SPOT_WORLD = [
 /** 서 있는 자리와 RUNOFF_SPOTS 의 허용 거리(월드 단위, 걸어서 도착한 뒤) */
 const RUNOFF_SPOT_TOL = 0.15;
 /** 결선 변론 채팅 줄(src/game/dayView.ts DAY_COPY.runoffDefenseLine 과 같은 모양) */
-const runoffDefenseLine = (name, k) => `${name} 님 결선 ${k}표 · 최후 변론`;
+const runoffDefenseLine = (name, k) => `${name}님 결선 ${k}표 · 최후 변론`;
 
 /** 게임 화면이 pred 를 만족할 때까지 읽는다. 시간 안에 안 오면 던진다 */
 async function untilG(page, pred, ms, label) {
@@ -698,7 +698,7 @@ export function makePoliticsFlows(h) {
         const gm = await readGame(hp);
         rec(sc, "W2b", `모드의 이름표 버튼이 나를 뺀 산 사람 수 3개이고 내 것은 없다`, gm.picks.length === 3 && !gm.picks.some((b) => b.seat === hostSeat), `버튼 ${gm.picks.length}개 · 자리 ${gm.picks.map((b) => b.seat).join(",")}`);
         recLines(rec, sc, pickButtonChecks(gm.picks), " (귓속말 모드, 방장)");
-        rec(sc, "W2c", "이름표 버튼 이름이 '{이름} 님에게 귓속말'", gm.picks.every((b) => b.label.endsWith(" 님에게 귓속말")), gm.picks.map((b) => b.label).join(" / "));
+        rec(sc, "W2c", "이름표 버튼 이름이 '{이름}님에게 귓속말'", gm.picks.every((b) => b.label.endsWith("님에게 귓속말")), gm.picks.map((b) => b.label).join(" / "));
         await gameGH(ctx, id, "mode", game.host);
         await hp.locator(`[data-pick="${g1.seat}"]`).click({ timeout: 4000 });
         await until(hp, (x) => x.lineSheet !== null, 4000, "한 줄 시트 열림");
@@ -711,7 +711,7 @@ export function makePoliticsFlows(h) {
       }
 
       // W3 31자소 입력 → 30자소로 잘림, 카운터 30/30 → 보내기. 손님1 의 받음 토스트를 놓치지 않게 먼저 기다리기 시작한다
-      const toastP = until(g1.page, (x) => x.toasts.some((t) => t.on && t.text === `${hostName} 님의 귓속말`), 7000, "받음 토스트").then(
+      const toastP = until(g1.page, (x) => x.toasts.some((t) => t.on && t.text === `${hostName}님의 귓속말`), 7000, "받음 토스트").then(
         () => ({ ok: true, detail: "" }),
         (e) => ({ ok: false, detail: e.message }),
       );
@@ -746,7 +746,7 @@ export function makePoliticsFlows(h) {
         rec(sc, "W4c", "받은 사람(손님1) 화면에 [data-whisper=in] 본문 줄이 하나, 보낸 줄은 없다", b.ok && s1.whisperIn.length === 1 && s1.whisperIn[0].body && s1.whisperOut.length === 0, `받은 줄 ${s1.whisperIn.length}개(본문 일치 ${s1.whisperIn[0]?.body}) · 보낸 줄 ${s1.whisperOut.length}개 ${b.detail}`);
         rec(sc, "W4d", "받은 줄 첫 줄이 '{방장} → 나'", s1.whisperIn[0]?.title === `${hostName} → 나`, `머리 "${s1.whisperIn[0]?.title ?? ""}"`);
         const tt = await toastP;
-        rec(sc, "W4e", "받은 사람 화면 위에 '{방장} 님의 귓속말' 토스트(본문 없음)", tt.ok, tt.detail);
+        rec(sc, "W4e", "받은 사람 화면 위에 '{방장}님의 귓속말' 토스트(본문 없음)", tt.ok, tt.detail);
         const c = await attempt(async () => {
           await until(g2.page, (x) => x.whisperPublic.includes(fact), 5000, "제3자의 사실 줄");
         });
@@ -1219,7 +1219,7 @@ export function makePoliticsFlows(h) {
       const nm0 = nameOf(ht.last(), c0);
       const result = await attempt(async () => {
         await ht.waitFor((v) => v.phase === "runoff" && v.day?.runoff?.step === 2, 8000, "결선 결과");
-        await Promise.all(pages.map((p) => untilG(p, (g) => topLineIs(g, `${nm0} 님 2표`), 3000, "위 한 줄 득표")));
+        await Promise.all(pages.map((p) => untilG(p, (g) => topLineIs(g, `${nm0}님 2표`), 3000, "위 한 줄 득표")));
         const gs = await Promise.all(pages.map((p) => readGame(p)));
         const bad = [];
         gs.forEach((g, k) => {
@@ -1230,7 +1230,7 @@ export function makePoliticsFlows(h) {
         });
         return bad.length === 0 ? true : { ok: false, detail: bad.join(" / ") };
       });
-      rec(sc, "R5a", `마감 뒤 후보 ${c0} 의 득표 배지가 2, 후보 ${c1} 는 없고 위 한 줄이 '{이름} 님 2표' 이다 (압축형은 줄 요소 없음)`, result.ok, result.detail);
+      rec(sc, "R5a", `마감 뒤 후보 ${c0} 의 득표 배지가 2, 후보 ${c1} 는 없고 위 한 줄이 '{이름}님 2표' 이다 (압축형은 줄 요소 없음)`, result.ok, result.detail);
 
       // 변론: 변론자 = 후보 2, 채팅 hot 줄
       const defense = await attempt(async () => {
@@ -1239,7 +1239,7 @@ export function makePoliticsFlows(h) {
         const want = runoffDefenseLine(nm0, 2);
         await Promise.all(pages.map((p) => p.waitForFunction((t) => [...document.querySelectorAll("[data-chat-log] .mv-chat__sys.is-hot")].some((el) => (el.textContent ?? "").trim() === t), want, { timeout: 4000 })));
       });
-      rec(sc, "R5b", `이어서 최후 변론이 열리고 변론자는 후보 ${c0}, 채팅에 hot 줄 '{이름} 님 결선 2표 · 최후 변론'`, defense.ok, defense.detail);
+      rec(sc, "R5b", `이어서 최후 변론이 열리고 변론자는 후보 ${c0}, 채팅에 hot 줄 '{이름}님 결선 2표 · 최후 변론'`, defense.ok, defense.detail);
 
       // 기록기: 앞머리(알약 없음·제목 결선·후보 이름표 보임) / 카운트다운 / 색
       const log = await readRunoffLog(pages[0]);
@@ -1439,7 +1439,7 @@ export function makePoliticsFlows(h) {
             recLines(rec, s2, showdownChecks(sdInput(g, e, "speak")), ` (${x.who}, 구경)`);
             rec(s2, "SD2e", `내 차례가 아닌 화면에는 한마디 시트가 없고 채팅 패널이 그대로다 (${x.who})`, e.sheet === null && e.hasChatPanel, `시트 ${e.sheet ? "있음" : "없음"} · 채팅 ${e.hasChatPanel}`);
           }
-          rec(s2, "SD2f", `알약이 '1 / 3' 과 차례 이름 '${nameA}' 를 보인다 (${x.who})`, e.parts?.[0] === "1 / 3" && e.parts?.[1] === `${nameA} 님 차례` && secOf(e.parts?.[2]) !== null, `조각 ${JSON.stringify(e.parts)}`);
+          rec(s2, "SD2f", `알약이 '1 / 3' 과 차례 이름 '${nameA}' 를 보인다 (${x.who})`, e.parts?.[0] === "1 / 3" && e.parts?.[1] === `${nameA}님 차례` && secOf(e.parts?.[2]) !== null, `조각 ${JSON.stringify(e.parts)}`);
           rec(s2, "SD2g", `헤더 제목이 '마지막 셋' 이다 (${x.who})`, g.title === "마지막 셋", `제목 "${g.title}"`);
           rec(s2, "SD2h", `압축형 여부가 폰 크기와 맞다(360x560 만 압축) (${x.who})`, (g.turn?.compact === true) === (ctx.size.h <= 560), `compact ${g.turn?.compact} · 높이 ${ctx.size.h}`);
         }
@@ -1508,7 +1508,7 @@ export function makePoliticsFlows(h) {
         await sleep(700); // 앞 차례 카드가 걷힌 뒤
         const mid = await Promise.all(pages.map(async (p) => ({ g: await readGame(p), x: await readShowdown(p) })));
         mid.forEach(({ x: e }, k) => rec(s3, "SD5a", `두 번째 차례 시작에 앞 차례 인용 카드가 걷혀 있다 (${hs[k].who})`, e.quote === null, `카드 ${e.quote ? "있음" : "없음"}`));
-        mid.forEach(({ g, x: e }, k) => rec(s3, "SD5b", `알약이 '2 / 3' 과 차례 이름 '${nameB}' (${hs[k].who})`, e.parts?.[0] === "2 / 3" && e.parts?.[1] === `${nameB} 님 차례`, `조각 ${JSON.stringify(e.parts)}`));
+        mid.forEach(({ g, x: e }, k) => rec(s3, "SD5b", `알약이 '2 / 3' 과 차례 이름 '${nameB}' (${hs[k].who})`, e.parts?.[0] === "2 / 3" && e.parts?.[1] === `${nameB}님 차례`, `조각 ${JSON.stringify(e.parts)}`));
         await ht.waitFor((v) => v.phase === "showdown" && v.day?.showdown?.i === 1 && v.day.showdown.doneAt !== undefined, 11_000, "시간 초과로 넘어감");
         await sleep(300);
         const after = await Promise.all(pages.map(async (p) => ({ x: await readShowdown(p), lines: await readChatLines(p) })));
@@ -1636,7 +1636,7 @@ export function makePoliticsFlows(h) {
           rec(s6, "SD9b", `공개 단계에는 위 한 줄이 없다 (${hs[k].who})`, rv.length >= 1 && rv.every((e) => e.line === ""), `줄 ${[...new Set(rv.map((e) => e.line))].join("/")}`);
           const ex = log.filter((e) => e.phase === "execution");
           const texts = [...new Set(ex.map((e) => e.announce).filter((t) => t !== ""))];
-          rec(s6, "SD9c", `처형 알림이 '${nameC} 님이 처형됐어요' 이다 (${hs[k].who})`, texts.includes(`${nameC} 님이 처형됐어요`), `알림 ${texts.length}개 · 처형 알림 ${texts.includes(`${nameC} 님이 처형됐어요`)}`);
+          rec(s6, "SD9c", `처형 알림이 '${nameC}님이 처형됐어요' 이다 (${hs[k].who})`, texts.includes(`${nameC}님이 처형됐어요`), `알림 ${texts.length}개 · 처형 알림 ${texts.includes(`${nameC}님이 처형됐어요`)}`);
           rec(s6, "SD9d", `'찬성 n · 반대 m' 알림이 없고 찬반 묶음([data-ballots])이 없다 (${hs[k].who})`, !texts.some((t) => /찬성|반대/.test(t)) && ex.every((e) => e.ballots === false), `찬반 알림 ${texts.filter((t) => /찬성|반대/.test(t)).length}개 · 묶음 ${ex.filter((e) => e.ballots).length}`); /* 0건 */
           const zooms = ex.map((e) => e.pin?.zoom).filter((z) => typeof z === "number");
           rec(s6, "SD9e", `처형 동안 카메라 줌이 올라가지 않는다 (__mfPin.zoom 1) (${hs[k].who})`, ex.length >= 1 && zooms.length >= 1 && zooms.every((z) => z === 1), `줌 ${[...new Set(zooms)].join("/") || "기록 없음"} · 처형 기록 ${ex.length}개`);

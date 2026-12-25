@@ -61,7 +61,12 @@
   color: var(--mf-result-team-color);
 }
 .mf-result__winner-card h1 { margin: 0; color: var(--noir-paper); font: var(--type-display); }
-.mf-result__summary-title { display: flex; min-block-size: 26px; align-items: center; margin: 0; font: var(--type-stage); }
+.mf-result__outcome { margin: 0; color: var(--noir-paper); font: var(--type-display); }
+.mf-result__outcome[data-result-outcome="win"] { color: var(--noir-accent); }
+.mf-result__outcome + h1 { font: var(--type-stage); }
+.mf-result__summary-title { display: flex; flex-wrap: wrap; min-block-size: 26px; align-items: baseline; gap: 0 8px; }
+.mf-result__summary-title :is(h1, .mf-result__outcome) { margin: 0; font: var(--type-stage); }
+.mf-result__summary-title .mf-result__outcome + h1 { font: var(--type-label); }
 .mf-result__mine { margin: 0 0 8px; color: var(--noir-accent); font: var(--type-label); }
 .mf-result__roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mf-result-row-gap); margin: 0; padding: 0; list-style: none; }
 .mf-result__role {
@@ -90,13 +95,12 @@
   .mf-result__role-face { inline-size: 20px; block-size: 20px; }
 }
 
-/* 결과를 읽는 동안에도 늘 보이는 큰 버튼 하나. 누른 사람의 얼굴 칸은 램프 빛으로 켜진다(결정 0132). */
+/* 결과를 읽는 동안에도 늘 보이는 큰 버튼 하나. 누른 사람의 칸에는 체크가 붙는다(결정 0136). */
 .mf-result__again { position: sticky; bottom: -11px; margin: 10px -11px -11px; padding: 8px 11px 11px; background: var(--noir-panel); }
 .mf-result__again .mv-ready { flex-direction: row; gap: var(--space-sm); inline-size: 100%; block-size: 52px; border: 1px solid var(--noir-action-line); background: var(--noir-action); color: var(--noir-accent); }
 .mf-result__again .mv-ready.is-on { background: var(--noir-control-on); }
 .mf-result__again .mv-ready__label { font: var(--type-stage); }
-.mf-result__role { transition: border-color 0.24s ease-out, box-shadow 0.24s ease-out; }
-.mf-result__role[data-again] { border-color: var(--noir-accent); box-shadow: 0 0 10px color-mix(in srgb, var(--noir-accent) 45%, transparent); }
+.mf-result__role-again { flex: none; margin-inline-start: auto; color: var(--noir-accent); }
 .mf-result__tool { inline-size: auto; padding-inline: var(--space-sm); }
 
 /* 사건의 전말: 장면마다 짧게 번쩍이고 아래에 제목 한 줄 */

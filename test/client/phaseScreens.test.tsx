@@ -158,7 +158,7 @@ afterEach(() => {
 describe("S-05 역할 확인 (GAME-01, ROLE-02, D-13 개정, D-14, D-15, R12)", () => {
   it("역할 확인 뒷면: 제목 '역할 확인'과 [메뉴], 숫자 없는 시간 막대를 표시한다", () => {
     const { container } = renderRoom(makeView({ phase: "roleReveal", endsIn: 15_000, role: "mafia", allies: [2] }));
-    expect(revealTitle(container)).toBe("역할 확인");
+    expect(revealTitle(container)).toBe("직업 확인");
     const header = container.querySelector(".mf-reveal__header") as HTMLElement;
     expect(header.querySelectorAll(".mv-phase__title").length).toBe(1);
     expect(Array.from(header.querySelectorAll("button")).map((b) => b.getAttribute("aria-label"))).toEqual(["메뉴"]);
@@ -178,13 +178,13 @@ describe("S-05 역할 확인 (GAME-01, ROLE-02, D-13 개정, D-14, D-15, R12)", 
       expect(screen.queryByText(old), old).toBeNull();
     }
     expect(container.querySelectorAll("[data-pre-notice]").length).toBe(0);
-    expect(byRole("button", "역할 카드 뒤집기")).toBeTruthy();
+    expect(byRole("button", "직업 카드 뒤집기")).toBeTruthy();
     expect(card(container).classList.contains("mf-card--front")).toBe(false);
   });
 
   it("카드를 누르면 앞면(마피아·동료 · 민지)과 앞면 안내가 나오고, 다시 누르면 뒷면으로 돌아간다", () => {
     const { container } = renderRoom(makeView({ phase: "roleReveal", endsIn: 15_000, role: "mafia", allies: [2] }));
-    fireEvent.click(byRole("button", "역할 카드 뒤집기"));
+    fireEvent.click(byRole("button", "직업 카드 뒤집기"));
     expect(card(container).classList.contains("mf-card--front")).toBe(true);
     expect(byText("마피아")).toBeTruthy();
     expect(byText("동료 · 민지")).toBeTruthy();
@@ -212,7 +212,7 @@ describe("S-05 역할 확인 (GAME-01, ROLE-02, D-13 개정, D-14, D-15, R12)", 
     const onSeenFront = vi.fn();
     const view = makeView({ phase: "roleReveal", endsIn: 9_000, role: "mafia", allies: [2] });
     const { container } = render(
-      <RoleReveal view={view} offset={0} myRoleButton={<button type="button">역할 카드</button>} onSeenFront={onSeenFront} />,
+      <RoleReveal view={view} offset={0} myRoleButton={<button type="button">직업 카드</button>} onSeenFront={onSeenFront} />,
     );
     expect(card(container).classList.contains("mf-card--front")).toBe(true);
     expect(onSeenFront).toHaveBeenCalledTimes(1);
@@ -223,7 +223,7 @@ describe("S-05 역할 확인 (GAME-01, ROLE-02, D-13 개정, D-14, D-15, R12)", 
   it("처음부터 보면 마운트 때는 onSeenFront 가 불리지 않고 5초 자동 앞면에서 한 번 불린다", () => {
     const onSeenFront = vi.fn();
     const view = makeView({ phase: "roleReveal", endsIn: 15_000, role: "mafia", allies: [2] });
-    render(<RoleReveal view={view} offset={0} myRoleButton={<button type="button">역할 카드</button>} onSeenFront={onSeenFront} />);
+    render(<RoleReveal view={view} offset={0} myRoleButton={<button type="button">직업 카드</button>} onSeenFront={onSeenFront} />);
     expect(onSeenFront).not.toHaveBeenCalled();
     advance(5_000);
     expect(onSeenFront).toHaveBeenCalledTimes(1);
@@ -231,7 +231,7 @@ describe("S-05 역할 확인 (GAME-01, ROLE-02, D-13 개정, D-14, D-15, R12)", 
 
   it("me.role 이 없는 view 는 뒷면만 보이고 눌러도 앞면이 되지 않는다", () => {
     const { container } = renderRoom(makeView({ phase: "roleReveal", endsIn: 15_000 }));
-    fireEvent.click(byRole("button", "역할 카드 뒤집기"));
+    fireEvent.click(byRole("button", "직업 카드 뒤집기"));
     expect(card(container).classList.contains("mf-card--front")).toBe(false);
     advance(6_000);
     expect(card(container).classList.contains("mf-card--front")).toBe(false);
@@ -240,13 +240,13 @@ describe("S-05 역할 확인 (GAME-01, ROLE-02, D-13 개정, D-14, D-15, R12)", 
 
   it("경찰(allies 없음)은 앞면에 동료 줄이 없고, 혼자인 마피아(allies [])는 '혼자예요' 가 보인다", () => {
     const police = renderRoom(makeView({ phase: "roleReveal", endsIn: 15_000, role: "police" }));
-    fireEvent.click(byRole("button", "역할 카드 뒤집기"));
+    fireEvent.click(byRole("button", "직업 카드 뒤집기"));
     expect(byText("경찰")).toBeTruthy();
     expect(police.container.querySelector(".mf-card__mates")).toBeNull();
     cleanup();
 
     const alone = renderRoom(makeView({ phase: "roleReveal", endsIn: 15_000, role: "mafia", allies: [] }));
-    fireEvent.click(byRole("button", "역할 카드 뒤집기"));
+    fireEvent.click(byRole("button", "직업 카드 뒤집기"));
     expect(byText("혼자예요")).toBeTruthy();
     expect(alone.container.querySelector(".mf-card__mates")).not.toBeNull();
   });
@@ -254,7 +254,7 @@ describe("S-05 역할 확인 (GAME-01, ROLE-02, D-13 개정, D-14, D-15, R12)", 
   it("15초가 지나도 서버가 day 를 보내기 전에는 역할 확인에 머문다 (T-01-46)", () => {
     const { container } = renderRoom(makeView({ phase: "roleReveal", endsIn: 15_000, role: "mafia", allies: [2] }));
     advance(15_000);
-    expect(revealTitle(container)).toBe("역할 확인");
+    expect(revealTitle(container)).toBe("직업 확인");
     expect(stageTimers()).toHaveLength(1);
     expect(stageTimers()[0].getAttribute("aria-label")).toBe("남은 시간 0초");
     expect(screen.queryByText("낮이 되었습니다")).toBeNull();
@@ -314,7 +314,7 @@ function rerenderRoom(rerender: (ui: React.ReactElement) => void, view: RoomView
 describe("S-04 역할 배정 (GAME-01, D-12, R11, E7, T-01-44)", () => {
   it("배정 화면: 중앙 상태 한 문장과 맥박 링 3개가 있고 테이블은 없으며 [역할 카드] 은 없다", () => {
     const { container } = renderRoom(makeView({ phase: "assigning" }));
-    expect(byText("직업을 배정하고 있습니다…")).toBeTruthy();
+    expect(byText("직업을 나눠 주고 있어요…")).toBeTruthy();
     expect(container.querySelector(".mf-assign__center .mf-t-label")).toBeNull();
     // 08-19: 사용자 확정(2026-11-02) 임시 처리 — v1.0 테이블 상자를 뺐다. 머리 .mf-assign__bar · 빈 패널 .mf-assign__panel 만 남는다
     expect(screen.queryByRole("group", { name: "테이블" })).toBeNull();
@@ -328,7 +328,7 @@ describe("S-04 역할 배정 (GAME-01, D-12, R11, E7, T-01-44)", () => {
     expect(panel?.children.length).toBe(0);
     expect(container.querySelectorAll(".mf-assign__veil").length).toBe(1);
     expect(container.querySelectorAll(".mf-assign__ring").length).toBe(3);
-    expect(screen.queryByRole("button", { name: "내 역할" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "내 직업" })).toBeNull();
     expect(screen.queryByRole("timer")).toBeNull();
   });
 
@@ -368,14 +368,14 @@ describe("단계 안내 aria-live · 단계 전환 (UI-SPEC 접근성·Motion)",
     const first = renderRoom(makeView({ phase: "lobby", isHost: true }));
     expect(liveRegion(first.container).textContent).toBe("");
     rerenderRoom(first.rerender, makeView({ phase: "assigning" }));
-    expect(liveRegion(first.container).textContent).toBe("직업을 배정하고 있습니다");
+    expect(liveRegion(first.container).textContent).toBe("직업을 나눠 주고 있어요");
     rerenderRoom(first.rerender, makeView({ phase: "roleReveal", endsIn: 15_000, role: "mafia", allies: [2] }));
-    expect(liveRegion(first.container).textContent).toBe("역할 확인");
+    expect(liveRegion(first.container).textContent).toBe("직업 확인");
     // 같은 단계 안의 view 갱신에는 그대로
     rerenderRoom(first.rerender, makeView({ phase: "roleReveal", endsIn: 14_000, role: "mafia", allies: [2] }));
-    expect(liveRegion(first.container).textContent).toBe("역할 확인");
+    expect(liveRegion(first.container).textContent).toBe("직업 확인");
     rerenderRoom(first.rerender, makeView({ phase: "dayAnnounce", role: "mafia", allies: [2], day: 2 }));
-    expect(liveRegion(first.container).textContent).toBe("2라운드 토론 시작");
+    expect(liveRegion(first.container).textContent).toBe("2일째 토론 시작");
     rerenderRoom(first.rerender, makeView({ phase: "discussion", endsIn: 90_000, durationMs: 90_000, role: "mafia", allies: [2], day: 2 }));
     expect(liveRegion(first.container).textContent).toBe("토론");
   });
@@ -390,7 +390,7 @@ describe("단계 안내 aria-live · 단계 전환 (UI-SPEC 접근성·Motion)",
     const r = renderRoom(
       executionView({ n: 1, roles: ["mafia", "police", "citizen"], candidate: 1, execution: { seat: 1, mafia: false } }),
     );
-    expect(liveRegion(r.container).textContent).toBe("하윤 님 처형");
+    expect(liveRegion(r.container).textContent).toBe("하윤님 처형");
   });
 
   it("단계 표 라벨(TEST_PHASE_LABEL)은 PhaseId 와 같은 키 집합이다", () => {
@@ -422,7 +422,7 @@ describe("단계 안내 aria-live · 단계 전환 (UI-SPEC 접근성·Motion)",
     rerenderRoom(r.rerender, makeView({ phase: "keyword", endsIn: 13_000, durationMs: 13_000, role: "citizen" }));
     expect(r.container.querySelector("[data-keyword-screen]")).not.toBeNull();
     expect(r.container.querySelector(".mf-phase-enter") === before).toBe(true);
-    expect(liveRegion(r.container).textContent).toBe("라이어 게임");
+    expect(liveRegion(r.container).textContent).toBe("첫 단서");
     rerenderRoom(r.rerender, makeView({ phase: "dayAnnounce", endsIn: 2_000, role: "citizen", day: 1 }));
     expect(r.container.querySelector(".mf-phase-enter") === before).toBe(false);
   });
@@ -465,32 +465,32 @@ describe("밤·아침 라우팅과 안내 (UI-SPEC C5·접근성, RESEARCH A6)",
 
   it("morning view(eliminated 2) → 안내 '결과 발표. 민지 님이 탈락했어요'", () => {
     const r = renderRoom(morning({ morning: { eliminated: 2 } }));
-    expect(liveRegion(r.container).textContent).toBe("결과 발표. 민지 님이 탈락했어요");
+    expect(liveRegion(r.container).textContent).toBe("결과 발표. 민지님이 탈락했어요");
   });
 
   it("morning view(saved) → '결과 발표. 누군가를 지켜냈어요' (누구인지 없음, 결정 0044-22)", () => {
     const r = renderRoom(morning({ morning: { saved: true } }));
-    expect(liveRegion(r.container).textContent).toBe("결과 발표. 누군가를 지켜냈어요");
+    expect(liveRegion(r.container).textContent).toBe("결과 발표. 누군가를 지켜 냈어요");
   });
 
   it("morning view 에서 피해자 본인(좌석 0 탈락) → '결과 발표. 암살당했습니다'", () => {
     const r = renderRoom(morning({ morning: { eliminated: 0 }, meAlive: false }));
-    expect(liveRegion(r.container).textContent).toBe("결과 발표. 암살당했습니다");
+    expect(liveRegion(r.container).textContent).toBe("결과 발표. 암살당했어요");
   });
 
   it("morning view 에서 이미 유령인 사람(처형으로 탈락)은 다른 시민과 같은 문장을 읽는다", () => {
     const r = renderRoom(morning({ morning: { eliminated: 2 }, meAlive: false }));
-    expect(liveRegion(r.container).textContent).toBe("결과 발표. 민지 님이 탈락했어요");
+    expect(liveRegion(r.container).textContent).toBe("결과 발표. 민지님이 탈락했어요");
   });
 
   it("morning view({}) → '결과 발표. 아무 일도 없었습니다'", () => {
     const r = renderRoom(morning({ morning: {} }));
-    expect(liveRegion(r.container).textContent).toBe("결과 발표. 아무 일도 없었습니다");
+    expect(liveRegion(r.container).textContent).toBe("결과 발표. 아무 일도 없었어요");
   });
 
   it("night view, 마피아(allies [2]) 생존 → 안내 '1라운드 소등. 함께 지목하세요'", () => {
     const r = renderRoom(night({ role: "mafia", allies: [2] }));
-    expect(liveRegion(r.container).textContent).toBe("1라운드 소등. 함께 지목하세요");
+    expect(liveRegion(r.container).textContent).toBe("1일째 밤. 함께 없앨 사람을 골라요");
   });
 
   it("night view, 경찰·의사·시민 → 역할별 안내, 일차는 view.day.n 을 따른다", () => {
@@ -500,10 +500,10 @@ describe("밤·아침 라우팅과 안내 (UI-SPEC C5·접근성, RESEARCH A6)",
       cleanup();
       return text;
     };
-    expect(say({ role: "police" })).toBe("1라운드 소등. 조사할 사람을 고르세요");
-    expect(say({ role: "doctor" })).toBe("1라운드 소등. 지킬 사람을 고르세요");
-    expect(say({ role: "citizen" })).toBe("1라운드 소등. 가장 의심되는 사람을 골라요");
-    expect(say({ role: "police", day: 2 })).toBe("2라운드 소등. 조사할 사람을 고르세요");
+    expect(say({ role: "police" })).toBe("1일째 밤. 조사할 사람을 골라요");
+    expect(say({ role: "doctor" })).toBe("1일째 밤. 지킬 사람을 골라요");
+    expect(say({ role: "citizen" })).toBe("1일째 밤. 가장 의심되는 사람을 골라요");
+    expect(say({ role: "police", day: 2 })).toBe("2일째 밤. 조사할 사람을 골라요");
   });
 
   it("night view 에서 내 자리 players[].alive 가 false 면 역할과 무관하게 '1라운드 소등. 탈락했어요, 관전 중'", () => {
@@ -513,9 +513,9 @@ describe("밤·아침 라우팅과 안내 (UI-SPEC C5·접근성, RESEARCH A6)",
       cleanup();
       return text;
     };
-    expect(say("mafia")).toBe("1라운드 소등. 탈락했어요, 관전 중");
-    expect(say("police")).toBe("1라운드 소등. 탈락했어요, 관전 중");
-    expect(say("citizen")).toBe("1라운드 소등. 탈락했어요, 관전 중");
+    expect(say("mafia")).toBe("1일째 밤. 탈락했어요, 관전 중");
+    expect(say("police")).toBe("1일째 밤. 탈락했어요, 관전 중");
+    expect(say("citizen")).toBe("1일째 밤. 탈락했어요, 관전 중");
   });
 
   it("phase 가 알 수 없는 문자열('vote')인 view 를 받으면 예외 없이 '연결 중…' 을 그리고 안내 영역은 빈 문자열이다 (A6)", () => {
@@ -552,7 +552,7 @@ describe("S-06b·S-06c·S-07 한 장면 맵 (DAY-01, UI-SPEC 장면)", () => {
     const reveal = r.container.querySelector(".mf-phase-enter");
     rerenderRoom(r.rerender, makeView({ phase: "dayAnnounce", role: "citizen", day: 1 }));
     const announce = r.container.querySelector(".mf-phase-enter");
-    expect(announce === reveal, "역할 확인 → 낮 시작은 새 래퍼").toBe(false);
+    expect(announce === reveal, "직업 확인 → 낮 시작은 새 래퍼").toBe(false);
     rerenderRoom(r.rerender, discussion());
     expect(r.container.querySelector(".mf-phase-enter") === announce, "낮 시작 → discussion 은 같은 래퍼").toBe(true);
   });
@@ -600,7 +600,7 @@ describe("대기실 연결 (C-02, R9) · 미리 받기 (Pattern 13 ②)", () => 
     rerenderRoom(r.rerender, lobby(3), { epoch: 2 });
     expect(toast()).toBe("");
     rerenderRoom(r.rerender, lobby(4), { epoch: 2 });
-    expect(toast()).toBe("도현 님 입장");
+    expect(toast()).toBe("도현님 입장");
   });
 
   it("대기실과 배정 동안 preloadRoleAssets 를 부르고, 역할 확인에서는 새로 부르지 않는다", () => {
@@ -643,9 +643,9 @@ describe("단계 전환은 서버 view 만 따른다 (T-01-46)", () => {
 
 function openRoleCard(): HTMLElement {
   fireEvent.click(byRole("button", "메뉴"));
-  fireEvent.click(byRole("button", "내 역할"));
-  const dialog = document.querySelector<HTMLElement>('dialog[aria-label="역할 카드"]');
-  expect(dialog, "역할 카드 시트(dialog)").not.toBeNull();
+  fireEvent.click(byRole("button", "내 직업"));
+  const dialog = document.querySelector<HTMLElement>('dialog[aria-label="직업 카드"]');
+  expect(dialog, "직업 카드 시트(dialog)").not.toBeNull();
   return dialog!;
 }
 
@@ -663,7 +663,7 @@ describe("C-01 [역할 카드] 시트", () => {
     expect(dialog.querySelectorAll("img").length).toBe(0);
     expect(sheetHas(dialog, "마피아")).toBe(false);
     expect(sheetHas(dialog, "동료")).toBe(false);
-    expect(sheetHas(dialog, "역할 카드")).toBe(true);
+    expect(sheetHas(dialog, "직업 카드")).toBe(true);
   });
 
   it("카드를 한 번 뒤집은 뒤 [역할 카드] 을 누르면 직업 그림·마피아·한 줄 설명·동료 줄이 보인다", () => {
@@ -682,7 +682,7 @@ describe("C-01 [역할 카드] 시트", () => {
     const r = renderRoom(mafiaReveal(15_000));
     const dialog = openRoleCard();
     rerenderRoom(r.rerender, makeView({ phase: "dayAnnounce", role: "mafia", allies: [2] }));
-    const after = document.querySelector<HTMLElement>('dialog[aria-label="역할 카드"]');
+    const after = document.querySelector<HTMLElement>('dialog[aria-label="직업 카드"]');
     expect(after === dialog, "같은 dialog 요소").toBe(true);
     expect(after?.hasAttribute("open")).toBe(true);
     expect(sheetHas(after!, "마피아")).toBe(true);
@@ -721,7 +721,7 @@ describe("C-01 [역할 카드] 시트", () => {
   it("me.role 이 없는 view 에서 [역할 카드] 은 '아직 역할이 없어요'", () => {
     renderRoom(makeView({ phase: "roleReveal", endsIn: 15_000 }));
     const dialog = openRoleCard();
-    expect(sheetHas(dialog, "아직 역할이 없어요")).toBe(true);
+    expect(sheetHas(dialog, "아직 직업이 없어요")).toBe(true);
     expect(dialog.querySelectorAll("img").length).toBe(0);
   });
 
@@ -735,7 +735,7 @@ describe("C-01 [역할 카드] 시트", () => {
     expect(close, "시트 [닫기]").not.toBeNull();
     fireEvent.click(close!);
     advance(260);
-    expect(document.querySelector('dialog[aria-label="역할 카드"]')).toBeNull();
+    expect(document.querySelector('dialog[aria-label="직업 카드"]')).toBeNull();
   });
 
   it("[역할 카드] 버튼 마크업은 마피아·시민·역할 없음 view 에서 같고 대기실·배정에는 없다", () => {
@@ -751,7 +751,7 @@ describe("C-01 [역할 카드] 시트", () => {
     for (const phase of ["assigning", "lobby"] as const) {
       renderRoom(makeView({ phase, isHost: true }));
       fireEvent.click(byRole("button", "메뉴"));
-      expect(screen.queryByRole("button", { name: "내 역할" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "내 직업" })).toBeNull();
       cleanup();
     }
   });
@@ -805,7 +805,7 @@ describe("G-01-9 시트 계측 — 낮 화면 [역할 카드] 경로 (sheetdebug
     const panel = dialog.querySelector("[data-sheetdebug]");
     expect(panel !== null).toBe(true);
     const text = panel?.textContent ?? "";
-    expect(text.includes("역할 카드")).toBe(true);
+    expect(text.includes("직업 카드")).toBe(true);
     expect(text.includes("day")).toBe(true);
     expect(text.includes("경찰")).toBe(false);
   });
@@ -838,7 +838,7 @@ describe("공개 예고 없음 (18-11, D-09)", () => {
 
   it("카드를 뒤집어도 예고 줄이 생기지 않고 hints 칸은 비어 있다", () => {
     const { container } = renderRoom(makeView({ phase: "roleReveal", endsIn: 15_000, role: "mafia", allies: [2] }));
-    fireEvent.click(byRole("button", "역할 카드 뒤집기"));
+    fireEvent.click(byRole("button", "직업 카드 뒤집기"));
     expect(container.querySelectorAll("[data-pre-notice]").length).toBe(0);
     expect(container.querySelector(".mf-reveal__hints")?.children.length).toBe(0);
     expect(stageTimers()).toHaveLength(1);

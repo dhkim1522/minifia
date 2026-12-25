@@ -142,7 +142,7 @@ describe.skipIf(!GAME_RULES.whisper)("귓속말 버튼 → 모드 → 이름표 
     const { container } = mount(makeView());
     expect(container.querySelectorAll('[data-float="whisper"]')).toHaveLength(1);
     const btn = floatBtn(container)!;
-    expect(btn.getAttribute("aria-label")).toBe("귓속말 보내기, 이번 라운드에 1번 남음");
+    expect(btn.getAttribute("aria-label")).toBe("귓속말 보내기, 오늘 1번 남음");
     expect(btn.getAttribute("aria-pressed")).toBe("false");
     expect(btn.getAttribute("aria-disabled")).toBeNull();
     expect(btn.querySelector(".mv-float__dot")).not.toBeNull();
@@ -161,7 +161,7 @@ describe.skipIf(!GAME_RULES.whisper)("귓속말 버튼 → 모드 → 이름표 
     expect(pick).toBeDefined();
     expect([...pick.seats].sort()).toEqual([1, 2, 4, 5]);
     expect(pick.group).toBe("귓속말");
-    expect(pick.label("민수")).toBe("민수 님에게 귓속말");
+    expect(pick.label("민수")).toBe("민수님에게 귓속말");
     expect(sheet(container)).toBeNull();
   });
 
@@ -202,7 +202,7 @@ describe.skipIf(!GAME_RULES.whisper)("귓속말 버튼 → 모드 → 이름표 
     const s = sheet(container)!;
     expect(s).not.toBeNull();
     expect(s.querySelector("[data-line-peer]")?.textContent).toContain("서준");
-    expect(input(container).getAttribute("placeholder")).toBe("서준 님에게만 보여요");
+    expect(input(container).getAttribute("placeholder")).toBe("서준님에게만 보여요");
     expect(container.querySelector(".mv-line__count")?.textContent).toBe("0/30");
     expect(container.querySelectorAll(".mf-will-layer")).toHaveLength(1);
   });
@@ -302,7 +302,7 @@ describe.skipIf(!GAME_RULES.whisper)("사용함 표시 (UI-SPEC B-1, O-4)", () =
     const { container } = mount(makeView({ used: true }));
     const btn = floatBtn(container)!;
     expect(btn.getAttribute("aria-disabled")).toBe("true");
-    expect(btn.getAttribute("aria-label")).toBe("이번 라운드에 귓속말을 이미 보냈어요");
+    expect(btn.getAttribute("aria-label")).toBe("오늘은 귓속말을 이미 보냈어요");
     expect(btn.querySelector(".mv-float__dot")).toBeNull();
     fireEvent.click(btn);
     expect(btn.getAttribute("aria-pressed")).toBe("false");
@@ -337,7 +337,7 @@ describe.skipIf(!GAME_RULES.whisper)("사용함 표시 (UI-SPEC B-1, O-4)", () =
     show(makeView({ used: true }));
     expect(sheet(container)).toBeNull();
     expect(floatBtn(container)!.getAttribute("aria-disabled")).toBe("true");
-    expect(floatBtn(container)!.getAttribute("aria-label")).toBe("이번 라운드에 귓속말을 이미 보냈어요");
+    expect(floatBtn(container)!.getAttribute("aria-label")).toBe("오늘은 귓속말을 이미 보냈어요");
   });
 
   it("확인을 기다리는 동안 보내기를 연타해도 send 는 한 번이다", () => {
@@ -381,7 +381,7 @@ describe.skipIf(!GAME_RULES.whisper)("거절 알림 (UI-SPEC B-2)", () => {
     const { container } = mount(makeView());
     sendOne(container);
     emitError("BAD_MESSAGE");
-    expect(toast(container)).toBe("보내지 못했어요. 다시 해 보세요");
+    expect(toast(container)).toBe("보내지 못했어요. 다시 시도해 주세요");
     expect(sheet(container)).not.toBeNull();
   });
 
@@ -396,7 +396,7 @@ describe.skipIf(!GAME_RULES.whisper)("거절 알림 (UI-SPEC B-2)", () => {
   it("보낸 적 없는 오류는 귓속말 문구를 만들지 않는다", () => {
     const { container } = mount(makeView());
     emitError("BAD_MESSAGE");
-    expect(toast(container)).not.toBe("보내지 못했어요. 다시 해 보세요");
+    expect(toast(container)).not.toBe("보내지 못했어요. 다시 시도해 주세요");
   });
 
   it("3초가 지난 뒤의 오류는 귓속말 거절로 보지 않는다", () => {
@@ -404,7 +404,7 @@ describe.skipIf(!GAME_RULES.whisper)("거절 알림 (UI-SPEC B-2)", () => {
     sendOne(container);
     act(() => void vi.advanceTimersByTime(3500));
     emitError("RATE_LIMITED");
-    expect(toast(container)).not.toBe("보내지 못했어요. 다시 해 보세요");
+    expect(toast(container)).not.toBe("보내지 못했어요. 다시 시도해 주세요");
   });
 });
 
@@ -412,7 +412,7 @@ describe("받음 알림 (UI-SPEC B-3)", () => {
   it("라이브로 받은 귓속말이면 토스트 '{A} 님의 귓속말'(본문 없음)", () => {
     const { container } = mount(makeView());
     emit(wireLine("whisper", 1, 0, 1, "비밀 본문", NOW + 1));
-    expect(toast(container)).toBe("영희 님의 귓속말");
+    expect(toast(container)).toBe("영희님의 귓속말");
     expect(toast(container)).not.toContain("비밀 본문");
   });
 
@@ -422,7 +422,7 @@ describe("받음 알림 (UI-SPEC B-3)", () => {
     act(() => void vi.advanceTimersByTime(3000));
     expect(toast(container)).toBe("");
     emit(wireLine("whisper", 2, 0, 2, "둘", NOW + 2));
-    expect(toast(container)).toBe("서준 님의 귓속말");
+    expect(toast(container)).toBe("서준님의 귓속말");
   });
 
   it("재접속 복원(chatLog) 줄에는 토스트가 없고 줄은 보인다", () => {
