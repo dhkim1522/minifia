@@ -28,11 +28,12 @@
   ],
   // 하루 한 번 보관 기간이 지난 신고를 지운다(한국 시각 새벽 4시 30분)
   "triggers": { "crons": ["30 19 * * *"] },
-  // v4 판 기록 D1. database_id 는 원격 DB 를 만든 뒤 적는다 — 없으면 배포 가드가 멈춘다(v3 DB 를 함께 쓰지 않는다).
+  // v4 판 기록 D1. database_id 가 없으면 배포 가드가 멈춘다(v3 DB 를 함께 쓰지 않는다).
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "minifia-v4-games",
+      "database_id": "6f9109d7-73dd-4b20-86e0-35838dd35a28",
       "migrations_dir": "migrations"
     }
   ]

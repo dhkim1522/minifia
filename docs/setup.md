@@ -18,7 +18,7 @@
 
 ## 공개 운영 (결정 0135)
 
-- **v4 첫 배포 전(한 번)**: `npx wrangler login` 으로 D1 권한까지 허용하고 `npx wrangler d1 create minifia-v4-games` 를 실행한다. 나온 id 를 `wrangler.jsonc` 의 `database_id` 에 적고 `npx wrangler d1 migrations apply minifia-v4-games --remote` 를 돌린 뒤 `npm run deploy` 한다. id 가 없으면 배포가 멈춘다.
+- **v4 배포**: 기록 DB `minifia-v4-games` 는 만들어 두었다(2026-12-25). 새 이전 파일이 생기면 `npx wrangler d1 migrations apply minifia-v4-games --remote` 를 돌린 뒤 `npm run deploy` 한다. `whoami` 에 Cloudflare 계정이 둘 이상 보이면 v3·v4 가 있는 개인 계정의 ID 를 `CLOUDFLARE_ACCOUNT_ID` 환경 변수로 주고 실행한다(ID 는 저장소에 적지 않는다).
 - **점검 중 안내**: `wrangler.jsonc` 의 `MAINTENANCE` 를 `"1"` 로 바꿔 배포하면 새 방만 막힌다. 진행 중인 방은 끝까지 하고, 끝나면 `""` 로 되돌려 배포한다.
 - **사람 확인(Turnstile)**: Cloudflare 대시보드에서 위젯을 만들고 사이트 키를 `TURNSTILE_SITE_KEY` 에 적은 뒤 `npx wrangler secret put TURNSTILE_SECRET` 으로 비밀 키를 넣는다. 둘 다 있을 때만 켜진다. 로컬 시험 키는 사이트 `1x00000000000000000000AA`, 비밀 `1x0000000000000000000000000000000AA`(항상 통과)이고 비밀 키는 `.dev.vars` 에만 둔다.
 - **신고 보기**: `npx wrangler d1 execute minifia-v4-games --remote --command "SELECT * FROM reports ORDER BY created_at DESC LIMIT 20"`. 30일이 지난 신고는 매일 자동으로 지운다. 받은 신고는 이틀 안에 보고, 지울 요청이 오면 `DELETE FROM reports WHERE id = '…'` 로 지운다.
