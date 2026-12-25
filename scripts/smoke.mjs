@@ -80,7 +80,7 @@ const CHAT_REJECT_KEYS = ["t", "why"];
 const CHAT_MIN_GAP_MS = 600;
 export const ALLOWED_PLAYER_KEYS = ["alive", "animal", "connected", "isHost", "nickname", "seat"];
 export const OPTIONAL_PLAYER_KEYS = ["look", "ready", "sat", "wasMafia"]; // 공개 선택 키(결정 0068·0069, wasMafia 는 처형된 사람만 0130-5). 기본판(결정 0072)에서 badge·badgeSwapped 는 허용하지 않는다 — 나오면 알 수 없는 플레이어 키로 실패한다.
-const PREVIEW_PLAYER_KEYS = ["animal", "nickname", "seat"];
+const PREVIEW_PLAYER_KEYS = ["animal", "seat"]; // 코드만 아는 사람에게는 닉네임을 주지 않는다(결정 0135)
 // 낮 시작 발표·토론 진입 편차의 판정 문턱. 재는 대상은 서버 시각(각 클라이언트 첫 프레임의 view.serverNow 차)이다 — 도착 시각 차가 아니다(18-13, G-18-3).
 // 근거: 서버는 방송 한 번에 Date.now() 를 한 번 재서 모든 소켓에 같은 serverNow 를 싣는다 → 이 차이는 서버가 단계를 모두에게 같은 순간 넘겼는가만 잰다(어떤 클라이언트가 방송이 아닌 나중 프레임으로 처음 받으면 커져 여전히 잡힌다).
 // 도착 시각 차는 한 기기에서 먼 엣지까지의 망 지터라 제품이 고칠 수 없고 실제 플레이어는 각자 다른 망이다. 문턱을 올리면 서버 회귀까지 놓치므로 문턱은 그대로 두고 재는 대상만 바꾸며, 도착 편차는 info·SMOKE OK 줄에 숫자로 남긴다.
@@ -534,11 +534,11 @@ async function stageFull(url, args) {
   const pv1 = await http(null, "GET", `/api/rooms/${code}`);
   if (pv1.status !== 200) fail(`GET /api/rooms/{code} 상태 ${pv1.status}`);
   const p1 = pv1.data;
-  if (p1.hostNickname !== host.nickname) fail(`미리보기 hostNickname 이 다름: ${p1.hostNickname}`);
+  if (JSON.stringify(p1).includes(host.nickname)) fail("미리보기에 방장 닉네임이 들어 있음");
   if (p1.playerCount !== 1) fail(`미리보기 playerCount 가 1 이 아님: ${p1.playerCount}`);
   if (p1.phase !== "lobby") fail(`미리보기 phase 가 lobby 가 아님: ${p1.phase}`);
-  if (!Array.isArray(p1.players) || p1.players.length !== 1 || p1.players[0].seat !== 0 || p1.players[0].nickname !== host.nickname) {
-    fail("미리보기 방장의 자리 또는 닉네임이 다름");
+  if (!Array.isArray(p1.players) || p1.players.length !== 1 || p1.players[0].seat !== 0) {
+    fail("미리보기 방장의 자리가 다름");
   }
   for (const pl of p1.players) {
     if (Object.keys(pl).sort().join(",") !== PREVIEW_PLAYER_KEYS.join(",")) fail(`미리보기 players 키 집합이 다름: ${Object.keys(pl).sort().join(",")}`);
