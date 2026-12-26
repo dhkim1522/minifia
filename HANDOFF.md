@@ -25,7 +25,7 @@
 - **키워드 목록 초안 검토(0089-23)**: `shared/game/keywords.ts` 7장르 306개.
 - 레포 재생성은 하지 않는다(사용자 결정). 위생 grep 은 계속.
 - **Cloudflare 무료 한도**: DO 하루 쓰기 10만 행을 넘으면 방 만들기가 500(`1101`), 한국 09시 초기화. 대책은 결정 0076. 큰 회귀는 로컬로 돌린다.
-- **BM 은 기획만 있다**(구현 전). 앱으로 포장할 때는 상대 주소와 같은 출처 검사(`src/net/`, `worker/guard.ts`, `ShareSheet.tsx`)를 먼저 고쳐야 한다. 근거는 로컬 `~/personal/minifia-launch-bm-plan.html`(커밋하지 않음).
+- **BM 은 기획·화면 시안까지 확정했고 구현 전이다.** 그림은 [0140](docs/decisions/0140-v4-invite-and-pass-art.md), 화면 시안은 로컬 `~/personal/minifia-play-pass-mockup.html`. 제한과 결제는 실테스트에서 판 수 기록을 본 뒤 켠다. 앱으로 포장할 때는 상대 주소와 같은 출처 검사(`src/net/`, `worker/guard.ts`, `ShareSheet.tsx`)를 먼저 고쳐야 한다. 근거는 로컬 `~/personal/minifia-launch-bm-plan.html`(커밋하지 않음).
 
 ## 다음 할 일
 
