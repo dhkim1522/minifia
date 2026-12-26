@@ -13,6 +13,15 @@
 /* 이름표 층: 캔버스와 같은 크기, 입력을 가로채지 않는다. 안쪽 이름표의 z-index 는 순위(0~7)다: 내 이름표가 맨 위, 나머지는 발 y 가 큰 쪽이 위. */
 .mf-world__tags { z-index: var(--z-tags); pointer-events: none; }
 
+/* 토론 말풍선(결정 0138): 마지막으로 말한 한 사람만. 자리·보임·투명도는 런타임이 쓴다. 이름표보다 위. */
+.mf-world__speech { position: absolute; left: 0; top: 0; z-index: 100; visibility: hidden; box-sizing: border-box; width: max-content; max-width: min(210px, 54%); margin: 0; padding: 7px 11px; border-radius: 10px; background: var(--noir-paper); color: var(--noir-ink); box-shadow: var(--shadow-card); font: var(--type-label-strong); }
+.mf-world__speech span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: keep-all; overflow-wrap: anywhere; }
+.mf-world__speech::after { content: ""; position: absolute; top: calc(50% - 5px); width: 10px; height: 10px; background: inherit; transform: rotate(45deg); }
+.mf-world__speech[data-side="right"]::after { left: -4px; }
+.mf-world__speech[data-side="left"]::after { right: -4px; }
+.mf-world__speech[data-side="below"]::after { top: -4px; left: calc(var(--tail-x, 50%) - 5px); }
+.mf-world.is-flat .mf-world__speech { display: none; }
+
 /* 이름표 한 개: 런타임이 transform(translate + translate(-50%, -100%))·opacity·z-index(순위)·data-front 를 매 프레임 쓴다. */
 .mf-world__tag { position: absolute; left: 0; top: 0; will-change: transform; }
 

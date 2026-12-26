@@ -221,7 +221,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const phase = phaseKey({ phase: view.phase, day: view.day?.n, round: view.round });
   const tableKey = `${epoch}:${phase}`;
   const [tableChoice, setTableChoice] = useState<{ key: string; focus: number; focusAt: number }>();
-  const [liveTableVoice, setLiveTableVoice] = useState<{ phase: string; epoch: number; seat: number; at: number }>();
+  const [liveTableVoice, setLiveTableVoice] = useState<{ phase: string; epoch: number; seat: number; at: number; text: string }>();
   const me = view.players.find((p) => p.seat === view.me.seat);
   const meAlive = me === undefined || isAlive(me);
   const inOpening = opening !== undefined;
@@ -333,7 +333,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   useEffect(() => {
     return onEvent?.((e, meta) => {
       if (e.t === "chat" && e.ch === "all" && e.k === undefined && meta.phase?.endsWith(":discussion") && !chat.isMuted(e.seat)) {
-        setLiveTableVoice({ phase: meta.phase, epoch: meta.epoch, seat: e.seat, at: e.at });
+        setLiveTableVoice({ phase: meta.phase, epoch: meta.epoch, seat: e.seat, at: e.at, text: e.text });
       }
     });
   }, [onEvent, chat]);
@@ -904,6 +904,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
         {...(stageInsets ? { stageInsets } : {})}
         {...(anchorTurnTags ? { turnTagLayout } : {})}
         typingSeats={typingSeats}
+        speech={tableVoice}
         scene={scene}
         canWalk={!introActive && !inOpening && canWalk}
         underlay={

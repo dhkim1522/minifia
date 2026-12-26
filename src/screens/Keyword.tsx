@@ -41,6 +41,8 @@ const KEYWORD_COPY = {
   hidden: "???",
   /** 가려진 제시어 자리의 접근성 이름 */
   hiddenName: "제시어를 볼 수 없어요",
+  /** 제시어를 받지 않은 사람이 할 일. 마피아와 시민이 같은 문장을 본다(직업을 드러내지 않는다) */
+  hiddenHint: "제시어가 안 보여요. 아는 척 써 주세요",
   /** 카드 접근성 이름 */
   cardName: "제시어 카드",
   /** 입력칸과 전송 버튼의 접근성 이름, 서버 접수 안내 */
@@ -144,9 +146,12 @@ export function Keyword({ view, offset, epoch = 0, myRoleButton, send, canSend, 
               {word}
             </p>
           ) : (
-            <p className="mf-keyword__word is-hidden" data-keyword-word="" aria-label={KEYWORD_COPY.hiddenName}>
-              {KEYWORD_COPY.hidden}
-            </p>
+            <>
+              <p className="mf-keyword__word is-hidden" data-keyword-word="" aria-label={KEYWORD_COPY.hiddenName}>
+                {KEYWORD_COPY.hidden}
+              </p>
+              <p className="mf-keyword__hint" data-keyword-hint="">{KEYWORD_COPY.hiddenHint}</p>
+            </>
           )}
           {!timeless || view.me.answer !== undefined ? <div className="mf-keyword__answer" data-answer-state={answer.state}>
             <span className="mf-sr-only" role="status" data-answer-done={confirmed ? "" : undefined}>{confirmed ? KEYWORD_COPY.sentName : ""}</span>

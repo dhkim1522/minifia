@@ -21,13 +21,15 @@ const ANSWER_SUSPECT: FirstGameGuideStep = {
   target: "[data-answer-suspect]:not([aria-pressed='true'])", cardBoundary: "[data-answer-presentation]",
   inlineWhenShort: ".mf-answer-presentation__action",
 };
+/** 토론·유령 채팅처럼 오래 이어지는 단계의 안내는 이만큼 뒤에 글을 접는다 */
+const FOLD_MS = 10_000;
 const HOLD_SUSPECT: FirstGameGuideStep = {
-  id: "hold-suspect", title: "의심 표시", text: "의심되는 사람의 카드를 꾹 눌렀다 떼면 의심 고깔을 씌워요.",
+  id: "hold-suspect", foldAfterMs: FOLD_MS, title: "의심 표시", text: "의심되는 사람의 카드를 꾹 눌렀다 떼면 의심 고깔을 씌워요.",
   target: "[data-dock-pane='people'] [data-table-controls]:has([data-suspect-holdable])",
   cardBoundary: "[data-dock-pane='people']",
 };
 const HOLD_SUSPECT_TAB: FirstGameGuideStep = {
-  id: "hold-suspect-tab", title: "의심 표시", text: "참가자 목록에서 의심되는 사람을 골라요.",
+  id: "hold-suspect-tab", foldAfterMs: FOLD_MS, title: "의심 표시", text: "참가자 목록에서 의심되는 사람을 골라요.",
   target: "[data-dock-tab='people'][aria-expanded='false']",
   completed: "[data-dock-pane='people']",
   cardBoundary: "[data-table-dock]",
@@ -52,7 +54,7 @@ const NIGHT_DOCTOR: FirstGameGuideStep = { ...NIGHT_TARGET, text: "지킬 사람
 const NIGHT_TAB: FirstGameGuideStep = { ...NIGHT_TARGET, target: "[data-dock-tab='people'][data-dock-pending]", text: "대상 선택을 열어 사람을 골라요." };
 const NIGHT_CITIZEN: FirstGameGuideStep = { ...NIGHT_TARGET, text: "가장 의심되는 사람을 골라요. 맞았는지는 게임이 끝나면 알려 줘요." };
 const GHOST_CHAT: FirstGameGuideStep = {
-  id: "ghost-chat", title: "유령 채팅", text: "여기서 다른 유령과 이야기할 수 있어요.",
+  id: "ghost-chat", foldAfterMs: FOLD_MS, title: "유령 채팅", text: "여기서 다른 유령과 이야기할 수 있어요.",
   target: "[data-dock-tab='chat'][aria-expanded='false']",
 };
 const GHOST_INPUT: FirstGameGuideStep = {

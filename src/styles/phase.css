@@ -86,7 +86,7 @@
 .mf-keyword__word { margin: 0; max-width: 100%; font: var(--type-headline); color: var(--noir-ink); word-break: keep-all; overflow-wrap: anywhere; }
 /* 마피아의 ???: 글자 모양은 시민 카드와 같고 글자 간격만 0.2em(키워드 자리 높이가 같다) */
 .mf-keyword__word.is-hidden { letter-spacing: 0.2em; }
-/* 각주: Label 14/400 — 360 폭에서 2줄이 될 수 있다 */
+.mf-keyword__hint { margin: 0; font: var(--type-label); color: var(--noir-ink); word-break: keep-all; }
 @keyframes mf-keyword-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .mf-keyword__card { animation: none; } }
 

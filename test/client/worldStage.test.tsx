@@ -3018,6 +3018,36 @@ describe("게임 장면(08-12): 카메라·조명·긴장·떠다님·처형 연
       expect(after?.target.x).toBeCloseTo(active!.target.x, 3);
     });
 
+    it("토론에서 말한 사람 쪽으로 반쯤 돌고 말풍선을 잠깐 띄운다. 내 말에는 돌지 않는다", async () => {
+      const view: RoomView = { ...makeView(FOUR), phase: "discussion", map: "bar" };
+      const table = { mode: "eye", focus: 1 } as const;
+      const s = await open({ view, scene: sceneOf(ALL, { table }) }, { players: FOUR, ents: [0, 1, 2, 3].map((seat) => seg(seat, [...BAR_SEATS_FX[seat]!])) });
+      const renderer = s.world.renderers[0]!;
+      frames(500);
+      const aim = () => { const c = renderer.setTableView.mock.lastCall![0]!; return Math.atan2(c.target.x - c.position.x, c.target.z - c.position.z); };
+      const say = (seat: number) => {
+        const at = Date.now();
+        s.rerender({ scene: sceneOf(ALL, { table: { ...table, voice: { seat, at } } }), speech: { seat, text: "저 아니에요", at } });
+      };
+      const rest = aim();
+      say(0);
+      frames(1_000);
+      expect(aim()).toBeCloseTo(rest, 4);
+      expect(s.utils.container.querySelector("[data-speech-seat]")).toBeNull();
+      say(2);
+      frames(1_000);
+      const bubble = s.utils.container.querySelector<HTMLElement>("[data-speech-seat]")!;
+      expect(bubble.textContent).toBe("저 아니에요");
+      expect(bubble.style.visibility).toBe("visible");
+      const toTwo = aim();
+      expect(Math.abs(toTwo - rest)).toBeGreaterThan(0.05);
+      frames(2_000);
+      expect(bubble.style.visibility).toBe("hidden");
+      say(3);
+      frames(1_000);
+      expect(Math.sign(aim() - toTwo)).toBe(-Math.sign(toTwo - rest));
+    });
+
     it("처형 좌석은 크기·높이를 유지하며 그 자리에 먼지를 내리고 이름표를 거둔다", async () => {
       const s = await openGame();
       const r = s.world.renderers[0]!;

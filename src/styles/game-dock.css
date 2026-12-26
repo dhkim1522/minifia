@@ -261,6 +261,8 @@
   cursor: pointer;
 }
 
+.mf-game-dock__name { font: var(--type-label); white-space: nowrap; }
+.mf-game-dock__tabs button:is([aria-expanded="true"], [data-dock-vote], [data-dock-pending]) .mf-game-dock__name { font: var(--type-label-strong); }
 .mf-game-dock__tabs button:disabled { opacity: .45; cursor: default; }
 .mf-game-dock__tabs button:is([aria-expanded="true"], [data-dock-vote], [data-dock-pending]) { color: var(--noir-accent); border-color: var(--noir-action-line); }
 .mf-game-dock__tabs button[aria-expanded="true"] { background: var(--noir-control); }

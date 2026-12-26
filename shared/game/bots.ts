@@ -86,6 +86,11 @@ export const BOT_NIGHT_LINES: readonly string[] = ["동의해요", "그 사람�
 /** 지목당한 봇이 최후 변론에서 하는 말. 역할 이름을 대지 않는다. */
 export const BOT_DEFENSE_LINES: readonly string[] = ["저 아니에요", "저는 시민이에요", "한 번만 믿어 주세요"];
 
+/** 위 문구가 이번 판에 이미 나왔을 때 이어 쓰는 변론(혼자 연습, 결정 0138). */
+export const BOT_DEFENSE_MORE: readonly string[] = [
+  ...BOT_DEFENSE_LINES, "저를 보내면 마피아만 좋아해요", "제 단서를 다시 봐 주세요", "여기서 저를 고르면 후회해요", "저보다 더 수상한 사람이 있어요", "끝까지 지켜보면 알 거예요",
+];
+
 /** 1일차 토론에서 봇이 남기는 유언 문장(3개, 역할 단어 없음). 봇 seat % 길이 번째 줄을 쓴다 — 난수 없음. sanitizeChatText 를 그대로 통과하며 유언 상한 WILL_MAX_GRAPHEMES 이하다(결정 0061-18). */
 export const BOT_WILL_LINES: readonly string[] = ["다들 끝까지 힘내요", "저는 믿어 주세요", "좋은 판이었어요"];
 /** 1일차 토론 시작 이만큼 뒤에 산 봇이 유언을 쓴다(ms). */

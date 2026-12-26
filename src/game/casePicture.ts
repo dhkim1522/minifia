@@ -1,5 +1,6 @@
 // 사건 기록 그림 한 장(결정 0132): 승리 팀, 전원의 얼굴과 직업, 사건의 전말 제목을 1080×1350 에 그린다.
-// 방 코드·주소·토큰은 싣지 않는다. 사용자가 저장을 누를 때만 이 기기 안에서 만든다.
+// 아래에 첫 화면 주소만 싣는다(결정 0138). 방 코드·토큰은 싣지 않는다 — 방은 곧 사라지고, 그림은 모르는 사람도 본다.
+// 사용자가 저장을 누를 때만 이 기기 안에서 만든다.
 import type { RoomView } from "../../shared/protocol";
 import { faceSrc } from "../net/assets";
 import type { Highlight } from "./highlights";
@@ -102,7 +103,7 @@ async function draw(view: Finished, highlights: readonly Highlight[]): Promise<B
   g.textAlign = "center";
   g.fillStyle = mute;
   font(28, 600);
-  g.fillText("minifia", W / 2, H - 50);
+  g.fillText(fit(g, `minifia · ${location.host}`, W - 160), W / 2, H - 50);
   return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
 }
 
@@ -112,8 +113,11 @@ export async function saveCasePicture(view: Finished, highlights: readonly Highl
     const blob = await draw(view, highlights);
     if (blob === null) return "failed";
     const file = new File([blob], FILE_NAME, { type: "image/png" });
-    const data = { files: [file] };
-    if (typeof navigator.canShare === "function" && navigator.canShare(data)) {
+    const picture: ShareData = { files: [file] };
+    const invited: ShareData = { ...picture, text: `마피아 찾기 게임, 같이 해요 ${location.origin}` };
+    // 글을 함께 받지 않는 기기에는 그림만 넘긴다
+    const data = typeof navigator.canShare === "function" ? [invited, picture].find((row) => navigator.canShare(row)) : undefined;
+    if (data !== undefined) {
       try {
         await navigator.share(data);
         return "shared";

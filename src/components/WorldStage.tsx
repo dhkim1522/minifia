@@ -134,6 +134,8 @@ export interface WorldStageProps {
   onCostumes?(costumes: Readonly<Record<number, string>>, dimmed: readonly number[]): void;
   /** 캔버스·입력 면 위, 이름표 층 아래에 깔리는 장식(시민 편 긴장 비네트). 터치를 막지 않는 부품만 넣는다 */
   underlay?: ReactNode;
+  /** 토론에서 마지막으로 말한 사람의 말. 머리 옆에 잠깐 띄운다(결정 0138). 같은 글이 채팅 기록에 남아 읽히므로 여기서는 읽히지 않는다 */
+  speech?: { seat: number; text: string; at: number } | undefined;
   /** 좌석별 이름표 쌓임 속성(득표 배지·선두·도장·내 선택·투표함·직업 칩 …)과 발밑 고리 종류 */
   tagProps?: (seat: number) => Partial<Omit<HeadStackProps, "name" | "seat">> & { ring?: RingKind; turn?: boolean };
   onNotice(text: string): void;
@@ -473,6 +475,9 @@ export function WorldStage(props: WorldStageProps) {
             <li key={p.seat}>{listLabel(p, mySeat)}</li>
           ))}
         </ul>
+        {props.speech && props.speech.seat !== mySeat ? (
+          <p key={`speech:${props.speech.seat}:${props.speech.at}`} className="mf-world__speech" data-speech-seat={props.speech.seat} aria-hidden="true"><span>{props.speech.text}</span></p>
+        ) : null}
         {roster.map((p) => {
           const current = here.has(p.seat);
           const me = p.seat === mySeat;

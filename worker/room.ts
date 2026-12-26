@@ -2,9 +2,9 @@ import { DurableObject } from "cloudflare:workers";
 import { CLOSE_CODES, MAX_FRAME_BYTES } from "../shared/protocol";
 import type { AnimalId, ApiErrorCode, BadgeId, BotVoteExec, BotVotePick, ChatChannel, ChatRejectWhy, ClientMessage, EmoteId, OutfitId, RemovedReason, ReportReason, RoomPreview, ServerMessage, WorldFrame, WsErrorCode } from "../shared/protocol";
 import { ANIMAL_PICK_MIN_GAP_MS, normalizeAnimalRoster, setAnimal } from "../shared/game/animalRoster";
-import { botMafiaTarget, botWakeAt, isBot, syncBotPlan, takeDueBotSteps } from "../shared/game/bots";
+import { BOT_CHAT_LINES, BOT_DEFENSE_MORE, botMafiaTarget, botWakeAt, isBot, syncBotPlan, takeDueBotSteps } from "../shared/game/bots";
 import type { BotStep } from "../shared/game/bots";
-import { soloBotDiscussion, useSoloBotStrategy } from "../shared/game/botStrategy";
+import { freshBotLine, soloBotDiscussion, useSoloBotStrategy } from "../shared/game/botStrategy";
 import { isAlive } from "../shared/game/alive";
 import { audience, channelOf, phaseKey, worldVisibleTo } from "../shared/game/audience";
 import { applyAbsence, leaveGame } from "../shared/game/absence";
@@ -1315,9 +1315,11 @@ export class Room extends DurableObject<Env> {
       case "chat": {
         const bot = act.discussionLine !== undefined && room.phase === "discussion" && useSoloBotStrategy(room)
           ? room.players.find((p) => p.id === step.botId) : undefined;
-        const text = bot === undefined || act.discussionLine === undefined
-          ? act.text
-          : soloBotDiscussion(room, bot, act.discussionLine) ?? act.text;
+        // 이번 판에 이미 나온 말은 되풀이하지 않는다(결정 0138)
+        const said = this.chatLog.records.flatMap((line) => line.ch === "all" && line.k === undefined ? [line.text] : []);
+        const text = bot !== undefined && act.discussionLine !== undefined
+          ? soloBotDiscussion(room, bot, act.discussionLine, said) ?? freshBotLine(act.text, BOT_CHAT_LINES, said)
+          : room.phase === "defense" && useSoloBotStrategy(room) ? freshBotLine(act.text, BOT_DEFENSE_MORE, said) : act.text;
         await this.applyChat(step.botId, text, phaseKey({ phase: room.phase, day: room.day, round: roundOf(room) }), Date.now());
         return;
       }

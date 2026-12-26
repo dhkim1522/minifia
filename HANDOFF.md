@@ -9,6 +9,7 @@
   - 밤 의심·탈락자 예측([0131](docs/decisions/0131-v4-night-suspect-and-ghost-guess.md)), 사건의 전말과 한 판 더([0132](docs/decisions/0132-v4-case-closed-and-one-more.md)), 혼자 연습과 초대([0133](docs/decisions/0133-v4-entry-practice-and-invite.md)), 저사양·넓은 화면([0134](docs/decisions/0134-v4-devices-and-wide-screens.md)), 신고·내보내기·횟수 제한([0135](docs/decisions/0135-v4-public-safety.md))
   - 화면 문장은 모두 `~요`로 쓰고 낱말을 통일했다. 결과는 내 승패부터 보인다([0136](docs/decisions/0136-v4-plain-wording-and-result.md)). 새 문장을 쓸 때 이 기준을 따른다.
   - 공유 그림·앱 아이콘·대기실·PC 첫 화면을 고른 시안으로 바꿨다([0137](docs/decisions/0137-v4-brand-lobby-and-wide-home.md)). 카카오톡·LINE 의 링크 미리보기는 아직 사람이 확인하지 않았다.
+  - 토론 화면 이동과 말풍선, 봇 대사, 첫 판 안내, 하단 단추 이름, 서버 기록, 배포 보호([0138](docs/decisions/0138-v4-table-talk-and-first-game-help.md)). 배포하면 옛 방이 최대 1시간 남으니 주고받는 형식은 이전 버전과 맞춘다.
 - **v3 공개판**은 그대로다. https://minifia-v3.dhplay.workers.dev (`v3`, `2026-12-02T06:52:08Z+da79b60d`). v2 https://minifia-v2.dhplay.workers.dev (비교용), v1.0 https://minifia.dhplay.workers.dev (`main`·`v1`).
 - 그림은 [B안 달빛 누아르](docs/decisions/0093-v3-noir-visual-redesign.md) 재즈 바와 [동물 12종](docs/decisions/0102-animal-characters.md)을 그대로 쓴다. 이미지 재생성은 [에셋 자동 검사](docs/screen-map.md#에셋-자동-검사).
 - 다른 PC 는 `git fetch` 후 `git switch v4`.
@@ -23,7 +24,7 @@
 - **키워드 목록 초안 검토(0089-23)**: `shared/game/keywords.ts` 7장르 306개.
 - 레포 재생성은 하지 않는다(사용자 결정). 위생 grep 은 계속.
 - **Cloudflare 무료 한도**: DO 하루 쓰기 10만 행을 넘으면 방 만들기가 500(`1101`), 한국 09시 초기화. 대책은 결정 0076. 큰 회귀는 로컬로 돌린다.
-- **다음 개선 묶음(2026-12-26 승인, 구현 전)**: 토론 때 말한 사람 쪽으로 화면 이동과 말풍선, 혼자 연습 봇 대사 반복 없애기(`soloBotDiscussion`), 첫 안내 상자 접기, `???` 카드 안내 한 줄, 이름표를 가리는 의심 숫자, PC 최후 변론 고깔 잘림, 하단 단추 이름, 결과 그림에 초대 링크, 서버 오류 기록 켜기, 배포 때 진행 중인 판 보호. 검사 뒤 배포까지 한다. 근거 화면은 로컬 `~/personal/minifia-launch-bm-plan.html`(커밋하지 않음).
+- **BM 은 기획만 있다**(구현 전). 앱으로 포장할 때는 상대 주소와 같은 출처 검사(`src/net/`, `worker/guard.ts`, `ShareSheet.tsx`)를 먼저 고쳐야 한다. 근거는 로컬 `~/personal/minifia-launch-bm-plan.html`(커밋하지 않음).
 
 ## 다음 할 일
 

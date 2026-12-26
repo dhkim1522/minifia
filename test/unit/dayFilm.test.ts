@@ -74,6 +74,25 @@ describe("구도", () => {
     expect(at(1_500, false)).not.toEqual(at(0, false));
   });
 
+  it("쓴 의심 고깔이 모두 화면 안에 들어온다. 세로 화면의 구도는 그대로다", () => {
+    const suspects = [0, 1, 3, 4].map((from) => ({ from, to: 2 }));
+    for (const phase of ["defense", "verdict"] as const) {
+      const plain = shotsOf(viewOf(phase, { candidate: 2 }));
+      const hatted = shotsOf(viewOf(phase, { candidate: 2, suspects }));
+      hatted.forEach((shot, i) => {
+        if (shot.frame.kind !== "close") return;
+        const box = { w: 1440, h: 650 };
+        const { position: p, target: t, horizontalFov } = shotAt(shot, shot.at, place, box, true)!;
+        const tanV = Math.tan(horizontalFov! / 2) * box.h / box.w;
+        const pitch = Math.atan2(t.y - p.y, Math.hypot(t.x - p.x, t.z - p.z));
+        const seat = place(2);
+        const top = Math.atan2(1.58 + 0.35 + 2 * 0.076 - p.y, Math.hypot(seat.x - p.x, seat.z - p.z));
+        expect(Math.tan(top - pitch) / tanV, `${phase} ${i}`).toBeLessThan(1);
+        expect(shotAt(shot, shot.at, place, BOX, true)).toEqual(shotAt(plain[i]!, shot.at, place, BOX, true));
+      });
+    }
+  });
+
   it("좌석을 찾지 못하면 카메라를 넘기지 않고, 폭이 바뀌어도 값이 유한하다", () => {
     const shot = shotsOf(cast)[0]!;
     expect(shotAt(shot, shot.at, () => null, BOX, false)).toBeNull();

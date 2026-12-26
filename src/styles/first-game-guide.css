@@ -36,7 +36,7 @@
 }
 
 .mf-first-guide[data-guide-placement="below"] .mf-first-guide__info { transform: none; }
-.mf-first-guide[data-guide-fit="ring"] .mf-first-guide__info { visibility: hidden; }
+.mf-first-guide:is([data-guide-fit="ring"], [data-guide-folded]) .mf-first-guide__info { visibility: hidden; }
 .mf-first-guide__info p { margin: 2px 0 0; color: #edf0f6; }
 
 .mf-first-guide__icon {

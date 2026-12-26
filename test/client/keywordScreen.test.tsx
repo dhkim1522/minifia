@@ -63,6 +63,7 @@ describe("키워드 카드 — 마피아", () => {
     const { container, getByLabelText } = renderKeyword(makeView({ seat: 1, isHost: false, role: "mafia", allies: [] }));
     const word = container.querySelector("[data-keyword-word]")!;
     expect(word.textContent).toBe("???");
+    expect(container.querySelector("[data-keyword-hint]")!.textContent).toBe("제시어가 안 보여요. 아는 척 써 주세요");
     expect(getByLabelText("제시어를 볼 수 없어요")).toBe(word);
     expect(container.querySelector("[data-keyword-genre]")!.textContent).toBe("주제 · 영화");
     for (const el of container.querySelectorAll("*")) {

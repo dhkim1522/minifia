@@ -1243,7 +1243,7 @@ describe("GameMap — 동시 지목 이름표 (결정 0130)", () => {
     const mode = () => container.querySelector("[data-table-dock]")?.getAttribute("data-dock-open");
     const unread = () => container.querySelector("[data-dock-unread]")?.textContent;
     expect(mode()).toBe("chat");
-    expect(tab("people").textContent).toBe("");
+    expect(["chat", "people", "tools"].map((name) => tab(name).textContent)).toEqual(["채팅", "참가자", "더 보기"]);
     expect(tab("tools").getAttribute("aria-label")).toBe("더 보기");
     fireEvent.click(tab("tools"));
     expect(mode()).toBe("tools");

@@ -42,6 +42,13 @@ import type { EmoteId, FaceId } from "./characterData";
 import type { characterKit as CharacterKitType } from "./character";
 import type { createThreeRenderer as CreateThreeRendererType } from "./threeRenderer";
 
+/** 토론에서 마지막 말의 말풍선이 떠 있는 시간(결정 0138) */
+const SPEECH_MS = 2_300;
+/** 말한 사람 쪽으로 다시 돌기까지의 간격. 말이 몰려도 화면이 계속 흔들리지 않는다 */
+const VOICE_TURN_GAP_MS = 1_500;
+/** 직접 화면을 돌리거나 사람을 고른 뒤 그 방향을 지키는 시간 */
+const VOICE_TOUCH_HOLD_MS = 6_000;
+
 export interface WorldModules {
   createThreeRenderer: typeof CreateThreeRendererType;
   characterKit: typeof CharacterKitType;
@@ -468,6 +475,12 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
     centerTable: boolean;
     focus: number | undefined; focusAt: number | undefined; yaw: number; pitch: number;
     goalYaw: number; goalPitch: number; horizontalFov: number; panning: boolean;
+    /** 말한 사람 쪽으로 천천히 도는 중(결정 0138) */
+    following: boolean;
+    /** 마지막으로 따라간 말과 그때의 서버 시각 */
+    voiceAt: number; turnedAt: number;
+    /** 사람이 직접 화면을 돌리거나 대상을 고른 서버 시각. 잠시 그 방향을 지킨다 */
+    touchedAt: number;
   } | null = null;
   let nightRenderer: WorldRenderer | null = null;
   let nightLook: SceneLook | null = null;
@@ -1211,9 +1224,27 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
         focus: table.focus, focusAt: table.focusAt,
         yaw: sameChair ? previous.yaw : yaw, pitch: sameChair ? previous.pitch : aim.pitch,
         goalYaw: lastAim?.yaw ?? yaw, goalPitch: lastAim?.pitch ?? aim.pitch,
-        horizontalFov: previous?.horizontalFov ?? TABLE_EYE_FOV, panning: false };
+        horizontalFov: previous?.horizontalFov ?? TABLE_EYE_FOV, panning: false,
+        following: false, voiceAt: previous?.voiceAt ?? 0, turnedAt: previous?.turnedAt ?? 0,
+        touchedAt: sameChair && !centerTable ? serverNow : previous?.touchedAt ?? 0 };
     }
     if (tableView === null) return;
+    const voice = table.voice;
+    if (voice && !immediate && film === null && table.mode === "eye" && !centerTable && voice.at !== tableView.voiceAt
+      && serverNow - voice.at < SPEECH_MS && serverNow - tableView.turnedAt >= VOICE_TURN_GAP_MS && serverNow - tableView.touchedAt >= VOICE_TOUCH_HOLD_MS) {
+      const speaker = tablePosition(voice.seat, serverNow);
+      if (speaker && speaker.slot !== local.slot) {
+        const toward = tableAim(eye, { x: speaker.x, y: 1.11, z: speaker.z }).yaw;
+        const delta = Math.atan2(Math.sin(toward - tableView.yaw), Math.cos(toward - tableView.yaw));
+        // 정면까지 돌지 않는다. 절반만 돌되 말한 사람이 화면 안에는 들어오게 한다.
+        const rest = Math.min(Math.abs(delta) * 0.5, tableView.horizontalFov * 0.3) * Math.sign(delta);
+        tableView.goalYaw = tableYaw(tableView.yaw + delta - rest, tableView.center);
+        tableView.panning = false;
+        tableView.following = true;
+        tableView.turnedAt = serverNow;
+      }
+      tableView.voiceAt = voice.at;
+    }
     const blend = immediate ? 1 : 1 - Math.exp(-13 * dt);
     const shortStage = Math.min(1, Math.max(0, (115 - roomAbove) / 55));
     const framingFov = look?.frameAnswerSpeaker === true && table.mode === "eye" ? shortStage * Math.PI / 6 : 0;
@@ -1224,7 +1255,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       if (actor && actor.barSeat !== undefined && actor.barSeat !== local.slot && !actor.ghost && actor.exit === null) {
         pitch = Math.max(pitch, tableHeadPitch(eye, { ...actor.pos, y: actor.headY }, tableFramingWidth(size), roomAbove, tableView.horizontalFov));
       }
-      tableView.yaw = mix(tableView.yaw, tableView.goalYaw, blend);
+      tableView.yaw = mix(tableView.yaw, tableView.goalYaw, tableView.following && !immediate ? 1 - Math.exp(-5 * dt) : blend);
       tableView.pitch = mix(tableView.pitch, pitch, blend);
     }
     // 찍는 구도가 있어도 의자 시점은 계속 맞춰 둔다 — 구도가 끝나면 보던 방향으로 돌아온다.
@@ -1673,6 +1704,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
     }
     const b = timed ? performance.now() : 0;
     writeTags(r, s.w, rect, compactFixed, film?.mode ?? tableView?.mode, eyeSeat, speakerPosition ? voice?.seat : undefined, turnTagLayout);
+    placeSpeech(r, s.w, rect, voice, voiceAge, reduced);
     if (timed) tagsMs = performance.now() - b;
     if (deps.onProject !== undefined) deps.onProject(projectGround(r), now);
     for (const a of gone) {
@@ -1704,6 +1736,36 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
    * 이름표: 투영 좌표를 장치 픽셀에 반올림하고, 작은 화면의 고정 좌석만 겹치면 가까운 세로 여백을 쓴다. 내 이름표가 맨 위, 나머지는 발끝 화면 y 가
    * 큰 쪽이 위이고, 다른 이름표와 겹친 것 가운데 맨 앞 하나에만 래퍼 data-front="true" 를 붙인다(면이 overlay-ink-strong).
    */
+  /** 마지막으로 말한 한 사람의 말풍선을 머리 옆, 화면 가운데 쪽에 둔다(결정 0138). 이름표의 크기와 자리에는 끼어들지 않는다. */
+  function placeSpeech(
+    r: WorldRenderer, width: number, stage: { top: number; bottom: number }, voice: { seat: number; at: number } | undefined, age: number, reduced: boolean,
+  ): void {
+    if (voice === undefined) return;
+    const bubble = tagLayer.querySelector<HTMLElement>("[data-speech-seat]");
+    if (bubble === null) return;
+    const actor = actors.get(voice.seat);
+    const top = actor && !actor.ghost && actor.exit === null && age < SPEECH_MS ? r.project({ x: actor.pos.x, y: actor.headY, z: actor.pos.z }) : null;
+    if (!actor || top === null || top.visible === false || top.sx < 0 || top.sx > width) {
+      bubble.style.visibility = "hidden";
+      return;
+    }
+    const chin = r.project({ x: actor.pos.x, y: actor.headY - 0.5, z: actor.pos.z });
+    const face = Math.max(24, Math.abs(chin.sy - top.sy));
+    const toRight = top.sx < width / 2;
+    const w = bubble.offsetWidth;
+    const h = bubble.offsetHeight;
+    const beside = toRight ? top.sx + face * 0.75 : top.sx - face * 0.75 - w;
+    const fits = beside >= 8 && beside + w <= width - 8;
+    // 옆에 자리가 없으면 얼굴을 덮지 않고 턱 아래에 둔다
+    const x = fits ? beside : Math.min(Math.max(top.sx - w / 2, 8), Math.max(8, width - w - 8));
+    const y = Math.min(Math.max(fits ? top.sy + face / 2 - h / 2 : top.sy + face * 1.35 + 6, stage.top + 8), Math.max(stage.top + 8, stage.bottom - h - 8));
+    bubble.dataset.side = !fits ? "below" : toRight ? "right" : "left";
+    bubble.style.setProperty("--tail-x", `${Math.round(Math.min(Math.max(top.sx - x, 14), w - 14))}px`);
+    bubble.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    bubble.style.opacity = reduced ? "1" : String(Math.max(0, Math.min(1, age / 140, (SPEECH_MS - age) / 260)));
+    bubble.style.visibility = "visible";
+  }
+
   function writeTags(
     r: WorldRenderer, width: number, stage: { top: number; bottom: number }, compactFixed: boolean,
     tableMode?: TableCamera["mode"], eyeSeat?: number, speaker?: number, turnTagLayout?: TurnTagLayout,
@@ -1874,6 +1936,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
     if (disposed || tableView?.mode !== "eye" || look?.table?.mode !== "eye" || look.table.centerTable || look.table.executionFocus || look.nightTable !== undefined || inputBlocked(status) || !Number.isFinite(deltaX)) return;
     tableView.yaw = tableYaw(tableView.yaw - deltaX * 0.0047, tableView.center);
     tableView.panning = true;
+    tableView.touchedAt = deps.serverNow();
   }
 
   function tap(clientX: number, clientY: number): { x: number; z: number } | null {

@@ -351,7 +351,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
               onClick={(event) => afterSwipe(event, () => open(pane === tab && !pending ? "closed" : tab))}
               {...(tab === "people" ? { onPointerUp: (event: PointerEvent<HTMLButtonElement>) => endSwipe(event, -1, () => open(tab)), onPointerCancel: () => { gesture.current = undefined; } } : {})}>
               <V2Icon name={icon} size={21} />
-              {vote ? <span>지목</span> : pending ? <span>대상 선택</span> : null}
+              <span className="mf-game-dock__name">{vote ? "지목" : pending ? "대상 선택" : label}</span>
               {count > 0 ? <span data-dock-unread="" className="mf-game-dock__unread" aria-hidden="true">{count}</span> : null}
             </button>
           );

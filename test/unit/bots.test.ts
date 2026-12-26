@@ -28,7 +28,7 @@ import {
 } from "../../shared/game/bots";
 import type { BotStep } from "../../shared/game/bots";
 import { specificBotClue } from "../../shared/game/botClues";
-import { botTemperament, soloBotDiscussion } from "../../shared/game/botStrategy";
+import { botTemperament, freshBotLine, soloBotDiscussion } from "../../shared/game/botStrategy";
 import { submitAnswer } from "../../shared/game/keywordAnswer";
 import { channelOf, phaseKey } from "../../shared/game/audience";
 import { checkChatSend, sanitizeChatText } from "../../shared/game/chatRules";
@@ -896,6 +896,26 @@ describe("일반 봇의 키워드 답과 의심딱지", () => {
     expect(botPointTarget(removed, bot, () => 0)).toBe(1);
     const replay = { ...updated, testBotVote: { pick: "host" as const } };
     expect(botPointTarget(replay, bot, () => 0, replay.testBotVote.pick)).toBe(0);
+  });
+
+  it("한 판에서 봇이 같은 말을 되풀이하지 않는다. 이름이나 단서만 바꾼 말도 같은 말이다", () => {
+    const base: RoomState = {
+      ...stateAt(1, 7, 3, "discussion"), day: 1, keyword: { genre: "object", word: "우산" }, keywordReveal: "beforeDiscussion",
+      keywordAnswers: [0, 1, 2, 3, 4, 5, 6, 7].map((seat) => ({ seat, order: seat + 1, text: seat === 1 ? null : seat === 2 ? "물건" : `비 오는 날 펴요${seat}` })),
+    };
+    const said: string[] = [];
+    const shapes: string[] = [];
+    for (const day of [1, 2]) for (const message of [0, 1] as const) for (const bot of base.players.slice(1)) {
+      const line = soloBotDiscussion({ ...base, day, ...(day === 2 ? { notes: [{ n: 1, from: 0, to: 4 }] } : {}) }, bot, message, said);
+      if (line === undefined) continue;
+      said.push(line);
+      shapes.push(base.players.reduce((text, p) => text.replaceAll(`${p.nickname}님`, "N"), line).replace(/‘.*’/, "A"));
+    }
+    expect(said.length).toBeGreaterThan(15);
+    expect(new Set(shapes).size).toBe(shapes.length);
+    expect(shapes.join()).not.toMatch(/마피아|경찰|의사|우산|[{}]/);
+    expect(freshBotLine("저 아니에요", BOT_CHAT_LINES, ["저 아니에요"])).toBe(BOT_CHAT_LINES[1]);
+    expect(freshBotLine("저 아니에요", BOT_CHAT_LINES, [])).toBe("저 아니에요");
   });
 
   it("밤에는 경찰의 미조사 좌석, 압박한 상대와 의사의 지난 치료를 각 역할에 맞게 쓴다", () => {

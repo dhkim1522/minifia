@@ -923,10 +923,10 @@ describe("RoomScreen: 첫날 답안 발표", () => {
     expect(chat.disabled).toBe(true);
     expect(people.disabled).toBe(false);
     expect(tools.disabled).toBe(true);
-    expect(people.textContent).toBe("");
+    expect(people.textContent).toBe("참가자");
     fireEvent.click(people);
     expect(people.getAttribute("aria-expanded")).toBe("true");
-    expect(people.textContent).toBe("");
+    expect(people.textContent).toBe("참가자");
     expect(screen.getByRole("region", { name: "참가자" })).not.toBeNull();
   });
 

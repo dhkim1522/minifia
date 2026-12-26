@@ -14,7 +14,14 @@
     "run_worker_first": ["/api/*", "/r/*"]
   },
   "durable_objects": {
-    "bindings": [{ "name": "ROOM", "class_name": "Room" }]
+    "bindings": [{ "name": "ROOM", "class_name": "Room" }],
+    // 배포해도 진행 중인 방은 최대 1시간까지 옛 코드로 이어 간다(기본 5분, 결정 0138). 그동안 옛 방과 새 화면이 함께 돈다.
+    "code_update_strategy": { "mode": "deferred", "max_delay": 3600 }
+  },
+  // 서버 오류 기록(결정 0138). 요청 주소에 방 번호가 들어 있어 호출 기록은 남기지 않는다.
+  "observability": {
+    "redact_query_string": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": false, "persist": true }
   },
   "exports": {
     "Room": { "type": "durable-object", "storage": "sqlite" }

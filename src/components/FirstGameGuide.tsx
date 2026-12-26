@@ -18,6 +18,8 @@ export interface FirstGameGuideStep {
   inFlowPanel?: string;
   preferBelow?: boolean;
   inlineWhenShort?: string;
+  /** 오래 이어지는 단계에서 글 상자를 접는 시간(ms). 테두리는 남는다(결정 0138) */
+  foldAfterMs?: number;
 }
 
 interface Placement {
@@ -88,6 +90,7 @@ export function FirstGameGuide({ rootRef, session, scope, steps }: {
 }) {
   const descriptionId = useId();
   const [placement, setPlacement] = useState<(Placement & { scope: string }) | null>(null);
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const cardRef = useRef<HTMLDivElement>(null);
   const presented = useRef<{ id: string; scope: string } | null>(null);
 
@@ -185,10 +188,20 @@ export function FirstGameGuide({ rootRef, session, scope, steps }: {
     };
   }, [rootRef, session, scope, steps, descriptionId]);
 
+  const shown = placement !== null && placement.scope === scope && placement.fit !== "ring" ? placement.step : undefined;
+  const foldKey = shown?.foldAfterMs === undefined ? undefined : `${scope}:${shown.id}:${shown.target}`;
+  const foldMs = shown?.foldAfterMs;
+  useEffect(() => {
+    if (foldKey === undefined || foldMs === undefined) return;
+    const timer = setTimeout(() => setFolded((old) => new Set(old).add(foldKey)), foldMs);
+    return () => clearTimeout(timer);
+  }, [foldKey, foldMs]);
+
   if (placement === null || placement.scope !== scope || !steps.includes(placement.step)) return null;
   const { step, left, top, width, height, cardLeft, cardAnchor, below, fit, inlineHost } = placement;
   return (
-    <div className="mf-first-guide" data-first-game-guide={step.id} data-guide-placement={below ? "below" : "above"} data-guide-fit={fit}>
+    <div className="mf-first-guide" data-first-game-guide={step.id} data-guide-placement={below ? "below" : "above"} data-guide-fit={fit}
+      data-guide-folded={foldKey !== undefined && folded.has(foldKey) ? "" : undefined}>
       <div key={`${step.id}:${step.target}`} className="mf-first-guide__ring" aria-hidden="true" style={{ left, top, width, height }} />
       {inlineHost === null ? <div ref={cardRef} id={descriptionId} className="mf-first-guide__info" role="status" style={{ left: cardLeft, top: cardAnchor }}>
         <span className="mf-first-guide__icon" aria-hidden="true">i</span>

@@ -7,6 +7,9 @@ import {
 import { EXEC_REVEAL_AT, EXEC_VANISH_AT } from "../../shared/game/phases";
 import type { RoomView } from "../../shared/protocol";
 import { pointedOf, sceneStartOf } from "../game/dayScene";
+import { NOTE_MAX_VISIBLE } from "../../shared/game/postit";
+import { suspectCountOf } from "../game/suspectView";
+import { HAT_HEIGHT, HAT_STEP } from "./postit";
 import { tableEyeAt } from "./camera";
 import type { TableCamera } from "./camera";
 
@@ -20,7 +23,7 @@ export type ShotFrame =
   | { kind: "tilt" }
   | { kind: "wide" }
   | { kind: "empty"; seat: number }
-  | { kind: "close"; seat: number; dist: number; side: number; y: number; ty: number; fov: number; toward?: number }
+  | { kind: "close"; seat: number; dist: number; side: number; y: number; ty: number; fov: number; toward?: number; hats?: number }
   | { kind: "seat"; seat: number };
 
 export interface Shot {
@@ -36,6 +39,8 @@ export interface Shot {
 }
 
 const close = (seat: number, dist: number, side: number, y: number, ty: number, fov: number): Extract<ShotFrame, { kind: "close" }> => ({ kind: "close", seat, dist, side, y, ty, fov });
+/** 앉은 사람의 머리 꼭대기 높이. 의심 고깔은 이 위에 쌓인다 */
+const HEAD_TOP = 1.58;
 const OVER: ShotFrame = { kind: "over" };
 const NEAR: ShotFrame = { kind: "over", near: true };
 
@@ -99,22 +104,25 @@ export function shotsOf(view: RoomView, reactors: readonly number[] = []): Shot[
   }
   const seat = day.candidate;
   if (seat === undefined) return [];
+  // 쓴 고깔까지 화면에 들어오게 장수를 구도에 싣는다(결정 0138)
+  const hats = Math.min(suspectCountOf(view, seat), NOTE_MAX_VISIBLE);
+  const hatted: typeof close = (...args) => ({ ...close(...args), ...(hats > 0 ? { hats } : {}) });
   if (view.phase === "defense") {
     return [
-      { frame: close(seat, 2.35, 0.7, 1.4, 1.12, 42), at: start, push: 0.06 },
-      { frame: close(seat, 1.8, -0.45, 1.42, 1.15, 44), at: start + DEFENSE_CUTS[0], push: 0.04 },
-      { frame: close(seat, 1.7, 0.3, 1.45, 1.18, 42), at: start + DEFENSE_CUTS[1], push: 0.04 },
+      { frame: hatted(seat, 2.35, 0.7, 1.4, 1.12, 42), at: start, push: 0.06 },
+      { frame: hatted(seat, 1.8, -0.45, 1.42, 1.15, 44), at: start + DEFENSE_CUTS[0], push: 0.04 },
+      { frame: hatted(seat, 1.7, 0.3, 1.45, 1.18, 42), at: start + DEFENSE_CUTS[1], push: 0.04 },
     ];
   }
   if (view.phase !== "verdict") return [];
   const count = day.verdictCount;
   if (count === undefined) {
-    return [{ frame: close(seat, 2.3, -0.4, 1.5, 0.92, 46), at: start, push: 0.05 }, { frame: OVER, at: end - CAST_HUSH_BEFORE }];
+    return [{ frame: hatted(seat, 2.3, -0.4, 1.5, 0.92, 46), at: start, push: 0.05 }, { frame: OVER, at: end - CAST_HUSH_BEFORE }];
   }
   return [
-    { frame: close(seat, 2.5, -0.5, 1.42, 1.1, 46), at: start, push: 0.12 },
-    ...(isOneVoteGame(count) ? [{ frame: close(seat, 1.9, 0.3, 1.42, 1.18, 40), at: start + FLIP_LAST_AT, push: 0.22 }] : []),
-    { frame: close(seat, 1.8, 0.35, 1.42, 1.15, 42), at: start + FLIP_RESULT_AT, push: 0.04, ...(count.passed ? { shake: 0.05 } : {}) },
+    { frame: hatted(seat, 2.5, -0.5, 1.42, 1.1, 46), at: start, push: 0.12 },
+    ...(isOneVoteGame(count) ? [{ frame: hatted(seat, 1.9, 0.3, 1.42, 1.18, 40), at: start + FLIP_LAST_AT, push: 0.22 }] : []),
+    { frame: hatted(seat, 1.8, 0.35, 1.42, 1.15, 42), at: start + FLIP_RESULT_AT, push: 0.04, ...(count.passed ? { shake: 0.05 } : {}) },
   ];
 }
 
@@ -162,6 +170,19 @@ const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 const mixV = (a: V3, b: V3, k: number): V3 => v(mix(a.x, b.x, k), mix(a.y, b.y, k), mix(a.z, b.z, k));
 const ease = (k: number): number => k * k * (3 - 2 * k);
 
+/** 고깔 끝이 화면 위로 나가면 바라보는 높이를 조금 올리고 그만큼만 뒤로 물러난다. 세로 화면은 위가 넉넉해 그대로다. */
+function fitHats(pose: Pose, hats: number, tanV: number): Pose {
+  const over = HEAD_TOP + HAT_HEIGHT + (hats - 1) * HAT_STEP - pose.t.y;
+  const room = tanV * 0.88;
+  const d = v(pose.p.x - pose.t.x, pose.p.y - pose.t.y, pose.p.z - pose.t.z);
+  const n = Math.hypot(d.x, d.y, d.z);
+  if (n * room >= over) return pose;
+  const lift = Math.min(0.15, over - n * room);
+  const k = Math.max(1, (over - lift) / room / n);
+  const t = v(pose.t.x, pose.t.y + lift, pose.t.z);
+  return { ...pose, t, p: v(t.x + d.x * k, t.y + d.y * k, t.z + d.z * k) };
+}
+
 /** 다가가더라도 이보다 가까이는 가지 않는다 */
 const NEAREST = 0.95;
 
@@ -195,5 +216,6 @@ export function shotAt(shot: Shot, serverNow: number, placeOf: (seat: number) =>
   const rad = pose.f * Math.PI / 180;
   const aspect = box.w / Math.max(1, box.h);
   const tan = aspect < 1 ? Math.tan(rad / 2) : Math.tan(rad * 0.56) * aspect;
+  if (shot.frame.kind === "close" && shot.frame.hats !== undefined) pose = fitHats(pose, shot.frame.hats, tan / aspect);
   return { mode: "shot", position: pose.p, target: pose.t, horizontalFov: 2 * Math.atan(tan) };
 }

@@ -96,16 +96,61 @@ export function soloBotPointTarget(
   return plausible.length > 0 ? plausible[randInt(plausible.length)]?.target : undefined;
 }
 
+/** 토론 문장 틀. {n} 은 "닉네임님", {a} 는 그 사람의 단서다. 상황마다 여러 개를 두어 한 판에서 같은 말이 되풀이되지 않게 한다(결정 0138). */
+const DISCUSSION_LINES = {
+  marked: {
+    evidence: ["{n} 쪽에 표시는 있는데, 근거도 들어보고 싶어요.", "{n}한테 의심 표시를 붙인 이유가 궁금해요."],
+    consensus: ["{n} 쪽에 의심 표시가 붙었네요. 이유가 뭐예요?", "{n}한테 표시가 모이네요. 다들 같은 생각이에요?"],
+    bold: ["저는 {n}부터 좀 더 볼게요.", "{n}, 표시 받은 김에 해명 한번 해 주세요."],
+    any: ["{n}은 의심받는 이유가 뭐라고 생각해요?", "{n}한테 붙은 표시, 저도 좀 신경 쓰여요.", "표시만 보고 {n}을 고르기엔 아직 일러요.", "{n} 얘기부터 듣고 정하면 어때요?"],
+  },
+  missing: {
+    evidence: ["{n}은 단서를 못 냈네요. 주제에서 뭐가 떠올랐어요?"],
+    consensus: ["{n} 단서가 비어 있어요. 다들 어떻게 봐요?"],
+    bold: ["단서를 안 낸 {n}이 제일 걸려요."],
+    any: ["{n}, 단서를 못 쓴 이유가 있어요?", "{n}은 지금이라도 한마디 해 주세요.", "{n}은 시간이 모자랐던 거예요?"],
+  },
+  vague: {
+    evidence: ["‘{a}’는 여러 곳에 맞는 말 같아요. {n}, 하나만 더 짚어 줄래요?"],
+    consensus: ["{n} 단서가 넓게 들려요. 저만 그래요?"],
+    bold: ["‘{a}’만으로는 {n}을 못 믿겠어요."],
+    any: ["{n} 얘기를 조금 더 들어봐요.", "{n} 단서는 애매해도 제시어를 못 본 시민일 수 있어요.", "‘{a}’라고 쓴 이유가 뭐예요, {n}?", "{n}은 일부러 넓게 쓴 거예요?"],
+  },
+  clear: {
+    evidence: ["‘{a}’라고 한 {n}, 조금만 더 설명해 줄래요?", "단서만 보고 판단하기 어려워요. {n} 의견은 어때요?"],
+    consensus: ["{n} 단서는 저랑 비슷한 걸 떠올린 것 같아요.", "{n}은 누가 제일 걸려요?"],
+    bold: ["‘{a}’, 너무 딱 맞아서 오히려 수상해요. {n}, 맞죠?", "{n}, 지금 의심 가는 사람 한 명만 골라 봐요."],
+    any: ["{n} 단서를 보고 뭔가 떠올랐어요. 다른 분들은요?", "‘{a}’는 누구 단서를 보고 쓴 거예요, {n}?", "{n}은 다른 사람 단서 중에 뭐가 이상했어요?", "{n} 말도 한번 들어 보고 싶어요."],
+  },
+  general: ["{n}은 오늘 누구를 보고 있어요?", "{n}, 생각이 바뀐 사람 있어요?", "저는 아직 {n}을 잘 모르겠어요.", "{n}이 조용해서 조금 궁금해요.", "{n} 의견까지 듣고 고를래요.", "{n}은 어제랑 말이 같은지 볼게요.", "{n} 쪽은 조금 더 지켜볼래요.", "{n}, 믿어도 되는 사람은 누구 같아요?"],
+} as const;
+
+/** 틀의 고정된 글이 모두 들어 있는 말이 이미 나왔으면 쓴 틀이다. 이름과 단서만 바꾼 문장도 같은 말로 본다. */
+function lineSaid(line: string, said: readonly string[]): boolean {
+  const parts = line.split(/\{[na]\}/).map((part) => part.trim()).filter((part) => part !== "");
+  return said.some((text) => parts.every((part) => text.includes(part)));
+}
+
+/** 정해 둔 문장이 이번 판에 이미 나왔으면 목록에서 아직 안 나온 다음 문장을 고른다. 다 나왔으면 그대로 쓴다. */
+export function freshBotLine(line: string, lines: readonly string[], said: readonly string[]): string {
+  if (!lineSaid(line, said)) return line;
+  const from = lines.indexOf(line) + 1;
+  return lines.map((_, i) => lines[(from + i) % lines.length]!).find((next) => !lineSaid(next, said)) ?? line;
+}
+
+/** said 는 이번 판에 나온 공개 채팅이다. 상황에 맞는 새 문장이 없으면 undefined. */
 export function soloBotDiscussion(
   state: RoomState,
   bot: Player,
   message: 0 | 1,
+  said: readonly string[] = [],
 ): string | undefined {
   const style = botTemperament(state, bot);
   const candidates = state.players.filter((p) => isAlive(p) && p.seat !== bot.seat && !(bot.role === "mafia" && p.role === "mafia"))
     .map((p) => ({ p, evidence: publicEvidence(state, bot, p.seat) }));
   const ranked = candidates.sort((a, b) => suspicion(b.evidence, style, state.day ?? 1) - suspicion(a.evidence, style, state.day ?? 1));
-  const best = ranked[0];
+  // 한 사람 얘기만 이어지지 않게, 세 번 불린 사람 다음에는 덜 불린 사람 얘기를 꺼낸다.
+  const best = ranked.find(({ p }) => said.filter((text) => text.includes(`${p.nickname}님`)).length < 3) ?? ranked[0];
   if (best === undefined) return undefined;
   const high = suspicion(best.evidence, style, state.day ?? 1);
   const tied = ranked.filter(({ evidence }) => suspicion(evidence, style, state.day ?? 1) === high);
@@ -113,27 +158,15 @@ export function soloBotDiscussion(
   if (chosen === undefined) return undefined;
 
   const { p, evidence } = chosen;
-  const name = p.nickname + "님";
-  if (message === 1 && evidence.marks > 0) {
-    return style === "consensus" ? name + " 쪽에 의심 표시가 붙었네요. 이유가 뭐예요?"
-      : style === "bold" ? "저는 " + name + "부터 좀 더 볼게요."
-      : name + " 쪽에 표시는 있는데, 근거도 들어보고 싶어요.";
-  }
-  if ((state.day ?? 1) > 1 && evidence.marks > 0) {
-    return name + "한테 의심 표시를 붙인 이유가 궁금해요.";
-  }
-  if (message === 1 && evidence.answer !== undefined) {
-    if (evidence.answer === null || evidence.vague) {
-      return style === "bold" ? name + " 얘기를 조금 더 들어봐요."
-        : "답이 애매해도 제시어를 못 본 시민일 수 있어요.";
-    }
-    return "답만 보고 판단하기 어려워요. " + name + " 의견은 어때요?";
-  }
-  if (evidence.answer === null) return name + "은 단서를 못 냈네요. 장르에서 뭐가 떠올랐어요?";
-  if (evidence.answer !== undefined) {
-    return "‘" + evidence.answer + "’라고 한 " + name + ", 조금만 더 설명해 줄래요?";
-  }
-  return undefined;
+  const answer = evidence.answer;
+  const situation = evidence.marks > 0 && (message === 1 || (state.day ?? 1) > 1) ? "marked"
+    : answer === undefined ? undefined : answer === null ? "missing" : evidence.vague ? "vague" : "clear";
+  if (situation === undefined) return undefined;
+  const lines = DISCUSSION_LINES[situation];
+  // 성향이 드러나는 말을 먼저 쓰고, 좌석마다 다른 문장에서 시작한다.
+  const turn = (rows: readonly string[]) => rows.map((_, i) => rows[(bot.seat + message + i) % rows.length]!);
+  const line = [...turn(lines[style]), ...turn(lines.any), ...turn(DISCUSSION_LINES.general)].find((row) => !lineSaid(row, said));
+  return line?.replace(/\{([na])\}/g, (_, key: string) => key === "n" ? `${p.nickname}님` : answer ?? "");
 }
 
 export function soloMafiaPressureTarget(state: RoomState, bot: Player, candidates: readonly number[]): number | undefined {

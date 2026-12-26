@@ -308,8 +308,8 @@ body:has([data-emote-tray]) .mf-float { visibility: hidden; }
 
 /* 직업 주장 배지(09.1.1-08, UI-SPEC A-1): 이름표 오른쪽 위 모서리에 걸친다. 표시 전용(포인터 없음). 면 overlay-ink-strong·테두리와 아이콘 gray-100 — 어떤 직업도 진홍을 쓰지 않는다.
    앵커(.mv-claim-anchor)는 이름표(.mv-tag, position: relative) 전체를 덮어 이름표 폭·쌓임 높이를 늘리지 않는다. */
-/* 의심 칩(24-03, P24-16): 이름표 왼쪽 위(득표 배지·직업 주장 배지 자리와 반대). 종이 아이콘 + 장수, 이름표 폭·쌓임 높이를 늘리지 않는다 */
-.mv-suspect-count { position: absolute; top: -8px; left: calc(var(--space-xs) * -1); display: inline-flex; align-items: center; justify-content: center; gap: 2px; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 var(--space-xs); border-radius: var(--radius-pill); background: var(--night-700); border: 1.5px solid var(--gray-100); color: var(--gray-100); font-size: 14px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; text-shadow: none; pointer-events: none; }
+/* 의심 칩(24-03, P24-16): 이름표 왼쪽 바깥 위 — 이름 첫 글자를 덮지 않게 안쪽 여백만 겹친다(결정 0138). (득표 배지·직업 주장 배지 자리와 반대). 종이 아이콘 + 장수, 이름표 폭·쌓임 높이를 늘리지 않는다 */
+.mv-suspect-count { position: absolute; top: -8px; right: calc(100% - 7px); display: inline-flex; align-items: center; justify-content: center; gap: 2px; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 var(--space-xs); border-radius: var(--radius-pill); background: var(--night-700); border: 1.5px solid var(--gray-100); color: var(--gray-100); font-size: 14px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; text-shadow: none; pointer-events: none; }
 .mv-suspect-count__n { display: inline-block; }
 .mv-claim-anchor { position: absolute; inset: 0; pointer-events: none; }
 .mv-claim { position: absolute; top: -8px; right: calc(var(--space-xs) * -1); display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; border-radius: var(--radius-pill); background: var(--overlay-ink-strong); border: 1.5px solid var(--gray-100); color: var(--gray-100); text-shadow: none; pointer-events: none; }
