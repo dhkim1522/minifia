@@ -50,6 +50,10 @@ const playColumns = (scope) => [
   `${plays(`${scope} AND round > 1`)} rematches`,
   `(SELECT COALESCE(SUM(left_count), 0) FROM plays WHERE ${scope}) AS leavers`,
   `(SELECT COALESCE(SUM(fault_count), 0) FROM plays WHERE ${scope}) AS faults`,
+  // 사람마다의 판 수(players, 결정 0139)에는 봇·테스트 방 판이 처음부터 없어 두 조회가 같다.
+  "(SELECT COUNT(*) FROM players) AS people",
+  "(SELECT COUNT(*) FROM players WHERE games > 3) AS regulars",
+  "(SELECT COUNT(*) FROM players WHERE days > 1) AS returners",
 ].join(",\n  ");
 const withPlays = (scope) => SELECT.replace("\nFROM games", `,\n  ${playColumns(scope)}\nFROM games`);
 
@@ -85,6 +89,14 @@ export function formatSummary(rows) {
         `화면 오류 ${Number(row.faults ?? 0)}번`,
       ]
     : [];
+  const people = Number(row.people ?? 0);
+  if (people) {
+    plays.push(
+      `판을 한 사람 ${people}명`,
+      `네 판 이상 한 사람 ${pct(Number(row.regulars ?? 0) / people)}`,
+      `다른 날 다시 온 사람 ${pct(Number(row.returners ?? 0) / people)}`,
+    );
+  }
   if (!Number(row.games)) return plays.join("\n");
   const total = Math.round(Number(row.avg_duration_s ?? 0));
   const players = Math.round(Number(row.avg_players ?? 0) * 10) / 10;

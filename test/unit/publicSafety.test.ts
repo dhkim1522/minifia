@@ -84,10 +84,13 @@ describe("정적 파일", () => {
     expect(text("index.html")).toContain('rel="manifest"');
   });
 
-  it("개인정보 안내의 신고 보관 기간이 서버 값과 같다", () => {
+  it("개인정보 안내의 신고·판 수 보관 기간이 서버 값과 같다", () => {
     const days = /REPORT_KEEP_MS = (\d+) \* 24 \* 60 \* 60_000/.exec(text("worker/reports.ts"))?.[1];
     expect(days).toBeDefined();
     expect(text("public/privacy.html")).toContain(`${days}일 동안 보관`);
+    const playerDays = /PLAYER_KEEP_MS = (\d+) \* 24 \* 60 \* 60_000/.exec(text("worker/players.ts"))?.[1];
+    expect(playerDays).toBeDefined();
+    expect(text("public/privacy.html")).toContain(`${playerDays}일이 지나면 지웁니다`);
   });
 
   it("보안 헤더가 모든 주소에 걸리고 다른 사이트 안에 넣을 수 없다", () => {

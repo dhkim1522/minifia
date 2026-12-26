@@ -61,6 +61,9 @@ test("formatSummary: 시작한 판이 있으면 완주율·한 판 더·이탈·
   const play = { started: 10, finished: 8, abandoned: 2, rematches: 4, leavers: 3, faults: 1 };
   const out = formatSummary([{ games: 8, mafia_win_rate: 0.5, avg_duration_s: 600, first_day_caught_rate: 0, probe_success_rate: 0, avg_players: 5, ...play }]);
   for (const line of [/시작한 판 10/, /끝까지 간 판 80%/, /중간에 닫힌 판 2/, /한 판 더 50%/, /중간에 빠진 사람 3명/, /화면 오류 1번/]) assert.match(out, line);
+  assert.doesNotMatch(out, /판을 한 사람/);
+  const people = formatSummary([{ games: 0, ...play, people: 20, regulars: 5, returners: 3 }]);
+  for (const line of [/판을 한 사람 20명/, /네 판 이상 한 사람 25%/, /다른 날 다시 온 사람 15%/]) assert.match(people, line);
   // 끝난 판이 없어도 시작한 판은 보인다
   assert.match(formatSummary([{ games: 0, ...play, finished: 0, rematches: 0 }]), /끝까지 간 판 0%/);
 });

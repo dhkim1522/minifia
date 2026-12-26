@@ -1,5 +1,6 @@
 import type { ApiError, ApiErrorCode, CreateRoomResponse, JoinRoomResponse, RoomPreview } from "../../shared/protocol";
 import { testFeaturesEnabled } from "../../shared/testMode";
+import { deviceId } from "./device";
 import { wasKicked } from "./kicked";
 
 /** NETWORK·KICKED 는 이 기기가 정하는 실패다(서버 응답 코드가 아니다). */
@@ -61,17 +62,23 @@ function getJson<T>(path: string): Promise<ApiResult<T>> {
   return request<T>(path, { method: "GET" });
 }
 
+const withDevice = (): { device?: string } => {
+  const device = deviceId();
+  return device === undefined ? {} : { device };
+};
+
 /** 테스트방 진입 경로(결정 0022). */
 export function testModeFromPath(pathname: string): boolean {
   return pathname === "/test" || pathname === "/test/";
 }
 
-// testMode 는 true 일 때만 본문에 싣는다 — 일반 방 본문은 nickname 하나로 그대로다.
+// testMode 는 true 일 때만 본문에 싣는다 — 일반 방 본문은 닉네임과 기기 번호(결정 0139)뿐이다.
 export function createRoom(nickname: string, options: { testMode?: boolean; human?: string } = {}): Promise<ApiResult<CreateRoomResponse>> {
   return postJson<CreateRoomResponse>("/api/rooms", {
     nickname,
     ...(testFeaturesEnabled(options) ? { testMode: true } : {}),
     ...(options.human !== undefined ? { human: options.human } : {}),
+    ...withDevice(),
   });
 }
 
@@ -83,7 +90,7 @@ export function getPreview(code: string): Promise<ApiResult<RoomPreview>> {
 export function joinRoom(code: string, nickname: string): Promise<ApiResult<JoinRoomResponse>> {
   // 내보내진 방에는 이 기기로 다시 들어가지 않는다
   if (wasKicked(code)) return Promise.resolve({ ok: false, error: "KICKED" });
-  return postJson<JoinRoomResponse>(`/api/rooms/${code}/join`, { nickname });
+  return postJson<JoinRoomResponse>(`/api/rooms/${code}/join`, { nickname, ...withDevice() });
 }
 
 /** 화면 오류가 났다고 알린다(판 기록의 오류 수). 내용은 보내지 않고 결과도 기다리지 않는다. */

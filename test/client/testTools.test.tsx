@@ -291,11 +291,11 @@ describe("Home: 테스트방 만들기 (U-01)", () => {
   }
 
   it.each(["/test", "/test/"])("%s 에서는 본문에 testMode true 가 실린다", async (url) => {
-    expect(await createWith(url)).toBe(JSON.stringify({ nickname: "민수", testMode: true }));
+    expect(JSON.parse(await createWith(url))).toEqual({ nickname: "민수", testMode: true, device: expect.stringMatching(/^[0-9a-f]{32}$/) });
   });
 
-  it.each(["/", "/testing", "/?test=1"])("%s 에서는 본문에 nickname 만 실린다", async (url) => {
-    expect(await createWith(url)).toBe(JSON.stringify({ nickname: "민수" }));
+  it.each(["/", "/testing", "/?test=1"])("%s 에서는 본문에 testMode 가 없다", async (url) => {
+    expect(JSON.parse(await createWith(url))).toEqual({ nickname: "민수", device: expect.stringMatching(/^[0-9a-f]{32}$/) });
   });
 });
 

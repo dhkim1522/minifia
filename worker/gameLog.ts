@@ -2,6 +2,7 @@
 // 모든 값은 바인딩으로 넣는다 — SQL 문자열에 값을 끼워 넣지 않는다(T-23-37).
 // INSERT OR IGNORE: 같은 판 id 가 두 번 와도 한 줄이다. CHECK 위반도 에러 없이 버려지므로 행 만들기가 승리 진영을 mafia|citizen 으로만 만든다.
 import type { GameRow, PlayRow } from "../shared/game/gameLog";
+import { countPlayers } from "./players";
 
 const INSERT_SQL =
   "INSERT OR IGNORE INTO games (id, ended_at, winner, caught_day, first_day_caught, genre, word, probe_success, players, bots, has_bots, duration_s, left_count, note_count, no_answer_count, tutorial) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
@@ -38,12 +39,12 @@ export async function insertPlay(db: D1Database, row: PlayRow): Promise<void> {
     .run();
 }
 
-/** 판이 끝났거나(ended) 사람이 모두 빠져 방이 닫혔다(abandoned). 이미 끝난 줄은 바꾸지 않는다. */
-export async function finishPlay(db: D1Database, id: string, status: "ended" | "abandoned", finishedAt: number, leftCount: number): Promise<void> {
-  await db
+/** 판이 끝났거나(ended) 사람이 모두 빠져 방이 닫혔다(abandoned). 이미 끝난 줄은 바꾸지 않는다. players 는 그 판에 있던 사람의 값이고 함께 한 판씩 더한다(결정 0139). */
+export async function finishPlay(db: D1Database, id: string, status: "ended" | "abandoned", finishedAt: number, leftCount: number, players: readonly string[] = []): Promise<void> {
+  const finish = db
     .prepare("UPDATE plays SET status = ?, finished_at = ?, left_count = ? WHERE id = ? AND status = 'started'")
-    .bind(status, finishedAt, leftCount, id)
-    .run();
+    .bind(status, finishedAt, leftCount, id);
+  await db.batch([...countPlayers(db, id, players, finishedAt), finish]);
 }
 
 /** 화면 오류 한 번. 방 코드만 알면 부를 수 있는 주소라 한 판에 99 까지만 센다. */

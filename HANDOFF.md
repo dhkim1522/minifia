@@ -10,6 +10,7 @@
   - 화면 문장은 모두 `~요`로 쓰고 낱말을 통일했다. 결과는 내 승패부터 보인다([0136](docs/decisions/0136-v4-plain-wording-and-result.md)). 새 문장을 쓸 때 이 기준을 따른다.
   - 공유 그림·앱 아이콘·대기실·PC 첫 화면을 고른 시안으로 바꿨다([0137](docs/decisions/0137-v4-brand-lobby-and-wide-home.md)). 카카오톡·LINE 의 링크 미리보기는 아직 사람이 확인하지 않았다.
   - 토론 화면 이동과 말풍선, 봇 대사, 첫 판 안내, 하단 단추 이름, 서버 기록, 배포 보호([0138](docs/decisions/0138-v4-table-talk-and-first-game-help.md)). 배포하면 옛 방이 최대 1시간 남으니 주고받는 형식은 이전 버전과 맞춘다.
+  - 한 사람이 몇 판을 하는지 센다. `npm run games -- --remote` 로 본다([0139](docs/decisions/0139-v4-play-count.md)).
 - **v3 공개판**은 그대로다. https://minifia-v3.dhplay.workers.dev (`v3`, `2026-12-02T06:52:08Z+da79b60d`). v2 https://minifia-v2.dhplay.workers.dev (비교용), v1.0 https://minifia.dhplay.workers.dev (`main`·`v1`).
 - 그림은 [B안 달빛 누아르](docs/decisions/0093-v3-noir-visual-redesign.md) 재즈 바와 [동물 12종](docs/decisions/0102-animal-characters.md)을 그대로 쓴다. 이미지 재생성은 [에셋 자동 검사](docs/screen-map.md#에셋-자동-검사).
 - 다른 PC 는 `git fetch` 후 `git switch v4`.

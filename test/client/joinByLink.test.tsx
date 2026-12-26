@@ -124,7 +124,7 @@ describe("링크 참가 화면 (S-02) 트레이서", () => {
     await see("연결 중…");
     const post = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "POST") as unknown as [string, RequestInit];
     expect(post[0]).toBe("/api/rooms/000042/join");
-    expect(post[1].body).toBe(JSON.stringify({ nickname: "하윤" }));
+    expect(JSON.parse(String(post[1].body))).toEqual({ nickname: "하윤", device: expect.stringMatching(/^[0-9a-f]{32}$/) });
 
     expect(JSON.parse(localStorage.getItem("minifia:session") ?? "null")).toEqual({ code: "000042", token: TOKEN });
     expect(window.location.pathname).toBe("/r/000042");

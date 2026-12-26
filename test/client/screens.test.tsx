@@ -121,7 +121,7 @@ describe("Home 방 만들기 시트", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/api/rooms");
-    expect(init.body).toBe(JSON.stringify({ nickname: "민수" }));
+    expect(JSON.parse(String(init.body))).toEqual({ nickname: "민수", device: expect.stringMatching(/^[0-9a-f]{32}$/) });
     expect(loadLastNickname()).toBe("민수");
   });
 
@@ -247,7 +247,7 @@ describe("Home 코드 참가 시트", () => {
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/api/rooms/000042/join");
     expect(init.method).toBe("POST");
-    expect(init.body).toBe(JSON.stringify({ nickname: "민수" }));
+    expect(JSON.parse(String(init.body))).toEqual({ nickname: "민수", device: expect.stringMatching(/^[0-9a-f]{32}$/) });
     expect(loadLastNickname()).toBe("민수");
   });
 

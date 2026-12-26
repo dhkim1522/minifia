@@ -79,6 +79,8 @@ export type JoinRpcResult =
   | { ok: true; token: string; seat: number }
   | { ok: false; error: "ROOM_NOT_FOUND" | JoinError };
 
+const playerKeyOf = (playerId: string): string => `player:${playerId}`;
+
 /** 소켓에 붙는 첨부. hello 전 소켓은 첨부가 없다. */
 interface SocketAttachment {
   playerId: string;
@@ -250,7 +252,7 @@ export class Room extends DurableObject<Env> {
   }
 
   /** Worker 가 부르는 RPC. 살아 있는 방이 있으면 덮어쓰지 않고 CODE_TAKEN 을 돌려준다. 만료된 방은 정리하고 새로 만든다. */
-  async createRoom(input: { code: string; nickname: string; now: number; testMode?: boolean }): Promise<CreateRoomRpcResult> {
+  async createRoom(input: { code: string; nickname: string; now: number; testMode?: boolean; player?: string }): Promise<CreateRoomRpcResult> {
     // 만료됐지만 알람이 아직 못 지운 방이면 먼저 정리한다(옛 소켓을 닫고 저장소를 비운다). 안 그러면 옛 소켓이 새 방에서 죽은 연결로 남는다.
     await this.advance(input.now);
     if (this.room) return { ok: false, error: "CODE_TAKEN" };
@@ -272,6 +274,7 @@ export class Room extends DurableObject<Env> {
     this.world = spawnPlayer(emptyWorld(), hostId, 0, input.now, this.mapDef());
     this.markWorldDirty();
     await this.ctx.storage.put("room", this.room);
+    await this.rememberPlayer(hostId, input.player);
     await this.reschedule();
     return { ok: true, token, seat: 0 };
   }
@@ -284,7 +287,7 @@ export class Room extends DurableObject<Env> {
   }
 
   /** 링크·코드 참가. 성공하면 이미 연결된 소켓들이 새 자리를 곧바로 본다. 토큰은 응답으로만 나간다. */
-  async join(input: { nickname: string; now: number }): Promise<JoinRpcResult> {
+  async join(input: { nickname: string; now: number; player?: string }): Promise<JoinRpcResult> {
     await this.advance(input.now);
     if (!this.room) return { ok: false, error: "ROOM_NOT_FOUND" };
     const result = joinRoom(this.room, {
@@ -300,6 +303,7 @@ export class Room extends DurableObject<Env> {
     const seg = this.world.segs[result.player.id];
     if (seg) this.emitWorld(moveFrame(result.player.seat, seg));
     this.markWorldDirty();
+    await this.rememberPlayer(result.player.id, input.player);
     return { ok: true, token: result.player.token, seat: result.player.seat };
   }
 
@@ -586,13 +590,15 @@ export class Room extends DurableObject<Env> {
 
   private async eraseRoom(): Promise<void> {
     const closing = this.room;
+    // 저장소를 비우면 판 수를 셀 값도 사라지므로 먼저 읽어 둔다.
+    const players = closing && inGame(closing) ? await this.playersOf(closing) : [];
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
     this.room = null;
     this.dropWorld();
     this.dropChat();
     this.ghostSnapped.clear();
-    if (closing && inGame(closing)) await this.recordFinish(closing, "abandoned");
+    if (closing && inGame(closing)) await this.recordFinish(closing, "abandoned", players);
   }
 
   // 게임 중 주기 신호(결정 0130). 소켓이 닫히지 않은 채 조용해진 폰을 STALE_MS 안에 '자리 비움'으로 보이게 한다.
@@ -1589,7 +1595,7 @@ export class Room extends DurableObject<Env> {
     const gameRow = this.gameRowFor(prev);
     await this.reschedule();
     await this.recordGame(gameRow);
-    if (this.room !== null && prev.phase !== "ended" && this.room.phase === "ended") await this.recordFinish(this.room, "ended");
+    if (this.room !== null && prev.phase !== "ended" && this.room.phase === "ended") await this.recordFinish(this.room, "ended", await this.playersOf(this.room));
   }
 
   // 시작한 판·끝난 판 기록(결정 0130, 1-6). 판 진행과 무관한 통계라 실패는 삼킨다(recordGame 과 같은 규칙).
@@ -1598,9 +1604,20 @@ export class Room extends DurableObject<Env> {
     if (row !== null) await this.logQuietly((db) => insertPlay(db, row));
   }
 
-  private async recordFinish(state: RoomState, status: "ended" | "abandoned"): Promise<void> {
+  private async recordFinish(state: RoomState, status: "ended" | "abandoned", players: readonly string[]): Promise<void> {
     const id = state.gameId;
-    if (id !== undefined) await this.logQuietly((db) => finishPlay(db, id, status, Date.now(), playLeftCount(state)));
+    if (id !== undefined) await this.logQuietly((db) => finishPlay(db, id, status, Date.now(), playLeftCount(state), players));
+  }
+
+  // 한 사람이 몇 판을 했는지 세는 값(결정 0139). 방 상태와 다른 키에 두어 어떤 view·프레임에도 실리지 않고, 방이 지워질 때 함께 지워진다.
+  private async rememberPlayer(playerId: string, player: string | undefined): Promise<void> {
+    if (player !== undefined) await this.ctx.storage.put(playerKeyOf(playerId), player);
+  }
+
+  /** 이 판에 앉았던 사람(도중에 나간 사람 포함, 쉬는 사람 제외)의 값. */
+  private async playersOf(state: RoomState): Promise<string[]> {
+    const got = await this.ctx.storage.get<string>(state.players.filter((p) => !isBot(p)).map((p) => playerKeyOf(p.id)));
+    return [...got.values()];
   }
 
   /** 화면 오류 신고(1-5·1-6): 지금 판의 오류 수만 하나 올린다. 방 상태는 건드리지 않는다. */

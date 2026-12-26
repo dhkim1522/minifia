@@ -2,15 +2,18 @@
 import { z } from "zod";
 import { ANIMAL_IDS } from "./game/animals";
 import { NICKNAME_MAX_UTF16 } from "./nickname";
-import { CHAT_TEXT_MAX_UTF16, EMOTE_IDS, MAP_CHOICES, MAX_TEST_BOTS, MOVE_COORD_LIMIT, OUTFIT_IDS, PHASE_KEY_MAX, REPORT_REASONS } from "./protocol";
+import { CHAT_TEXT_MAX_UTF16, DEVICE_ID, EMOTE_IDS, MAP_CHOICES, MAX_TEST_BOTS, MOVE_COORD_LIMIT, OUTFIT_IDS, PHASE_KEY_MAX, REPORT_REASONS } from "./protocol";
 import type { AnswerSendMessage, ChatSendMessage, ClientMessage, CreateRoomBody, EmoteSendMessage, JoinRoomBody, MoveMessage, NoteSendMessage, TypingSendMessage, WillSendMessage } from "./protocol";
 
 // 상한은 UTF-16 길이다. 제품 규칙(8 자소)은 validateNickname 이 판정한다 — 여기서 64 처럼 낮게 잡으면
 // 자소 8 개짜리 유효 이름(가족 이모지 88 단위)이 스키마에서 먼저 400 으로 막힌다(06 리뷰 WR-03).
 const nickname = z.string().max(NICKNAME_MAX_UTF16);
 
-export const CreateRoomBodySchema = z.object({ nickname, testMode: z.boolean().optional(), human: z.string().max(2048).optional() }) satisfies z.ZodType<CreateRoomBody>;
-export const JoinRoomBodySchema = z.object({ nickname }) satisfies z.ZodType<JoinRoomBody>;
+// 모양이 틀린 기기 번호는 없는 것으로 본다 — 세는 값 하나 때문에 입장을 막지 않는다(결정 0139).
+const device = z.string().regex(DEVICE_ID).optional().catch(undefined);
+
+export const CreateRoomBodySchema = z.object({ nickname, testMode: z.boolean().optional(), human: z.string().max(2048).optional(), device }) satisfies z.ZodType<CreateRoomBody>;
+export const JoinRoomBodySchema = z.object({ nickname, device }) satisfies z.ZodType<JoinRoomBody>;
 
 // 로비 이동 입력(결정 0044-17): 목적지 두 정수뿐이다. 속도·경로·시각·신원(seat·v·t0 등)이 덧붙으면 거부한다(T-06-09).
 // ClientMessageSchema 의 멤버다(06-08) — 이 값이 먼저 선언되어야 유니온이 쓸 수 있다.

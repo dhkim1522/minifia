@@ -20,13 +20,15 @@ export interface TestSocket {
 export interface RoomOptions {
   /** true 일 때만 본문에 testMode: true 를 싣는다(테스트 방, 결정 0022). 기본 본문은 nickname 하나뿐이다. */
   testMode?: boolean;
+  /** 참가 순서(방장 0)별 기기 번호(결정 0139). 없으면 싣지 않는다. */
+  device?: (i: number) => string;
 }
 
 export async function createRoom(nickname = "방장", options: RoomOptions = {}): Promise<{ code: string; token: string }> {
   const res = await exports.default.fetch("http://x/api/rooms", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(options.testMode === true ? { nickname, testMode: true } : { nickname }),
+    body: JSON.stringify({ nickname, ...(options.testMode === true ? { testMode: true } : {}), ...(options.device ? { device: options.device(0) } : {}) }),
   });
   expect(res.status).toBe(201);
   const body = (await res.json()) as CreateRoomResponse;
@@ -42,13 +44,13 @@ export function postJoinRaw(code: string, raw: string): Promise<Response> {
   });
 }
 
-export function joinRoom(code: string, nickname: string): Promise<Response> {
-  return postJoinRaw(code, JSON.stringify({ nickname }));
+export function joinRoom(code: string, nickname: string, device?: string): Promise<Response> {
+  return postJoinRaw(code, JSON.stringify({ nickname, device }));
 }
 
 /** 참가에 성공해 토큰을 받는다. */
-export async function joinOk(code: string, nickname: string): Promise<{ token: string; seat: number }> {
-  const res = await joinRoom(code, nickname);
+export async function joinOk(code: string, nickname: string, device?: string): Promise<{ token: string; seat: number }> {
+  const res = await joinRoom(code, nickname, device);
   expect(res.status).toBe(200);
   return (await res.json()) as { token: string; seat: number };
 }
@@ -170,7 +172,7 @@ export async function seat(connectedGuests: number, offlineGuests: number, optio
   await hello(host, token);
   const guests: Seated["guests"] = [];
   for (let i = 0; i < connectedGuests; i += 1) {
-    const j = await joinOk(code, `손님${i}`);
+    const j = await joinOk(code, `손님${i}`, options.device?.(i + 1));
     const sock = await connect(code);
     await hello(sock, j.token);
     guests.push({ sock, token: j.token, seat: j.seat });

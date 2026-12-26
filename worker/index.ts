@@ -9,6 +9,7 @@ import { allocateRoom } from "./allocate";
 import { humanCheckKey, humanVerified, overLimit, sameOrigin, underMaintenance } from "./guard";
 import { cryptoRandInt } from "./random";
 import { inviteCode, withInvitePreview } from "./invite";
+import { deleteOldPlayers, playerKey } from "./players";
 import { deleteOldReports } from "./reports";
 
 export { Room } from "./room";
@@ -71,6 +72,7 @@ async function handleCreateRoom(request: Request, env: Env): Promise<Response> {
     cryptoRandInt,
     Date.now(),
     testFeaturesEnabled(parsed.data),
+    await playerOf(parsed.data.device),
   );
   switch (result.kind) {
     case "created": {
@@ -91,6 +93,9 @@ async function handlePreview(code: string, env: Env): Promise<Response> {
   return json(preview);
 }
 
+/** 방에는 기기 번호를 그대로 넘기지 않고 바꾼 값만 넘긴다(결정 0139). */
+const playerOf = async (device: string | undefined): Promise<string | undefined> => (device === undefined ? undefined : playerKey(device));
+
 async function handleJoin(code: string, request: Request, env: Env): Promise<Response> {
   if (!isRoomCode(code)) return apiError("ROOM_NOT_FOUND", 404);
   const raw = await readJsonBody(request);
@@ -98,7 +103,7 @@ async function handleJoin(code: string, request: Request, env: Env): Promise<Res
   const parsed = JoinRoomBodySchema.safeParse(raw);
   if (!parsed.success) return apiError(isNicknameTooBig(parsed.error) ? "NICKNAME_INVALID" : "BAD_REQUEST", 400);
 
-  const result = await env.ROOM.getByName(code).join({ nickname: parsed.data.nickname, now: Date.now() });
+  const result = await env.ROOM.getByName(code).join({ nickname: parsed.data.nickname, now: Date.now(), player: await playerOf(parsed.data.device) });
   if (result.ok) {
     const body: JoinRoomResponse = { token: result.token, seat: result.seat };
     return json(body);
@@ -161,8 +166,9 @@ export default {
     // 그 밖은 정적 에셋이 먼저 처리한다. 여기까지 오면 에셋이 없다는 뜻이다.
     return apiError("NOT_FOUND", 404);
   },
-  // 하루 한 번(wrangler.jsonc triggers): 보관 기간이 지난 신고를 지운다.
+  // 하루 한 번(wrangler.jsonc triggers): 보관 기간이 지난 신고와 판 수 기록을 지운다.
   async scheduled(_event: ScheduledController, env: Env): Promise<void> {
-    await deleteOldReports(env.DB, Date.now());
+    const now = Date.now();
+    await Promise.all([deleteOldReports(env.DB, now), deleteOldPlayers(env.DB, now)]);
   },
 } satisfies ExportedHandler<Env>;

@@ -204,15 +204,20 @@ export interface RunoffView {
 }
 
 // ---- HTTP ----
+/** 기기 번호의 모양(결정 0139): 기기가 만든 무작위 16바이트 hex. 사람이 몇 판을 했는지 세는 데만 쓴다. */
+export const DEVICE_ID = /^[0-9a-f]{32}$/;
 export interface CreateRoomBody {
   nickname: string;
   /** true 일 때만 테스트 방이다(결정 0022). 방을 만들 때만 정해지고 바꿀 수 없다. */
   testMode?: boolean;
   /** 사람 확인 값(결정 0135). 서버가 HUMAN_CHECK 로 답했을 때만 붙인다. */
   human?: string;
+  /** 기기 번호. 없어도(옛 화면·저장소가 막힌 기기) 입장은 그대로 된다 */
+  device?: string;
 }
 export interface JoinRoomBody {
   nickname: string;
+  device?: string;
 }
 export interface CreateRoomResponse {
   code: string;
