@@ -4,7 +4,7 @@
 
 ## 지금 상태
 
-- **v4 개편판**(`v4` 브랜치): [작업계획서](docs/revamp-plan.md) 1~8단계의 코드가 끝났고 배포했다. https://minifia-v4.dhplay.workers.dev (`2026-12-26T07:13:20Z+6961de62`, 스모크 한 판과 화면 검사 통과).
+- **v4 개편판**(`v4` 브랜치): [작업계획서](docs/revamp-plan.md) 1~8단계의 코드가 끝났고 배포했다. https://minifia-v4.dhplay.workers.dev (`2026-12-26T09:59:08Z+58f9769b`, 스모크 한 판 통과).
   - 새 낮: 토론 → 동시 지목 → 최후 변론 → 생사 투표 → 처형(마피아 여부만 공개) → 밤([0130](docs/decisions/0130-v4-tension-day-flow.md))
   - 밤 의심·탈락자 예측([0131](docs/decisions/0131-v4-night-suspect-and-ghost-guess.md)), 사건의 전말과 한 판 더([0132](docs/decisions/0132-v4-case-closed-and-one-more.md)), 혼자 연습과 초대([0133](docs/decisions/0133-v4-entry-practice-and-invite.md)), 저사양·넓은 화면([0134](docs/decisions/0134-v4-devices-and-wide-screens.md)), 신고·내보내기·횟수 제한([0135](docs/decisions/0135-v4-public-safety.md))
   - 화면 문장은 모두 `~요`로 쓰고 낱말을 통일했다. 결과는 내 승패부터 보인다([0136](docs/decisions/0136-v4-plain-wording-and-result.md)). 새 문장을 쓸 때 이 기준을 따른다.
