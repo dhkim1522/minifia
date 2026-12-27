@@ -373,6 +373,7 @@ body:has([data-emote-tray]) .mf-float { visibility: hidden; }
 /* 로비와 결과 화면의 소리 단추는 띠 아래 독의 첫 칸에 놓인다. 메뉴에서도 같은 크기를 쓴다. */
 /* 면·크기는 Button(icon)이 정한다 */
 .mv-sound { pointer-events: auto; }
+.mv-host .mv-sound { width: var(--control-button); height: var(--control-button); }
 .mv-sound[aria-pressed="false"] { color: var(--gray-300); }
 /* 시트(유언·쪽지·배지 등, .mf-will-layer)가 열려 있는 동안 단추는 비켜선다 — 시트는 .mf-game 의 쌓임 맥락(isolation) 안이라
  * z-modal 이어도 방 루트에 있는 단추(z 51) 위로 올라가지 못해 폭 360×높이 560 에서 시트 [닫기]를 가렸다(12-12 회귀에서 발견). 시트가 닫히면 바로 돌아온다. */

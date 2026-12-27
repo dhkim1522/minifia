@@ -120,7 +120,7 @@ export function makeSoundFlows({ recorder, attempt, startHost, openGame, closeGa
       return {
         viewport: { w: innerWidth, h: innerHeight },
         button: { count: btns.length, rect, disc: rect },
-        menu: { header: box(menu?.querySelector(".mf-room-menu__header")), title: box(menu?.querySelector(".mf-room-menu__title")), close: box(menu?.querySelector('[aria-label="닫기"]')) },
+        menu: { header: box(menu?.querySelector(".mf-sheet__head")), title: box(menu?.querySelector(".mf-sheet__title")), close: box(menu?.querySelector('[aria-label="닫기"]')) },
         bannerHit,
         labels: { state: b?.getAttribute("data-sound-state") ?? null, name: b?.getAttribute("aria-label") ?? null, pressed: b?.getAttribute("aria-pressed") ?? null },
       };
