@@ -7,10 +7,9 @@ import type { BotVoteExec, BotVotePick, ClientMessage, PhaseId, RoomView } from 
 import { ROLE_TEXT } from "../game/roleText";
 import { BotStepper } from "./BotStepper";
 import { Button } from "./Button";
-import { Chip } from "./Chip";
+import { Choice } from "./Choice";
 import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
-import "../styles/chip.css";
 import "../styles/testtools.css";
 
 // 테스트 방 방장 도구(결정 0022, 시안 design/screens/night-v1 T1·T2): 점선 [테스트] 버튼과 '테스트 도구' 시트.
@@ -99,22 +98,21 @@ export function TestToolsSheet({ view, canSend, send, onClose }: TestToolsSheetP
   };
 
   return (
-    <Sheet label="테스트 도구" showClose onClose={onClose} className="mf-tt-sheet">
+    <Sheet title="테스트 도구" showClose onClose={onClose} className="mf-tt-sheet">
       {(requestClose) => (
         <>
-          <h2 className="mf-t-heading mf-sheet__title">테스트 도구</h2>
           <p className="mf-tt-sheet__note">테스트 방에서만 보이는 방장 도구예요</p>
           {isLobby ? (
             <section className="mf-tt-sheet__roles">
               <p className="mf-tt-sheet__label">내 직업</p>
-              <div className="mf-chips">
-                <Chip selected={selected === null} disabled={!canSend} onPress={() => choose(null)}>
+              <div className="mf-choices">
+                <Choice kind="chip" selected={selected === null} disabled={!canSend} onClick={() => choose(null)}>
                   랜덤
-                </Chip>
+                </Choice>
                 {ROLE_IDS.map((role) => (
-                  <Chip key={role} selected={selected === role} disabled={!canSend || !options.includes(role)} onPress={() => choose(role)}>
+                  <Choice kind="chip" key={role} selected={selected === role} disabled={!canSend || !options.includes(role)} onClick={() => choose(role)}>
                     {ROLE_TEXT[role].name}
-                  </Chip>
+                  </Choice>
                 ))}
               </div>
             </section>
@@ -124,21 +122,21 @@ export function TestToolsSheet({ view, canSend, send, onClose }: TestToolsSheetP
             <>
               <section className="mf-tt-sheet__botvote">
                 <p className="mf-tt-sheet__label">봇 생사 투표</p>
-                <div className="mf-chips" role="group" aria-label="봇 생사 투표">
+                <div className="mf-choices" role="group" aria-label="봇 생사 투표">
                   {BOT_EXEC_CHIPS.map(({ value, label }) => (
-                    <Chip key={value} selected={botVote.exec === value} disabled={!canSend} onPress={() => chooseBotVote(value, botVote.pick)}>
+                    <Choice kind="chip" key={value} selected={botVote.exec === value} disabled={!canSend} onClick={() => chooseBotVote(value, botVote.pick)}>
                       {label}
-                    </Chip>
+                    </Choice>
                   ))}
                 </div>
               </section>
               <section className="mf-tt-sheet__botvote">
                 <p className="mf-tt-sheet__label">봇 지목</p>
-                <div className="mf-chips" role="group" aria-label="봇 지목">
+                <div className="mf-choices" role="group" aria-label="봇 지목">
                   {BOT_PICK_CHIPS.map(({ value, label }) => (
-                    <Chip key={value} selected={botVote.pick === value} disabled={!canSend} onPress={() => chooseBotVote(botVote.exec, value)}>
+                    <Choice kind="chip" key={value} selected={botVote.pick === value} disabled={!canSend} onClick={() => chooseBotVote(botVote.exec, value)}>
                       {label}
-                    </Chip>
+                    </Choice>
                   ))}
                 </div>
               </section>

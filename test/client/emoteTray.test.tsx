@@ -127,7 +127,7 @@ describe("CSS 계약 (토큰만, 새 hex 없음)", () => {
     expect(/width:\s*var\(--control-input\)/.test(e) && /height:\s*var\(--control-input\)/.test(e)).toBe(true);
     const t = block(".mv-emote-tray");
     expect(/calc\(var\(--z-overlay\) \+ 1\)/.test(t)).toBe(true);
-    expect(t).toMatch(/background:\s*var\(--noir-sheet-light\), var\(--noir-panel\)/);
+    expect(t).toMatch(/background:\s*var\(--noir-panel\)/);
     expect(t).toMatch(/border:\s*1px solid/);
     expect(t).toMatch(/border-color:\s*var\(--noir-line\)/);
     expect(/#[0-9a-fA-F]{3,8}\b/.test(`${b};${t};${block(".mv-emote-tray__cell")}`)).toBe(false);

@@ -150,18 +150,16 @@ describe("채팅 입력줄 단추 (TOOL-04, D-01)", () => {
     expectTextControl(container.querySelector("button[data-chat-newdot]"), "새 글", { name: "새 글" });
   });
 
-  it("머리 단추 CSS(V-1): 44×44 정사각, 공통 모서리, 누아르 패널과 1px 구분선, 비활성은 불투명도만", () => {
+  it("머리 단추 CSS(V-1): 44×44 정사각, 공통 모서리, 누아르 면과 1px 구분선, 따로 흐리게 하지 않는다", () => {
     const tool = rule(".mv-tool");
     expect(tool).toMatch(/(^|[;\s])width:\s*var\(--tap-min\)/);
     expect(tool).toMatch(/(^|[;\s])height:\s*var\(--tap-min\)/);
     expect(tool).not.toContain("max-width");
     expect(tool).not.toContain("flex-direction: column");
-    expect(rule(".mv-tool--head")).toContain("border-radius: var(--noir-control-radius)");
-    const face = rule(".mv-tool--head .mv-tool__face");
-    expect(face).toContain("background: var(--noir-control)");
-    expect(face).toMatch(/border: 1px solid/);
-    expect(face).toContain("border: 1px solid var(--noir-control-line)");
-    expect(rule('.mv-tool[aria-disabled="true"]')).toContain("opacity: 0.45");
+    expect(tool).toContain("border-radius: var(--noir-control-radius)");
+    expect(tool).toContain("background: var(--noir-control)");
+    expect(tool).toContain("border: 1px solid var(--noir-control-line)");
+    expect(V2_CSS).not.toMatch(/\.mv-tool\[aria-disabled="true"\][^{]*\{[^}]*opacity/);
   });
 
   it("입력줄 단추(V-6, A5): 동작·보내기·유언은 48(--control-input) 타일이다", () => {
@@ -189,8 +187,7 @@ describe("채팅 입력줄 단추 (TOOL-04, D-01)", () => {
     }
   });
 
-  it("빛남: 머리 단추 .is-call 의 빛 모서리는 머리와 유언 타일의 모서리를 따른다", () => {
-    expect(rule(".mv-tool--head.is-call::after")).toContain("border-radius: inherit");
+  it("빛남: 유언 타일 .is-call 의 빛 모서리는 타일의 모서리를 따른다", () => {
     expect(rule(".mv-chat__will.is-call::after")).toContain("border-radius: inherit");
   });
 });
@@ -204,7 +201,7 @@ describe("시트 닫기 (TOOL-04, D-01·V-7)", () => {
     );
     const btn = baseElement.querySelector(".mf-sheet__close");
     expectIconButton(btn, "닫기");
-    expect(btn?.classList.contains("mv-closepill")).toBe(true);
+    expect(btn?.classList.contains("mf-btn--icon")).toBe(true);
   });
 
   it("WillSheet 닫기: × 아이콘과 '닫기' 이름", () => {
@@ -221,7 +218,6 @@ describe("시트 닫기 (TOOL-04, D-01·V-7)", () => {
     expect(r).toContain("display: inline-flex");
     expect(r).toContain("justify-content: center");
     expect(r).not.toMatch(/padding:\s*0 var\(--space-md\)/);
-    expect(rule(".mf-btn.mv-closepill")).toMatch(/padding:\s*0;/);
   });
 
 });
@@ -388,8 +384,8 @@ describe("방 화면 전수 — 이름표 0건·접근성 이름 (TOOL-04)", () 
       const { unmount } = renderRoom(view);
       expect(violations(`lobby/${isHost ? "방장" : "손님"}`)).toEqual([]);
       // 방 코드가 있으면 [공유] 도 있다 — 머리 단추는 이름만 단다
-      expect(document.body.querySelector('.mv-tool[aria-label="공유"]')).not.toBeNull();
-      expect(document.body.querySelector('.mv-tool[aria-label="나가기"]')).not.toBeNull();
+      expect(document.body.querySelector('.mf-btn--icon[aria-label="공유"]')).not.toBeNull();
+      expect(document.body.querySelector('.mf-btn--icon[aria-label="나가기"]')).not.toBeNull();
       fireEvent.click(document.body.querySelector("[data-game-menu]")!);
       expect(document.body.querySelector("[data-sound-button]"), "대기실 메뉴에도 [소리]").not.toBeNull();
       unmount();
@@ -508,7 +504,7 @@ describe("방 화면 전수 — 이름표 0건·접근성 이름 (TOOL-04)", () 
     ];
     for (const view of views) {
       const { unmount } = renderRoom(view);
-      for (const el of document.body.querySelectorAll(" .mv-tool, .mv-float, .mf-room-tool, [data-game-menu], [data-map-chip], [data-sound-button], .mv-closepill")) seen.add(el.getAttribute("aria-label") ?? el.textContent ?? "");
+      for (const el of document.body.querySelectorAll(".mf-btn--icon, .mv-tool, .mv-float, .mf-room-tool, [data-game-menu], [data-map-chip], [data-sound-button], .mv-closepill")) seen.add(el.getAttribute("aria-label") ?? el.textContent ?? "");
       expect(document.body.innerHTML).not.toMatch(/aria-label="[^"]*(seat|nonce|token|mafia|police|doctor)/i);
       unmount();
     }

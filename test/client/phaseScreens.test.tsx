@@ -571,13 +571,13 @@ describe("대기실 연결 (C-02, R9) · 미리 받기 (Pattern 13 ②)", () => 
 
   it("canSend 가 거짓이면 [시작] 은 흐리고(inactive) [나가기] 는 꺼진다", () => {
     const { container } = renderRoom(lobby(4), { canSend: false });
-    expect(container.querySelector("[data-lobby-start]")?.className).toContain("mf-act--inactive");
+    expect(container.querySelector("[data-lobby-start]")?.getAttribute("aria-disabled")).toBe("true");
     expect((byRole("button", "나가기") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("canSend 가 참이면 [시작] 이 켜지고 [나가기] 도 켜진다", () => {
     const { container } = renderRoom(lobby(4), { canSend: true });
-    expect(container.querySelector("[data-lobby-start]")?.className).toContain("mf-act--primary");
+    expect(container.querySelector("[data-lobby-start]")?.hasAttribute("aria-disabled")).toBe(false);
     expect((byRole("button", "나가기") as HTMLButtonElement).disabled).toBe(false);
   });
 

@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
+import { Button } from "./Button";
 import { Icon } from "./Icon";
 import "../styles/rolecard.css";
-import "../styles/sheet.css";
 
 export interface RoleCardButtonProps {
   /** 안 읽은 일지가 있는가. 있으면 아이콘 면 오른쪽 위에 점이 붙고 이름이 `내 역할, 새 기록` 이 된다 */
@@ -16,11 +16,8 @@ export interface RoleCardButtonProps {
 export function RoleCardButton({ unread, onOpen }: RoleCardButtonProps): ReactElement {
   const label = unread ? "내 직업, 새 기록" : "내 직업";
   return (
-    <button type="button" className="mf-btn mf-rolecard-btn" aria-label={label} onClick={onOpen}>
-      <span className="mf-rolecard-btn__face">
-        <Icon name="card" size={22} />
-        {unread ? <span className="mf-rolecard-btn__dot" aria-hidden="true" /> : null}
-      </span>
-    </button>
+    <Button variant="icon" className="mf-rolecard-btn" aria-label={label} icon={<Icon name="card" size={22} />} onClick={onOpen}>
+      {unread ? <span className="mf-rolecard-btn__dot" aria-hidden="true" /> : null}
+    </Button>
   );
 }

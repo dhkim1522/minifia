@@ -901,7 +901,7 @@ export function readKeyboardState(page, mySeat) {
       log: rect(document.querySelector("[data-chat-log]")),
       headerBottom: header ? header.getBoundingClientRect().bottom : null,
       headerTop: header ? header.getBoundingClientRect().top : null,
-      actionButtons: document.querySelectorAll(".mf-lobby .mf-room-chat__advance .mf-act").length,
+      actionButtons: document.querySelectorAll(".mf-lobby .mf-room-chat__advance .mf-btn--primary").length,
       host: host ? { w: host.clientWidth, h: host.clientHeight } : null,
       canvas: canvas ? { attrW: canvas.width, attrH: canvas.height, cssW: canvas.clientWidth, cssH: canvas.clientHeight } : null,
       roCalls: window.__mfRo ? window.__mfRo.calls : null,

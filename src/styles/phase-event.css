@@ -26,7 +26,7 @@
   padding: clamp(12px, 4vw, 18px);
   border: 1px solid var(--noir-line);
   border-radius: var(--noir-surface-radius);
-  background: var(--noir-sheet-light), var(--noir-panel);
+  background: var(--noir-panel);
   box-shadow: var(--noir-rail), var(--shadow-card);
   color: var(--noir-paper);
   text-align: center;

@@ -1,15 +1,15 @@
 /* 테스트 방 방장 도구(결정 0022): 점선 [테스트] 버튼 + 시트. 값은 승인 시안 design/screens/night-v1 의
    T1-testbtn·T2-testsheet·f8.css(.tt, .tt-sheet__*)에서 옮기고 색은 tokens.css 변수로만 쓴다. */
 
-/* 버튼(T1): 점선 1px, 모서리 14, 높이 44, 좌우 12, 글자 14px 굵게, 반투명 밤색 바탕. 흐름 안(위쪽 바·낮 시작 발표)에서는 일반 버튼이다. */
+/* 버튼(T1): 점선은 이 개발용 버튼에만 쓴다(결정 0141). 흐름 안(위쪽 바·낮 시작 발표)에서는 일반 버튼이다. */
 .mf-tt {
   appearance: none; flex: none; display: inline-flex; align-items: center; gap: 6px;
   min-width: var(--tap-min); min-height: var(--tap-min); padding: 0 12px;
-  border-radius: var(--noir-control-radius); border: 1px dashed var(--noir-silver);
-  background: color-mix(in srgb, var(--noir-panel) 92%, transparent); color: var(--noir-paper);
+  border-radius: var(--noir-control-radius); border: 1px dashed var(--noir-line);
+  background: var(--noir-panel); color: var(--noir-paper);
   font: 700 14px/1.4 var(--font-ui); cursor: pointer; touch-action: manipulation;
 }
-.mf-tt:focus-visible { outline: 2px solid var(--gray-100); outline-offset: 2px; }
+.mf-tt:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
 .mf-tt svg { width: 18px; height: 18px; flex: none; }
 
 /* 장면 상자 왼쪽 위(대기실·낮 장면): 닻은 높이 0 이라 테이블 배치를 밀지 않고, 버튼만 장면 위에 떠 있다.
@@ -18,23 +18,19 @@
 .mf-tt-anchor .mf-tt { position: absolute; top: var(--space-sm); left: 0; }
 
 /* 시트(T2): 제목 아래 안내 한 줄 → (대기실만) 내 직업 칸 → (대기실만) 봇 줄 → (대기실만) 봇 생사 투표·봇 지목 → 두 동작 버튼. */
-.mf-tt-sheet__note { margin: calc(-1 * var(--space-md)) 0 0; font-size: 14px; line-height: 20px; color: var(--gray-300); word-break: keep-all; }
+.mf-tt-sheet__note { margin: calc(-1 * var(--space-sm)) 0 0; font-size: 14px; line-height: 20px; color: var(--noir-silver); word-break: keep-all; }
 .mf-tt-sheet__roles { display: flex; flex-direction: column; gap: var(--space-sm); }
 .mf-tt-sheet__bots { display: flex; flex-direction: column; gap: var(--space-sm); }
 /* 봇 투표 선택(P-13): 봇 줄 아래 두 칩 그룹, 내 직업 칸과 같은 세로 간격. */
 .mf-tt-sheet__botvote { display: flex; flex-direction: column; gap: var(--space-sm); }
 /* 봇은 한 명씩 조절하고, 전체 인원은 아래에서 선택한다. */
 .mf-tt-sheet__stepper { display: flex; align-items: center; gap: var(--space-sm); }
-.mf-tt-sheet__step { flex: none; min-width: var(--tap-min); min-height: var(--tap-min); padding: 0; }
-.mf-tt-sheet__count { flex: none; min-width: 40px; text-align: center; font: 700 16px/1.5 var(--font-ui); color: var(--gray-100); font-variant-numeric: tabular-nums; }
+.mf-tt-sheet__count { flex: none; min-width: 40px; text-align: center; font: 700 16px/1.5 var(--font-ui); color: var(--noir-paper); font-variant-numeric: tabular-nums; }
 .mf-tt-sheet__fill-label { display: flex; align-items: center; justify-content: space-between; }
 .mf-tt-sheet__player-total { color: var(--noir-silver); font: var(--type-label); white-space: nowrap; }
-.mf-tt-sheet__fill-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--tap-min), 1fr)); gap: var(--space-sm); }
-.mf-tt-sheet__fill { padding: 0; font: var(--type-label-strong); white-space: nowrap; }
-.mf-tt-sheet__fill[aria-pressed="true"] { opacity: 1; color: var(--noir-paper); background: var(--noir-control-on); border-color: var(--noir-paper); }
-.mf-tt-sheet__label { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--gray-100); }
+.mf-tt-sheet__label { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--noir-paper); }
 .mf-tt-sheet__list { display: flex; flex-direction: column; gap: var(--space-sm); }
 .mf-tt-sheet__list .mf-btn { justify-content: space-between; width: 100%; min-height: var(--control-button); padding: 0 var(--space-md); }
-.mf-tt-sheet__list small { font-size: 12px; line-height: 16px; font-weight: 400; color: var(--gray-300); }
+.mf-tt-sheet__list small { font-size: 12px; line-height: 16px; font-weight: 400; color: inherit; }
 /* 밝은 면의 [다음 단계로 넘기기] 아랫줄은 회색 300 이면 읽기 어려워 어두운 회색을 쓴다. */
-.mf-tt-sheet__list .mf-btn--primary small { color: var(--gray-700); }
+.mf-tt-sheet__list .mf-btn--primary:not(:disabled) small { color: var(--gray-700); }

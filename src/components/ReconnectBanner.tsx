@@ -12,7 +12,7 @@ export interface ReconnectBannerProps {
 // 문구는 고정 짧은 문구라 길어질 일이 없다(E12 long-text).
 export function ReconnectBanner({ mode, floating = false }: ReconnectBannerProps): ReactElement {
   return (
-    <div className={floating ? `mf-reconnect mf-reconnect--${mode} mf-reconnect--floating` : `mf-reconnect mf-reconnect--${mode}`} role="status">
+    <div className={["mf-banner", mode === "restored" && "mf-banner--done", "mf-reconnect", `mf-reconnect--${mode}`, floating && "mf-reconnect--floating"].filter(Boolean).join(" ")} role="status">
       {mode === "reconnecting" ? (
         <>
           <Icon name="disconnected" size={20} />

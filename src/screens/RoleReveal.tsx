@@ -39,7 +39,7 @@ function RoleReadyAction({ ready, canSend, send }: { ready: boolean; canSend?: b
       <V2Icon name="check" size={20} /> 확인했어요
     </span>
   ) : (
-    <Button variant="secondary" compact block disabled={!canSend} data-role-ready="" onClick={() => send?.({ t: "roleReady" })}>
+    <Button variant="secondary" block disabled={!canSend} data-role-ready="" onClick={() => send?.({ t: "roleReady" })}>
       확인
     </Button>
   );

@@ -65,8 +65,8 @@
 }
 .mf-entry-scene :is(.mf-entry__actions, .mf-entry__card, .mf-join__blocked, .mf-error__body, .mf-join__loading, .mf-entry__loading) {
   padding: 16px;
-  background: var(--noir-panel);
-  border: 1px solid var(--noir-line);
+  background: var(--noir-frame-face);
+  border: 1px solid var(--noir-frame);
   border-radius: var(--noir-surface-radius);
   box-shadow: 0 8px 22px rgb(6 12 24 / 32%);
 }
@@ -93,16 +93,6 @@
 .mf-entry-scene .mf-field__input--code::placeholder {
   letter-spacing: normal;
   font-weight: 400;
-}
-.mf-entry-scene .mf-btn {
-  min-height: 48px;
-  border-radius: var(--noir-control-radius);
-  gap: 8px;
-}
-.mf-entry-scene .mf-btn--field:not(:disabled) {
-  color: var(--noir-paper);
-  border-color: var(--noir-paper);
-  background: var(--noir-control-on);
 }
 .mf-inapp { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; font: var(--type-label); color: var(--noir-silver); }
 .mf-entry-scene .mf-join__plaza {
@@ -178,41 +168,16 @@
   .mf-entry-scene .mf-home .mf-entry__actions {
     padding: 18px;
     gap: 10px;
-    border-radius: 16px;
-    background: color-mix(in srgb, var(--noir-panel) 95%, transparent);
   }
   .mf-entry-scene .mf-home .mf-field__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .mf-entry-scene .mf-home .mf-btn--primary { min-height: 50px; background: var(--noir-accent); color: var(--noir-panel); border-color: var(--noir-accent); }
 }
 
-/* 혼자 연습은 보조 기능이라 카드 아래쪽 가운데에 밑줄 글자로만 둔다. 누르는 높이 44px 는 지키고 위아래 여백으로 상쇄한다. */
-.mf-home__practice {
-  align-self: center;
-  min-height: 44px;
-  margin-block: -6px -10px;
-  padding: 0 14px;
-  border: 0;
-  background: none;
-  color: var(--noir-silver);
-  font: var(--type-label);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  cursor: pointer;
-}
-.mf-home__practice:focus-visible { outline: 2px solid var(--gray-100); outline-offset: -4px; border-radius: 8px; }
-.mf-home__practice:disabled { opacity: .5; cursor: default; }
+/* 혼자 연습은 보조 기능이라 카드 아래쪽 가운데에 밑줄 글자로만 둔다(.mf-link). 누르는 높이 44px 는 지키고 위아래 여백으로 상쇄한다. */
+.mf-home__practice { align-self: center; margin-block: -6px -10px; }
 
-/* 약관·개인정보 안내(결정 0135): 손가락 폭은 지키고 눈에는 작게 */
+/* 약관·개인정보 안내(결정 0135) */
 .mf-home__legal {
   display: flex;
   justify-content: center;
   gap: 8px;
-}
-.mf-home__legal a {
-  display: grid;
-  place-items: center;
-  min-height: 44px;
-  padding: 0 10px;
-  color: var(--noir-silver);
-  font-size: 13px;
 }

@@ -121,14 +121,13 @@ export function RoleCardSheet({ view, showBack, tab, onTab, unread, newCount, ke
   const title = "직업 카드";
   return (
     <Sheet
-      label={title}
+      title={title}
       onClose={onClose}
       showClose
       keepBackdrop={keepBackdrop}
       className={journalRole === null ? "mf-sheet--rolecard" : "mf-sheet--rolecard mf-sheet--rolecard-tabs"}
       initialFocusRef={selectedTab === "activity" ? tabRefs.activity : undefined}
     >
-      <h2 className="mf-t-heading mf-sheet__title">{title}</h2>
       {journalRole !== null ? (
         <div role="tablist" aria-label="직업 카드 탭" className="mf-rolecard__tabs">
           {TABS.map((t) => tabButton(t))}

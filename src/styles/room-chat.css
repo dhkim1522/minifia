@@ -5,7 +5,7 @@
   gap: 0;
   margin-inline: 8px;
   border-radius: var(--noir-surface-radius);
-  background: var(--noir-sheet-light), var(--noir-panel);
+  background: var(--noir-panel);
   box-shadow: inset 0 0 0 1px var(--noir-control-line), var(--noir-rail), var(--shadow-card);
   font-family: var(--font-ui);
   pointer-events: auto;
@@ -62,11 +62,10 @@
 }
 .mf-keyword__answer .mv-chat__form { margin-top: var(--space-xs); }
 .mf-room-chat .mv-chat__input,
-.mf-keyword__answer .mv-chat__input { height: var(--tap-min); padding-inline: 9px; border-color: var(--noir-control-line); border-radius: 7px; background: var(--noir-inset); }
+.mf-keyword__answer .mv-chat__input { height: var(--tap-min); padding-inline: 9px; border-color: var(--noir-control-line); border-radius: var(--noir-control-radius); background: var(--noir-inset); }
 .mf-room-chat .mv-chat__input::placeholder,
 .mf-keyword__answer .mv-chat__input::placeholder { color: var(--noir-silver); font-size: 14px; opacity: 1; }
-.mf-room-chat .mv-chat__send { width: var(--tap-min); height: var(--tap-min); border-radius: 7px; }
-.mf-room-chat .mv-chat__send[aria-disabled="true"] { opacity: 1; }
+.mf-room-chat .mv-chat__send { width: var(--tap-min); height: var(--tap-min); border-radius: var(--noir-control-radius); }
 .mf-room-chat .mv-chat__send svg { width: 20px; height: 20px; }
 .mf-room-chat [data-chat-locked] .mv-chat__form { padding-inline-end: calc(9px + var(--tap-min) + 6px); }
 
@@ -105,18 +104,15 @@
 @media (max-width: 359px) {
   .mf-room-toolbar { gap: 4px; padding-inline: 8px; }
 }
-.mf-room-tool[aria-expanded="true"],
-.mf-room-tool[aria-pressed="true"] {
-  border-color: var(--noir-paper);
+.mf-room-tool[aria-expanded="true"] {
+  border-color: var(--noir-accent);
   background: var(--noir-control-on);
-  color: var(--noir-paper);
+  color: var(--noir-accent);
+  box-shadow: inset 0 0 0 1px var(--noir-accent);
 }
-.mf-room-tool:disabled,
-.mf-room-tool[aria-disabled="true"] { opacity: 0.5; cursor: default; }
-.mf-room-tool:focus-visible { outline: 2px solid var(--noir-paper); outline-offset: -2px; }
+.mf-room-tool:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: -2px; }
 .mf-room-tool .mv-count { margin: 0; padding: 0; font-size: 14px; }
 .mf-room-chat__advance { margin-inline-start: auto; }
-.mf-room-chat__advance .mv-ready { height: var(--tap-min); min-height: var(--tap-min); }
 .mf-room-chat__surface {
   position: absolute;
   inset-inline: 12px;
@@ -128,17 +124,17 @@
   overscroll-behavior: contain;
   padding: 4px;
   border: 1px solid var(--noir-line);
-  border-radius: 8px;
+  border-radius: var(--noir-control-radius);
   background: var(--noir-panel);
   box-shadow: var(--noir-rail), var(--shadow-card);
   pointer-events: auto;
 }
-.mf-room-chat__surface:focus-visible { outline: 2px solid var(--noir-paper); outline-offset: -2px; }
+.mf-room-chat__surface:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: -2px; }
 /* 원탁 좌석까지 포함한 패널 위에 안내를 얹어 좌석 클릭과 카메라 위치를 보존한다. */
 .mf-game__panel:has(.mf-table-controls) :is(.mf-room-chat, .mf-room-chat__tools):has([data-suspect-guidance]) { position: static; }
 .mf-room-chat__surface[data-suspect-guidance] { padding: 6px 8px; pointer-events: none; }
 .mf-room-toolbar button[data-suspect-btn] svg { color: var(--crimson-300); }
-.mf-room-toolbar button[data-suspect-btn][aria-pressed="true"] { border-color: var(--crimson-300); }
+.mf-room-toolbar button[data-suspect-btn] { --pick: var(--crimson-300); }
 .mf-room-toolbar button[data-suspect-btn] .mv-chat__will-dot { background: var(--crimson-300); }
 .mf-room-chat__reactions .mv-emote-tray { position: static; grid-auto-rows: var(--tap-min); gap: 4px; padding: 0; border: 0; background: transparent; box-shadow: none; }
 .mf-room-chat__suspect-guidance { margin: 0; padding: 2px 4px; color: var(--gray-100); font: var(--type-label); overflow-wrap: anywhere; }

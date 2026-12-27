@@ -67,10 +67,7 @@ export function HumanCheckSheet({ siteKey, onPass, onFail, onClose }: HumanCheck
     };
   }, [siteKey]);
   return (
-    <Sheet label="사람 확인" centered showClose className="mf-room-menu" onClose={onClose}>
-      <div className="mf-room-menu__header">
-        <h2 className="mf-t-heading mf-room-menu__title">사람 확인</h2>
-      </div>
+    <Sheet title="사람 확인" centered showClose className="mf-room-menu" onClose={onClose}>
       <div ref={box} className="mf-human-check" data-human-check="" />
     </Sheet>
   );

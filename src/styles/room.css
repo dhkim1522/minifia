@@ -64,19 +64,11 @@
   min-width: 200px;
 }
 
-/* ReconnectBanner — 흐름 안 띠(참고 구현 bundle.css 와 같은 구조, 높이·면·글자색만 UI-SPEC 으로 바꿈) */
+/* ReconnectBanner — 흐름 안 띠(모양은 ds.css 의 .mf-banner). 위아래 여백까지 52 를 지켜 아래 화면 자리가 바뀌지 않는다 */
 .mf-reconnect {
   flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-sm);
-  width: 100%;
-  height: var(--mf-reconnect-h, 52px);
-  background: var(--noir-panel);
-  border-bottom: 1px solid var(--noir-line);
-  font-size: 14px;
-  color: var(--noir-paper);
+  margin: 4px var(--space-sm);
+  height: calc(var(--mf-reconnect-h, 52px) - 8px);
 }
 
 .mf-reconnect__dot {

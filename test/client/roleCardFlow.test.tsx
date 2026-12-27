@@ -348,27 +348,18 @@ describe("CSS 규약: [역할 카드] 버튼 (UI-SPEC A·S5)", () => {
     return at < 0 ? "" : css.slice(css.indexOf("{", at) + 1, css.indexOf("}", at));
   };
 
-  it("[내 역할] 단추는 44×44 정사각, 누아르 패널과 1px 구분선, 새 기록 점이 바깥으로 보인다 (V-1, TOOL-01)", () => {
-    const r = rule(roleCss, ".mf-btn.mf-rolecard-btn");
-    expect(/position:\s*relative/.test(r)).toBe(true);
-    expect(/overflow:\s*visible/.test(r)).toBe(true);
-    expect(/(^|[;\s])width:\s*var\(--tap-min\)/.test(r)).toBe(true);
-    expect(/(^|[;\s])height:\s*var\(--tap-min\)/.test(r)).toBe(true);
-    expect(/flex-direction:\s*column/.test(r)).toBe(false);
-    expect(/max-width/.test(r)).toBe(false);
-    expect(/border-radius:\s*var\(--noir-control-radius\)/.test(r)).toBe(true);
+  it("[내 역할] 단추는 공통 아이콘 버튼(44)이고 새 기록 점이 붙는다 (V-1, TOOL-01)", () => {
+    const icon = rule(readFileSync("src/styles/ds.css", "utf8"), ".mf-btn--icon");
+    expect(/(^|[;\s])width:\s*var\(--tap-min\)/.test(icon)).toBe(true);
+    expect(/(^|[;\s])height:\s*var\(--tap-min\)/.test(icon)).toBe(true);
     expect(rule(roleCss, ".mf-rolecard-btn__label")).toBe("");
-    const face = rule(roleCss, ".mf-rolecard-btn__face");
-    expect(/width:\s*100%/.test(face) && /height:\s*100%/.test(face)).toBe(true);
-    expect(face).toMatch(/background:\s*var\(--noir-control\)/);
-    expect(face).toMatch(/border:\s*1px solid/);
-    expect(face).toMatch(/border:\s*1px solid var\(--noir-control-line\)/);
+    expect(readFileSync("src/components/RoleCardButton.tsx", "utf8")).toMatch(/<Button variant="icon"[^>]*aria-label=\{label\}/);
   });
 
-  it("점은 면 오른쪽 위의 gray-100 8px(테두리 night-900 1px), 전환·애니메이션 없음 — v2.0 에서 앰버는 쓰지 않는다", () => {
+  it("점은 면 오른쪽 위의 noir-paper 8px(테두리 night-900 1px), 전환·애니메이션 없음 — v2.0 에서 앰버는 쓰지 않는다", () => {
     const d = rule(roleCss, ".mf-rolecard-btn__dot");
     expect(/width:\s*8px/.test(d) && /height:\s*8px/.test(d)).toBe(true);
-    expect(/background:\s*var\(--gray-100\)/.test(d)).toBe(true);
+    expect(/background:\s*var\(--noir-paper\)/.test(d)).toBe(true);
     expect(/border:\s*1px solid var\(--night-900\)/.test(d)).toBe(true);
     expect(/transition|animation/.test(d)).toBe(false);
   });

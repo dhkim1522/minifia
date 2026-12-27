@@ -509,7 +509,7 @@ describe("대기실 [시작] 빛남 (HOST-03)", () => {
     fireEvent.click(start(container)!);
     expect(lit(start(container))).toBe("false/false");
     advance(2_000);
-    expect(start(container)!.className).toContain("mf-act--primary");
+    expect(start(container)!.className).toContain("mf-btn--primary");
     expect(lit(start(container))).toBe("false/false");
   });
 
@@ -548,7 +548,7 @@ describe("Lobby — 행동 줄: [시작] 과 점, 손님 (ROOM-03, UI-SPEC 행�
     const b = start(container)!;
     expect(b.getAttribute("aria-label")).toBe("게임 시작, 5명 모임");
     expect(b.getAttribute("aria-disabled")).toBeNull();
-    expect(b.className).toContain("mf-act--primary");
+    expect(b.className).toContain("mf-btn--primary");
     expect(b.textContent).toContain("시작");
     expect(statusText(container)).toBe("5명 모였어요 · 최대 8명");
     expect(container.querySelector(".mv-dots")).toBeNull();
@@ -589,7 +589,7 @@ describe("Lobby — 행동 줄: [시작] 과 점, 손님 (ROOM-03, UI-SPEC 행�
     expect(start(container)).toBeNull();
     expect(statusText(container)).toBe(status);
     expect(invite(container)?.getAttribute("aria-label")).toBe(label);
-    expect(invite(container)?.className).toContain("mf-act--primary");
+    expect(invite(container)?.className).toContain("mf-btn--primary");
   });
 
   it("[친구 초대]를 누르면 초대 시트가 열리고 start 는 보내지 않는다", () => {
@@ -607,7 +607,7 @@ describe("Lobby — 행동 줄: [시작] 과 점, 손님 (ROOM-03, UI-SPEC 행�
     rerender(lobby(hostView(3), { send }));
     expect(invite(container)).toBeNull();
     expect(statusText(container)).toBe("4명 모였어요 · 최대 8명");
-    expect(start(container)?.className).toContain("mf-act--primary");
+    expect(start(container)?.className).toContain("mf-btn--primary");
     fireEvent.click(start(container)!);
     expect(send).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledWith({ t: "start" });
@@ -616,7 +616,7 @@ describe("Lobby — 행동 줄: [시작] 과 점, 손님 (ROOM-03, UI-SPEC 행�
   it("canSend 가 거짓이면 눌러도 start 를 보내지 않고 알림도 없다", () => {
     const send = vi.fn();
     const { container } = render(lobby(hostView(4), { send, canSend: false }));
-    expect(start(container)?.className).toContain("mf-act--inactive");
+    expect(start(container)?.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(start(container)!);
     expect(send).not.toHaveBeenCalled();
     expect(toastText(container)).toBe("");
@@ -625,7 +625,7 @@ describe("Lobby — 행동 줄: [시작] 과 점, 손님 (ROOM-03, UI-SPEC 행�
   it.each([true, false])("방장 연결 여부(%s)와 관계없이 참가자에게는 시작·대기 버튼이 없고, 모자란 동안 초대만 있다", (connected) => {
     const { container } = render(lobby(makeView([player(0, "민수", { connected }), player(1, "서준")], 1)));
     expect(screen.queryByRole("button", { name: /방장을 기다리는/ })).toBeNull();
-    expect(container.querySelector("[data-lobby-start], .mf-act-row")).toBeNull();
+    expect(container.querySelector("[data-lobby-start]")).toBeNull();
     expect(invite(container)).not.toBeNull();
   });
 
@@ -640,7 +640,7 @@ describe("Lobby — 행동 줄: [시작] 과 점, 손님 (ROOM-03, UI-SPEC 행�
     const v = hostView(3);
     const { container, rerender } = render(lobby(v));
     rerender(lobby({ ...v, serverNow: 5 }));
-    expect(start(container)?.className).toContain("mf-act--primary");
+    expect(start(container)?.className).toContain("mf-btn--primary");
     expect(statusText(container)).toBe("4명 모였어요 · 최대 8명");
   });
 });
@@ -1029,7 +1029,7 @@ describe("Lobby — 키보드 위 입력 면과 원래 패널 치수를 유지�
   const remeasure = () => act(() => void resizeCallbacks.forEach((cb) => cb()));
   const inputOf = (container: HTMLElement) => container.querySelector("[data-chat-input]") as HTMLInputElement;
   const rootOf = (container: HTMLElement) => container.querySelector("main.mf-lobby") as HTMLElement;
-  const actionButtons = (container: HTMLElement) => container.querySelectorAll(".mf-room-chat__advance .mf-act").length;
+  const actionButtons = (container: HTMLElement) => container.querySelectorAll(".mf-room-chat__advance .mf-btn--primary").length;
 
   beforeEach(() => {
     vi.useFakeTimers();

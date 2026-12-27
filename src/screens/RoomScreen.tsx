@@ -441,10 +441,10 @@ export function RoomScreen({ code, token, onExit, practice = false }: RoomScreen
     setGameMenu("leave");
   });
   const menuAction = (
-    <button
+    <Button
       ref={menuButton}
-      type="button"
-      className="mf-btn mf-game-menu"
+      variant="icon"
+      className="mf-game-menu"
       data-game-menu=""
       aria-label={unread > 0 ? "메뉴, 새 기록" : "메뉴"}
       aria-haspopup="dialog"
@@ -453,10 +453,10 @@ export function RoomScreen({ code, token, onExit, practice = false }: RoomScreen
         returnToMenu.current = true;
         setGameMenu("menu");
       }}
+      icon={<V2Icon name="menu" size={22} />}
     >
-      <V2Icon name="menu" size={23} />
       {unread > 0 ? <span className="mf-rolecard-btn__dot" aria-hidden="true" /> : null}
-    </button>
+    </Button>
   );
 
   // 위쪽 바처럼 장면에 빈 왼쪽 위가 없는 단계(역할 확인)에서는 [테스트] 가 [역할 카드] 왼쪽 같은 칸에 놓인다.
@@ -483,11 +483,7 @@ export function RoomScreen({ code, token, onExit, practice = false }: RoomScreen
       <div className="mf-room__body">{renderBody()}</div>
       <UpdateNotice idle={shown?.phase === "lobby" || shown?.phase === "ended"} />
       {menuAvailable && gameMenu === "menu" ? (
-        <Sheet label="게임 메뉴" centered showClose className="mf-room-menu" onClose={() => setGameMenu(null)}>
-          <div className="mf-room-menu__header">
-            <h2 className="mf-t-heading mf-room-menu__title">게임 메뉴</h2>
-            {sound.supported ? <SoundButton sound={sound} /> : null}
-          </div>
+        <Sheet title="게임 메뉴" headExtra={sound.supported ? <SoundButton sound={sound} /> : null} centered showClose className="mf-room-menu" onClose={() => setGameMenu(null)}>
           <div className="mf-room-menu__actions">
             {inGame ? (
               <Button variant="secondary" className="mf-room-menu__row" data-game-menu-role="" icon={<Icon name="card" size={22} />} onClick={() => {
@@ -517,7 +513,7 @@ export function RoomScreen({ code, token, onExit, practice = false }: RoomScreen
       ) : null}
       {peopleToast.text !== "" ? <TopToast {...peopleToast} /> : null}
       {menuAvailable && gameMenu === "leave" ? (
-        <ConfirmSheet title={dropsOut ? "나가면 탈락이에요" : "방에서 나갈까요?"} confirmLabel="나가기" centered keepBackdrop className="mf-room-menu" confirmDisabled={!connection.canSend} onClose={() => setGameMenu(null)} onConfirm={() => {
+        <ConfirmSheet title={dropsOut ? "나가면 탈락이에요" : "방에서 나갈까요?"} confirmLabel="나가기" keepBackdrop confirmDisabled={!connection.canSend} onClose={() => setGameMenu(null)} onConfirm={() => {
           if (connection.send({ t: "leave" }) !== false) onExit("left");
         }} />
       ) : null}

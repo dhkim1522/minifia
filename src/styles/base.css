@@ -2,6 +2,8 @@
 
 /* 이 주소의 버전은 net/assets.ts의 미리 받기 목록과 함께 바꾼다. */
 :root {
+  --ui-button-ivory: url("/ui/button-ivory.webp?v=ui-1");
+  --ui-frame-fan: url("/ui/frame-fan.webp?v=ui-1");
   --stationery-paper: url("/stationery/paper.webp?v=stationery-1");
   --stationery-will-paper: url("/stationery/will-paper.webp?v=stationery-1");
   --stationery-role-front: url("/stationery/role-front.webp?v=stationery-1");
@@ -20,8 +22,14 @@ html,
 body {
   margin: 0;
   background: var(--night-950);
-  color: var(--gray-100);
+  color: var(--noir-paper);
   font-family: var(--font-ui);
+}
+
+/* 포커스는 어디서나 2px 바깥선 하나다(결정 0141) */
+:focus-visible {
+  outline: 2px solid var(--noir-focus);
+  outline-offset: 2px;
 }
 
 #root {

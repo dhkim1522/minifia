@@ -8,7 +8,7 @@ import { Home } from "../../src/screens/Home";
 
 // G-01-1b: 첫 화면 입력 카드의 글자 대비.
 // 화면 클래스(DOM) → ds.css 규칙 → 토큰 hex → WCAG 대비 순서로 이어서 잰다.
-// 면은 입력칸·카드·시트와 같은 --night-800 으로 고정한다(카드는 85% 불투명이라 실제 면은 더 어두워 밝은 글자에 유리하다).
+// 입력칸 면은 --noir-inset, 라벨이 놓이는 상자는 --noir-frame-high(그러데이션의 밝은 쪽)로 잰다.
 
 type Rgb = [number, number, number];
 
@@ -84,7 +84,7 @@ function composite(fg: Rgb, bg: Rgb, alpha: number): Rgb {
   return [0, 1, 2].map((i) => Math.round(fg[i]! * alpha + bg[i]! * (1 - alpha))) as Rgb;
 }
 
-const SURFACE = tokenHex("night-800");
+const SURFACE = tokenHex("noir-inset");
 
 // 규칙의 속성이 var(--토큰) 이어야 하고 그 토큰의 RGB 를 돌려준다.
 function tokenColor(selector: string, prop: string): { name: string | null; rgb: Rgb | null } {
@@ -93,21 +93,21 @@ function tokenColor(selector: string, prop: string): { name: string | null; rgb:
 }
 
 describe("G-01-1b 첫 화면 입력 글자 대비", () => {
-  it("G-01-1b: 입력 라벨은 본문 글자 단계(gray-100)이고 night-800 면 위에서 12:1 이상이다", () => {
+  it("G-01-1b: 입력 라벨은 본문 글자색(noir-paper)이고 상자 면 위에서 12:1 이상이다", () => {
     render(<Home onEnterRoom={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "방 만들기" }));
     expect(screen.getByText("닉네임").classList.contains("mf-field__label")).toBe(true);
     const { name, rgb } = tokenColor(".mf-field__label", "color");
-    expect(name).toBe("gray-100");
-    expect(contrast(rgb as Rgb, SURFACE)).toBeGreaterThanOrEqual(12);
+    expect(name).toBe("noir-paper");
+    expect(contrast(rgb as Rgb, tokenHex("noir-frame-high"))).toBeGreaterThanOrEqual(12);
   });
 
-  it("G-01-1b: 입력칸 힌트는 gray-300 불투명도 1 이고 면 위 7:1 이상이다", () => {
+  it("G-01-1b: 입력칸 힌트는 noir-silver 불투명도 1 이고 면 위 7:1 이상이다", () => {
     render(<Home onEnterRoom={vi.fn()} />);
     expect(screen.getByPlaceholderText("방 코드 6자리").classList.contains("mf-field__input")).toBe(true);
     const selector = ".mf-field__input::placeholder";
     const { name, rgb } = tokenColor(selector, "color");
-    expect(name).toBe("gray-300");
+    expect(name).toBe("noir-silver");
     const opacity = Number(declsOf(dsCss, selector)["opacity"]);
     expect(opacity).toBe(1);
     expect(contrast(composite(rgb as Rgb, SURFACE, opacity), SURFACE)).toBeGreaterThanOrEqual(7);
@@ -123,17 +123,21 @@ describe("G-01-1b 첫 화면 입력 글자 대비", () => {
     const create = screen.getByRole("button", { name: "만들기" }) as HTMLButtonElement;
     expect(create.disabled).toBe(true);
     expect(create.classList.contains("mf-btn--primary")).toBe(true);
-    const alpha = Number(declsOf(dsCss, ".mf-btn:disabled")["opacity"]);
-    expect(alpha).toBeLessThan(1);
-    expect(alpha).toBeLessThanOrEqual(0.7);
-    for (const variant of [".mf-btn--primary", ".mf-btn--secondary"]) {
-      const fg = tokenColor(variant, "color").rgb as Rgb;
-      const bg = tokenColor(variant, "background").rgb as Rgb;
-      const enabled = contrast(fg, bg);
-      const disabled = contrast(composite(fg, SURFACE, alpha), composite(bg, SURFACE, alpha));
-      expect(disabled).toBeGreaterThanOrEqual(4.5);
-      expect(disabled).toBeLessThan(enabled);
-    }
+    // 비활성은 투명도가 아니라 색으로 나타낸다(결정 0141). 모든 누르는 부품이 같은 규칙을 쓴다.
+    const off = declsOf(dsCss, "&:is(:disabled, [aria-disabled=\"true\"])");
+    expect(off["opacity"]).toBeUndefined();
+    const disabled = contrast(tokenHex(tokenOf(off["color"]) as string), tokenHex(tokenOf(off["background"]) as string));
+    expect(disabled).toBeGreaterThanOrEqual(4.5);
+    const primary = contrast(tokenHex("noir-key-ink"), tokenHex("noir-key"));
+    const secondary = contrast(tokenHex("noir-paper"), tokenHex("noir-control"));
+    for (const enabled of [primary, secondary]) expect(disabled).toBeLessThan(enabled * 0.7);
+  });
+
+  it("뜻이 있는 색과 고른 칸의 글자도 놓이는 면 위에서 4.5:1 이상이다", () => {
+    for (const [fg, bg] of [
+      ["noir-accent", "noir-control-on"], ["noir-danger", "noir-control"], ["noir-danger", "noir-danger-on"],
+      ["noir-safe", "noir-control"], ["noir-safe", "noir-control-on"], ["noir-danger", "noir-panel"], ["noir-ink", "noir-slip"],
+    ] as const) expect(contrast(tokenHex(fg), tokenHex(bg)), `${fg} / ${bg}`).toBeGreaterThanOrEqual(4.5);
   });
 
   it("G-01-1b 가드: ds.css 글자 크기는 14·16·24·36px 뿐이고 hex 색 리터럴이 없다(G-01-1a·UI-SPEC R1·R2 불변)", () => {

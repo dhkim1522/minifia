@@ -38,7 +38,7 @@ export function KeywordPublicReveal({ view, still, suspect }: { view: RoomView; 
                     <span className="mf-keyword-review__text" data-answer-missing={text === null ? "" : undefined}>{text ?? "미제출"}</span>
                   </div>
                   {suspect !== undefined && seat !== view.me.seat && (
-                    <Button variant="secondary" compact className="mf-keyword-review__suspect"
+                    <Button variant="secondary" className="mf-keyword-review__suspect"
                       data-public-suspect={String(seat)} aria-label={SUSPECT_TEXT.target(name, marked)}
                       aria-pressed={marked} disabled={!suspect.canChange(seat)}
                       icon={<V2Icon name={marked ? "postitFilled" : "postit"} size={16} />}

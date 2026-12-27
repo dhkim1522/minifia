@@ -407,7 +407,7 @@ describe("11페이즈 결과 화면 E2E 표식·표(11-05)", () => {
     RESULT_MARKERS: readonly string[];
     RESULT_WIN_TITLE: Record<string, string>;
     RESULT_PANEL_H: number;
-    READY_PILL: { w: number; h: number; inputExtra: number };
+    READY_PILL: { h: number; inputExtra: number };
   };
   const root = new URL("../../", import.meta.url);
   const tracked = execFileSync("git", ["ls-files", "src"], { cwd: root, encoding: "utf8" })
@@ -449,18 +449,18 @@ describe("11페이즈 결과 화면 E2E 표식·표(11-05)", () => {
     expect(has("screens/BenchView.tsx", "data-bench-view")).toBe(true);
     expect(has("world/testHooks.ts", "sat: number[]")).toBe(true); // window.__mfResult.sat
     expect(has("screens/ResultScreen.tsx", "sat: satSeats")).toBe(true);
-    const css = readFileSync(new URL("src/styles/v2.css", root), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    const pill = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => (m[1] ?? "").trim() === ".mv-ready")?.[2] ?? "";
-    expect(pill).toContain(`width: ${r.READY_PILL.w}px`);
+    const ds = readFileSync(new URL("src/styles/ds.css", root), "utf8");
     const dock = readFileSync(new URL("src/styles/room-chat.css", root), "utf8");
     const tokens = readFileSync(new URL("src/styles/tokens.css", root), "utf8");
-    expect(dock).toMatch(/\.mf-room-chat__advance \.mv-ready\s*\{[^}]*height: var\(--tap-min\)/);
-    expect(tokens).toContain(`--tap-min: ${r.READY_PILL.h}px`);
+    // 알약은 주요 버튼이고 높이는 공통 토큰이 정한다(결정 0141)
+    expect(ds).toMatch(/\.mf-btn--primary\s*\{[^}]*min-height: var\(--control-button\)/);
+    expect(tokens).toContain(`--control-button: ${r.READY_PILL.h}px`);
+    expect(tokens).toContain("--tap-min: 44px");
     // 입력줄은 도구 줄의 알약과 별개로 보내기·간격·양옆 여백만 가진다.
     expect(dock).toMatch(/\.mf-room-chat \.mv-chat\s*\{[^}]*margin-inline: 8px/);
     expect(dock).toMatch(/\.mf-room-chat \.mv-chat__form\s*\{ gap: 6px; padding: 8px 9px; \}/);
     expect(dock).toMatch(/\.mf-room-chat \.mv-chat__send\s*\{[^}]*width: var\(--tap-min\)/);
-    expect(r.READY_PILL.h + 6 + (8 + 9) * 2).toBe(r.READY_PILL.inputExtra);
+    expect(44 + 6 + (8 + 9) * 2).toBe(r.READY_PILL.inputExtra);
   });
 });
 

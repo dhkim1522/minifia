@@ -41,10 +41,7 @@ export function PeopleSheet({ view, canSend, send, muted, onMute, onClose }: Peo
   const back = (): void => setStep("actions");
 
   return (
-    <Sheet label="신고·차단" centered showClose className="mf-room-menu" onClose={onClose}>
-      <div className="mf-room-menu__header">
-        <h2 className="mf-t-heading mf-room-menu__title">신고·차단</h2>
-      </div>
+    <Sheet title="신고·차단" centered showClose className="mf-room-menu" onClose={onClose}>
       <div data-people-sheet="">
         <FaceList
           faces={people.map((p) => ({ seat: p.seat, name: p.nickname, img: faceSrc(p.seat, p.animal), color: playerColor(p.seat, p.animal) }))}

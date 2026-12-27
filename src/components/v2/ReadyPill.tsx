@@ -1,6 +1,6 @@
-import { emitSignal } from "../../audio/signals";
 import "../../styles/v2.css";
 import { READY_TEXT } from "../../game/resultText";
+import { Button } from "../Button";
 import { V2Icon } from "./V2Icon";
 
 // 한 판 더 버튼(결정 0132): 결과 카드 아래의 큰 버튼 하나. 순수 표시다 — 상태·잠금·시작 확인은 useReady 가 쥔다.
@@ -27,36 +27,29 @@ export interface ReadyPillProps {
 
 export function ReadyPill({ starts, on, n = 0, m = 0, dim, inactive, onPress }: ReadyPillProps) {
   const off = inactive === true;
-  const disabled = off || (starts && dim === true);
-  const cls = ["mv-ready", starts ? "is-host" : "is-guest", !starts && on && "is-on", disabled && "is-dim"].filter(Boolean).join(" ");
-  const common = {
-    type: "button" as const,
-    className: cls,
-    "data-ready-pill": "",
-    "aria-disabled": disabled ? ("true" as const) : undefined,
-    // 승리 조명 전 비활성만 따로 표시한다 — 방장 흐림(n < 최소)도 aria-disabled 라 E2E 가 둘을 가르는 데 쓴다
-    ...(off ? { "data-inactive": "true" } : {}),
-    onMouseDown: (e: React.MouseEvent) => e.preventDefault(),
-    onClick: () => {
-      if (off) return;
-      // 준비 토글·[시작] 은 주요 버튼과 같은 닫힌 신호 tap(ui.tap). 흐림(인원 부족)은 토스트 경로라 소리가 없다(12-11)
-      if (!(starts && dim === true)) emitSignal({ kind: "tap" });
-      onPress();
-    },
-  };
-  if (starts) {
-    return (
-      <button {...common} data-ready-count={`${n}/${m}`} {...(dim ? { "data-dim": "true" } : {})} aria-label={READY_TEXT.startLabel(n)}>
-        <span className="mv-ready__label">{READY_TEXT.start}</span>
-        <span className="mv-ready__count">{`${n} / ${m}`}</span>
-      </button>
-    );
-  }
+  // 인원이 모자란 [지금 시작]: 누르면 토스트로 이유를 알려 준다. 승리 조명 전(off)은 눌러도 아무 일 없다
+  const short = starts && dim === true;
+  const label = starts ? READY_TEXT.start : on ? READY_TEXT.readyOn : READY_TEXT.ready;
   return (
-    <button {...common} data-ready-count={`${n}/${m}`} data-ready={on ? "true" : "false"} aria-pressed={on ? "true" : "false"} {...(on ? { "aria-label": READY_TEXT.readyOnLabel } : {})}>
-      {on ? <V2Icon name="check" size={20} /> : null}
-      <span className="mv-ready__label">{on ? READY_TEXT.readyOn : READY_TEXT.ready}</span>
+    <Button
+      variant="primary"
+      block
+      className="mv-ready"
+      inactive={off || short}
+      icon={!starts && on ? <V2Icon name="check" size={20} /> : undefined}
+      aria-label={starts ? READY_TEXT.startLabel(n) : on ? READY_TEXT.readyOnLabel : undefined}
+      aria-pressed={starts ? undefined : on === true}
+      data-ready-pill=""
+      data-ready-count={`${n}/${m}`}
+      data-ready={starts ? undefined : String(on === true)}
+      data-dim={short ? "true" : undefined}
+      // 방장 흐림(n < 최소)도 aria-disabled 라 승리 조명 전 비활성은 따로 표시한다(E2E 가 둘을 가른다)
+      data-inactive={off ? "true" : undefined}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={off ? undefined : onPress}
+    >
+      <span>{label}</span>
       <span className="mv-ready__count">{`${n} / ${m}`}</span>
-    </button>
+    </Button>
   );
 }

@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { MAX_PLAYERS, MAX_TEST_BOTS, MIN_PLAYERS } from "../../shared/protocol";
 import type { ClientMessage, RoomView } from "../../shared/protocol";
 import { Button } from "./Button";
+import { Choice } from "./Choice";
 import { Icon } from "./Icon";
 import "../styles/testtools.css";
 
@@ -21,9 +22,7 @@ export function BotStepper({ view, canSend, send }: { view: RoomView; canSend: b
       <div className="mf-tt-sheet__stepper" role="group" aria-label="봇 수">
         <p className="mf-tt-sheet__label">봇 수</p>
         <Button
-          variant="secondary"
-          compact
-          className="mf-tt-sheet__step"
+          variant="icon"
           aria-label="봇 줄이기"
           icon={<Icon name="minus" size={18} />}
           disabled={!canSend || bots <= 0}
@@ -31,9 +30,7 @@ export function BotStepper({ view, canSend, send }: { view: RoomView; canSend: b
         />
         <span className="mf-tt-sheet__count" aria-live="polite">{`${bots}명`}</span>
         <Button
-          variant="secondary"
-          compact
-          className="mf-tt-sheet__step"
+          variant="icon"
           aria-label="봇 늘리기"
           icon={<Icon name="plus" size={18} />}
           disabled={!canSend || bots >= maxBots}
@@ -44,24 +41,22 @@ export function BotStepper({ view, canSend, send }: { view: RoomView; canSend: b
         <p className="mf-tt-sheet__label">전체 인원</p>
         <span className="mf-tt-sheet__player-total" aria-live="polite">{`${total}/${view.maxPlayers}명`}</span>
       </div>
-      <div className="mf-tt-sheet__fill-grid" role="group" aria-label="전체 인원 맞추기">
+      <div className="mf-choices mf-choices--even" role="group" aria-label="전체 인원 맞추기">
         {PLAYER_TOTALS.map((target) => {
           const count = target - humans;
           const current = target === total;
           const unavailable = target < view.minPlayers || count < 0 || count > maxBots;
           return (
-            <Button
+            <Choice
               key={target}
-              variant="secondary"
-              compact
-              className="mf-tt-sheet__fill"
+              kind="chip"
+              selected={current}
               aria-label={`${target}명 채우기`}
-              aria-pressed={current}
               disabled={!canSend || current || unavailable}
               onClick={() => setBots(count)}
             >
               {`${target}명`}
-            </Button>
+            </Choice>
           );
         })}
       </div>

@@ -4,9 +4,8 @@ import type { ClientMessage, RoomView } from "../../shared/protocol";
 import type { AnimalId } from "../../shared/game/animals";
 import { lockedOutfits } from "../../shared/game/look";
 import { connectedCount } from "../../shared/game/room";
-import { ActionButton } from "../components/ActionButton";
 import { BotSheet } from "../components/BotSheet";
-import { ToolButton } from "../components/ToolButton";
+import { Button } from "../components/Button";
 import { ConfirmSheet } from "../components/ConfirmSheet";
 import { Icon } from "../components/Icon";
 import { ShareSheet } from "../components/ShareSheet";
@@ -262,14 +261,13 @@ export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offs
       />
       <div className="mf-lobby__scrim" aria-hidden="true" />
       <header ref={headerRef} className="mf-lobby__header">
-        {/* 머리 단추: 아이콘 단추, 이름은 aria-label(이름표는 결정 0077·0079 로 없앴다) */}
-        <ToolButton name="나가기" icon={<Icon name="back" />} disabled={!canSend} onClick={() => setSheet({ kind: "leave" })} />
+        <Button variant="icon" aria-label="나가기" icon={<Icon name="back" size={22} />} disabled={!canSend} onClick={() => setSheet({ kind: "leave" })} />
         <PhaseHeader title="대기실" />
         <div className="mf-room-header__actions">
           {view.code ? (
             <label className="mf-lobby__invite">
-              <span><span className="mv-sr">방 코드 </span>{view.code}</span>
-              <ToolButton name="공유" icon={<Icon name="share" />} onClick={openShare} />
+              <span className="mf-tracked"><span className="mv-sr">방 코드 </span>{view.code}</span>
+              <Button variant="icon" aria-label="공유" icon={<Icon name="share" size={20} />} onClick={openShare} />
             </label>
           ) : null}
           {menuButton}
@@ -287,24 +285,13 @@ export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offs
             status: <p className="mf-lobby__status" data-lobby-status="" inert={kbOpen || dressOpen}>{status}</p>,
           }}
           advance={practice || kbOpen || dressOpen ? undefined : isHost && enoughPlayers ? (
-            <ActionButton
-              variant={canSend && !locked ? "primary" : "inactive"}
-              label="시작"
-              icon="play"
-              aria-label={startLabel}
-              data={{ "data-lobby-start": "" }}
-              call={callStart}
-              onClick={pressStart}
-            />
+            <Button block icon={<V2Icon name="play" size={20} />} inactive={!canSend || locked} call={callStart} aria-label={startLabel} data-lobby-start="" onClick={pressStart}>
+              시작
+            </Button>
           ) : (
-            <ActionButton
-              variant="primary"
-              label="친구 초대"
-              icon="share"
-              aria-label={inviteLabel}
-              data={{ "data-lobby-invite": "" }}
-              onClick={openShare}
-            />
+            <Button block icon={<V2Icon name="share" size={20} />} aria-label={inviteLabel} data-lobby-invite="" onClick={openShare}>
+              친구 초대
+            </Button>
           )}
           actions={(
             <>

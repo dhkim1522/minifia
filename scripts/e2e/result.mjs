@@ -30,7 +30,7 @@ export const RESULT_SHORT_ROOM_H = 640;
 /** 역할 목록과 함께 뜨는 도구 줄(사건 기록·대기실로·옷장)의 몫. 승리 카드 때는 도구 줄이 없다. */
 export const RESULT_TOOLS_H = 66;
 /** 다시 하기 알약은 도구 줄 오른쪽에 있다. 입력줄 밖의 폭은 보내기 44 + 간격 6 + 바깥 여백과 안쪽 여백 양쪽 17씩이다. */
-export const READY_PILL = Object.freeze({ w: 96, h: 44, inputExtra: 84 });
+export const READY_PILL = Object.freeze({ h: 48, inputExtra: 84 });
 
 const isNum = (x) => typeof x === "number" && Number.isFinite(x);
 const result = (id, label, bad) => ({ id, label, ok: bad.length === 0, detail: bad.length === 0 ? "" : bad.join("; ") });

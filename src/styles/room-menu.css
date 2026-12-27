@@ -1,30 +1,4 @@
-.mf-dialog--centered .mf-sheet.mf-room-menu {
-  max-width: 336px;
-  width: calc(100% - var(--space-md));
-  gap: var(--space-md);
-  padding: var(--space-md);
-  border: 1px solid var(--noir-control-line);
-}
-
-.mf-room-menu__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  min-height: var(--tap-min);
-  padding-right: calc(var(--tap-min) + var(--space-sm));
-}
-
-.mf-room-menu__title {
-  margin: 0;
-  font: var(--type-section);
-  color: var(--noir-paper);
-  letter-spacing: -.03em;
-}
-
-.mf-room-menu .mf-sheet__title { padding-right: 0; }
-
-.mf-room-menu__header .mv-sound {
+.mf-room-menu .mv-sound {
   width: var(--tap-min);
   height: var(--tap-min);
 }
@@ -41,10 +15,6 @@
   gap: var(--space-sm);
   min-height: var(--control-button);
   padding: var(--space-xs) var(--space-md);
-  border: 1px solid var(--noir-control-line);
-  border-radius: var(--noir-control-radius);
-  background: var(--noir-control);
-  color: var(--noir-paper);
   text-align: left;
   font: var(--type-body-strong);
 }
@@ -53,7 +23,7 @@
   color: var(--noir-silver);
 }
 
-/* 설정 줄(결정 0134): 이름 · 조절 */
+/* 소리 크기 줄(결정 0134): 이름 · 조절. 켜고 끄는 줄은 Switch */
 .mf-setting {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr);
@@ -61,7 +31,7 @@
   gap: var(--space-md);
   min-height: var(--tap-min);
   color: var(--noir-paper);
-  font: var(--type-body-strong);
+  font: var(--type-body);
 }
 
 .mf-setting input[type="range"] {
@@ -76,13 +46,13 @@
 .mf-setting input[type="range"]::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(to right, var(--light-lamp) var(--fill), var(--noir-control-line) var(--fill));
+  background: linear-gradient(to right, var(--noir-meter) var(--fill), var(--noir-inset) var(--fill));
 }
 
 .mf-setting input[type="range"]::-moz-range-track {
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(to right, var(--light-lamp) var(--fill), var(--noir-control-line) var(--fill));
+  background: linear-gradient(to right, var(--noir-meter) var(--fill), var(--noir-inset) var(--fill));
 }
 
 .mf-setting input[type="range"]::-webkit-slider-thumb {
@@ -91,7 +61,7 @@
   margin-top: -9px;
   border: 0;
   border-radius: 50%;
-  background: var(--noir-paper);
+  background: var(--noir-meter);
   appearance: none;
 }
 
@@ -100,50 +70,7 @@
   height: 24px;
   border: 0;
   border-radius: 50%;
-  background: var(--noir-paper);
-}
-
-.mf-setting--switch {
-  grid-template-columns: minmax(0, 1fr) 48px;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: left;
-  cursor: pointer;
-}
-
-.mf-setting__knob {
-  position: relative;
-  height: 28px;
-  border: 1px solid var(--noir-control-line);
-  border-radius: 14px;
-  background: var(--noir-control);
-}
-
-.mf-setting__knob::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--noir-silver);
-  transition: transform var(--dur-fast);
-}
-
-.mf-setting--switch[aria-checked="true"] .mf-setting__knob { background: var(--light-lamp); }
-
-.mf-setting--switch[aria-checked="true"] .mf-setting__knob::after {
-  background: var(--noir-ink, #15110d);
-  transform: translateX(20px);
-}
-
-/* 신고·차단(결정 0135): 켜 둔 줄은 고른 얼굴 칸과 같은 면 */
-.mf-btn.mf-room-menu__row[aria-pressed="true"] {
-  border-color: var(--noir-paper);
-  background: var(--noir-control-on);
+  background: var(--noir-meter);
 }
 
 .mf-human-check {

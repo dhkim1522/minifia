@@ -289,17 +289,19 @@ describe("VerdictPicker (DAY-06, 결정 0053)", () => {
 describe("v2.css 생사 투표 스타일 계약 (DAY-06, UI Considerations E4)", () => {
   const verdictBody = () => [...bodyOf(rulesFor(V2_CSS, ".mv-verdict"), ".mv-verdict"), bodyOf(rulesFor(V2_CSS, ".mv-verdict__btn"), ".mv-verdict__btn")].join(" ");
 
-  it("최소 높이 84px의 투표 버튼은 선택하면 밝은 윤곽과 청회색 면로 바뀐다", () => {
+  it("최소 높이 84px의 투표 버튼은 선택하면 뜻의 색으로 윤곽과 글자가 바뀐다", () => {
     const base = bodyOf(rulesFor(V2_CSS, ".mv-verdict__btn"), ".mv-verdict__btn");
     expect(base).toMatch(/min-height:\s*84px/);
     expect(base).toContain("background: var(--noir-control)");
-    const on = bodyOf(rulesFor(V2_CSS, ".mv-verdict__btn.is-on"), ".mv-verdict__btn.is-on");
-    expect(on).toContain("background: var(--noir-control-on)");
-    expect(on).toContain("color: var(--noir-paper)");
+    // 고른 모양은 ds.css 공통 규칙, 색은 살리기·처형의 뜻(--pick)이 정한다(결정 0141)
+    const ds = readFileSync("src/styles/ds.css", "utf8");
+    expect(ds).toMatch(/\.mv-verdict__btn,/);
+    expect(ds).toMatch(/\.is-danger \{[^}]*--pick: var\(--noir-danger\)/);
+    expect(ds).toMatch(/\.is-safe \{[^}]*--pick: var\(--noir-safe\)/);
   });
 
-  it("disabled 는 불투명도 0.45 이고 포커스 링 규칙이 있다", () => {
-    expect(bodyOf(rulesFor(V2_CSS, ".mv-verdict__btn:disabled"), ".mv-verdict__btn:disabled")).toContain("opacity: 0.45");
+  it("비활성을 따로 흐리게 하지 않고 포커스 링 규칙이 있다", () => {
+    expect(V2_CSS).not.toMatch(/\.mv-verdict__btn:disabled/);
     expect(V2_CSS).toMatch(/\.mv-verdict__btn:focus-visible/);
   });
 

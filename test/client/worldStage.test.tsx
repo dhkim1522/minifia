@@ -3292,13 +3292,13 @@ describe("게임 이름표: 지목 버튼·tagProps·canWalk (DAY-04, MAP-04)", 
       expect(s.utils.container.querySelector(".mf-world__kick")).toBeNull();
     });
 
-    it("world.css 에 .mf-world__pick 규칙: 안쪽 11 · 바깥 −11 · pointer-events auto · 포커스 링 gray-100 2px", () => {
+    it("world.css 에 .mf-world__pick 규칙: 안쪽 11 · 바깥 −11 · pointer-events auto · 포커스 링 2px", () => {
       const css = readFileSync("src/styles/world.css", "utf8");
       const rule = /\.mf-world__pick\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
       expect(rule).toMatch(/padding:\s*11px/);
       expect(rule).toMatch(/margin:\s*-11px/);
       expect(rule).toMatch(/pointer-events:\s*auto/);
-      expect(css).toMatch(/\.mf-world__pick:focus-visible\s*\{[^}]*2px solid var\(--gray-100\)/);
+      expect(css).toMatch(/\.mf-world__pick:focus-visible\s*\{[^}]*2px solid var\(--noir-focus\)/);
     });
   });
 

@@ -81,7 +81,7 @@ function AnswerSuspectAction({ turnKey, name, canSuspect, marked, onSuspect }: {
       }}
       onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
       {onSuspect !== undefined ? (
-        <Button variant="secondary" compact className="mf-answer-presentation__suspect" data-answer-suspect="" aria-pressed={marked}
+        <Button variant="secondary" className="mf-answer-presentation__suspect" data-answer-suspect="" aria-pressed={marked}
           data-answer-suspect-touch={pointer?.turnKey === turnKey && canSuspect && !marked ? "" : undefined}
           aria-label={SUSPECT_TEXT.target(name, marked)}
           icon={<V2Icon name={marked ? "postitFilled" : "postit"} size={18} />} disabled={!canSuspect} onClick={onSuspect}>

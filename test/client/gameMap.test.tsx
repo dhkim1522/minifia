@@ -336,7 +336,7 @@ describe("GameMap — 단계 스킵", () => {
   it("유령(탈락)에게는 행동 줄이 없고 채팅만 있다", () => {
     const { container } = mount(makeView({ dead: [0] }));
     expect(endButton(container)).toBeNull();
-    expect(container.querySelector(".mf-act-row")).toBeNull();
+    expect(container.querySelector(".mf-room-chat__advance .mf-btn--primary")).toBeNull();
     expect(container.querySelector(".mv-chat")).not.toBeNull();
   });
 
@@ -671,7 +671,7 @@ describe("GameMap — 헤더·[역할 카드] (UI-SPEC A2)", () => {
     expect(btn.getAttribute("aria-label")).toBe("메뉴, 새 기록");
     expect(btn.querySelector(".mf-rolecard-btn__dot")).not.toBeNull();
     const css = readFileSync("src/styles/rolecard.css", "utf8");
-    expect(css).toMatch(/\.mf-rolecard-btn__dot[^}]*var\(--gray-100\)/);
+    expect(css).toMatch(/\.mf-rolecard-btn__dot[^}]*var\(--noir-paper\)/);
   });
 
   it("메뉴에서 내 역할을 누르면 역할 카드 시트가 열린다", () => {

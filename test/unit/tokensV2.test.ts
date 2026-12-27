@@ -40,10 +40,13 @@ const UI_SPEC_NAMES = [
 ];
 
 describe("v2.0 토큰 합치기", () => {
-  it.each(FAMILIES)("v2 의 %s 토큰이 모두 앱 토큰에 같은 값으로 있다", (family) => {
+  // 결정 0141 이 v2.0 과 다르게 정한 값: 주요 버튼 높이 52 → 48
+  const CHANGED = new Map([["control-button", "48px"]]);
+
+  it.each(FAMILIES)("v2 의 %s 토큰이 모두 앱 토큰에 같은 값으로 있다(0141 이 바꾼 것 제외)", (family) => {
     const mine = new Map(tokensOf(app, family).map((t) => [t.name, t.value]));
     for (const t of tokensOf(v2, family)) {
-      expect(mine.get(t.name), `${family}/${t.name}`).toBe(t.value);
+      expect(mine.get(t.name), `${family}/${t.name}`).toBe(CHANGED.get(t.name) ?? t.value);
     }
   });
 
@@ -173,7 +176,7 @@ describe("직업 배지 CSS 규칙 (09.1.1-08)", () => {
     expect(body).toMatch(/z-index:\s*calc\(var\(--z-overlay\) - 1\)/);
   });
 
-  it("떠 있는 단추 지름 48(control-input, 상자가 곧 면), 옆 열 단추는 52(control-button), 칩 높이 44(tap-min) — 16-06: 면 요소 없음", () => {
+  it("떠 있는 단추 지름 48(control-input, 상자가 곧 면), 칩 높이 44(tap-min) — 16-06: 면 요소 없음", () => {
     const btn = mine(V2, /^\.mv-float$/)[0]?.body ?? "";
     expect(btn).toMatch(/width:\s*var\(--control-input\)/);
     expect(btn).toMatch(/height:\s*var\(--control-input\)/);
@@ -217,7 +220,7 @@ describe("귓속말 CSS 규칙 (09.1.1-09)", () => {
 
   it("시트는 누아르 패널과 구분선, 안쪽 여백 12px, 부모 폭 − 20px을 쓴다", () => {
     const body = NEW.find((r) => r.selector === ".mv-line-sheet")?.body ?? "";
-    expect(body).toMatch(/background:\s*var\(--noir-sheet-light\), var\(--noir-panel\)/);
+    expect(body).toMatch(/background:\s*var\(--noir-panel\)/);
     expect(body).toMatch(/border:\s*1px solid/);
     expect(body).toMatch(/border-color:\s*var\(--noir-line\)/);
     expect(body).toMatch(/border-radius:\s*var\(--noir-surface-radius\)/);
@@ -238,12 +241,12 @@ describe("귓속말 CSS 규칙 (09.1.1-09)", () => {
     expect(readFileSync("src/components/v2/LineSheet.tsx", "utf8")).toContain('className="mv-closepill mv-line__close"');
   });
 
-  it("입력칸 글자는 16px, 보내기는 금빛 글자와 진행 버튼 면, 글자 수는 고정 너비 숫자", () => {
+  it("입력칸 글자는 16px, 보내기는 공통 남색 면, 글자 수는 고정 너비 숫자", () => {
     const body = (sel: string) => NEW.find((r) => r.selector === sel)?.body ?? "";
     expect(body(".mv-line__input")).toMatch(/font-size:\s*16px/);
     expect(body(".mv-line__input")).toMatch(/background:\s*var\(--noir-inset\)/);
-    expect(body(".mv-line__send")).toMatch(/background:\s*var\(--noir-action\)/);
-    expect(body(".mv-line__send")).toMatch(/color:\s*var\(--noir-accent\)/);
+    expect(body(".mv-line__send")).toMatch(/background:\s*var\(--noir-control\)/);
+    expect(body(".mv-line__send")).toMatch(/color:\s*var\(--noir-paper\)/);
     expect(body(".mv-line__count")).toMatch(/tabular-nums/);
   });
 

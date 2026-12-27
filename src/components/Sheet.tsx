@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode, RefObject } from "react";
 import { Button } from "./Button";
+import { SheetHead } from "./SheetHead";
 import { Icon } from "./Icon";
 import { getSheetProbe } from "../debug/sheetProbe";
 import type { SheetTrace } from "../debug/sheetProbe";
@@ -22,7 +23,12 @@ const DRAG_CLOSE_PX = 96;
 const DRAG_CLOSE_SPEED = 0.5; // px/ms
 
 export interface SheetProps {
-  label: string;
+  /** 읽어 주는 이름. title 이 있으면 생략한다 */
+  label?: string;
+  /** 머리줄의 제목. 있으면 머리줄(SheetHead)을 그린다 */
+  title?: string;
+  /** 머리줄에서 제목과 닫기 사이에 놓는 것 */
+  headExtra?: ReactNode;
   onClose: () => void;
   /** 열린 뒤 포커스를 줄 요소. 없으면 [닫기], 그것도 없으면 시트 첫 포커스 가능 요소 */
   initialFocusRef?: RefObject<HTMLElement | null>;
@@ -31,7 +37,7 @@ export interface SheetProps {
   showClose?: boolean;
   /** 안내 화면에서 공용 상단 조작을 열어 둘 때만 거짓이다. */
   modal?: boolean;
-  /** 자동으로 열리는 결과처럼 화면 중앙에 띄울 때. */
+  /** 가운데 창: 설정·메뉴·확인. 금색 두 줄 테두리와 부채꼴이 함께 붙는다 */
   centered?: boolean;
   /** 이미 떠 있는 시트에서 이 시트로 바로 이동할 때 뒤 화면을 계속 가린다. */
   keepBackdrop?: boolean | undefined;
@@ -50,7 +56,7 @@ interface Drag {
 
 const isTextInput = (el: HTMLElement) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
 
-export function Sheet({ label, onClose, initialFocusRef, keyboardInputRef, showClose, modal = true, centered = false, keepBackdrop = false, className, children }: SheetProps) {
+export function Sheet({ title, label = title ?? "", headExtra, onClose, initialFocusRef, keyboardInputRef, showClose, modal = true, centered = false, keepBackdrop = false, className, children }: SheetProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -191,6 +197,7 @@ export function Sheet({ label, onClose, initialFocusRef, keyboardInputRef, showC
       }}
     >
       <div className="mf-sheet-scrim" onPointerDown={(event) => { if (focusedInput()) event.preventDefault(); }} onClick={onScrimClick} />
+      {centered ? <span className="mf-fan" aria-hidden="true" /> : null}
       <div
         ref={sheetRef}
         className={[closing ? "mf-sheet mf-sheet--closing" : "mf-sheet", className].filter(Boolean).join(" ")}
@@ -202,17 +209,10 @@ export function Sheet({ label, onClose, initialFocusRef, keyboardInputRef, showC
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
         />}
-        {showClose ? (
-          <Button
-            ref={closeBtnRef}
-            variant="secondary"
-            compact
-            className="mf-sheet__close mv-closepill"
-            aria-label="닫기"
-            onClick={requestClose}
-          >
-            <Icon name="close" size={20} />
-          </Button>
+        {title !== undefined ? (
+          <SheetHead title={title} closeRef={closeBtnRef} onClose={showClose ? requestClose : undefined}>{headExtra}</SheetHead>
+        ) : showClose ? (
+          <Button ref={closeBtnRef} variant="icon" className="mf-sheet__close" aria-label="닫기" icon={<Icon name="close" size={20} />} onClick={requestClose} />
         ) : null}
         {typeof children === "function" ? children(requestClose, closing) : children}
       </div>

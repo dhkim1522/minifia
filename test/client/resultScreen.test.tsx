@@ -369,7 +369,7 @@ describe("아래 패널: 전체 채팅 한 줄 (D-11)", () => {
     expect(panel).not.toBeNull();
     expect(panel.querySelector("[data-chat-input]")).not.toBeNull();
     expect(panel.querySelector("[data-emote-button]")).toBeNull();
-    expect(panel.querySelector(".mf-act")).toBeNull();
+    expect(panel.querySelector("[data-lobby-start]")).toBeNull();
     expect(panel.querySelector("[data-will-button]")).toBeNull();
   });
 

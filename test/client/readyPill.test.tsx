@@ -6,7 +6,7 @@ import { ReadyPill } from "../../src/components/v2/ReadyPill";
 
 afterEach(cleanup);
 
-// 11-12 Task 1: 입력줄 오른쪽 끝 알약(96×48). 손님 = 준비 토글, 방장 = 두 줄 [시작] + 'n / m'. 사용자 문자열은 없다(숫자뿐).
+// 11-12 Task 1: 한 판 더 버튼. 손님 = 준비 토글, 방장 = 두 줄 [시작] + 'n / m'. 사용자 문자열은 없다(숫자뿐).
 const pill = (c: HTMLElement) => c.querySelector<HTMLButtonElement>("button[data-ready-pill]")!;
 
 describe("ReadyPill — 손님", () => {
@@ -95,11 +95,11 @@ describe("ReadyPill — 계약", () => {
     expect(fireEvent.mouseDown(pill(container))).toBe(false);
   });
 
-  it("CSS: 96×48, 새 색을 쓰지 않는다 (토큰 변수만)", () => {
-    const css = readFileSync("src/styles/v2.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    const rule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => (m[1] ?? "").trim() === ".mv-ready")?.[2] ?? "";
-    expect(rule).toMatch(/width:\s*96px/);
-    expect(rule).toMatch(/height:\s*48px/);
-    expect(rule).not.toMatch(/#[0-9a-fA-F]{3,8}|rgb\(|hsl\(/);
+  it("모양은 공통 주요 버튼이고 준비를 켠 모양이 꺼진 것과 다르다", () => {
+    const { container } = render(<ReadyPill starts={false} on onPress={() => {}} />);
+    expect(pill(container).classList.contains("mf-btn--primary")).toBe(true);
+    const ds = readFileSync("src/styles/ds.css", "utf8");
+    expect(ds).toMatch(/\.mf-btn--primary\s*\{[^}]*min-height: var\(--control-button\)/);
+    expect(ds).toMatch(/\.mf-btn--primary\[aria-pressed="true"\][^{]*\{[^}]*box-shadow: inset 0 0 0 3px/);
   });
 });

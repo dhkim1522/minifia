@@ -57,11 +57,11 @@
 
 /* 방장이 누를 수 있는 끊긴 사람 이름표: 누르기 영역 44×44 이상(이름표 24 + 안쪽 11×2), 이름표 모양은 그대로(margin 으로 상쇄). */
 .mf-world__kick { display: block; padding: 11px; margin: -11px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; border-radius: var(--radius-pill); }
-.mf-world__kick:focus-visible { outline: 2px solid var(--gray-100); outline-offset: 2px; }
+.mf-world__kick:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
 
 /* 지목 단계의 이름표 버튼(08-12): 내보내기 버튼과 같은 구조 — 누르기 영역 44×44 이상(이름표 24 + 안쪽 11×2), 이름표 모양은 그대로(margin 으로 상쇄). */
 .mf-world__pick { display: block; padding: 11px; margin: -11px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; border-radius: var(--radius-pill); }
-.mf-world__pick:focus-visible { outline: 2px solid var(--gray-100); outline-offset: 2px; }
+.mf-world__pick:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
 .mf-world__pick[aria-disabled="true"] { cursor: default; }
 
 /* 의심딱지의 이름표는 키보드·화면 읽기용이다. 터치는 아래 무대가 몸을 판정한다. */

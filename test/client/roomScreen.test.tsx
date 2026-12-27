@@ -572,7 +572,7 @@ describe("RoomScreen: 맵 로비 연결 (MAP-01, MAP-05, CONN-04, 06-15)", () =>
     connectionMock.current = conn({ view: at("assigning"), status: "reconnecting", banner: "reconnecting", canSend: false });
     render(<RoomScreen code="000042" token={"t".repeat(43)} onExit={vi.fn()} />);
     const banner = document.querySelector(".mf-reconnect") as HTMLElement;
-    expect(banner.className).toBe("mf-reconnect mf-reconnect--reconnecting");
+    expect(banner.className).toBe("mf-banner mf-reconnect mf-reconnect--reconnecting");
   });
 
   it("띠가 떠 있는 동안 Lobby 는 알림을 억제한다(bannerVisible) — 띠 아래로 사람이 들어와도 알림이 없다", () => {

@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import type { SoundView } from "../audio/useSound";
 import { setDevicePrefs, useDevicePrefs, type DevicePrefs } from "../net/devicePrefs";
 import { Sheet } from "./Sheet";
+import { Switch } from "./Switch";
 import "../styles/room-menu.css";
 
 // 설정(결정 0134): 배경음·효과음 크기, 움직임 줄이기, 가벼운 화질, 거친 말 가리기. 이 기기에만 저장되고 서버로 가지 않는다.
@@ -22,10 +23,7 @@ export function SettingsSheet({ sound, onClose }: SettingsSheetProps) {
     setVolumes(sound.engine.volumes());
   };
   return (
-    <Sheet label="설정" centered showClose className="mf-room-menu" onClose={onClose}>
-      <div className="mf-room-menu__header">
-        <h2 className="mf-t-heading mf-room-menu__title">설정</h2>
-      </div>
+    <Sheet title="설정" centered showClose className="mf-room-menu" onClose={onClose}>
       <div className="mf-room-menu__actions" data-settings="">
         {sound.supported ? (
           <>
@@ -66,9 +64,6 @@ function Volume({ label, name, value, onChange, onRelease }: { label: string; na
 
 function Toggle({ label, name, on }: { label: string; name: keyof DevicePrefs; on: boolean }) {
   return (
-    <button type="button" role="switch" aria-checked={on} className="mf-setting mf-setting--switch" data-setting={name} onClick={() => setDevicePrefs({ [name]: !on })}>
-      <span>{label}</span>
-      <span className="mf-setting__knob" aria-hidden="true" />
-    </button>
+    <Switch checked={on} data-setting={name} onChange={(next) => setDevicePrefs({ [name]: next })}>{label}</Switch>
   );
 }

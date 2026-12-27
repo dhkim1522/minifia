@@ -52,10 +52,9 @@ export function CaseLogSheet({ view, highlights, onNotice, onClose }: CaseLogShe
     if (outcome === "saved") onNotice("그림을 저장했어요");
   };
   return (
-    <Sheet label={READY_TEXT.log} onClose={onClose}>
+    <Sheet title={READY_TEXT.log} onClose={onClose}>
       {(requestClose, closing) => (
         <div className="mf-case" data-case-log="">
-          <h2 className="mf-t-heading mf-sheet__title">{READY_TEXT.log}</h2>
           <div className="mf-case__days">
             {view.result.summary.map((row) => {
               const blocks = blocksOf(row);

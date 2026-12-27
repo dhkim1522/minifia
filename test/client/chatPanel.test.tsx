@@ -227,13 +227,12 @@ describe("ChatPanel 입력칸 계약 (CHAT-05, UI-SPEC 패널과 키보드)", ()
     expect(btn.hasAttribute("data-tool-label")).toBe(false);
   });
 
-  it("입력칸 글자 16px, 입력줄 높이 control-input, 보내기는 금빛 아이콘, 비활성은 은색", () => {
+  it("입력칸 글자 16px, 입력줄 높이 control-input, 보내기는 공통 타일, 비활성은 공통 상태", () => {
     expect(rulesFor(V2_CSS, ".mv-chat__input").join(";")).toContain("font: var(--type-body)");
     expect(rulesFor(V2_CSS, ".mv-chat__input").join(";")).toContain("height: var(--control-input)");
-    expect(rulesFor(V2_CSS, ".mv-chat__send").join(";")).toContain("color: var(--noir-accent)");
-    const off = rulesFor(V2_CSS, '.mv-chat__send[aria-disabled="true"]').join(";");
-    expect(off).toContain("background: var(--noir-control)");
-    expect(off).toContain("color: var(--noir-silver)");
+    // 면·글자색은 .mv-tool, 비활성은 ds.css 의 공통 상태가 정한다(결정 0141). 따로 흐리게 하지 않는다
+    expect(rulesFor(V2_CSS, ".mv-tool").join(";")).toContain("color: var(--noir-paper)");
+    expect(rulesFor(V2_CSS, ".mv-chat__send").join(";")).not.toMatch(/opacity/);
   });
 
   it("CSS: 줄 글자 규칙(player 16px/1.5, system 14px/1.4, keep-all, overflow-wrap anywhere)과 기록 칸 고정 높이", () => {
@@ -922,7 +921,8 @@ describe("ChatPanel 보내기 상태와 키보드 열림 (UI-SPEC 입력 상태�
     const { container } = render(<Harness sendDim initial="안녕" />);
     expect(sendBtn(container).classList.contains("is-dim")).toBe(true);
     expect(input(container).disabled).toBe(false);
-    expect(rulesFor(V2_CSS, ".mv-chat__send.is-dim").join(";")).toContain("opacity: 0.45");
+    // 누를 수는 있지만(이유를 알려 준다) 비활성과 같은 색으로 보인다
+    expect(rulesFor(V2_CSS, ".mv-chat__send.is-dim").join(";")).toContain("color: var(--noir-off-ink)");
   });
 
   it("sendDisabled(연결 끊김)면 글자가 있어도 aria-disabled 이고 눌러도 안 가며, 입력칸은 활성이다", () => {
@@ -1052,12 +1052,12 @@ describe("ChatPanel 깃펜 버튼 (WILL-01)", () => {
   });
 
   it("유언 단추는 48px의 청회색 타일, 아이콘은 밝게, 새 기록 점은 8px", () => {
-    const rule = rulesFor(V2_CSS, ".mv-tool__face").join(";");
-    expect(rule).toContain("width: 100%");
-    expect(rule).toContain("height: 100%");
-    expect(rule).toContain("background: var(--noir-control)");
-    expect(rule).toContain("color: var(--noir-paper)");
-    expect(rule).toContain("border-radius: inherit");
+    const face = rulesFor(V2_CSS, ".mv-tool__face").join(";");
+    expect(face).toContain("width: 100%");
+    expect(face).toContain("height: 100%");
+    const tool = rulesFor(V2_CSS, ".mv-tool").join(";");
+    expect(tool).toContain("background: var(--noir-control)");
+    expect(tool).toContain("color: var(--noir-paper)");
     const will = rulesFor(V2_CSS, ".mv-chat__will").join(";");
     expect(will).toContain("width: var(--control-input)");
     expect(will).toContain("border-radius: var(--noir-control-radius)");

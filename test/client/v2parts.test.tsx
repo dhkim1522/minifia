@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "../helpers/singleLineErrors";
-import { ActionButton, ActionRow } from "../../src/components/ActionButton";
 import { HeadCount } from "../../src/components/v2/HeadCount";
 import { HeadStack, NameTag } from "../../src/components/v2/HeadStack";
 import { PhaseHeader } from "../../src/components/v2/PhaseHeader";
@@ -22,7 +21,7 @@ const V2_CSS = readFileSync("src/styles/v2.css", "utf8");
 const WORLD_CSS = readFileSync("src/styles/world.css", "utf8");
 const BUNDLE_JS = readFileSync("design/v2.0/design-system/components/bundle.js", "utf8");
 
-// 주석을 지운 규칙 본문 중 선택자가 `selector` 로 시작하는 것만 모은다(`.mf-act` 가 `.mf-act-row` 를 끌어오지 않게 다음 글자가 이름 글자가 아니어야 한다).
+// 주석을 지운 규칙 본문 중 선택자가 `selector` 로 시작하는 것만 모은다(`.mv-tag` 가 `.mv-tag__name` 을 끌어오지 않게 다음 글자가 이름 글자가 아니어야 한다).
 function rulesFor(css: string, selector: string): string[] {
   const bare = css.replace(/\/\*[\s\S]*?\*\//g, "");
   return [...bare.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
@@ -373,7 +372,7 @@ describe("v2.css 이름표 스타일 계약 (MAP-07, 결정 0052-2)", () => {
 
   it("의심의 활성 테두리와 내 표시 점은 crimson-300을 쓴다", () => {
     const css = readFileSync("src/styles/room-chat.css", "utf8");
-    expect(rulesFor(css, '.mf-room-toolbar button[data-suspect-btn][aria-pressed="true"]').join(";")).toContain("border-color: var(--crimson-300)");
+    expect(rulesFor(css, ".mf-room-toolbar button[data-suspect-btn]").join(";")).toContain("--pick: var(--crimson-300)");
     expect(rulesFor(css, ".mf-room-toolbar button[data-suspect-btn] .mv-chat__will-dot").join(";")).toContain("background: var(--crimson-300)");
   });
 
@@ -547,92 +546,5 @@ describe("TopToast (UI-SPEC E7)", () => {
     const { container } = render(<TopToast visible text="<i>x</i> 님 입장" />);
     expect(container.querySelector("i")).toBeNull();
     expect(container.querySelector(".mv-toast__text")?.textContent).toBe("<i>x</i> 님 입장");
-  });
-});
-
-describe("ActionButton·ActionRow (UI-SPEC 행동 줄, E6)", () => {
-  it("primary: 아이콘 + 라벨 + 숫자가 한 버튼 안에 있다", () => {
-    const { container } = render(
-      <ActionButton variant="primary" icon="play" label="시작" count={{ count: 5, total: 8 }} aria-label="게임 시작, 5명 모임" />,
-    );
-    const btn = screen.getByRole("button", { name: "게임 시작, 5명 모임" });
-    expect(btn.classList.contains("mf-act--primary")).toBe(true);
-    expect(btn.querySelector("svg")).not.toBeNull();
-    expect(btn.textContent).toContain("시작");
-    expect(btn.querySelector(".mv-count")?.textContent).toBe("5 / 8");
-    expect(container.querySelector(".mv-dots")).toBeNull();
-    expect(btn.getAttribute("aria-disabled")).toBeNull();
-    expect((btn as HTMLButtonElement).disabled).toBe(false);
-  });
-
-  it("inactive: aria-disabled 이고 누름 콜백은 불리되 판단은 부르는 쪽이 한다", () => {
-    const onClick = vi.fn();
-    render(<ActionButton variant="inactive" icon="play" label="시작" onClick={onClick} />);
-    const btn = screen.getByRole("button", { name: "시작" });
-    expect(btn.getAttribute("aria-disabled")).toBe("true");
-    expect(btn.classList.contains("mf-act--inactive")).toBe(true);
-    expect((btn as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(btn);
-    expect(onClick).toHaveBeenCalledTimes(1);
-  });
-
-  it("flat: disabled 이고 평평한 비활성 라벨 그대로", () => {
-    const onClick = vi.fn();
-    render(<ActionButton variant="flat" label="방장을 기다리는 중…" onClick={onClick} />);
-    const btn = screen.getByRole("button", { name: "방장을 기다리는 중…" }) as HTMLButtonElement;
-    expect(btn.disabled).toBe(true);
-    expect(btn.classList.contains("mf-act--flat")).toBe(true);
-    expect(btn.querySelector("svg")).toBeNull();
-    fireEvent.click(btn);
-    expect(onClick).not.toHaveBeenCalled();
-  });
-
-  it("ActionRow: 자식 수 n 으로 repeat(n, minmax(0, 1fr))", () => {
-    const one = render(
-      <ActionRow>
-        <ActionButton variant="flat" label="방장을 기다리는 중…" />
-      </ActionRow>,
-    );
-    const row1 = one.container.querySelector(".mf-act-row") as HTMLElement;
-    expect(row1.getAttribute("role")).toBe("group");
-    expect(row1.style.gridTemplateColumns).toBe("repeat(1, minmax(0, 1fr))");
-    cleanup();
-    const two = render(
-      <ActionRow>
-        <ActionButton variant="inactive" label="꾸미기" />
-        <ActionButton variant="primary" label="시작" />
-      </ActionRow>,
-    );
-    expect((two.container.querySelector(".mf-act-row") as HTMLElement).style.gridTemplateColumns).toBe("repeat(2, minmax(0, 1fr))");
-  });
-
-  it("행동 버튼 높이 52px, 공통 모서리, 한 줄 글자 16px 700, 안쪽 여백 0 12px, 간격 8px", () => {
-    const btnRule = rulesFor(V2_CSS, ".mf-act")[0] ?? "";
-    expect(btnRule).toContain("min-height: var(--control-button)");
-    expect(btnRule).toContain("border-radius: var(--noir-control-radius)");
-    expect(btnRule).toMatch(/border: 1px solid/);
-    expect(btnRule).toContain("font: var(--type-body-strong)");
-    expect(btnRule).toContain("padding: 0 12px");
-    expect(btnRule).toContain("gap: 8px");
-    expect(btnRule).toContain("white-space: nowrap");
-    const row = rulesFor(V2_CSS, ".mf-act-row").join(";");
-    expect(row).toContain("display: grid");
-    expect(row).toContain("gap: 8px");
-  });
-
-  it("아이콘은 22px 로 그려진다", () => {
-    render(<ActionButton variant="primary" icon="play" label="시작" />);
-    const svg = screen.getByRole("button", { name: "시작" }).querySelector("svg");
-    expect(svg?.getAttribute("width")).toBe("22");
-  });
-
-  it("행동 버튼은 기본 금빛, 비활성 남색·불투명도 0.45, 보조 버튼은 투명", () => {
-    expect(V2_CSS).toMatch(/\.mf-act--primary\s*\{[^}]*background: var\(--noir-action\)[^}]*color: var\(--noir-accent\)/);
-    expect(V2_CSS).toMatch(/\.mf-act--inactive\s*\{[^}]*background: var\(--noir-control\)[^}]*opacity: 0\.45[^}]*border: 1px solid var\(--noir-control-line\)/);
-    expect(V2_CSS).toMatch(/\.mf-act--flat\s*\{[^}]*background: transparent[^}]*color: var\(--gray-300\)/);
-  });
-
-  it("포커스 링은 gray-100 2px, 오프셋 2px", () => {
-    expect(V2_CSS).toMatch(/\.mf-act:focus-visible\s*\{[^}]*outline: 2px solid var\(--gray-100\)[^}]*outline-offset: 2px/);
   });
 });

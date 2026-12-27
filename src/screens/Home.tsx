@@ -12,7 +12,6 @@ import { InAppNotice } from "../components/InAppNotice";
 import { NicknameSheet } from "../components/NicknameSheet";
 import { TextField } from "../components/TextField";
 import { Toast, useToast } from "../components/Toast";
-import { V2Icon } from "../components/v2/V2Icon";
 import { createRoom, joinRoom, testModeFromPath } from "../net/api";
 import { ENTRY_WIDE_QUERY, preloadEntryAssets } from "../net/assets";
 import { messageForApiError, nicknameErrorText } from "../net/copy";
@@ -197,7 +196,7 @@ export function Home({ onEnterRoom }: HomeProps) {
               error={serverCodeError}
               trailing={
                 <Button variant="secondary" type="submit" disabled={!codeReady} className="mf-btn--field">
-                  참가 <V2Icon name="chevronRight" size={16} />
+                  참가
                 </Button>
               }
             />
@@ -205,14 +204,14 @@ export function Home({ onEnterRoom }: HomeProps) {
           <Button variant="primary" block icon={<Icon name="plus" size={20} />} onClick={openCreate} disabled={busy}>
             방 만들기
           </Button>
-          <button type="button" className="mf-home__practice" onClick={() => void handlePractice()} disabled={busy}>
+          <Button variant="text" className="mf-link mf-home__practice" onClick={() => void handlePractice()} disabled={busy}>
             혼자 연습
-          </button>
+          </Button>
           <InAppNotice />
         </div>
         <nav className="mf-home__legal" aria-label="안내">
-          <a href="/terms">이용약관</a>
-          <a href="/privacy">개인정보 안내</a>
+          <a className="mf-link" href="/terms">이용약관</a>
+          <a className="mf-link" href="/privacy">개인정보 안내</a>
         </nav>
       </main>
       {sheet ? (

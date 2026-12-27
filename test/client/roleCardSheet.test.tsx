@@ -346,10 +346,8 @@ describe("rolecard.css — 시트 규약", () => {
 
   it("탭: 최소 높이 var(--tap-min), 선택/안 선택 색", () => {
     expect(rule(".mf-rolecard__tab")).toContain("min-height: var(--tap-min)");
-    const sel = rule('.mf-rolecard__tab[aria-selected="true"]');
-    expect(sel).toContain("background: var(--noir-control-on)");
-    expect(sel).toContain("border-color: var(--noir-paper)");
-    expect(sel).toContain("color: var(--noir-paper)");
+    // 고른 탭은 ds.css 의 공통 선택 규칙을 쓴다(결정 0141)
+    expect(readFileSync("src/styles/ds.css", "utf8")).toMatch(/\.mf-rolecard__tab,[\s\S]*?\[aria-selected="true"\][\s\S]*?var\(--noir-control-on\)/);
     const off = rule(".mf-rolecard__tab");
     expect(off).toContain("background: var(--noir-control)");
     expect(off).toContain("border: 1px solid var(--noir-control-line)");
@@ -382,7 +380,7 @@ describe("rolecard.css — 시트 규약", () => {
   });
 
   it("키보드 포커스 링과 탭 줄 간격", () => {
-    expect(rule(".mf-rolecard__tab:focus-visible")).toContain("outline: 2px solid var(--gray-100)");
+    expect(rule(".mf-rolecard__tab:focus-visible")).toContain("outline: 2px solid var(--noir-focus)");
     expect(rule(".mf-rolecard__tabs")).toContain("grid-template-columns: 1fr 1fr");
   });
 
