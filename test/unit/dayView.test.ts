@@ -336,11 +336,11 @@ describe("headerFor — 단계표의 제목·안내 (UI-SPEC)", () => {
     same(hdr(viewOf("night", g)), { title: "밤", hint: "모두의 직업과 움직임이 보여요" });
   });
 
-  it("밤 안내는 역할마다 한 줄: 마피아 '대상에게 다가가요', 경찰 '조사할 사람을 골라요', 의사 '지킬 사람을 골라요', 시민 '누가 마피아 같아요?'", () => {
+  it("밤 안내는 역할마다 한 줄: 마피아 '대상에게 다가가요', 경찰 '누구를 조사할까요?', 의사 '누구를 살릴까요?', 시민 '누가 마피아 같아요?'", () => {
     const night = (role: "mafia" | "police" | "doctor" | "citizen"): RoomView => ({ ...viewOf("night"), me: { seat: 0, isHost: false, role } });
     same(hdr(night("mafia")), { title: "밤", hint: "대상에게 다가가요" });
-    same(hdr(night("police")), { title: "밤", hint: "조사할 사람을 골라요" });
-    same(hdr(night("doctor")), { title: "밤", hint: "지킬 사람을 골라요" });
+    same(hdr(night("police")), { title: "밤", hint: "누구를 조사할까요?" });
+    same(hdr(night("doctor")), { title: "밤", hint: "누구를 살릴까요?" });
     same(hdr(night("citizen")), { title: "밤", hint: "누가 마피아 같아요?" });
     const ghost = { ...viewOf("night", { players: ghostPlayers, mySeat: 0 }), me: { seat: 0, isHost: false, role: "mafia" as const } };
     same(hdr(ghost), { title: "밤", hint: "모두의 직업과 움직임이 보여요" });

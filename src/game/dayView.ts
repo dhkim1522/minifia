@@ -59,8 +59,8 @@ export const DAY_COPY = {
   nightHintMafia: "대상에게 다가가요",
   /** 밤 산 시민·경찰·의사 헤더 안내(UI-SPEC 단계표 203~205행). 각 문자열은 그 역할 분기 안에서만 만든다 — 다른 신분 DOM 에 없다(T-09-33) */
   nightHintCitizen: "누가 마피아 같아요?",
-  nightHintPolice: "조사할 사람을 골라요",
-  nightHintDoctor: "지킬 사람을 골라요",
+  nightHintPolice: "누구를 조사할까요?",
+  nightHintDoctor: "누구를 살릴까요?",
   /** 마피아 전원 일치 확정이 새로 섰을 때 마피아 채팅의 hot 줄(UI-SPEC 330행) */
   sureLine: (name: string): string => `${name} · 확정`,
   goneLine: (name: string): string => `${name} · 게임을 떠났어요`,
