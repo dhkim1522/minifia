@@ -6,6 +6,7 @@ import { AUTO_SCROLL_SLOP_PX, DUP_SUBMIT_MS, IME_WAIT_MS, LOG_FADE_H, LOG_H, LOG
 import type { EmoteId } from "../../../shared/protocol";
 import type { AnimalId } from "../../../shared/game/animals";
 import { EMOTE_TEXT } from "../../game/chatText";
+import { Button } from "../Button";
 import { EmoteTray } from "./EmoteTray";
 import { ChatLines } from "./ChatLines";
 import { V2Icon, type V2IconName } from "./V2Icon";
@@ -332,11 +333,11 @@ export function ChatPanel(props: ChatPanelProps) {
 
   const ui = channelUi(channel);
   const blank = value.trim() === "";
-  const sendOff = blank || !!sendDisabled;
+  // 방금 보내 잠깐 막힌 동안(sendDim)도 같은 모양이다. 누를 수는 있다
+  const sendOff = blank || !!sendDisabled || !!sendDim;
   // [보내기] 는 입력 중이거나 쓴 글이 있을 때만 보이고, 보이는 동안 같은 자리의 유언 단추는 없다(0083-5)
   const showSend = !locked && (fixedLog || focused || !blank);
   const rootCls = ["mv-chat", onSend && ui.icon && !locked && "has-chan", compact && "is-compact", fixedLog && "is-fixed", collapsed && "is-collapsed"].filter(Boolean).join(" ");
-  const sendCls = sendDim ? "mv-tool mv-chat__send is-dim" : "mv-tool mv-chat__send";
 
   return (
     <section className={rootCls} data-chat-panel="" data-chat-channel={channel} {...(locked ? { "data-chat-locked": "" } : {})}>
@@ -386,23 +387,19 @@ export function ChatPanel(props: ChatPanelProps) {
       {onSend || locked ? (
         <form className="mv-chat__form" onSubmit={onSubmit}>
           {hasEmotes ? (
-            <button
-              type="button"
-              className="mv-tool mv-chat__emote"
+            <Button
+              variant="icon"
               data-emote-button=""
               aria-label={EMOTE_TEXT.button}
               aria-expanded={trayOpen}
               aria-pressed={trayOpen}
-              aria-disabled={sendDisabled ? "true" : undefined}
+              inactive={sendDisabled}
+              icon={<V2Icon name="face" size={22} />}
               ref={emoteBtnRef}
               onClick={onEmoteButton}
               // 포커스가 버튼으로 옮겨 가 입력칸이 blur 되지 않게 한다(보내기 버튼과 같다)
               onMouseDown={(e) => e.preventDefault()}
-            >
-              <span className="mv-tool__face">
-                <V2Icon name="face" size={22} />
-              </span>
-            </button>
+            />
           ) : null}
           {hasEmotes && trayOpen ? <EmoteTray ids={props.emotes ?? []} onPick={pickEmote} disabled={!!sendDisabled || !!props.emoteBlocked} playing={props.emotePlaying ?? null} firstRef={firstCellRef} /> : null}
           <div className={callInput ? "mv-chat__field is-call" : "mv-chat__field"}>
@@ -438,38 +435,33 @@ export function ChatPanel(props: ChatPanelProps) {
             />
           </div>
           {showSend ? (
-            <button
+            <Button
               type="submit"
-              className={sendCls}
+              variant="icon"
+              className="mv-chat__send"
               data-chat-send=""
               aria-label={CHAT_TEXT.send}
-              aria-disabled={sendOff ? "true" : "false"}
+              inactive={sendOff}
+              icon={<V2Icon name="send" size={22} />}
               // 누르는 순간 포커스가 버튼으로 옮겨 가면 입력칸이 blur 되어 키보드가 닫히고 패널이 손가락 밑에서 내려간다(Chromium·Android). 포커스는 입력칸에 둔다(07-19, 합격 검사 6).
               onMouseDown={(e) => e.preventDefault()}
-            >
-              <span className="mv-tool__face">
-                <V2Icon name="send" size={22} />
-              </span>
-            </button>
+            />
           ) : null}
           {onWill && !showSend ? (
-            <button
-              type="button"
-              className={callWill ? "mv-tool mv-chat__will is-call" : "mv-tool mv-chat__will"}
+            <Button
+              variant="icon"
+              call={callWill}
+              icon={<V2Icon name="quill" size={22} />}
               data-will-button=""
-              data-call={callWill ? "" : undefined}
               aria-label={willSaved ? CHAT_TEXT.willSaved : CHAT_TEXT.will}
               aria-pressed={willOpen ? "true" : "false"}
-              aria-disabled={sendDisabled ? "true" : undefined}
+              inactive={sendDisabled}
               onClick={() => latest.current.onWill?.()}
               // 포커스가 버튼으로 옮겨 가 키보드가 닫히지 않게 한다(보내기 버튼과 같다). 입력 중 경로(onChange)는 부르지 않는다.
               onMouseDown={(e) => e.preventDefault()}
             >
-              <span className="mv-tool__face">
-                <V2Icon name="quill" size={22} />
-                {willSaved ? <i className="mv-chat__will-dot" /> : null}
-              </span>
-            </button>
+              {willSaved ? <i className="mv-chat__will-dot" /> : null}
+            </Button>
           ) : null}
           {trailing ? (
             <div className="mv-chat__trailing" data-chat-trailing="">

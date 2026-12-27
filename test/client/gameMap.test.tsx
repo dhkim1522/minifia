@@ -953,7 +953,7 @@ describe("GameMap — 거절 알림의 소리 신호 (12-10, ui.deny)", () => {
     const { container } = mount(makeView({ count: 6 }), { onEvent: f.onEvent });
     const sig = withSignals();
     fireEvent.click(container.querySelector<HTMLButtonElement>('[data-float="claim"]')!);
-    const chip = [...container.querySelectorAll<HTMLButtonElement>(".mv-claim-sheet .mv-claim-chip")].find((b) => b.textContent === "의사")!;
+    const chip = [...container.querySelectorAll<HTMLButtonElement>(".mv-claim-sheet [data-claim-chip]")].find((b) => b.textContent === "의사")!;
     fireEvent.click(chip);
     f.error("WRONG_PHASE");
     sig.stop();

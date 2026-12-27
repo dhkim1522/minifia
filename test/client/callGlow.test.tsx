@@ -50,7 +50,7 @@ describe("빛남 부품 (HOST-03·04)", () => {
 
   it("VerdictPicker call → 두 단추 모두 is-call·data-call(값 빈 문자열), 없으면 둘 다 없다", () => {
     const on = render(<VerdictPicker onChange={() => {}} call />);
-    const btns = [...on.container.querySelectorAll<HTMLElement>("button.mv-verdict__btn")];
+    const btns = [...on.container.querySelectorAll<HTMLElement>("button[data-verdict]")];
     expect(btns).toHaveLength(2);
     for (const b of btns) {
       expect(b.classList.contains("is-call")).toBe(true);

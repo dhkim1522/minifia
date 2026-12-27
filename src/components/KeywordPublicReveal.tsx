@@ -15,7 +15,7 @@ export function KeywordPublicReveal({ view, still, suspect }: { view: RoomView; 
   if (keyword?.answer === undefined) return null;
   return (
     <div className="mf-phase-event mf-keyword-review" data-phase-event="keyword-public-reveal">
-      <section className="mf-phase-event__card mf-keyword-review__card" aria-label="제시어와 단서">
+      <section className="mf-phase-event__card mf-panel mf-keyword-review__card" aria-label="제시어와 단서">
         <div className={still ? "mf-keyword-review__word is-still" : "mf-keyword-review__word"} data-announce="" role="status">
           <span data-announce-label="" className="mf-keyword-review__label">제시어</span>{" "}
           <strong className="mf-announce__text">{keyword.answer}</strong>
@@ -38,7 +38,7 @@ export function KeywordPublicReveal({ view, still, suspect }: { view: RoomView; 
                     <span className="mf-keyword-review__text" data-answer-missing={text === null ? "" : undefined}>{text ?? "못 냈어요"}</span>
                   </div>
                   {suspect !== undefined && seat !== view.me.seat && (
-                    <Button variant="secondary" className="mf-keyword-review__suspect"
+                    <Button variant="icon" className="mf-keyword-review__suspect"
                       data-public-suspect={String(seat)} aria-label={SUSPECT_TEXT.target(name, marked)}
                       aria-pressed={marked} disabled={!suspect.canChange(seat)}
                       icon={<V2Icon name={marked ? "postitFilled" : "postit"} size={16} />}

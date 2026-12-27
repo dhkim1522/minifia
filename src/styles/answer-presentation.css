@@ -65,21 +65,11 @@
   word-break: keep-all;
 }
 
-.mf-btn.mf-answer-presentation__suspect {
-  background: var(--noir-inset);
-  border-color: var(--crimson-300);
-  color: var(--crimson-300);
-}
-
-.mf-btn.mf-answer-presentation__suspect[aria-pressed="false"]:enabled:is(:active, [data-answer-suspect-touch]) {
-  background: color-mix(in srgb, var(--noir-inset), var(--crimson-300) 12%);
-}
-
-.mf-btn.mf-answer-presentation__suspect[aria-pressed="true"] {
-  background: var(--gray-700);
-  border-color: var(--gray-300);
-  color: var(--gray-50);
-}
+/* 의심 버튼: 공통 보조 버튼에 의심의 붉은색만 준다. 고른 뒤에는 글자가 읽히도록 어두운 면을 쓴다 */
+.mf-answer-presentation__suspect { --pick: var(--crimson-300); --pick-face: var(--noir-inset); }
+.mf-answer-presentation__suspect:enabled svg { color: var(--crimson-300); }
+/* 모바일의 :active 가 늦게 켜져도 누르는 순간부터 눌린 모양이다 */
+.mf-answer-presentation__suspect[data-answer-suspect-touch] { transform: translateY(2px); filter: brightness(0.88); }
 
 .mf-game__panel[data-answer-panel] {
   padding: var(--space-sm) var(--space-md) max(var(--space-md), env(safe-area-inset-bottom));
@@ -106,14 +96,6 @@
 .mf-answer-presentation__order { color: #594b41; }
 .mf-answer-presentation__text { min-block-size: 30px; text-align: start; margin-top: 6px; }
 .mf-answer-presentation__text[data-answer-none] { color: #615144; }
-.mf-btn.mf-answer-presentation__suspect {
-  color: #ffe3e7;
-  border-color: #a36071;
-  background: #6b3445;
-}
-.mf-btn.mf-answer-presentation__suspect[aria-pressed="false"]:enabled:is(:active, [data-answer-suspect-touch]) {
-  background: #812f4a;
-}
 .mf-game__panel[data-answer-panel] > .mf-answer-presentation {
   /* 카메라가 답안 카드 위의 가용 높이를 쓰도록 하단 패널의 흐름에 둔다. */
   width: min(calc(100% - 32px), 352px);

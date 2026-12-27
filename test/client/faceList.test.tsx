@@ -78,13 +78,13 @@ const rulesStarting = (selector: string): string[] => {
 };
 
 describe("FaceList — 고른 칸·줄바꿈·그림 실패·칸 수 (E1 #2~#5)", () => {
-  it("value 칸만 is-on 이고 오른쪽 위 원(.mv-face__mark) 안에 icon 아이콘이 있다", () => {
+  it("value 칸만 aria-pressed 이고 오른쪽 위 원(.mv-face__mark) 안에 icon 아이콘이 있다", () => {
     const { container } = render(<FaceList faces={[face(0), face(1)]} value={1} icon="eye" />);
     const on = container.querySelector('button[data-face="1"]')!;
-    expect(on.classList.contains("is-on")).toBe(true);
+    expect(on.getAttribute("aria-pressed")).toBe("true");
     expect(on.querySelector(".mv-face__mark svg")).toBeTruthy();
     const off = container.querySelector('button[data-face="0"]')!;
-    expect(off.classList.contains("is-on")).toBe(false);
+    expect(off.getAttribute("aria-pressed")).toBe("false");
     expect(off.querySelector(".mv-face__mark")).toBeNull();
   });
 
@@ -149,13 +149,13 @@ describe("FaceList — 고른 칸·줄바꿈·그림 실패·칸 수 (E1 #2~#5)"
   });
 
   it("고른 칸은 공통 선택 모양(금색 2px), 안 고른 얼굴 그림은 밝기 .95와 채도 .92 (E1 #3)", () => {
-    const face_ = rulesStarting(".mv-face").filter((r) => /^\s*\.mv-face\s*\{/.test(r)).join("");
-    expect(face_).toMatch(/border:\s*1px solid var\(--noir-control-line\)/);
+    const { container } = render(<FaceList faces={[face(0)]} value={0} />);
+    expect(container.querySelector("button")!.className).toContain("mf-choice mf-choice--face");
     // 필터는 얼굴 그림에만 건다.
     expect(rulesStarting(".mv-face__img").join("")).toMatch(/brightness\(0?\.95\)\s*saturate\(0?\.92\)/);
-    expect(rulesStarting(".mv-face.is-on .mv-face__img").join("")).toMatch(/filter:\s*none/);
+    expect(rulesStarting('.mv-face[aria-pressed="true"] .mv-face__img').join("")).toMatch(/filter:\s*none/);
     // 테두리와 면은 ds.css 의 공통 선택 규칙이 정한다(결정 0141)
-    expect(readFileSync("src/styles/ds.css", "utf8")).toMatch(/\.mv-face,[\s\S]*?\[aria-pressed="true"\][\s\S]*?var\(--noir-accent\)/);
+    expect(readFileSync("src/styles/ds.css", "utf8")).toMatch(/\.mf-choice,[\s\S]*?\[aria-pressed="true"\][\s\S]*?var\(--noir-accent\)/);
     expect(rulesStarting(".mv-face__mark").join("")).toMatch(/width:\s*26px/);
   });
 

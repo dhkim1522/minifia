@@ -234,11 +234,11 @@ describe("HeadStack 8페이즈 칸(DAY-04, GHOST-02)", () => {
     expect(/import\s+\{[^}]*\bROLES?\b[^}]*\}/.test(src)).toBe(false);
   });
 
-  it("이름표는 space-xs 간격, 지목한 이름표는 어두운 면과 밝은 테두리, 유령 이름표는 불투명", () => {
+  it("이름표는 space-xs 간격, 지목한 이름표는 밝은 면과 금색 테두리, 유령 이름표는 불투명", () => {
     expect(rulesFor(V2_CSS, ".mv-head")[0] ?? "").toContain("gap: var(--space-xs)");
     const mine = rulesFor(V2_CSS, ".mv-tag.is-mine").join(";");
     expect(mine).toContain("background: var(--noir-control-on)");
-    expect(mine).toContain("box-shadow: inset 0 0 0 2px var(--noir-paper)");
+    expect(mine).toContain("box-shadow: inset 0 0 0 2px var(--noir-accent)");
     // 09.1-09(UI-SPEC 시안과 다르게 7): 몸이 0.26 안개라 이름표는 불투명
     const ghost = rulesFor(V2_CSS, ".mv-tag.is-ghost").join(";");
     expect(ghost).not.toContain("opacity");

@@ -8,7 +8,7 @@
 .mv-head { display: inline-flex; flex-direction: column; align-items: center; gap: var(--space-xs); }
 .mv-tag { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 2px var(--space-sm); border-radius: 5px; background: color-mix(in srgb, var(--noir-inset) 94%, transparent); color: var(--gray-50); font: var(--type-label-strong); white-space: nowrap; text-shadow: var(--shadow-text); box-shadow: inset 0 1px 0 var(--noir-line); }
 .mv-tag.is-me { box-shadow: inset 0 0 0 1.5px var(--gray-100); }
-.mv-tag.is-mine { background: var(--noir-control-on); color: var(--noir-paper); text-shadow: none; box-shadow: inset 0 0 0 2px var(--noir-paper); }
+.mv-tag.is-mine { background: var(--noir-control-on); color: var(--noir-paper); text-shadow: none; box-shadow: inset 0 0 0 2px var(--noir-accent); }
 .mv-tag.is-blink { animation: mv-blink 0.9s ease-in-out infinite; }
 @keyframes mv-blink { 0%, 100% { box-shadow: inset 0 0 0 0 transparent; } 50% { box-shadow: inset 0 0 0 2px var(--gray-100), 0 0 10px rgba(230, 232, 238, 0.6); } }
 .mv-tag.is-away { outline: 1px dashed var(--noir-silver); outline-offset: -1px; }
@@ -85,23 +85,16 @@
 .mv-chat__card[data-card="will"] .mv-chat__card-title [data-player-name] { background: var(--noir-inset); border-radius: var(--radius-sm); padding-inline: var(--space-xs); }
 .mv-chat__card[data-card="note"] .mv-chat__card-text { font-family: var(--font-hand); }
 .mv-chat__card--mafia[data-card="note"] .mv-chat__card-title { color: var(--crimson-700); }
-/* 입력줄(16페이즈, V-6): 동작·보내기·유언은 48 원, 입력칸도 48 이라 가운데 정렬 하나면 된다. 폭 360: 동작 48 + 입력칸 + 보내기 48 + 유언 48, 간격 8 → 입력칸 160 */
+/* 입력줄: 단추는 공통 Button(icon) 44 이고 입력칸도 방 안에서는 44 다(room-chat.css) */
 .mv-chat__form { position: relative; display: flex; align-items: center; gap: var(--space-sm); }
 .mv-chat__field { position: relative; display: flex; flex: 1; min-width: 0; }
 /* 유언 단계 잠금(22-11 P22-9): 입력칸은 비활성 면, 안내 글자 없음. 기록 칸·높이는 채팅 패널 그대로 */
 .mv-chat__input:disabled { background: var(--noir-off); border-color: var(--noir-off-line); cursor: default; }
 .mv-chat__input { flex: 1; min-width: 0; height: var(--control-input); box-sizing: border-box; padding: 0 var(--space-md); border-radius: var(--noir-control-radius); border: 1px solid var(--night-600); background: var(--noir-inset); color: var(--gray-100); font: var(--type-body); user-select: text; border-color: var(--noir-line); }
-/* 아이콘 단추(16페이즈, V-1·V-6): 단추 상자가 곧 면이다 — 44×44 정사각(radius-badge), 글 없음. 입력줄 단추만 48 원(아래 .mv-chat__* 규칙). 누르기 44 이상 */
-.mv-tool { position: relative; display: flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: var(--tap-min); height: var(--tap-min); padding: 0; border: 1px solid var(--noir-control-line); border-radius: var(--noir-control-radius); background: var(--noir-control); color: var(--noir-paper); font-family: var(--font-ui); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.mv-tool__face { position: relative; flex: none; display: grid; place-items: center; width: 100%; height: 100%; }
-.mv-chat__emote, .mv-chat__send, .mv-chat__will { width: var(--control-input); height: var(--control-input); border-radius: var(--noir-control-radius); }
-/* 보낼 글이 없거나 잠깐 막힌 보내기: 누를 수 있지만 비활성과 같은 색 */
-.mv-chat__send.is-dim { background: var(--noir-off); border-color: var(--noir-off-line); color: var(--noir-off-ink); }
-.mv-tool:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
-/* 시트 닫기(16페이즈, V-7): × 아이콘 하나가 가운데인 44×44 단추. 글 여백 없음 */
+/* 시트 닫기: 옷장 시트(DressSheet)만 쓴다. 다른 시트는 SheetHead 가 닫기를 그린다 */
 .mv-closepill { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: var(--tap-min); height: var(--tap-min); min-width: var(--tap-min); min-height: var(--tap-min); padding: 0; border: 1px solid var(--noir-control-line); border-radius: var(--noir-control-radius); background: var(--noir-control); color: var(--noir-paper); font-family: var(--font-ui); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .mv-closepill:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
-/* 입력줄 깃펜(유언 쓰기): [입력칸][보내기][유언]. 14페이즈: 여분 margin-left 8 은 없앴다(입력칸 약 172 확보, UI-SPEC). 면·눌림은 .mv-tool */
+/* 저장된 유언이 있다는 점 */
 .mv-chat__will-dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--gray-100); }
 .mv-chat__input:focus-visible, .mv-chat__newdot:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
 [data-suspect-notice] svg { color: var(--crimson-300); }
@@ -109,16 +102,10 @@
 .mv-chat__trailing { display: flex; flex: none; align-items: center; }
 /* 한 판 더(ReadyPill): 모양은 .mf-btn--primary. 이름과 인원을 한 줄 가운데에 둔다 */
 .mv-ready__count { font-variant-numeric: tabular-nums; }
-/* 입력줄 동작 버튼(10페이즈): 입력줄 맨 앞, 이름표 단추(.mv-tool). 판 칸 포커스 링은 같은 값 */
-.mv-emote-tray__cell:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
 /* 동작 판: 입력줄 윗변에서 8px 위, 폭은 입력줄(= 폰 폭 − 32), 위로 자란다. 5열 격자에 아랫줄 4칸은 가운데(칸 폭 = (판 폭 − 16 − 32) / 5) */
 .mv-emote-tray { position: absolute; left: 0; right: 0; bottom: calc(100% + var(--space-sm)); z-index: calc(var(--z-overlay) + 1); box-sizing: border-box; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); grid-auto-rows: 56px; gap: var(--space-sm); padding: var(--space-sm); border-radius: var(--noir-control-radius); background: var(--noir-panel); border: 1px solid var(--night-600); font-family: var(--font-ui); color: var(--gray-100); border-color: var(--noir-line); box-shadow: var(--noir-rail), var(--shadow-card); }
-.mv-emote-tray__cell { grid-column: span 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; padding: 0; border: 0; border-radius: var(--noir-control-radius); background: transparent; color: var(--gray-100); font-family: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; white-space: nowrap; cursor: pointer; }
+.mv-emote-tray .mv-emote-tray__cell { grid-column: span 2; gap: 2px; min-width: 0; min-height: 0; line-height: 1.2; white-space: nowrap; }
 .mv-emote-tray__cell:nth-child(6) { grid-column: 2 / span 2; }
-.mv-emote-tray__cell:active { background: var(--night-600); }
-.mv-emote-tray__cell[aria-disabled="true"] { color: var(--noir-off-ink); cursor: default; }
-.mv-emote-tray__cell[aria-disabled="true"]:active { background: transparent; }
-.mv-emote-tray__cell.is-playing { box-shadow: inset 0 0 0 2px var(--noir-accent); }
 /* 판이 열려 있는 동안 떠 있는 버튼 묶음은 숨겨 판과 겹치지 않게 한다(CSS 만, 판이 닫히면 돌아온다) */
 body:has([data-emote-tray]) .mf-float { visibility: hidden; }
 /* 판 등장: opacity 만(transform 없음). 모션 줄이기에서는 없다 */
@@ -198,10 +185,9 @@ body:has([data-emote-tray]) .mf-float { visibility: hidden; }
 @keyframes mv-stamp { 0% { transform: rotate(-10deg) scale(2.2); opacity: 0; } 70% { transform: rotate(-10deg) scale(0.92); opacity: 1; } 100% { transform: rotate(-10deg) scale(1); } }
 
 
-/* 생사 투표: 색은 부품이 단 .is-safe·.is-danger, 상태는 ds.css 가 정한다(결정 0141). 역할 색은 쓰지 않는다 */
+/* 생사 투표: 칸은 공통 Choice(card)를 아이콘과 글자 한 줄로 놓는다. 색은 .is-safe·.is-danger 다(결정 0141). 역할 색은 쓰지 않는다 */
 .mv-verdict { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm); }
-.mv-verdict__btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 84px; border-radius: var(--noir-control-radius); border: 1px solid var(--noir-control-line); background: var(--noir-control); font: var(--type-body-strong); cursor: pointer; }
-.mv-verdict__btn:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
+.mv-verdict .mf-choice { flex-direction: row; min-height: var(--control-button); font: var(--type-body-strong); }
 
 /* 빛남(14-04, HOST-03·04, UI-SPEC "빛남 계약"): "지금 이걸 누르세요". light-lamp 테두리 + 정지 빛(--glow-ring, ::after),
  * 그 위에 짙은 층(--glow-ring-peak, ::before)이 처음 약 6초(5.5초) 동안 opacity 만 오가다 멈춘다 — box-shadow 값 자체는 움직이지 않는다.
@@ -212,9 +198,7 @@ body:has([data-emote-tray]) .mf-float { visibility: hidden; }
 @keyframes mv-call-pulse { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 .mv-chat__field.is-call::after { border-radius: var(--noir-control-radius); }
 .mv-chat__field.is-call::before { border-radius: var(--noir-control-radius); }
-.mv-chat__will.is-call::after, .mv-chat__will.is-call::before { border-radius: inherit; }
-/* 52 원 열 단추·48 원 떠 있는 단추가 빛나면 빛 테두리가 상자(= 면)를 따라간다 — 원 */
-.mv-sound.is-call::after, .mv-sound.is-call::before, .mv-float.is-call::after, .mv-float.is-call::before { border-radius: inherit; }
+.mv-sound.is-call::after, .mv-sound.is-call::before { border-radius: inherit; }
 
 @media (prefers-reduced-motion: reduce) {
   .mv-toast, .mv-ring__bar, .mv-phase__hint { transition: none; }
@@ -234,38 +218,32 @@ body:has([data-emote-tray]) .mf-float { visibility: hidden; }
 .mv-phase__side { display: flex; align-items: flex-start; flex: none; gap: var(--space-sm); }
 
 /* 얼굴 목록(승인 .mv-faces, bundle.css 124-132, 9페이즈 NIGHT-09). 역할마다 생김새가 같다 — 진홍·놋쇠 없음, 면 대비와 테두리만 쓴다.
-   칸 크기는 승인 값 그대로(안쪽 4 2 6, 테두리 2, 원 26). 애니메이션 없음. */
+   칸의 면과 상태는 공통 Choice(face)다. */
 .mv-faces { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-sm); }
-.mv-face { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 100px; padding: 4px 2px 6px; border-radius: var(--noir-control-radius); border: 1px solid var(--noir-control-line); background: var(--noir-control); color: var(--noir-paper); font-family: var(--font-ui); cursor: pointer; }
+.mv-face { min-height: 100px; padding: 4px 2px 6px; }
 .mv-face[aria-disabled="true"] :is(.mv-face__img, .mv-face--fallback) { opacity: var(--noir-off-art); }
-.mv-face:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
 .mv-face__img { width: 100%; aspect-ratio: 1; object-fit: contain; filter: brightness(0.95) saturate(0.92); }
-.mv-face.is-on .mv-face__img { filter: none; }
+.mv-face[aria-pressed="true"] .mv-face__img { filter: none; }
 /* 그림이 안 떠도 이름과 선택은 그대로: 자리 구분색 원이 그림 자리를 채운다 */
 .mv-face--fallback { display: grid; place-items: center; width: 100%; aspect-ratio: 1; }
 .mv-face--fallback i { width: 56%; aspect-ratio: 1; border-radius: var(--radius-pill); }
 /* 8자 닉네임은 칸 안에서 두 줄까지 줄바꿈한다. 말줄임·nowrap 없음(UI-SPEC 다르게 하는 곳 9) */
-.mv-face__name { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; font-size: 14px; line-height: 1.3; font-weight: 700; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+.mv-face__name { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; font-size: 14px; line-height: 1.3; font-weight: 700; text-align: center; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
 /* 마피아 합의 배지(15페이즈 D-05, 결정 0074): 칸 안 오른쪽 아래 절대 위치 — 칸 크기·간격·순서를 바꾸지 않는다. 진홍·놋쇠 없음. */
 .mv-face__count { position: absolute; right: 6px; bottom: 6px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; border-radius: var(--radius-pill); background: var(--noir-paper); color: var(--noir-ink); font-size: 14px; line-height: 1; font-weight: 700; pointer-events: none; }
 .mv-face__mark { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-pill); background: var(--gray-100); color: var(--night-900); }
 
 /* 유언·쪽지 시트(9페이즈 WILL-01·NIGHT-12). 폭 = 부모 − 20(좌우 10). 진홍은 .mv-will--mafia(쪽지)에만 있다 */
 .mv-will { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; width: calc(100% - 20px); margin: 0 auto; padding: 12px; border-radius: var(--noir-surface-radius); background: var(--noir-sheet-light), var(--noir-panel); border: 1px solid var(--night-600); box-shadow: var(--noir-rail), var(--shadow-card); font-family: var(--font-ui); color: var(--gray-100); border-color: var(--noir-line); }
-.mv-will__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
-.mv-will__title { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap-min); padding-left: 4px; font: var(--type-section); color: var(--noir-paper); }
-.mv-will__close { color: var(--gray-300); }
+.mv-will__title { display: inline-flex; align-items: center; gap: 6px; }
 .mv-will__text { width: 100%; box-sizing: border-box; padding: 12px; border-radius: var(--noir-control-radius); border: 1px solid var(--night-600); background: var(--stationery-paper, none) center / cover no-repeat, var(--noir-paper); color: var(--noir-ink); font: var(--type-hand-note); resize: none; user-select: text; border-color: var(--noir-line); }
 [data-will-sheet="will"] .mv-will__text { font: var(--type-body); }
 .mv-will--mafia .mv-will__text { background-image: var(--stationery-note, none); }
 .mv-will__text::placeholder { font: var(--type-body); color: var(--noir-ink); opacity: 0.74; }
 .mv-will__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
 .mv-will__count { font: var(--type-label); color: var(--gray-300); font-variant-numeric: tabular-nums; }
-.mv-will__save { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control-input); padding: 0 var(--space-md); border-radius: var(--noir-control-radius); border: 0; background: var(--noir-paper); color: var(--noir-ink); font: var(--type-body-strong); cursor: pointer; box-shadow: inset 0 0 0 1px var(--noir-paper-line), inset 0 0 0 3px var(--noir-paper); }
-.mv-will__save:is([disabled], [aria-disabled="true"]) { background: var(--noir-off); color: var(--noir-off-ink); cursor: default; box-shadow: inset 0 0 0 1px var(--noir-off-line); }
 .mv-will--mafia { border-color: var(--crimson-700); }
 .mv-will--mafia .mv-will__title { color: var(--crimson-300); }
-.mv-will__text:focus-visible, .mv-will__save:focus-visible, .mv-will__close:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
 
 /* 차례 알약의 마지막 5초(09.1-07, UI-SPEC A-3): 헤더 시간 링 .mv-ring.is-urgent 와 같은 timerTone 한 호출의 결과(data-turn-tone)다. 진홍은 역할과 무관한 시간 신호.
    게임 화면 틀 파일(game.css)에는 진홍 변수를 두지 않는 규칙이 있어 시간 색은 여기에 둔다. */
@@ -290,35 +268,26 @@ body:has([data-emote-tray]) .mf-float { visibility: hidden; }
 @keyframes mv-claim-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes mv-claim-out { from { opacity: 1; } to { opacity: 0; } }
 
-/* 오른쪽 아래 떠 있는 둥근 버튼(09.1.1-08, UI-SPEC A-2·B-1): 지름 48(control-input), 면 night-700, 테두리 1px night-600, 안에 아이콘 24. 시트가 열려 있으면 안쪽 테두리 2px gray-100 */
-/* 떠 있는 단추(16-06): 상자가 곧 둥근 면(지름 48 = --control-input)이다. 점·눌림은 상자에 붙는다. 아이콘 단추라 라벨은 없다. */
-.mv-float { position: relative; display: grid; place-items: center; flex: none; box-sizing: border-box; width: var(--control-input); height: var(--control-input); padding: 0; border: 1px solid var(--noir-control-line); border-radius: var(--noir-control-radius); background: var(--noir-control); color: var(--noir-paper); font-family: var(--font-ui); cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
-.mv-float:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
+/* 오른쪽 아래 떠 있는 단추(09.1.1-08): 공통 Button(icon). 묶음이 누르기를 통과시키므로 단추만 다시 받는다 */
+.mv-float { width: var(--control-input); height: var(--control-input); pointer-events: auto; }
 .mv-float__dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--gray-100); }
 
 
-/* 배지 칩 시트(09.1.1-08): 틀은 유언 시트(.mv-will)와 같은 값. 칩 높이 44(tap-min)·안쪽 좌우 16·pill, 선택 칩은 gray-100 면·night-900 글자. 진홍·놋쇠 없음 */
-.mv-claim-sheet { display: flex; flex-direction: column; gap: var(--space-sm); box-sizing: border-box; width: calc(100% - 20px); margin: 0 auto; padding: 12px; border-radius: var(--noir-surface-radius); background: var(--night-800); border: 1px solid var(--night-600); box-shadow: var(--shadow-card); font-family: var(--font-ui); color: var(--gray-100); animation: mv-claim-sheet-in var(--dur-fast) ease-out both; }
+/* 배지 칩 시트(09.1.1-08): 틀은 유언 시트(.mv-will)와 같은 값. 머리는 SheetHead, 칩은 공통 Choice(chip) */
+.mv-claim-sheet { display: flex; flex-direction: column; gap: var(--space-sm); box-sizing: border-box; width: calc(100% - 20px); margin: 0 auto; padding: 12px; border-radius: var(--noir-surface-radius); background: var(--noir-panel); border: 1px solid var(--noir-line); box-shadow: var(--shadow-card); font-family: var(--font-ui); color: var(--gray-100); animation: mv-claim-sheet-in var(--dur-fast) ease-out both; }
 @keyframes mv-claim-sheet-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.mv-claim-sheet__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
-.mv-claim-sheet__title { display: inline-flex; align-items: center; min-height: var(--tap-min); padding-left: var(--space-xs); font-size: 16px; line-height: 1.5; font-weight: 700; color: var(--gray-50); }
-.mv-claim-sheet__close { display: grid; place-items: center; width: var(--tap-min); height: var(--tap-min); padding: 0; border: 0; border-radius: var(--noir-control-radius); background: none; color: var(--gray-300); cursor: pointer; }
-.mv-claim-sheet__chips { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
-.mv-claim-chip { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: var(--tap-min); padding: 0 var(--space-md); box-sizing: border-box; border-radius: var(--noir-control-radius); border: 1px solid var(--night-600); background: var(--night-700); color: var(--gray-100); font-family: inherit; font-size: 16px; line-height: 1.5; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .mv-claim-sheet__hint { margin: 0; font-size: 14px; line-height: 1.4; color: var(--gray-300); }
-.mv-claim-chip:focus-visible, .mv-claim-sheet__close:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
 
-/* 귓속말 한 줄 시트(09.1.1-09, UI-SPEC B-2): 틀은 유언 시트(.mv-will)와 같은 값. 높이 12 + 44 + 8 + 48 + 12 = 124. 진홍·놋쇠·밝은 종이 면 없음 */
+/* 귓속말 한 줄 시트(09.1.1-09, UI-SPEC B-2): 틀은 유언 시트(.mv-will)와 같은 값. 머리는 SheetHead. 높이 12 + 44 + 8 + 48 + 12 = 124 */
 .mv-line-sheet { display: flex; flex-direction: column; gap: var(--space-sm); box-sizing: border-box; width: calc(100% - 20px); margin: 0 auto; padding: 12px; border-radius: var(--noir-surface-radius); background: var(--noir-panel); border: 1px solid var(--night-600); box-shadow: var(--noir-rail), var(--shadow-card); font-family: var(--font-ui); color: var(--gray-100); border-color: var(--noir-line); }
-.mv-line__head { display: flex; align-items: center; gap: var(--space-sm); height: var(--tap-min); }
 .mv-line__peer { display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 0; padding-left: var(--space-xs); color: var(--gray-50); }
 .mv-line__name { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; font-size: 14px; line-height: 1.4; font-weight: 700; color: var(--gray-50); }
 .mv-line__count { flex: none; font-size: 14px; line-height: 1.4; font-weight: 400; color: var(--gray-300); font-variant-numeric: tabular-nums; }
 .mv-line__row { display: flex; gap: var(--space-sm); height: var(--control-input); }
 .mv-line__input { flex: 1; min-width: 0; height: var(--control-input); box-sizing: border-box; padding: 0 var(--space-md); border-radius: var(--noir-control-radius); border: 1px solid var(--night-600); background: var(--noir-inset); color: var(--gray-100); font-family: inherit; font-size: 16px; user-select: text; border-color: var(--noir-line); }
 .mv-line__input::placeholder { color: var(--gray-300); }
-.mv-line__send { display: grid; place-items: center; flex: none; width: var(--control-input); height: var(--control-input); padding: 0; border: 1px solid var(--noir-control-line); border-radius: var(--noir-control-radius); background: var(--noir-control); color: var(--noir-paper); cursor: pointer; }
-.mv-line__input:focus-visible, .mv-line__send:focus-visible, .mv-line__close:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
+/* 보내기는 공통 Button(icon)을 입력칸 높이에 맞춘다 */
+.mv-line__send { width: var(--control-input); height: var(--control-input); }
 
 /* 채팅의 비공개 귓속말 블록(받은·보낸, UI-SPEC B-3): 면 night-700, 반경 8, 안쪽 8/12, 왼쪽 3px gray-100 막대. 첫 줄 아이콘 16 + "{A} → 나" 14px 700, 본문 14px 400 감김 */
 .mv-chat__whisper { display: flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-sm) 12px; border-radius: var(--radius-sm); background: var(--noir-raised); border-left: 3px solid var(--gray-100); border-left-color: var(--noir-silver); }
@@ -326,11 +295,8 @@ body:has([data-emote-tray]) .mf-float { visibility: hidden; }
 .mv-chat__whisper-text { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 400; color: var(--gray-100); word-break: keep-all; overflow-wrap: anywhere; }
 
 /* 마지막 3인 한마디 칩 시트(09.1.1-15, UI-SPEC E-2): 채팅 패널 자리를 그대로 덮는다 — 높이 = 패널 높이(--mf-panel-h, 188 · 244), 아랫변 = 키보드 올림, 면은 패널과 같은 night-800.
-   칩 높이 44, 안쪽 좌우 16, 칩 사이 8, 줄 바꿈. 최대 3줄 = 44×3 + 8×2 = 148, 안쪽 위아래 12 → 172 ≤ 188. 새 색·14 미만 글자·진홍 없음 */
+   칩은 공통 Button(secondary) 높이 44, 사이 8, 줄 바꿈. 최대 3줄 = 44×3 + 8×2 = 148, 안쪽 위아래 12 → 172 ≤ 188 */
 .mv-speak-sheet { position: absolute; left: 0; right: 0; bottom: var(--mf-kb-lift, 0px); z-index: calc(var(--z-overlay) + 1); height: var(--mf-panel-h, 188px); box-sizing: border-box; display: flex; flex-wrap: wrap; align-content: flex-start; gap: var(--space-sm); padding: 12px var(--space-md); overflow: hidden; background: color-mix(in srgb, var(--night-800) 97%, transparent); border-radius: var(--noir-surface-radius) var(--noir-surface-radius) 0 0; font-family: var(--font-ui); color: var(--gray-100); }
-.mv-speak-chip { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: var(--tap-min); box-sizing: border-box; padding: 0 var(--space-md); border-radius: var(--noir-control-radius); border: 1px solid var(--night-600); background: var(--night-700); color: var(--gray-100); font-family: inherit; font-size: 16px; line-height: 1.5; font-weight: 700; white-space: nowrap; cursor: pointer; }
-.mv-speak-chip.is-write { border-color: var(--gray-100); background: none; }
-.mv-speak-chip:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
 /* 인용 카드(UI-SPEC E-2): 일반 발언에는 본문 규격을 적용하고 최대 두 줄을 표시한다. */
 .mv-quote { margin: 0; width: 100%; box-sizing: border-box; padding: var(--space-sm) var(--space-md); border-radius: var(--noir-control-radius); background: color-mix(in srgb, var(--noir-inset) 96%, transparent); border: 1.5px solid var(--gray-100); font: var(--type-body); color: var(--gray-50); text-align: center; word-break: keep-all; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; opacity: 0; transition: opacity var(--dur-med) var(--ease-out); pointer-events: none; border-color: var(--noir-silver); }
 .mv-quote.is-on { opacity: 1; }

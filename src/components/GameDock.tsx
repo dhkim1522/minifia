@@ -3,6 +3,8 @@ import type { MouseEvent, PointerEvent, ReactNode, RefObject } from "react";
 import type { ChatChannel } from "../../shared/protocol";
 import type { ChatStore } from "../net/chatStore";
 import type { ChatPanelMessage } from "./v2/ChatPanel";
+import { Button } from "./Button";
+import { Choice } from "./Choice";
 import { PlayerName } from "./PlayerName";
 import { PlayerPortrait } from "./PlayerPortrait";
 import { SUSPECT_HOLD_MS, TableControls } from "./TableControls";
@@ -286,7 +288,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
         </button>
       ) : null}
       {pane !== "closed" ? (
-        <div ref={paneRef} id={id} className="mf-game-dock__pane" data-dock-pane={pane}
+        <div ref={paneRef} id={id} className="mf-game-dock__pane" data-dock-pane={pane} data-dock-choosing={pane === "people" && actionNeedsConfirmation && armed ? "" : undefined}
           data-wide-roster={pane === "people" && wideRoster ? "" : undefined} role="region" inert={paused && pane !== "people" && !selection.writing}
           aria-label={pane === "chat" ? "채팅" : pane === "people" ? title : "더 보기"}>
           <button type="button" className="mf-game-dock__handle" data-dock-handle="" aria-label="아래 창 닫기"
@@ -300,13 +302,11 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
                 <strong>{title}</strong>
                 {pageCount > 1 ? (
                   <div className="mf-game-dock__pagination">
-                    <button type="button" data-people-prev="" aria-label="이전 참가자" aria-disabled={page === 0} onClick={() => changePage(-1)}>
-                      <V2Icon name="chevronRight" size={18} />
-                    </button>
+                    <Button variant="text" className="mf-btn--icon" data-people-prev="" aria-label="이전 참가자" inactive={page === 0}
+                      icon={<V2Icon name="chevronRight" size={20} />} onClick={() => changePage(-1)} />
                     <span data-people-page="" aria-live="polite">{page + 1}/{pageCount}</span>
-                    <button type="button" data-people-next="" aria-label="다음 참가자" aria-disabled={page + 1 === pageCount} onClick={() => changePage(1)}>
-                      <V2Icon name="chevronRight" size={18} />
-                    </button>
+                    <Button variant="text" className="mf-btn--icon" data-people-next="" aria-label="다음 참가자" inactive={page + 1 === pageCount}
+                      icon={<V2Icon name="chevronRight" size={20} />} onClick={() => changePage(1)} />
                   </div>
                 ) : null}
               </div>
@@ -333,13 +333,13 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
           ) : pane === "chat" ? chat : tools}
         </div>
       ) : null}
-      <nav className="mf-game-dock__tabs" aria-label="게임 메뉴">
+      <nav className="mf-tabs mf-game-dock__tabs" aria-label="게임 메뉴">
         {TABS.map(({ id: tab, label, icon }) => {
           const vote = tab === "people" && voting;
           const pending = tab === "people" && actionNeedsConfirmation && !armed;
           const count = tab === "chat" ? unread : 0;
           return (
-            <button key={tab} ref={(node) => { tabs.current[tab] = node; }} type="button" data-dock-tab={tab} data-dock-vote={vote ? "" : undefined}
+            <Choice key={tab} ref={(node) => { tabs.current[tab] = node; }} kind="tab" selected={pane === tab} data-dock-tab={tab} data-dock-vote={vote ? "" : undefined}
               data-dock-pending={pending ? "" : undefined}
               disabled={!contents[tab] || (paused && tab !== "people")} aria-label={vote ? "지목" : pending ? "고르기" : count > 0 ? `${label}, 읽지 않은 메시지 ${count}개` : label}
               aria-expanded={pane === tab} aria-controls={pane === tab ? id : undefined}
@@ -350,10 +350,10 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
               onMouseDown={holdInputUntilTap}
               onClick={(event) => afterSwipe(event, () => open(pane === tab && !pending ? "closed" : tab))}
               {...(tab === "people" ? { onPointerUp: (event: PointerEvent<HTMLButtonElement>) => endSwipe(event, -1, () => open(tab)), onPointerCancel: () => { gesture.current = undefined; } } : {})}>
-              <V2Icon name={icon} size={21} />
+              <V2Icon name={icon} size={20} />
               <span className="mf-game-dock__name">{vote ? "지목" : pending ? "고르기" : label}</span>
               {count > 0 ? <span data-dock-unread="" className="mf-game-dock__unread" aria-hidden="true">{count}</span> : null}
-            </button>
+            </Choice>
           );
         })}
       </nav>

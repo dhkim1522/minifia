@@ -138,7 +138,7 @@ const typings = (send: Send): ClientMessage[] => sent(send).filter((x) => x.t ==
 const willBtn = (c: ParentNode): HTMLButtonElement | null => c.querySelector<HTMLButtonElement>("[data-will-button]");
 const sheet = (c: ParentNode, kind: "will" | "note" = "will"): HTMLElement | null => c.querySelector<HTMLElement>(`[data-will-sheet="${kind}"]`);
 const area = (c: ParentNode): HTMLTextAreaElement => c.querySelector("textarea.mv-will__text") as HTMLTextAreaElement;
-const saveBtn = (c: ParentNode): HTMLButtonElement => c.querySelector(".mv-will__save") as HTMLButtonElement;
+const saveBtn = (c: ParentNode): HTMLButtonElement => c.querySelector("[data-will-save]") as HTMLButtonElement;
 const closeBtn = (c: ParentNode): HTMLButtonElement => c.querySelector('.mv-will [aria-label="닫기"]') as HTMLButtonElement;
 
 beforeEach(() => {

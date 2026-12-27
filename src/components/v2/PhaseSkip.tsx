@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { ClientMessage, RoomView } from "../../../shared/protocol";
 import { usePendingServerTime } from "../../net/usePendingServerTime";
 import { useViewChoice } from "../../net/useViewChoice";
+import { Button } from "../Button";
 import { HeadCount } from "./HeadCount";
 import { V2Icon } from "./V2Icon";
 
@@ -37,21 +38,21 @@ export function PhaseSkip({ view, offset, canSend, send, rejected = 0, tutorial 
   };
 
   return (
-    <button
+    <Button
       key={opensAt}
-      type="button"
+      variant="secondary"
       className="mf-phase-skip"
       data-phase-skip=""
       data-end-discussion={view.phase === "discussion" ? "" : undefined}
       aria-label={`스킵, ${total}명 중 ${count}명 동의`}
       aria-pressed={pressed === true}
-      aria-disabled={!canSend || undefined}
+      inactive={!canSend}
+      icon={<V2Icon name={pressed ? "check" : "skip"} size={16} />}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onToggle}
     >
-      <V2Icon name={pressed ? "check" : "skip"} size={16} />
       <span>스킵</span>
       <HeadCount count={count} total={total} />
-    </button>
+    </Button>
   );
 }

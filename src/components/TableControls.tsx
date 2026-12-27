@@ -1,5 +1,6 @@
 import type { PublicPlayer } from "../../shared/protocol";
 import { SUSPECT_TEXT } from "../game/suspectView";
+import { Choice } from "./Choice";
 import { PlayerName } from "./PlayerName";
 import { PlayerPortrait } from "./PlayerPortrait";
 import { V2Icon } from "./v2/V2Icon";
@@ -61,7 +62,7 @@ export function TableControls({ players, self, focus, selected, readOnly = false
         if (isSelf && pick === undefined) {
           const label = `${player.nickname}, 나${count > 0 ? `, ${SUSPECT_TEXT.count(count)}` : ""}`;
           return (
-            <div key={seat} className="mf-table-controls__seat" data-table-seat={seat} data-table-self=""
+            <div key={seat} className="mf-choice mf-choice--face mf-table-controls__seat" data-table-seat={seat} data-table-self=""
               role="group" aria-label={label}>
               {portrait}
               {cardName}
@@ -72,7 +73,6 @@ export function TableControls({ players, self, focus, selected, readOnly = false
         const tally = night?.tally.get(seat) ?? 0;
         const sure = night?.sure === seat;
         const chooseDisabled = readOnly || (pick !== undefined && (pick.disabled === true || !pick.seats.has(seat)));
-        const call = !chooseDisabled && night?.callSeats?.has(seat) === true;
         const canHold = cards && identity === null && suspectHold?.seats.has(seat) === true;
         const disabled = chooseDisabled && !canHold;
         const actionName = chooseDisabled ? player.nickname : pick?.label(player.nickname, player.seat) ?? `${player.nickname}님 바라보기`;
@@ -80,16 +80,18 @@ export function TableControls({ players, self, focus, selected, readOnly = false
         const label = count > 0 ? `${name}, ${SUSPECT_TEXT.count(count)}${myNote ? ", 내가 의심하는 사람" : ""}`
           : sure ? `${name}, 확정` : tally > 0 ? `${name}, ${tally}명 선택` : name;
         const pressed = (pick ? pick.mine : selected ?? focus) === seat;
+        // 고를 수 있는 사람은 깜빡이는 금빛, 이미 고른 사람은 밝은 면과 체크로 구별한다
+        const call = !chooseDisabled && !pressed && night?.callSeats?.has(seat) === true;
         return (
-          <button key={seat} type="button" className={`mf-table-controls__seat${call ? " is-call" : ""}`}
-            data-face={night && (identity !== null || pick?.seats.has(seat)) ? seat : undefined} data-call={call ? "" : undefined}
+          <Choice key={seat} kind="face" selected={pressed} call={call} className="mf-table-controls__seat"
+            data-face={night && (identity !== null || pick?.seats.has(seat)) ? seat : undefined}
             data-night-ally={isAlly ? "" : undefined}
             data-suspect-holdable={canHold ? "" : undefined}
             data-table-seat={seat} data-table-self={isSelf ? "" : undefined} data-table-readonly={readOnly ? "" : undefined} {...(pick !== undefined && pick.seats.has(seat) ? {
               "data-pick": seat,
               ...(pick.attr ? { [pick.attr]: seat } : {}),
             } : {})}
-            aria-label={label} aria-pressed={pressed} disabled={disabled} aria-disabled={disabled || undefined}
+            aria-label={label} disabled={disabled} inactive={disabled}
             aria-keyshortcuts={canHold ? "Shift+Enter" : undefined}
             onKeyDown={(event) => {
               if (!canHold || !event.shiftKey || event.key !== "Enter" || event.repeat) return;
@@ -103,7 +105,7 @@ export function TableControls({ players, self, focus, selected, readOnly = false
             {countBadge}
             {holdingSuspect === seat ? (
               <svg className="mf-table-controls__suspect-progress" data-suspect-hold="" aria-hidden="true">
-                <rect x="1.5%" y="1.5%" width="97%" height="97%" rx="8" pathLength="100" style={{
+                <rect x="1.5%" y="1.5%" width="97%" height="97%" rx="11" pathLength="100" style={{
                   animationDelay: `${SUSPECT_PROGRESS_DELAY_MS}ms`,
                   animationDuration: `${SUSPECT_HOLD_MS - SUSPECT_PROGRESS_DELAY_MS}ms`,
                 }} />
@@ -111,7 +113,7 @@ export function TableControls({ players, self, focus, selected, readOnly = false
             ) : null}
             {sure ? <span className="mv-face__count" role="img" aria-label="확정"><V2Icon name="check" size={14} /></span>
               : tally > 0 ? <span className="mv-face__count" aria-hidden="true">{tally}</span> : null}
-          </button>
+          </Choice>
         );
       })}
     </div>

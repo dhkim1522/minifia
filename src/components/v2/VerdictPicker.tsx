@@ -1,5 +1,6 @@
 import "../../styles/v2.css";
 import { emitSignal } from "../../audio/signals";
+import { Choice } from "../Choice";
 import { V2Icon } from "./V2Icon";
 
 // 생사 투표(VerdictPicker, 결정 0130). design/v2.0/design-system/components/bundle.js 의 VerdictPicker 와 bundle.css 158-163 을 React 19 로 옮겼다(승인 2026-10-31).
@@ -25,12 +26,12 @@ const VERDICT_TEXT = { group: "생사 투표", yes: "처형하기", no: "살리�
 
 export function VerdictPicker({ value, onChange, disabled, call }: VerdictPickerProps) {
   const button = (v: Verdict) => (
-    <button
-      type="button"
-      className={["mv-verdict__btn", v === "yes" ? "is-danger" : "is-safe", value === v && "is-on", call && "is-call"].filter(Boolean).join(" ")}
+    <Choice
+      kind="card"
+      tone={v === "yes" ? "danger" : "safe"}
+      selected={value === v}
+      call={call}
       data-verdict={v}
-      data-call={call ? "" : undefined}
-      aria-pressed={value === v}
       disabled={disabled}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => {
@@ -38,9 +39,9 @@ export function VerdictPicker({ value, onChange, disabled, call }: VerdictPicker
         onChange(v);
       }}
     >
-      <V2Icon name={v === "yes" ? "thumbDown" : "thumbUp"} size={32} />
+      <V2Icon name={v === "yes" ? "thumbDown" : "thumbUp"} size={24} />
       <span>{VERDICT_TEXT[v]}</span>
-    </button>
+    </Choice>
   );
   return (
     <div className="mv-verdict" role="group" aria-label={VERDICT_TEXT.group}>

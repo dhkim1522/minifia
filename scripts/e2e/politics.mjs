@@ -60,7 +60,7 @@ function readPolitics(page, canary = "") {
     }));
     const cs = q("[data-claim-sheet]");
     const chips = cs ? qa("[data-claim-chip]", cs) : [];
-    const closeBtn = cs ? q(".mv-claim-sheet__close", cs) : null;
+    const closeBtn = cs ? q(".mf-sheet__close", cs) : null;
     const claimSheet = cs
       ? {
           rect: rect(cs),
@@ -82,7 +82,7 @@ function readPolitics(page, canary = "") {
           input: rect(input),
           send: rect(q("[data-line-send]", ls)),
           sendDisabled: q("[data-line-send]", ls)?.getAttribute("aria-disabled") === "true",
-          close: rect(q("[data-line-close]", ls)),
+          close: rect(q(".mf-sheet__close", ls)),
           focused: input !== null && document.activeElement === input,
           fontMin: fontMin(ls),
         }
@@ -281,7 +281,7 @@ function readShowdown(page, expectQuote = "") {
             count: (q(".mv-line__count", ls)?.textContent ?? "").trim(),
             graphemes: input ? Array.from(new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(input.value)).length : null,
             same: want !== "" && input !== null && input.value === want,
-            close: rect(q("[data-line-close]", ls)),
+            close: rect(q(".mf-sheet__close", ls)),
           }
         : null,
       group: group ? { label: group.getAttribute("aria-label"), buttons: qa("[data-pick]", group).length } : null,
@@ -1534,7 +1534,7 @@ export function makePoliticsFlows(h) {
         const gC = await readGame(C.page);
         rec(s4, "SD6a", "직접 쓰기를 누르면 한 줄 시트가 열리고 제목이 '한마디', 글자 수가 '0/30' 이다", open.lineSheet?.title === "한마디" && open.lineSheet?.count === "0/30", `제목 "${open.lineSheet?.title}" · 수 "${open.lineSheet?.count}"`);
         rec(s4, "SD6b", "한 줄 시트가 화면 안에 있다", !!open.lineSheet && rectInside(open.lineSheet.rect, { left: 0, top: 0, right: gC.vw, bottom: gC.vh }), `시트 ${open.lineSheet ? "있음" : "없음"}`);
-        await C.page.locator("[data-line-close]").click({ timeout: 4000 });
+        await C.page.locator("[data-line-sheet] .mf-sheet__close").click({ timeout: 4000 });
         await C.page.waitForSelector("[data-speak-sheet]", { timeout: 3000 });
         rec(s4, "SD6c", "한 줄 시트를 닫으면 칩 시트로 돌아온다", (await readShowdown(C.page)).lineSheet === null, "한 줄 시트가 남음");
         await C.page.locator("[data-speak-write]").click({ timeout: 4000 });

@@ -32,7 +32,7 @@ function Harness({ initial = "", onSave = () => {}, onClose = () => {}, ...rest 
 }
 
 const area = (c: HTMLElement) => c.querySelector("textarea") as HTMLTextAreaElement;
-const saveBtn = (c: HTMLElement) => c.querySelector(".mv-will__save") as HTMLButtonElement;
+const saveBtn = (c: HTMLElement) => c.querySelector("[data-will-save]") as HTMLButtonElement;
 const closeBtn = (c: HTMLElement) => c.querySelector('button[aria-label="닫기"]') as HTMLButtonElement;
 const count = (c: HTMLElement) => c.querySelector(".mv-will__count")?.textContent;
 
@@ -333,7 +333,7 @@ describe("WillSheet — 아래줄", () => {
 
   it("글자 수와 [저장]뿐이다 — 단추에 data-will-save 가 붙는다", () => {
     const { container } = render(<Harness />);
-    expect([...container.querySelector(".mv-will__foot")!.children].map((e) => e.classList[0])).toEqual(["mv-will__count", "mv-will__save"]);
+    expect([...container.querySelector(".mv-will__foot")!.children].map((e) => e.classList[0])).toEqual(["mv-will__count", "mf-btn"]);
     expect(saveBtn(container).textContent).toBe("저장");
     expect(saveBtn(container).getAttribute("aria-label")).toBeNull();
     expect(saveBtn(container).hasAttribute("data-will-save")).toBe(true);

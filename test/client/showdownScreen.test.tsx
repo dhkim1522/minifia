@@ -319,7 +319,7 @@ describe("마지막 3인 — 직접 쓰기 (UI-SPEC E-2)", () => {
   it("닫으면 칩 시트로 돌아온다(보낸 것은 없다)", () => {
     const m = mount(makeShowdown({ i: 0, mySeat: 0 }));
     fireEvent.click(m.container.querySelector("[data-speak-write]")!);
-    fireEvent.click(m.container.querySelector("[data-line-close]")!);
+    fireEvent.click(m.container.querySelector("[data-line-sheet] .mf-sheet__close")!);
     expect(lineSheet(m.container)).toBeNull();
     expect(sheet(m.container)).not.toBeNull();
     expect(chatsOf(m.send)).toHaveLength(0);
