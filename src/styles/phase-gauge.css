@@ -54,21 +54,11 @@ header.mf-result__header {
   clip-path: inset(50%);
 }
 
-.mf-phase-skip {
-  display: inline-flex;
-  align-items: center;
+/* 제목과 도구 사이의 좁은 자리라 안쪽 여백만 줄인다 */
+.mf-btn.mf-phase-skip {
   flex: none;
   gap: var(--space-xs);
-  box-sizing: border-box;
-  min-height: var(--tap-min);
-  padding-inline: 7px;
-  border: 1px solid var(--noir-control-line);
-  border-radius: var(--noir-control-radius);
-  background: var(--noir-control);
-  color: var(--noir-paper);
-  font: var(--type-label-strong);
-  white-space: nowrap;
-  cursor: pointer;
+  padding-inline: var(--space-sm);
   pointer-events: auto;
   animation: mf-phase-skip-in 200ms var(--ease-out);
 }
@@ -80,15 +70,13 @@ header.mf-result__header {
   color: inherit;
 }
 
-.mf-phase-skip:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: -2px; }
-
 @keyframes mf-phase-skip-in {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mf-phase-skip { animation: none; }
+  .mf-btn.mf-phase-skip { animation: none; }
 }
 
 .mf-phase-gauge {
@@ -102,15 +90,16 @@ header.mf-result__header {
   background: var(--noir-inset);
 }
 
+/* 평소는 상아색, 마지막 10초는 금색, 마지막 5초는 빨강 */
 .mf-phase-gauge__fill {
   display: block;
   height: 100%;
-  background: var(--mf-gauge-fill, var(--noir-meter));
+  background: var(--mf-gauge-fill, var(--noir-paper));
   transform-origin: left center;
 }
 
 .mf-phase-gauge[data-tone="warn"] {
-  --mf-gauge-fill: var(--brass-400);
+  --mf-gauge-fill: var(--noir-accent);
 }
 
 .mf-phase-gauge[data-tone="urgent"] {
@@ -126,7 +115,7 @@ header.mf-result__header {
   grid-column: 2;
   grid-row: 1;
   min-width: 1.4em;
-  color: var(--brass-400);
+  color: var(--noir-accent);
   font: var(--type-stage);
   font-variant-numeric: tabular-nums;
   text-align: center;
