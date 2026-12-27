@@ -1,16 +1,10 @@
+/* 모양은 ds.css 의 이어지는 띠(.mf-banner). 여기는 떠 있는 자리만 정한다 */
 .mf-update {
   position: fixed;
   z-index: var(--z-modal);
   top: calc(env(safe-area-inset-top, 0px) + 68px);
   left: 50%;
-  min-height: var(--tap-min);
-  padding: 0 var(--space-md);
-  border: 1px solid var(--light-lamp);
-  border-radius: var(--radius-pill);
-  background: var(--noir-panel);
-  color: var(--noir-paper);
-  font: var(--type-body);
-  white-space: nowrap;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-md));
   transform: translateX(-50%);
 }
-.mf-update strong { color: var(--light-lamp); }

@@ -43,7 +43,7 @@ function ActionCard({ copy, onAction }: { copy: { title: string; body?: string; 
       <h2 className="mf-t-heading mf-mapcard__title">{copy.title}</h2>
       {copy.body ? <p className="mf-t-body mf-t-muted mf-mapcard__body">{copy.body}</p> : null}
       {copy.action ? (
-        <Button variant="primary" onClick={onAction}>
+        <Button variant="secondary" onClick={onAction}>
           {copy.action}
         </Button>
       ) : null}
