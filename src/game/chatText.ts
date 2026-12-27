@@ -24,8 +24,8 @@ export const CHAT_TEXT = {
   hint: { all: "", mafia: "마피아끼리만 보여요", ghost: "유령끼리만 보여요" },
   discussionHint: "메시지 입력",
   reject: {
-    rate: "조금 천천히 보내요",
-    repeat: "같은 말은 잠시 뒤에 보내요",
+    rate: "조금 천천히 보내 주세요",
+    repeat: "같은 말은 잠시 뒤에 보내 주세요",
     length: "100자까지 보낼 수 있어요",
     phase: "지금은 보낼 수 없어요",
     other: "보내지 못했어요. 다시 시도해 주세요",
@@ -47,7 +47,7 @@ export const CHAT_TEXT = {
 // 10페이즈 동작 버튼의 접근성 이름. 7페이즈 화면에는 버튼이 없다 (UI-SPEC 동작 종류 표, 키 순서는 EMOTE_IDS 와 같다)
 export const EMOTE_LABEL: Readonly<Record<EmoteId, string>> = {
   throat: "목 긋기",
-  deny: "나 아니야",
+  deny: "손사래",
   clap: "박수",
   cry: "엉엉",
   handshake: "악수",
@@ -69,9 +69,9 @@ export const EMOTE_SHORT: Readonly<Record<EmoteId, string>> = {
   surprise: "깜짝",
   cry: "엉엉",
   deny: "손사래",
-  point: "손가락",
+  point: "가리키기",
   throat: "목 긋기",
 };
 
 /** 입력줄 동작 버튼의 접근성 이름과 판(group)의 이름 */
-export const EMOTE_TEXT = { button: "동작 고르기", tray: "동작" } as const;
+export const EMOTE_TEXT = { button: "감정 표현", tray: "감정 표현" } as const;

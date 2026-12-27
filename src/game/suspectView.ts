@@ -11,7 +11,7 @@ export const SUSPECT_TEXT = {
   clear: "의심 해제",
   moved: "내 의심 표시 옮기기 또는 해제",
   modeHint: "의심되는 캐릭터를 눌러요",
-  tooFar: "조금 더 가까이 가야 해요",
+  tooFar: "지금은 의심 표시를 할 수 없어요",
   target: (nickname: string, marked = false): string => marked
     ? `${nickname}님 의심 표시 지우기`
     : `${nickname}님에게 의심 표시`,

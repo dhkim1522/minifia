@@ -3689,7 +3689,7 @@ test("hostBandChecks HB7: 비는 단계(처형·아침)는 빈 글, 그 밖 보�
   assert.equal(empty.ok, false);
   assert.match(empty.detail, /글 없음/);
   assert.equal(hb7("  ", "night").ok, false);
-  assert.equal(hb7("모두 모여 주세요", "dayAnnounce").ok, true);
+  assert.equal(hb7("곧 토론을 시작해요", "dayAnnounce").ok, true);
   // 숨는 단계의 숨은 문장은 이 판정이 보지 않는다
   assert.equal(hostBandChecks(bandOk({ text: "친구들이 모일 때까지 기다려 주세요.", timeText: "", barShown: false, faceHidden: true }), { phase: "lobby", timed: false }).find((r) => r.id === "HB7").ok, true);
 });
@@ -3781,7 +3781,7 @@ test("toolLabelChecks: 목록이 비었거나 모양이 틀리거나 개수가 �
 
 test("HOST_ACT_LINES·ROLE_LINES: 역할별 줄·역할 문구 표", () => {
   assert.deepEqual(Object.keys(HOST_ACT_LINES).sort(), ["doctor", "mafia", "police"]);
-  assert.deepEqual({ ...HOST_ACT_LINES }, { mafia: "없앨 사람의 얼굴을 눌러 주세요", police: "조사할 사람의 얼굴을 눌러 주세요", doctor: "지킬 사람의 얼굴을 눌러 주세요" });
+  assert.deepEqual({ ...HOST_ACT_LINES }, { mafia: "누구를 노릴까요?", police: "누구를 조사할까요?", doctor: "누구를 살릴까요?" });
   assert.deepEqual(Object.keys(ROLE_LINES).sort(), ["citizen", "doctor", "mafia", "police"]);
 });
 

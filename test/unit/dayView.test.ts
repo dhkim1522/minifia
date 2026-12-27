@@ -322,7 +322,7 @@ describe("headerFor — 단계표의 제목·안내 (UI-SPEC)", () => {
   it("처형·아침은 제목만, 역할이 없는 산 사람의 밤은 시민 안내", () => {
     same(hdr(executionView()), { title: "처형" });
     same(hdr(viewOf("morning")), { title: "결과 발표" });
-    same(hdr(viewOf("night")), { title: "밤", hint: "가장 의심되는 사람을 골라요" });
+    same(hdr(viewOf("night")), { title: "밤", hint: "누가 마피아 같아요?" });
   });
 
   it("유령은 같은 제목에 '모두의 직업이 보여요'(밤은 '모두의 직업과 움직임이 보여요')", () => {
@@ -336,12 +336,12 @@ describe("headerFor — 단계표의 제목·안내 (UI-SPEC)", () => {
     same(hdr(viewOf("night", g)), { title: "밤", hint: "모두의 직업과 움직임이 보여요" });
   });
 
-  it("밤 안내는 역할마다 한 줄: 마피아 '대상에게 다가가요', 경찰 '조사할 사람을 골라요', 의사 '지킬 사람을 골라요', 시민 '가장 의심되는 사람을 골라요'", () => {
+  it("밤 안내는 역할마다 한 줄: 마피아 '대상에게 다가가요', 경찰 '조사할 사람을 골라요', 의사 '지킬 사람을 골라요', 시민 '누가 마피아 같아요?'", () => {
     const night = (role: "mafia" | "police" | "doctor" | "citizen"): RoomView => ({ ...viewOf("night"), me: { seat: 0, isHost: false, role } });
     same(hdr(night("mafia")), { title: "밤", hint: "대상에게 다가가요" });
     same(hdr(night("police")), { title: "밤", hint: "조사할 사람을 골라요" });
     same(hdr(night("doctor")), { title: "밤", hint: "지킬 사람을 골라요" });
-    same(hdr(night("citizen")), { title: "밤", hint: "가장 의심되는 사람을 골라요" });
+    same(hdr(night("citizen")), { title: "밤", hint: "누가 마피아 같아요?" });
     const ghost = { ...viewOf("night", { players: ghostPlayers, mySeat: 0 }), me: { seat: 0, isHost: false, role: "mafia" as const } };
     same(hdr(ghost), { title: "밤", hint: "모두의 직업과 움직임이 보여요" });
   });
@@ -381,10 +381,10 @@ describe("dayEvents — 아침 알림 (MORN-03)", () => {
     expect(events.lines[0]?.scope).toBeUndefined();
   });
 
-  it("밤 → 아침(saved): heal 알림 '누군가를 지켜냈어요'. 누가 살아났는지 어디에도 없다", () => {
+  it("밤 → 아침(saved): heal 알림 '의사가 한 명을 살렸어요'. 누가 살아났는지 어디에도 없다", () => {
     const events = dayEvents(nightView(), morningView({ saved: true }));
-    same(events.announces, [{ text: "누군가를 지켜 냈어요", icon: "heal", at: 400, ms: 2400 }]);
-    same(events.lines, [{ kind: "hot", text: "누군가를 지켜 냈어요", at: 400 }]);
+    same(events.announces, [{ text: "의사가 한 명을 살렸어요", icon: "heal", at: 400, ms: 2400 }]);
+    same(events.lines, [{ kind: "hot", text: "의사가 한 명을 살렸어요", at: 400 }]);
     for (const n of NAMES) expect(text(events).includes(n)).toBe(false);
   });
 
@@ -432,11 +432,11 @@ describe("dayEvents — 피해자 본인 '암살당했습니다' (NIGHT-11, 결�
     same(events.announces, [{ text: "지호님이 탈락했어요", icon: "target", at: 400, ms: 2400 }]);
   });
 
-  it("의사가 살린 사람(아침에도 산 사람) 화면은 다른 시민과 같은 '누군가를 지켜냈어요' 다 (T-09-41)", () => {
+  it("의사가 살린 사람(아침에도 산 사람) 화면은 다른 시민과 같은 '의사가 한 명을 살렸어요' 다 (T-09-41)", () => {
     const saved = (mySeat: number) => dayEvents(viewOf("night", { mySeat }), viewOf("morning", { mySeat, day: { morning: { saved: true } } }));
     same(saved(2).announces, saved(3).announces);
     same(saved(2).lines, saved(3).lines);
-    same(saved(2).announces, [{ text: "누군가를 지켜 냈어요", icon: "heal", at: 400, ms: 2400 }]);
+    same(saved(2).announces, [{ text: "의사가 한 명을 살렸어요", icon: "heal", at: 400, ms: 2400 }]);
   });
 });
 

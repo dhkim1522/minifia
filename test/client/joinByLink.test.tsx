@@ -283,15 +283,15 @@ describe("링크 참가 화면 상태 (E2 loading·error·partial)", () => {
     expect(screen.queryByLabelText("닉네임")).toBeNull();
   });
 
-  it("정원이 찬 방(8명)은 '이미 8명이 모였어요' 를 보이고, 자리가 나면 입력 카드가 돌아온다", async () => {
+  it("정원이 찬 방(8명)은 '방이 가득 찼어요' 를 보이고, 자리가 나면 입력 카드가 돌아온다", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     stubRoom([() => json(seatedRoom(8)), () => json(seatedRoom(7))]);
     renderJoin();
     await settle();
-    expect(screen.queryByRole("heading", { name: "이미 8명이 모였어요" })).not.toBeNull();
+    expect(screen.queryByRole("heading", { name: "방이 가득 찼어요" })).not.toBeNull();
     expect(screen.queryByLabelText("닉네임")).toBeNull();
     await advance(POLL_MS);
-    expect(screen.queryByRole("heading", { name: "이미 8명이 모였어요" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "방이 가득 찼어요" })).toBeNull();
     expect(screen.queryByLabelText("닉네임")).not.toBeNull();
     expect(screen.queryByText("7 / 8명이 모였어요")).not.toBeNull();
   });
@@ -313,7 +313,7 @@ describe("링크 참가 화면 상태 (E2 loading·error·partial)", () => {
   });
 
   it.each([
-    ["ROOM_FULL", "이미 8명이 모였어요"],
+    ["ROOM_FULL", "방이 가득 찼어요"],
     ["GAME_STARTED", "이미 게임이 시작된 방이에요"],
     ["ROOM_NOT_FOUND", "방을 찾을 수 없어요"],
   ])("참가 때 %s 는 입력 카드 대신 '%s' 로 바뀐다", async (error, text) => {
@@ -346,9 +346,9 @@ describe("링크 참가 화면 상태 (E2 loading·error·partial)", () => {
   it("notice 가 있으면 마운트 때 아래 토스트로 보인다", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     stubRoom([() => json(seatedRoom(2))]);
-    renderJoin({ notice: "이 방의 입장 정보가 없어요. 다시 들어와 주세요" });
+    renderJoin({ notice: "연결이 풀렸어요. 방에 다시 들어와 주세요" });
     await settle();
-    expect(screen.getByRole("status").textContent).toBe("이 방의 입장 정보가 없어요. 다시 들어와 주세요");
+    expect(screen.getByRole("status").textContent).toBe("연결이 풀렸어요. 방에 다시 들어와 주세요");
   });
 });
 

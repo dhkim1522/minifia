@@ -165,7 +165,7 @@ describe("참가자 카드 의심딱지 홀드", () => {
     const { container, card, people, update } = setup();
     update({ people: { ...people, focus: 2, myNoteTarget: 1, notes: new Map([[1, [0]], [2, [3]]]) } });
     expect(card(1).querySelector("[data-suspect-mine] svg path")?.getAttribute("fill")).toBe("currentColor");
-    expect(card(1).getAttribute("aria-label")).toContain("내 딱지 있음");
+    expect(card(1).getAttribute("aria-label")).toContain("내가 의심하는 사람");
     expect(card(2).getAttribute("aria-pressed")).toBe("true");
     expect(card(2).querySelector("[data-suspect-mine]")).toBeNull();
     fireEvent.click(container.querySelector("[data-people-next]")!);

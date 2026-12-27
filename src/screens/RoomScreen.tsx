@@ -115,11 +115,11 @@ function nightAnnounceBase(view: RoomView): string {
   if (me && !isAlive(me)) return `${head}탈락했어요, 관전 중`;
   switch (view.me.role) {
     case "mafia":
-      return `${head}함께 없앨 사람을 골라요`;
+      return `${head}${(view.me.allies ?? []).some((seat) => view.players.some((p) => p.seat === seat && isAlive(p))) ? "동료와 함께 한 명을 노려요" : "한 명을 노려요"}`;
     case "police":
-      return `${head}조사할 사람을 골라요`;
+      return `${head}누구를 조사할까요?`;
     case "doctor":
-      return `${head}지킬 사람을 골라요`;
+      return `${head}누구를 살릴까요?`;
     case "citizen":
       return `${head}${DAY_COPY.nightHintCitizen}`;
     default:

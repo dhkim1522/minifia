@@ -101,27 +101,27 @@ describe("사회자 문구 표 (D-03, UI-SPEC)", () => {
     ["배정", { phase: "assigning" }, "잠시만 기다려 주세요", "assigning"],
     ["직업 확인, 카드 안 봄", { phase: "roleReveal" }, "내 직업 카드를 확인해 주세요", "roleReveal.act", { cardSeen: false }],
     ["직업 확인, 카드 봄", { phase: "roleReveal" }, "그대로 기다려 주세요", "roleReveal.wait", { cardSeen: true }],
-    ["낮 시작 산 사람", { phase: "dayAnnounce" }, "모두 모여 주세요", "dayAnnounce.wait"],
+    ["낮 시작 산 사람", { phase: "dayAnnounce" }, "곧 토론을 시작해요", "dayAnnounce.wait"],
     ["낮 시작 유령", { phase: "dayAnnounce", ghost: true }, "지켜봐 주세요", "dayAnnounce.ghost"],
     ["토론 산 사람", { phase: "discussion" }, "의심되는 사람을 이야기해 주세요", "discussion.act"],
     ["토론 유령", { phase: "discussion", ghost: true }, "유령끼리 이야기할 수 있어요", "discussion.ghost"],
     ["지목 산 사람", { phase: "nomination", picked: 1 }, "의심되는 한 명을 골라요", "nomination.act"],
     ["지목 유령", { phase: "nomination", ghost: true }, "지켜봐 주세요", "nomination.ghost"],
-    ["최후 변론 변론자", { phase: "defense", candidate: 0 }, "마지막 변론을 해요", "defense.act"],
-    ["최후 변론 남", { phase: "defense", candidate: 1 }, "마지막 변론을 들어요", "defense.wait"],
+    ["최후 변론 변론자", { phase: "defense", candidate: 0 }, "최후 변론을 해 주세요", "defense.act"],
+    ["최후 변론 남", { phase: "defense", candidate: 1 }, "최후 변론을 들어 주세요", "defense.wait"],
     ["최후 변론 유령", { phase: "defense", candidate: 1, ghost: true }, "지켜봐 주세요", "defense.ghost"],
     ["생사 투표 산 사람", { phase: "verdict", candidate: 1 }, "살릴까요, 처형할까요?", "verdict.act"],
     ["생사 투표 산 사람(투표 전·후 같음)", { phase: "verdict", candidate: 1, noise: true }, "살릴까요, 처형할까요?", "verdict.act"],
-    ["생사 투표 변론자", { phase: "verdict", candidate: 0 }, "모두가 결정하고 있어요", "verdict.wait"],
+    ["생사 투표 변론자", { phase: "verdict", candidate: 0 }, "모두 투표하고 있어요", "verdict.wait"],
     ["생사 투표 유령", { phase: "verdict", candidate: 1, ghost: true }, "지켜봐 주세요", "verdict.ghost"],
     ["처형 통과", { phase: "execution", candidate: 1, passed: true }, "", "execution.passed"],
     ["처형 통과 유령(같은 문장)", { phase: "execution", candidate: 1, passed: true, ghost: true }, "", "execution.passed"],
     ["처형자 없음(이상한 값)", { phase: "execution", candidate: 1 }, HOST_FALLBACK, "fallback"],
-    ["밤 마피아", { phase: "night", role: "mafia" }, "없앨 사람의 얼굴을 눌러 주세요", "night.mafia"],
-    ["밤 경찰", { phase: "night", role: "police" }, "조사할 사람의 얼굴을 눌러 주세요", "night.police"],
-    ["밤 의사", { phase: "night", role: "doctor" }, "지킬 사람의 얼굴을 눌러 주세요", "night.doctor"],
-    ["밤 시민", { phase: "night", role: "citizen" }, "의심되는 사람의 얼굴을 눌러 주세요", "night.citizen"],
-    ["밤 유령", { phase: "night", role: "police", ghost: true }, "어둠 속을 지켜봐 주세요", "night.ghost"],
+    ["밤 마피아", { phase: "night", role: "mafia" }, "누구를 노릴까요?", "night.mafia"],
+    ["밤 경찰", { phase: "night", role: "police" }, "누구를 조사할까요?", "night.police"],
+    ["밤 의사", { phase: "night", role: "doctor" }, "누구를 살릴까요?", "night.doctor"],
+    ["밤 시민", { phase: "night", role: "citizen" }, "누가 마피아 같아요?", "night.citizen"],
+    ["밤 유령", { phase: "night", role: "police", ghost: true }, "지켜봐 주세요", "night.ghost"],
     ["아침 피해자", { phase: "morning", morning: { eliminated: 2 } }, "", "morning"],
     ["아침 구출", { phase: "morning", morning: { saved: true } }, "", "morning"],
     ["아침 무사", { phase: "morning", morning: {} }, "", "morning"],
@@ -137,8 +137,8 @@ describe("사회자 문구 표 (D-03, UI-SPEC)", () => {
 
   it("최후 변론 띠는 역할을 읽지 않는다 — 변론자·남·유령 세 문장뿐", () => {
     for (const role of ["mafia", "police", "doctor", "citizen"] as const) {
-      expect(hostLineOf(makeView({ phase: "defense", candidate: 1, role }))).toBe("마지막 변론을 들어요");
-      expect(hostLineOf(makeView({ phase: "defense", candidate: 0, role }))).toBe("마지막 변론을 해요");
+      expect(hostLineOf(makeView({ phase: "defense", candidate: 1, role }))).toBe("최후 변론을 들어 주세요");
+      expect(hostLineOf(makeView({ phase: "defense", candidate: 0, role }))).toBe("최후 변론을 해 주세요");
     }
   });
 
@@ -148,9 +148,9 @@ describe("사회자 문구 표 (D-03, UI-SPEC)", () => {
     const longName = makeView(spec);
     longName.players = longName.players.map((p) => (p.seat === 1 ? { ...p, nickname: LONG_NAME } : p));
     expect(hostLineOf(longName)).toBe(hostLineOf(named));
-    expect(hostLineOf(named)).toBe("마지막 변론을 들어요");
+    expect(hostLineOf(named)).toBe("최후 변론을 들어 주세요");
     expect(hostLineOf(makeView({ phase: "defense", ghost: true }))).toBe("지켜봐 주세요");
-    expect(hostLineOf(makeView({ phase: "defense", candidate: 9 }))).toBe("마지막 변론을 들어요");
+    expect(hostLineOf(makeView({ phase: "defense", candidate: 9 }))).toBe("최후 변론을 들어 주세요");
     expect(hostLineOf(makeView({ phase: "verdict", candidate: 9 }))).toBe("살릴까요, 처형할까요?");
     expect(hostLineOf(makeView({ phase: "execution", passed: true }))).toBe("");
   });
@@ -175,7 +175,10 @@ describe("사회자 문구 표 (D-03, UI-SPEC)", () => {
   });
 
   it("문구 표 어느 줄에도 역할 이름이 없다", () => {
+    // 시민의 밤 질문만 상대를 '마피아'라고 부른다(결정 0142). 내 직업을 알려 주는 말이 아니다.
+    expect(HOST_LINES["night.citizen"]).toBe("누가 마피아 같아요?");
     for (const text of allLines()) {
+      if (text === HOST_LINES["night.citizen"]) continue;
       for (const word of ["마피아", "경찰", "의사", "시민"]) expect(text, text).not.toContain(word);
     }
   });
@@ -210,8 +213,8 @@ describe("사회자 문구 표 (D-03, UI-SPEC)", () => {
     expect(new Set(roles.map((role) => hostLineOf(makeView({ phase: "night", role })))).size).toBe(4);
   });
 
-  it("18.1-12: 낮 시작은 산 사람 '모두 모여 주세요'·유령 '지켜봐 주세요', 처형·아침은 빈 문장이고 모르는 단계만 대체 문장이다", () => {
-    expect(hostLineOf(makeView({ phase: "dayAnnounce" }))).toBe("모두 모여 주세요");
+  it("18.1-12: 낮 시작은 산 사람 '곧 토론을 시작해요'·유령 '지켜봐 주세요', 처형·아침은 빈 문장이고 모르는 단계만 대체 문장이다", () => {
+    expect(hostLineOf(makeView({ phase: "dayAnnounce" }))).toBe("곧 토론을 시작해요");
     expect(hostLineOf(makeView({ phase: "dayAnnounce", ghost: true }))).toBe("지켜봐 주세요");
     expect(hostLineOf(makeView({ phase: "execution", candidate: 1, passed: true }))).toBe("");
     expect(hostLineOf(makeView({ phase: "morning", morning: { eliminated: 2 } }))).toBe("");
@@ -316,7 +319,7 @@ describe("빛남 대상 callTargetsOf (HOST-03·04)", () => {
     for (const k of ["night.mafia", "night.citizen"] as const) {
       const t = HOST_LINES[k] as string;
       expect(t.length, k).toBeLessThanOrEqual(36);
-      expect(/마피아|경찰|의사|시민/.test(t), k).toBe(false);
+      expect((k === "night.citizen" ? /경찰|의사|시민/ : /마피아|경찰|의사|시민/).test(t), k).toBe(false);
     }
   });
 
@@ -571,7 +574,7 @@ describe("HOST-05 허용 목록만 읽는다 (T-14-01)", () => {
   });
 
   it("18.1-12: 밤 역할 줄은 그 역할 분기에서만 나온다 — 다른 역할의 줄과 겹치지 않는다(누설 방지, HOST-05)", () => {
-    const own = { mafia: "없앨 사람의 얼굴을 눌러 주세요", police: "조사할 사람의 얼굴을 눌러 주세요", doctor: "지킬 사람의 얼굴을 눌러 주세요" } as const;
+    const own = { mafia: "누구를 노릴까요?", police: "누구를 조사할까요?", doctor: "누구를 살릴까요?" } as const;
     for (const role of ["mafia", "police", "doctor"] as const) {
       expect(hostLineOf(makeView({ phase: "night", role }))).toBe(own[role]);
     }
@@ -602,7 +605,7 @@ describe("사회자 줄은 판 종류를 읽지 않는다 (19-02, E-3, 22-07: �
   it("낮 시작 발표는 dayAnnounce.wait, 토론은 discussion.act 다", () => {
     const view = (phase: PhaseId): RoomView => makeView({ phase });
     expect(`${hostKeyOf(view("dayAnnounce"))}/${hostKeyOf(view("discussion"))}`).toBe("dayAnnounce.wait/discussion.act");
-    expect(`${hostLineOf(view("dayAnnounce"))}/${hostLineOf(view("discussion"))}`).toBe("모두 모여 주세요/의심되는 사람을 이야기해 주세요");
+    expect(`${hostLineOf(view("dayAnnounce"))}/${hostLineOf(view("discussion"))}`).toBe("곧 토론을 시작해요/의심되는 사람을 이야기해 주세요");
   });
 
   it("첫날 답안 발표 동안에는 발표 카드와 헤더 게이지만 사용한다", () => {
@@ -614,7 +617,7 @@ describe("사회자 줄은 판 종류를 읽지 않는다 (19-02, E-3, 22-07: �
     expect(hostLineOf(presentation)).toBe("");
     expect(hostTimeOf(presentation)).toBe(false);
     expect(hostBandModeOf(presentation, hostLineOf(presentation))).toBe("off");
-    expect(hostLineOf(waiting)).toBe("모두 모여 주세요");
+    expect(hostLineOf(waiting)).toBe("곧 토론을 시작해요");
   });
 
   it("hostLine.ts 는 판 종류를 읽지 않는다 — view.mode 도 RULES 도 없다 (P19-17, 22-04: 원인 흐름 분기를 지웠다)", () => {

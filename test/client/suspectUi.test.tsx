@@ -492,7 +492,7 @@ describe("GameMap — 근처 0명과 거절 알림 (P24-5·P24-7)", () => {
     expect(suspectBtn(container)?.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(suspectBtn(container)!);
     expect(stageEl(container).getAttribute("data-suspect-mode")).toBe("off");
-    expect(noticeOf(container)?.textContent).toContain("조금 더 가까이 가야 해요");
+    expect(noticeOf(container)?.textContent).toContain("지금은 의심 표시를 할 수 없어요");
     expect(sentOf(send).filter((m) => m.t === "suspect")).toEqual([]);
   });
   it("알림은 2.5초 뒤 접힌다", () => {
@@ -512,7 +512,7 @@ describe("GameMap — 근처 0명과 거절 알림 (P24-5·P24-7)", () => {
     act(() => stage.props!.pick!.onPick(1));
     signals.length = 0;
     r.emitError("BAD_MESSAGE");
-    expect(noticeOf(r.container)?.textContent).toContain("조금 더 가까이 가야 해요");
+    expect(noticeOf(r.container)?.textContent).toContain("지금은 의심 표시를 할 수 없어요");
     expect(stageEl(r.container).getAttribute("data-suspect-mode")).toBe("off");
     expect(signals).toEqual([{ kind: "deny" }]);
   });

@@ -2,7 +2,7 @@ import { useId, useRef } from "react";
 import type { KeyboardEvent, ReactElement, RefObject } from "react";
 import type { RoomView } from "../../shared/protocol";
 import type { RoleId } from "../../shared/game/roles";
-import { ROLE_TEXT, alliesText, allyNicknames } from "../game/roleText";
+import { ROLE_TEXT, alliesText, roleDesc, allyNicknames } from "../game/roleText";
 import { roleArtSrc } from "../net/assets";
 import { ownAnimalOf } from "../game/playerIdentity";
 import type { JournalRole } from "../net/assets";
@@ -148,7 +148,7 @@ function Front({ view, role }: { view: RoomView; role: RoleId }): ReactElement {
       <img className="mf-rolecard__art" src={src} srcSet={srcSet} width={128} height={160} alt="" draggable={false} />
       <div className="mf-rolecard__t">
         <h3 className="mf-rolecard__name">{text.name}</h3>
-        <p className="mf-rolecard__desc" data-role-line="">{text.desc}</p>
+        <p className="mf-rolecard__desc" data-role-line="">{roleDesc(role, allies)}</p>
         {allies !== null ? <p className="mf-rolecard__mates">{alliesText(allies)}</p> : null}
       </div>
     </div>

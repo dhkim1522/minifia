@@ -15,7 +15,7 @@ describe("초대 주소 미리보기", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("x-frame")).toBe("kept");
     expect(html).toContain('property="og:title" content="마피아 방에 초대받았어요 · 방 581044"');
-    expect(html).toContain('property="og:description" content="누르면 바로 들어와요. 설치하지 않아도 돼요."');
+    expect(html).toContain('property="og:description" content="누르면 바로 들어갈 수 있어요. 설치하지 않아도 돼요."');
     expect(html).toContain('content="/og.png"');
   });
 

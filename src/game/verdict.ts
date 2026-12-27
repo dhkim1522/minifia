@@ -24,11 +24,11 @@ export function noExecutionPrefix(reason: NoExecutionReason): string {
 
 /** 종료 단계 읽기 문구 */
 export function endedAnnounce(winner: GameWinner): string {
-  return `게임이 끝났어요. ${winner === "citizenWin" ? "시민 팀" : "마피아 팀"} 승리`;
+  return `게임이 끝났어요. ${winner === "citizenWin" ? "시민" : "마피아"} 승리`;
 }
 /** 승리 배너 제목·부제와 읽기 문구 */
 export function winnerText(winner: GameWinner): { title: string; sub: string; announce: string } {
   return winner === "citizenWin"
-    ? { title: "시민 팀 승리", sub: "마피아가 모두 탈락했어요", announce: endedAnnounce(winner) }
-    : { title: "마피아 팀 승리", sub: "마피아와 남은 시민의 수가 같아졌어요", announce: endedAnnounce(winner) };
+    ? { title: "시민 승리", sub: "마피아가 모두 탈락했어요", announce: endedAnnounce(winner) }
+    : { title: "마피아 승리", sub: "마피아와 남은 시민의 수가 같아졌어요", announce: endedAnnounce(winner) };
 }

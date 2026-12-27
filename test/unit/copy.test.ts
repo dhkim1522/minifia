@@ -13,8 +13,8 @@ describe("messageForApiError (Error state 표)", () => {
     ["NICKNAME_TAKEN", "link", "nickname", "같은 이름이 이미 있어요"],
     ["ROOM_NOT_FOUND", "home-code", "code", "방을 찾을 수 없어요. 코드를 다시 확인해 주세요"],
     ["ROOM_NOT_FOUND", "link", "card", "방을 찾을 수 없어요"],
-    ["ROOM_FULL", "home-code", "code", "이미 8명이 모였어요"],
-    ["ROOM_FULL", "link", "card", "이미 8명이 모였어요"],
+    ["ROOM_FULL", "home-code", "code", "방이 가득 찼어요"],
+    ["ROOM_FULL", "link", "card", "방이 가득 찼어요"],
     ["GAME_STARTED", "home-code", "code", "이미 게임이 시작된 방이에요"],
     ["GAME_STARTED", "link", "card", "이미 게임이 시작된 방이에요"],
     ["CODE_EXHAUSTED", "create", "toast", "지금은 방을 만들 수 없어요. 잠시 후 다시 시도해 주세요"],
@@ -54,7 +54,7 @@ describe("exitReasonText", () => {
     ["kicked", "방장이 방에서 내보냈어요"],
     ["votedOut", "투표로 방에서 나가게 됐어요"],
     ["room_closed", "방이 닫혔어요"],
-    ["invalid_token", "이 방의 입장 정보가 없어요. 다시 들어와 주세요"],
+    ["invalid_token", "연결이 풀렸어요. 방에 다시 들어와 주세요"],
   ] as const)("%s → %s", (reason, text) => {
     expect(exitReasonText(reason)).toBe(text);
   });

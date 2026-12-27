@@ -496,7 +496,7 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
     await page.waitForFunction(({ nickname, text }) =>
       document.querySelector("[data-answer-speaker]")?.textContent.includes(nickname) &&
       document.querySelector("[data-answer-content]")?.textContent === text,
-    { nickname: speaker, text: turn.text ?? "미제출" }, { timeout: 2700 });
+    { nickname: speaker, text: turn.text ?? "못 냈어요" }, { timeout: 2700 });
     const focused = await attempt(async () => {
       await page.waitForFunction(({ target, ownSeat }) => {
         if (window.__mfCamera?.projection !== "eye") return false;

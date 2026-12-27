@@ -87,7 +87,7 @@ describe("채팅 입력줄 단추 (TOOL-04, D-01)", () => {
 
   it("동작·보내기·유언 단추는 글 없이 아이콘과 aria-label 만 가진다", () => {
     const { container } = mount();
-    expectIconButton(container.querySelector("[data-emote-button]"), "동작 고르기");
+    expectIconButton(container.querySelector("[data-emote-button]"), "감정 표현");
     expectIconButton(container.querySelector("[data-will-button]"), "유언 쓰기");
     // 보내기는 입력 중이거나 쓴 글이 있을 때만 유언 단추 자리에 뜬다(0083-5)
     expect(container.querySelector("[data-chat-send]")).toBeNull();
@@ -104,7 +104,7 @@ describe("채팅 입력줄 단추 (TOOL-04, D-01)", () => {
 
   it("보내기가 막혀(aria-disabled) 있어도 이름은 남는다", () => {
     const { container } = mount({ sendDisabled: true });
-    expectIconButton(container.querySelector("[data-emote-button]"), "동작 고르기");
+    expectIconButton(container.querySelector("[data-emote-button]"), "감정 표현");
     expectIconButton(container.querySelector("[data-will-button]"), "유언 쓰기");
     fireEvent.change(container.querySelector("input[data-chat-input]") as Element, { target: { value: "글" } });
     expect(container.querySelector("[data-chat-send]")?.getAttribute("aria-disabled")).toBe("true");

@@ -36,12 +36,12 @@ describe("판 순서와 고정 문구 (O-6, T-10-17)", () => {
   });
 
   it("보이는 이름은 모두 3글자 이하 고정 문구다", () => {
-    expect(ORDER.map((id) => EMOTE_SHORT[id]).join(",")).toBe("박수,최고,악수,춤,깜짝,엉엉,손사래,손가락,목 긋기");
+    expect(ORDER.map((id) => EMOTE_SHORT[id]).join(",")).toBe("박수,최고,악수,춤,깜짝,엉엉,손사래,가리키기,목 긋기");
     expect(ORDER.every((id) => [...EMOTE_SHORT[id]].length <= 4)).toBe(true);
   });
 
   it("버튼·판 이름 문구", () => {
-    expect(`${EMOTE_TEXT.button}|${EMOTE_TEXT.tray}`).toBe("동작 고르기|동작");
+    expect(`${EMOTE_TEXT.button}|${EMOTE_TEXT.tray}`).toBe("감정 표현|감정 표현");
   });
 });
 
@@ -52,7 +52,7 @@ describe("ChatPanel 동작 버튼 (D-1, D-20)", () => {
     const b = button(container);
     expect(b !== null).toBe(true);
     expect(form?.firstElementChild === b).toBe(true);
-    expect(`${b?.getAttribute("aria-label")}|${b?.getAttribute("aria-expanded")}|${b?.getAttribute("type")}`).toBe("동작 고르기|false|button");
+    expect(`${b?.getAttribute("aria-label")}|${b?.getAttribute("aria-expanded")}|${b?.getAttribute("type")}`).toBe("감정 표현|false|button");
     expect(b?.className.includes("mv-chat__emote")).toBe(true);
   });
 
@@ -81,7 +81,7 @@ describe("판 열기와 칸 (D-2)", () => {
     expect(tray(container) === null).toBe(true);
     fireEvent.click(button(container)!);
     const t = tray(container);
-    expect(`${t?.getAttribute("role")}|${t?.getAttribute("aria-label")}|${button(container)?.getAttribute("aria-expanded")}|${button(container)?.getAttribute("aria-pressed")}`).toBe("group|동작|true|true");
+    expect(`${t?.getAttribute("role")}|${t?.getAttribute("aria-label")}|${button(container)?.getAttribute("aria-expanded")}|${button(container)?.getAttribute("aria-pressed")}`).toBe("group|감정 표현|true|true");
   });
 
   it("칸은 정확히 아홉 개, 순서대로, 아이콘과 이름과 접근성 이름이 있다", () => {

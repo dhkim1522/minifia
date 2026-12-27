@@ -9,7 +9,7 @@ import type { RoleId } from "../../shared/game/roles";
 import type { RoleRecord, RoomView } from "../../shared/protocol";
 import { RoleCardSheet } from "../../src/components/RoleCardSheet";
 import type { RoleCardTab } from "../../src/components/RoleCardSheet";
-import { ROLE_TEXT } from "../../src/game/roleText";
+import { ROLE_TEXT, roleDesc } from "../../src/game/roleText";
 import { journalArt, roleArtSrc } from "../../src/net/assets";
 
 // 역할 카드 시트(03.1-06 3B, 결정 0026, UI-SPEC D). 열림·탭 상태는 부모(RoomScreen, 03.1-11)가 쥐므로
@@ -240,7 +240,7 @@ describe("RoleCardSheet 내 역할 본문", () => {
     renderSheet({ role, allies: [] });
     const b = body()!;
     expect(b.querySelector(".mf-rolecard__t b, .mf-rolecard__t h3")?.textContent).toBe(ROLE_TEXT[role].name);
-    expect(b.textContent).toContain(ROLE_TEXT[role].desc);
+    expect(b.textContent).toContain(roleDesc(role, role === "mafia" ? [] : null));
     const img = b.querySelector<HTMLImageElement>("img.mf-rolecard__art")!;
     expect(img.getAttribute("width")).toBe("128");
     expect(img.getAttribute("height")).toBe("160");
@@ -398,12 +398,13 @@ describe("RoleCardSheet 역할 문구 한 덩어리 (P181-0, HOST-05)", () => {
     expect(lines.length).toBe(1);
     expect(lines[0]!.className).toBe("mf-rolecard__desc");
     expect(lines[0]!.getAttribute("data-role-line")).toBe("");
-    expect(lines[0]!.textContent).toBe(ROLE_TEXT[role].desc);
+    expect(lines[0]!.textContent).toBe(roleDesc(role, role === "mafia" ? [] : null));
     expect(document.querySelectorAll(REMOVED_GOAL_SELECTOR).length).toBe(0);
     const text = document.querySelector("dialog")?.textContent ?? "";
     for (const other of ROLE_IDS) {
       if (other === role) continue;
       expect(text.includes(ROLE_TEXT[other].desc)).toBe(false);
+      if (other === "mafia") expect(text.includes(roleDesc("mafia", []))).toBe(false);
     }
   });
 

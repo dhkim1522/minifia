@@ -56,13 +56,13 @@ describe("공통 판 조작", () => {
     const send = vi.fn();
     const node = (room: RoomView) => <GamePanel view={room} send={send} binding={binding} canSend />;
     const { rerender } = render(node(view));
-    for (const [role, t] of [["citizen", "guess"], ["police", "pick"]] as const) {
+    for (const [role, t, title] of [["citizen", "guess", "누가 마피아 같아요?"], ["police", "pick", "누구를 조사할까요?"]] as const) {
       rerender(node({ ...view, me: { ...view.me, role } }));
       const self = screen.getByRole("button", { name: "민준 고르기, 나" });
       expect(self).toHaveProperty("disabled", true);
       fireEvent.click(self);
       expect(send).not.toHaveBeenCalledWith({ t, target: view.me.seat });
-      expect(screen.getByRole("group", { name: "행동 대상" }).closest('[data-phase-event="night-action"]')).not.toBeNull();
+      expect(document.querySelector(`[data-face-list][role="group"][aria-label="${title}"]`)?.closest('[data-phase-event="night-action"]')).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "지호 고르기" }));
       expect(send).toHaveBeenCalledWith({ t, target: 1 });
     }

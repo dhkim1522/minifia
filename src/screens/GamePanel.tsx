@@ -114,7 +114,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
     chooseNightPick(seat);
     onCallUsed?.();
   };
-  const nightTitle = myRole === "police" ? "조사할 사람" : myRole === "doctor" ? "지킬 사람" : myRole === "mafia" ? "암살할 사람" : "가장 의심되는 사람";
+  const nightTitle = myRole === "police" ? "누구를 조사할까요?" : myRole === "doctor" ? "누구를 살릴까요?" : myRole === "mafia" ? "누구를 노릴까요?" : "누가 마피아 같아요?";
   const nightAction: PeopleAction | undefined = dock && !introActive && !pauseNightEvent && nightPlayers.length > 0 ? {
     kind: "night",
     title: nightTitle,
@@ -224,7 +224,7 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
             }))}
             {...(selectedNightSeat !== undefined ? { value: selectedNightSeat } : {})}
             onPick={pickFace}
-            label="행동 대상"
+            label={nightTitle}
             ariaLabel={(name) => `${name} 고르기`}
             {...(canSend ? {} : { disabled: true })}
             {...(call?.faces !== undefined ? { callSeats: call.faces } : {})}

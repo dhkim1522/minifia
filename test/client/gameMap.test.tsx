@@ -232,7 +232,7 @@ describe("GameMap — 토론·밤 도구", () => {
       expect(suspect.getAttribute("aria-disabled")).toBe("true");
       expect(stage.props?.canWalk).toBe(true);
       expect(stage.props?.pick).toBeUndefined();
-      expect(container.textContent).toContain("조금 더 가까이 가야 해요");
+      expect(container.textContent).toContain("지금은 의심 표시를 할 수 없어요");
       act(() => vi.advanceTimersByTime(2999));
       expect(endButton(container)).toBeNull();
       act(() => vi.advanceTimersByTime(1));
@@ -797,11 +797,11 @@ describe("GameMap — 낮 시작 결과 알림과 채팅 줄 (E5 #17~#19)", () =
     expect(announces(m.container).length).toBe(0);
   });
 
-  it("18.1-12: 낮 시작은 큰 글 없이 띠 한 구절이다 — 산 사람 '모두 모여 주세요', 유령 '지켜봐 주세요', 시간 행은 없다", () => {
+  it("18.1-12: 낮 시작은 큰 글 없이 띠 한 구절이다 — 산 사람 '곧 토론을 시작해요', 유령 '지켜봐 주세요', 시간 행은 없다", () => {
     const line = (c: ParentNode) => c.querySelector("[data-host-line]")?.textContent;
     const alive = mount(makeView({ phase: "dayAnnounce", n: 2, noClock: true }));
     expect(announces(alive.container).length).toBe(0);
-    expect(line(alive.container)).toBe("모두 모여 주세요");
+    expect(line(alive.container)).toBe("곧 토론을 시작해요");
     alive.unmount();
     const ghost = mount(makeView({ phase: "dayAnnounce", n: 2, noClock: true, dead: [0] }));
     expect(announces(ghost.container).length).toBe(0);

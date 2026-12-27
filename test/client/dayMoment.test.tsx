@@ -140,7 +140,7 @@ describe("생사 투표 던지기", () => {
 
   it("던진 사람 수만 있고 방향도 이름도 없다. 변론자는 세지 않는다", () => {
     const { container } = render(<Harness view={cast({}, [1, 4])} />);
-    expect(container.querySelector("[role=img]")?.getAttribute("aria-label")).toBe("던진 사람 2 / 4");
+    expect(container.querySelector("[role=img]")?.getAttribute("aria-label")).toBe("투표한 사람 2 / 4");
     expect(container.textContent).not.toMatch(/민수|영희|서준|도윤/);
     expect(pressed(container)).toEqual([]);
     expect(flips(container)).toEqual([]);
@@ -205,7 +205,7 @@ describe("생사 투표 공개", () => {
     expect(title(close.container)).toBe("마지막 한 표");
     advance(FLIP_RESULT_AT - FLIP_LAST_AT);
     expect(title(close.container)).toBe("살아남았어요");
-    expect(close.container.textContent).toContain("정체는 끝까지 비밀이에요");
+    expect(close.container.textContent).toContain("정체는 아직 비밀이에요");
     close.unmount();
     const wide = render(<Harness view={flip(4, 0)} />);
     advance(FLIP_LAST_AT);

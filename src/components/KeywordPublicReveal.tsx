@@ -35,7 +35,7 @@ export function KeywordPublicReveal({ view, still, suspect }: { view: RoomView; 
                   <div className="mf-keyword-review__entry">
                     <span className="mf-keyword-review__dot" aria-hidden="true" style={{ backgroundColor: playerNameColor(seat) }} />
                     <span className="mf-keyword-review__name">{name}</span>
-                    <span className="mf-keyword-review__text" data-answer-missing={text === null ? "" : undefined}>{text ?? "미제출"}</span>
+                    <span className="mf-keyword-review__text" data-answer-missing={text === null ? "" : undefined}>{text ?? "못 냈어요"}</span>
                   </div>
                   {suspect !== undefined && seat !== view.me.seat && (
                     <Button variant="secondary" className="mf-keyword-review__suspect"

@@ -206,7 +206,7 @@ describe("밤 마피아 전용 화면 없음 (15페이즈 D-05)", () => {
     const send = vi.fn<(m: ClientMessage) => boolean>(() => true);
     const { container } = mount(makeView({ mySeat: 0, pick: 2, allyPicks: [3], nightTally: [{ seat: 2, n: 2 }], nightSure: 2 }), { send });
     expect(pickSeats(container)).toEqual([]);
-    expect(container.querySelector('[role="group"][aria-label="행동 대상"] [data-pick]')).toBeNull();
+    expect(container.querySelector('[role="group"][aria-label="누구를 노릴까요?"] [data-pick]')).toBeNull();
     expect(ringSeats(container)).toEqual([]);
     expect(container.querySelector('[data-ring-kind="mafia"], [data-ring-kind="mafia-ally"]')).toBeNull();
     expect(container.querySelector("[data-night-pick], [data-night-mark]")).toBeNull();
@@ -300,7 +300,7 @@ describe("행동 대상 목록과 시민의 완료", () => {
   it("밤 능력이 있는 사람은 나를 포함한 6개 얼굴을 보고, 의사만 자신을 고를 수 있다", () => {
     for (const mySeat of [0, 1, 2]) {
       const { container } = mount(makeView({ mySeat }));
-      expect(container.querySelector("[data-face-list]")?.getAttribute("aria-label"), `seat ${mySeat}`).toBe("행동 대상");
+      expect(container.querySelector("[data-face-list]")?.getAttribute("aria-label"), `seat ${mySeat}`).toBe(["누구를 노릴까요?", "누구를 조사할까요?", "누구를 살릴까요?"][mySeat]);
       expect(faceSeats(container), `seat ${mySeat}`).toEqual([0, 1, 2, 3, 4, 5]);
       expect(faceOf(container, 2)?.getAttribute("aria-label")).toBe(mySeat === 2 ? "서준 고르기, 나" : "서준 고르기");
       expect(faceOf(container, 2)?.querySelector("img")?.getAttribute("src")).toBe(faceSrc(2));
@@ -589,7 +589,7 @@ describe("아침 알림 (MORN-03, UI-SPEC 아침)", () => {
     expect(rosterSeats(m.container)).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
-  it("의사가 살린 아침: '누군가를 지켜냈어요'(heal 아이콘, 진홍 아님)가 0.4~2.8초에 뜨고 사라진다. 구출된 사람 화면과 다른 시민 화면이 같다 (T-09-41)", () => {
+  it("의사가 살린 아침: '의사가 한 명을 살렸어요'(heal 아이콘, 진홍 아님)가 0.4~2.8초에 뜨고 사라진다. 구출된 사람 화면과 다른 시민 화면이 같다 (T-09-41)", () => {
     const seenBy = (seat: number): string[] => {
       const m = mount(night(seat));
       m.show(morning(seat, undefined, [], true));
@@ -605,9 +605,9 @@ describe("아침 알림 (MORN-03, UI-SPEC 아침)", () => {
     const saved = seenBy(2); // 의사가 지킨 좌석 자리의 시민 편 화면이라고 가정(공개 view 는 누구인지 싣지 않는다)
     const other = seenBy(3);
     expect(saved).toEqual(other);
-    expect(saved[0]).toBe("누군가를 지켜 냈어요");
+    expect(saved[0]).toBe("의사가 한 명을 살렸어요");
     expect(saved[1]).not.toContain("is-death");
-    expect(saved[2]).toBe("누군가를 지켜 냈어요");
+    expect(saved[2]).toBe("의사가 한 명을 살렸어요");
     expect(saved[3]).toBe("gone");
   });
 

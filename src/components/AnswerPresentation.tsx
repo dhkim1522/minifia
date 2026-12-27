@@ -33,7 +33,7 @@ export function AnswerPresentation({ rows, total, speaking, players, mySeat, mar
                 <span data-answer-speaker=""><PlayerName seat={player?.seat}>{name}</PlayerName>{turn.seat === mySeat ? " (나)" : ""}</span>
                 <span className="mf-answer-presentation__order" aria-label={`${total}명 중 ${turn.order}번째`}>{turn.order}/{total}</span>
               </div>
-              <p className="mf-answer-presentation__text" data-answer-content="" data-answer-none={turn.text === null ? "" : undefined}>{turn.text ?? "미제출"}</p>
+              <p className="mf-answer-presentation__text" data-answer-content="" data-answer-none={turn.text === null ? "" : undefined}>{turn.text ?? "못 냈어요"}</p>
             </div>
             {onSuspect !== undefined ? (
               <AnswerSuspectAction turnKey={`${turn.order}:${turn.seat}`} name={name} canSuspect={canSuspect(turn.seat)} marked={marked === turn.seat}

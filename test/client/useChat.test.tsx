@@ -137,17 +137,17 @@ describe("useChat: 보내기 흐림 (UI-SPEC 입력 상태표)", () => {
 });
 
 describe("useChat: 막힘 알림과 되돌리기 (CHAT-05)", () => {
-  it("chatReject rate → 알림 '조금 천천히 보내요', NOTICE_MS 뒤 사라진다", () => {
+  it("chatReject rate → 알림 '조금 천천히 보내 주세요', NOTICE_MS 뒤 사라진다", () => {
     vi.useFakeTimers();
     vi.setSystemTime(10_000);
     const { result, receive } = mount();
     expect(result.current.notice ?? null).toBe(null);
     receive({ t: "chatReject", why: "rate" });
-    expect(result.current.notice).toBe("조금 천천히 보내요");
+    expect(result.current.notice).toBe("조금 천천히 보내 주세요");
     act(() => {
       vi.advanceTimersByTime(NOTICE_MS - 1);
     });
-    expect(result.current.notice).toBe("조금 천천히 보내요");
+    expect(result.current.notice).toBe("조금 천천히 보내 주세요");
     act(() => {
       vi.advanceTimersByTime(1);
     });

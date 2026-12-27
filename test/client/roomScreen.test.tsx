@@ -662,7 +662,7 @@ describe("RoomScreen: 채팅 저장소 연결 (CHAT-01, 07-13)", () => {
     withListener({ view: at("lobby") });
     const { container } = mount();
     act(() => listener!({ t: "chatReject", why: "rate" }, { epoch: 1 }));
-    expect(container.querySelector("[data-chat-notice]")?.textContent).toBe("조금 천천히 보내요");
+    expect(container.querySelector("[data-chat-notice]")?.textContent).toBe("조금 천천히 보내 주세요");
   });
 
   it("보내기는 연결의 send 로 chat 메시지를 보낸다", () => {
@@ -914,7 +914,7 @@ describe("RoomScreen: 첫날 답안 발표", () => {
   it.each(["roleReveal", "keyword", "dayAnnounce"] as const)("%s에서는 하단 아이콘 세 개 중 참가자만 사용할 수 있다", phase => {
     connectionMock.current = conn({ view: play(phase, phase === "dayAnnounce" ? first : undefined) });
     render(ui());
-    const dock = within(screen.getByRole("navigation", { name: "게임 하단 조작" }));
+    const dock = within(screen.getByRole("navigation", { name: "게임 메뉴" }));
     const chat = dock.getByRole<HTMLButtonElement>("button", { name: "채팅" });
     const people = dock.getByRole<HTMLButtonElement>("button", { name: "참가자" });
     const tools = dock.getByRole<HTMLButtonElement>("button", { name: "더 보기" });
@@ -944,7 +944,7 @@ describe("RoomScreen: 첫날 답안 발표", () => {
     setView(play("dayAnnounce", missing, { phaseEndsAt: 41_000 }));
     rerender(ui());
     expect(container.querySelector("[data-world-stage-fake]")).toBe(world);
-    expect(card()?.querySelector("[data-answer-content]")?.textContent).toBe("미제출");
+    expect(card()?.querySelector("[data-answer-content]")?.textContent).toBe("못 냈어요");
     expect(card()?.textContent).not.toContain("안경");
     expect(stage.props?.scene?.table).toMatchObject({ mode: "eye", focus: 7, focusAt: 36_000 });
   });

@@ -166,7 +166,7 @@ describe("18.1-12 띠 한 구절 (0083-8)", () => {
     expect(discussion.container.querySelectorAll("[data-host-band] svg")).toHaveLength(0);
     discussion.unmount();
     const night = renderRoom(makeView({ phase: "night", viewpoint: "police", endsIn: 30_000 }));
-    expect(squish(onlyGuide(night.container, "night").textContent)).toBe("조사할 사람의 얼굴을 눌러 주세요");
+    expect(squish(onlyGuide(night.container, "night").textContent)).toBe("누구를 조사할까요?");
     expect(night.container.querySelectorAll("[data-host-band] svg")).toHaveLength(0);
   });
 

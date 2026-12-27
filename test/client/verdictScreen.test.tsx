@@ -325,7 +325,7 @@ describe("생사 투표 던지기 — 동시에, 이름 없이", () => {
     expect(dots(m.container)).toBe("0/4");
     m.show(makeView({ voted: [1, 2, 4] }));
     expect(dots(m.container)).toBe("3/4");
-    expect(m.container.querySelector("[data-moment-dots]")?.getAttribute("aria-label")).toBe("던진 사람 3 / 4");
+    expect(m.container.querySelector("[data-moment-dots]")?.getAttribute("aria-label")).toBe("투표한 사람 3 / 4");
     expect(flips(m.container)).toEqual([]);
     expect(m.container.querySelectorAll("[data-done], .mv-head[data-count], .mv-head[data-sure]").length).toBe(0);
     expect(moment(m.container, "verdict")!.textContent).not.toMatch(/영희|서준|도윤/);
@@ -405,11 +405,11 @@ describe("생사 투표 공개 — 표를 하나씩 뒤집는다", () => {
     expect(moment(container, "verdict-result")!.classList.contains("is-last")).toBe(true);
   });
 
-  it("살아나면 '살았다'와 함께 정체는 끝까지 비밀이라고만 말한다", () => {
+  it("살아나면 '살았다'와 함께 정체는 아직 비밀이라고만 말한다", () => {
     const { container } = mount(makeView({ tally: spared }));
     advance(FLIP_RESULT_AT);
     expect(momentTitle(container, "verdict-result")).toBe("살아남았어요");
-    expect(moment(container, "verdict-result")!.textContent).toContain("정체는 끝까지 비밀이에요");
+    expect(moment(container, "verdict-result")!.textContent).toContain("정체는 아직 비밀이에요");
     expect(container.textContent).not.toMatch(/마피아였어요|마피아가 아니었어요/);
   });
 

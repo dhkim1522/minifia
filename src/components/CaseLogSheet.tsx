@@ -21,9 +21,9 @@ type Line = { key: string; from: number; verb: string; to?: number };
 /** 한 라운드의 기록을 '지목 · 투표 · 밤' 세 묶음의 줄로 편다. 빈 묶음은 만들지 않는다 */
 function blocksOf({ points, exec, night }: SummaryRow): { title: string; lines: Line[] }[] {
   const nights: Line[] = [
-    ...(night?.target === undefined ? [] : [{ key: "kill", from: night.target, verb: night.died ? "습격당함" : "살아남음" }]),
+    ...(night?.target === undefined ? [] : [{ key: "kill", from: night.target, verb: night.died ? "암살당함" : "살아남음" }]),
     ...(night?.guards ?? []).map((g) => ({ key: `g${g.seat}`, from: g.seat, verb: "치료", to: g.target })),
-    ...(night?.checks ?? []).map((c) => ({ key: `c${c.seat}`, from: c.seat, verb: c.isMafia ? "수사, 마피아" : "수사, 마피아 아님", to: c.target })),
+    ...(night?.checks ?? []).map((c) => ({ key: `c${c.seat}`, from: c.seat, verb: c.isMafia ? "조사, 마피아" : "조사, 마피아 아님", to: c.target })),
   ];
   return [
     { title: "지목", lines: (points ?? []).map((p) => ({ key: `p${p.seat}`, from: p.seat, verb: "→", to: p.target })) },
