@@ -9,6 +9,7 @@ import type { JournalRole } from "../net/assets";
 import { Journal } from "./Journal";
 import { Diamond } from "./RoleCard";
 import { Sheet } from "./Sheet";
+import { Choice } from "./Choice";
 import "../styles/phase.css";
 import "../styles/rolecard.css";
 
@@ -71,15 +72,15 @@ export function RoleCardSheet({ view, showBack, tab, onTab, unread, newCount, ke
     const selected = selectedTab === t;
     const hasDot = t === "activity" && unread > 0;
     return (
-      <button
+      <Choice
         key={t}
         ref={tabRefs[t]}
-        type="button"
+        kind="tab"
+        selected={selected}
         role="tab"
-        id={tabId(t)}
         className="mf-rolecard__tab"
+        id={tabId(t)}
         data-rolecard-tab={t}
-        aria-selected={selected}
         aria-controls={selected ? panelId : undefined}
         aria-label={t === "activity" ? (hasDot ? "활동 기록, 새 기록" : "활동 기록") : undefined}
         tabIndex={selected ? 0 : -1}
@@ -88,7 +89,7 @@ export function RoleCardSheet({ view, showBack, tab, onTab, unread, newCount, ke
       >
         {TAB_LABEL[t]}
         {hasDot ? <span className="mf-rolecard__dot" aria-hidden="true" /> : null}
-      </button>
+      </Choice>
     );
   };
 
@@ -129,7 +130,7 @@ export function RoleCardSheet({ view, showBack, tab, onTab, unread, newCount, ke
       initialFocusRef={selectedTab === "activity" ? tabRefs.activity : undefined}
     >
       {journalRole !== null ? (
-        <div role="tablist" aria-label="직업 카드 탭" className="mf-rolecard__tabs">
+        <div role="tablist" aria-label="직업 카드 탭" className="mf-tabs mf-rolecard__tabs">
           {TABS.map((t) => tabButton(t))}
         </div>
       ) : null}

@@ -295,17 +295,15 @@ export function Lobby({ view, store, chat, send, canSend = true, epoch = 0, offs
           )}
           actions={(
             <>
-              <button ref={dressBtnRef} type="button" className="mf-room-tool" data-float="dress" data-room-tool="dress" aria-label={myAnimal ? "캐릭터 꾸미기" : DRESS_TEXT.open} inert={dressOpen || kbOpen} disabled={!canSend || exiting} onClick={openDress}>
-                <V2Icon name="hanger" size={22} />
-              </button>
+              <Button ref={dressBtnRef} variant="icon" data-float="dress" data-room-tool="dress" aria-label={myAnimal ? "캐릭터 꾸미기" : DRESS_TEXT.open} inert={dressOpen || kbOpen} disabled={!canSend || exiting} icon={<V2Icon name="hanger" size={22} />} onClick={openDress} />
               {showBots ? (
-                <button ref={botBtnRef} type="button" className="mf-room-tool" data-room-tool="bots" aria-label="봇" aria-haspopup="dialog" aria-expanded={sheet?.kind === "bots"} inert={kbOpen} disabled={!canSend || exiting}
+                <Button ref={botBtnRef} variant="icon" data-room-tool="bots" aria-label="봇" aria-haspopup="dialog" aria-expanded={sheet?.kind === "bots"} inert={kbOpen} disabled={!canSend || exiting}
+                  icon={<V2Icon name="bot" size={22} />}
                   onClick={() => {
                     inputRef.current?.blur();
                     setSheet({ kind: "bots" });
-                  }}>
-                  <V2Icon name="bot" size={22} />
-                </button>
+                  }}
+                />
               ) : null}
             </>
           )}

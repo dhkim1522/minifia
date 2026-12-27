@@ -344,14 +344,11 @@ describe("rolecard.css — 시트 규약", () => {
     return bodies.join(" ").replace(/\s+/g, " ");
   }
 
-  it("탭: 최소 높이 var(--tap-min), 선택/안 선택 색", () => {
-    expect(rule(".mf-rolecard__tab")).toContain("min-height: var(--tap-min)");
-    // 고른 탭은 ds.css 의 공통 선택 규칙을 쓴다(결정 0141)
-    expect(readFileSync("src/styles/ds.css", "utf8")).toMatch(/\.mf-rolecard__tab,[\s\S]*?\[aria-selected="true"\][\s\S]*?var\(--noir-control-on\)/);
-    const off = rule(".mf-rolecard__tab");
-    expect(off).toContain("background: var(--noir-control)");
-    expect(off).toContain("border: 1px solid var(--noir-control-line)");
-    expect(off).toContain("color: var(--noir-paper)");
+  it("탭은 공통 탭(Choice)이라 최소 높이와 선택 색을 ds.css 에서 받는다(결정 0141)", () => {
+    const ds = readFileSync("src/styles/ds.css", "utf8");
+    expect(ds).toMatch(/\.mf-choice \{[^}]*min-height: var\(--tap-min\)/);
+    expect(ds).toMatch(/\.mf-btn, \.mf-choice,[\s\S]*?\[aria-selected="true"\][\s\S]*?var\(--noir-control-on\)/);
+    expect(css).not.toMatch(/\.mf-rolecard__tab\b/);
   });
 
   it("앰버 점: 10px, var(--amber-400), 전환 없음", () => {
@@ -377,11 +374,6 @@ describe("rolecard.css — 시트 규약", () => {
     expect(rule(".mf-rolecard__panel")).toContain("min-height: 0");
     expect(rule(".mf-rolecard__panel")).toContain("overflow-y: auto");
     expect(rule(".mf-journal__l")).toContain("overflow-y: auto");
-  });
-
-  it("키보드 포커스 링과 탭 줄 간격", () => {
-    expect(rule(".mf-rolecard__tab:focus-visible")).toContain("outline: 2px solid var(--noir-focus)");
-    expect(rule(".mf-rolecard__tabs")).toContain("grid-template-columns: 1fr 1fr");
   });
 
   it("색 hex 가 없고 전환·애니메이션도 없다", () => {

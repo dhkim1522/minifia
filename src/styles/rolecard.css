@@ -70,26 +70,8 @@
 .mf-sheet.mf-sheet--rolecard { max-height: min(420px, 80dvh); }
 .mf-sheet.mf-sheet--rolecard-tabs { height: min(400px, 80dvh); overflow: hidden; }
 
-/* 탭 줄(시안 CSS 없음 — UI-SPEC D 계약): 2열, 간격 8 */
-.mf-rolecard__tabs { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-sm); }
-.mf-rolecard__tab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-xs);
-  min-height: var(--tap-min);
-  padding: 0 var(--space-md);
-  border-radius: var(--noir-control-radius);
-  background: var(--noir-control);
-  border: 1px solid var(--noir-control-line);
-  color: var(--noir-paper);
-  font: inherit;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.mf-rolecard__tab:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
+/* 탭 줄의 모양은 공통 탭(.mf-tabs · Choice)이 정한다 */
+.mf-rolecard__tabs { flex: none; }
 /* 안 읽은 기록 점: 앰버는 "읽지 않음" 하나만 뜻한다(UI-SPEC 앰버 예약 2번) */
 .mf-rolecard__dot { flex: none; width: 10px; height: 10px; margin-left: var(--space-xs); border-radius: 50%; background: var(--amber-400); }
 

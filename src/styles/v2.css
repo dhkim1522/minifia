@@ -214,7 +214,7 @@ body:has([data-emote-tray]) .mf-float { visibility: hidden; }
 .mv-chat__field.is-call::before { border-radius: var(--noir-control-radius); }
 .mv-chat__will.is-call::after, .mv-chat__will.is-call::before { border-radius: inherit; }
 /* 52 원 열 단추·48 원 떠 있는 단추가 빛나면 빛 테두리가 상자(= 면)를 따라간다 — 원 */
-.mv-sound.is-call::after, .mv-sound.is-call::before, .mv-float.is-call::after, .mv-float.is-call::before { border-radius: inherit; }
+.mv-float.is-call::after, .mv-float.is-call::before { border-radius: inherit; }
 
 @media (prefers-reduced-motion: reduce) {
   .mv-toast, .mv-ring__bar, .mv-phase__hint { transition: none; }
@@ -349,28 +349,21 @@ body:has([data-emote-tray]) .mf-float { visibility: hidden; }
 .mv-dress-sheet { animation: mf-dress-enter 180ms var(--ease-out) both; }
 @keyframes mf-dress-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 .mv-dress-sheet__top { flex: none; display: flex; align-items: center; justify-content: space-between; height: var(--tap-min); padding-left: 4px; }
-/* 닫기는 공통 알약 .mv-closepill(14-06) */
-.mv-dress-sheet__close { color: var(--gray-100); }
 .mv-dress-sheet__strip { flex: none; display: flex; gap: var(--space-sm); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; margin: 0 -12px; padding: 0 12px; scroll-padding: 0 12px; }
 .mv-dress-sheet__strip::-webkit-scrollbar { display: none; }
-.mv-dress-card { position: relative; flex: none; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 2px; box-sizing: border-box; width: 72px; height: 112px; padding: 4px 0 6px; border: 1px solid var(--noir-control-line); border-radius: var(--noir-control-radius); background: var(--noir-control); color: var(--noir-paper); font-family: inherit; cursor: pointer; }
+/* 면·테두리·선택은 Choice(card)가 정한다. 여기는 크기만 */
+.mf-choice.mv-dress-card { flex: none; scroll-snap-align: start; justify-content: flex-start; gap: 2px; width: 72px; height: 112px; padding: 4px 0 6px; }
 .mv-dress-card__img { width: 60px; height: 80px; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
 .mv-dress-card__name { max-width: 100%; font-size: 14px; line-height: 1.2; font-weight: 700; white-space: nowrap; overflow: hidden; }
 .mv-dress-card__check { position: absolute; top: 4px; right: 4px; }
 /* 18-05 잠긴 옷 자물쇠 16 — 체크와 같은 자리, 잠긴 카드는 선택될 수 없다 */
 .mv-dress-card__lock { position: absolute; top: 4px; right: 4px; color: var(--gray-300); }
-.mv-animal-card { justify-content: center; height: 88px; }
+.mf-choice.mv-animal-card { justify-content: center; height: 88px; }
 .mv-animal-card__img { width: 52px; height: 52px; object-fit: contain; }
 .mv-dress-card[aria-disabled="true"] img { opacity: var(--noir-off-art); }
-.mv-dress-sheet__tabs { display: flex; align-items: center; }
-/* 14-07 TOOL-01: 탭은 아이콘 20 위 + 라벨 14 아래(높이 44 안), 폭은 글자 따라(최소 44) */
-.mv-dress-sheet__tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; box-sizing: border-box; min-width: var(--tap-min); height: var(--tap-min); padding: 0 var(--space-sm); border: 0; background: none; color: var(--gray-300); font-family: var(--font-ui); cursor: pointer; }
-.mv-dress-sheet__tab-label { font-size: 14px; line-height: 1.2; font-weight: 400; white-space: nowrap; }
-.mv-dress-sheet__tab.is-selected { color: var(--gray-100); }
-.mv-dress-sheet__tab.is-selected .mv-dress-sheet__tab-label { font-weight: 700; }
-.mv-dress-sheet__tab.is-selected::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; background: var(--noir-paper); }
-.mv-dress-sheet__tab:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: -2px; }
-.mv-dress-card:focus-visible, .mv-dress-sheet__close:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
+.mv-dress-sheet__tabs { padding: 0; border: 0; }
+.mv-dress-sheet__tabs .mf-choice { flex: none; padding: 0 var(--space-ms); }
+.mv-dress-card:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .mv-dress-sheet { animation: none; }
   .mv-dress-sheet__strip { scroll-behavior: auto; }
@@ -378,9 +371,9 @@ body:has([data-emote-tray]) .mf-float { visibility: hidden; }
 .mf-float[data-float-single] { min-height: 0; }
 
 /* 로비와 결과 화면의 소리 단추는 띠 아래 독의 첫 칸에 놓인다. 메뉴에서도 같은 크기를 쓴다. */
-.mv-sound { position: relative; flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: var(--control-button); height: var(--control-button); margin: 0; padding: 0; border: 1px solid var(--noir-control-line); border-radius: var(--noir-control-radius); background: var(--noir-control); color: var(--noir-paper); font-family: var(--font-ui); cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+/* 면·크기는 Button(icon)이 정한다 */
+.mv-sound { pointer-events: auto; }
 .mv-sound[aria-pressed="false"] { color: var(--gray-300); }
-.mv-sound:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
 /* 시트(유언·쪽지·배지 등, .mf-will-layer)가 열려 있는 동안 단추는 비켜선다 — 시트는 .mf-game 의 쌓임 맥락(isolation) 안이라
  * z-modal 이어도 방 루트에 있는 단추(z 51) 위로 올라가지 못해 폭 360×높이 560 에서 시트 [닫기]를 가렸다(12-12 회귀에서 발견). 시트가 닫히면 바로 돌아온다. */
 .mf-room:has([data-sheet-layer]) > .mv-host .mv-sound { visibility: hidden; pointer-events: none; }

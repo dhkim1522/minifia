@@ -6,6 +6,8 @@ import type { OutfitId } from "../../../shared/protocol";
 import { DRESS_ORDER, DRESS_TEXT, OUTFIT_LABEL, outfitCardName } from "../../game/dressText";
 import { animalFaceSrc, outfitCardSrc } from "../../net/assets";
 import { V2Icon, type V2IconName } from "./V2Icon";
+import { Button } from "../Button";
+import { Choice } from "../Choice";
 
 // 꾸미기 시트의 아래를 채팅 패널에 맞춘다. 탭 줄과 카드가 잘리지 않도록 시트에 최소 높이를 둔다.
 // 스테이지 사각형이 변하지 않아 카메라가 움직이지 않고 내 캐릭터가 계속 보인다.
@@ -81,29 +83,26 @@ export function DressSheet({ value, onPick, onClose, disabled = false, taken, ta
     <div className="mv-dress-sheet" data-dress-sheet="" data-dress-view={tab} role="group" aria-label={animals ? "캐릭터 꾸미기" : DRESS_TEXT.open} onKeyDown={onKeyDown}>
       <div className="mv-dress-sheet__top">
         {tabs.length > 1 ? (
-          <div className="mv-dress-sheet__tabs" role="tablist">
+          <div className="mf-tabs mv-dress-sheet__tabs" role="tablist">
             {tabs.map((id) => (
-              <button
+              <Choice
                 key={id}
-                type="button"
+                kind="tab"
+                selected={tab === id}
                 role="tab"
-                className={tab === id ? "mv-dress-sheet__tab is-selected" : "mv-dress-sheet__tab"}
                 data-customize-tab={id}
-                aria-selected={tab === id}
                 aria-label={TAB_NAME[id]}
                 onClick={() => setTab(id)}
               >
                 <V2Icon name={TAB_ICON[id]} size={20} />
-                <span className="mv-dress-sheet__tab-label">{TAB_NAME[id]}</span>
-              </button>
+                <span>{TAB_NAME[id]}</span>
+              </Choice>
             ))}
           </div>
         ) : (
           <V2Icon name={TAB_ICON[tab]} size={24} />
         )}
-        <button type="button" className="mv-dress-sheet__close mv-closepill" aria-label={DRESS_TEXT.close} onClick={onClose}>
-          <V2Icon name="close" size={20} />
-        </button>
+        <Button variant="icon" className="mv-dress-sheet__close" aria-label={DRESS_TEXT.close} icon={<V2Icon name="close" size={20} />} onClick={onClose} />
       </div>
       {tab === "animal" && animals ? (
         <div ref={animalsRef} className="mv-dress-sheet__strip" aria-busy={animals.pending !== null}>
@@ -112,15 +111,15 @@ export function DressSheet({ value, onPick, onClose, disabled = false, taken, ta
             const locked = animals.taken.has(id) && !selected;
             const blocked = disabled || locked || animals.pending !== null;
             return (
-              <button
+              <Choice
                 key={id}
-                type="button"
-                className={"mv-dress-card mv-animal-card" + (selected ? " is-selected" : "")}
+                kind="card"
+                selected={selected}
+                className="mv-dress-card mv-animal-card"
                 data-animal={id}
                 data-taken={locked ? "" : undefined}
-                aria-pressed={selected}
                 aria-label={ANIMALS[id].name + (locked ? ", 다른 참가자가 사용 중" : selected ? DRESS_TEXT.selected : "")}
-                aria-disabled={blocked || undefined}
+                inactive={blocked}
                 onClick={() => {
                   if (!blocked && !selected) animals.onPick(id);
                 }}
@@ -128,7 +127,7 @@ export function DressSheet({ value, onPick, onClose, disabled = false, taken, ta
                 <img className="mv-animal-card__img" src={animalFaceSrc(id)} width={52} height={52} alt="" draggable={false} />
                 <span className="mv-dress-card__name">{ANIMALS[id].name}</span>
                 {selected ? <V2Icon name="check" size={12} className="mv-dress-card__check" /> : locked ? <V2Icon name="lock" size={16} className="mv-dress-card__lock" /> : null}
-              </button>
+              </Choice>
             );
           })}
         </div>
@@ -138,15 +137,15 @@ export function DressSheet({ value, onPick, onClose, disabled = false, taken, ta
             const selected = id === value;
             const locked = taken?.has(id) === true && id !== value;
             return (
-              <button
+              <Choice
                 key={id}
-                type="button"
-                className={selected ? "mv-dress-card is-selected" : "mv-dress-card"}
+                kind="card"
+                selected={selected}
+                className="mv-dress-card"
                 data-outfit={id}
                 data-taken={locked ? "" : undefined}
-                aria-pressed={selected}
                 aria-label={outfitCardName(id, selected, locked)}
-                aria-disabled={disabled || locked ? "true" : undefined}
+                inactive={disabled || locked}
                 onClick={() => {
                   if (!disabled && !locked) onPick(id);
                 }}
@@ -154,7 +153,7 @@ export function DressSheet({ value, onPick, onClose, disabled = false, taken, ta
                 <img key={wearer} className="mv-dress-card__img" src={outfitCardSrc(id, wearer)} alt={OUTFIT_LABEL[id]} width={64} height={80} draggable={false} />
                 <span className="mv-dress-card__name">{OUTFIT_LABEL[id]}</span>
                 {selected ? <V2Icon name="check" size={12} className="mv-dress-card__check" /> : locked ? <V2Icon name="lock" size={16} className="mv-dress-card__lock" /> : null}
-              </button>
+              </Choice>
             );
           })}
         </div>

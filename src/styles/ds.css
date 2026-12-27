@@ -78,8 +78,8 @@
    아직 Button·Choice 로 옮기지 않은 화면 버튼도 여기서 같은 상태를 받는다. 옮긴 클래스는 목록에서 뺀다. */
 :is(
   .mf-btn, .mf-choice,
-  .mf-room-tool, .mv-tool, .mv-closepill, .mv-sound, .mv-float, .mf-phase-skip, .mf-game__will, .mf-game__note,
-  .mv-verdict__btn, .mf-rolecard__tab, .mv-dress-card, .mv-face, .mv-claim-chip, .mv-speak-chip, .mv-line__send
+  .mf-room-tool, .mv-tool, .mv-closepill, .mv-float, .mf-phase-skip,
+  .mv-verdict__btn, .mv-face, .mv-claim-chip, .mv-speak-chip, .mv-line__send
 ) {
   &:active:not(:disabled, [aria-disabled="true"]) { transform: translateY(2px); filter: brightness(0.88); }
   &:is(:disabled, [aria-disabled="true"]) {

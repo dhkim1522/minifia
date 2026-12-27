@@ -1,5 +1,6 @@
 import "../../styles/v2.css";
 import type { SoundView } from "../../audio/useSound";
+import { Button } from "../Button";
 import { V2Icon } from "./V2Icon";
 
 export interface SoundButtonProps {
@@ -22,16 +23,15 @@ export function SoundButton({ sound }: SoundButtonProps) {
 
   const playing = state === "on";
   return (
-    <button
-      type="button"
+    <Button
+      variant="icon"
       className="mv-sound"
       data-sound-button=""
       data-sound-state={state}
       aria-label={playing ? "소리 끄기" : "소리 켜기"}
       aria-pressed={playing}
       onClick={press}
-    >
-      <V2Icon name={playing ? "sound" : "soundOff"} size={24} />
-    </button>
+      icon={<V2Icon name={playing ? "sound" : "soundOff"} size={24} />}
+    />
   );
 }
