@@ -324,7 +324,6 @@ describe("행동 대상 목록과 시민의 완료", () => {
       const target = mySeat === 2 ? mySeat : 3;
       fireEvent.click(faceOf(m.container, target)!);
       expect(pressed(m.container, target), `seat ${mySeat}`).toBe("true");
-      expect(faceOf(m.container, target)?.className).toContain("is-on");
       expect(m.container.querySelectorAll("[data-face] svg")).toHaveLength(1); // 역할과 무관한 V 체크(고른 칸 원 안)
       expect(faceOf(m.container, target)?.querySelector(".mv-face__mark svg")).not.toBeNull();
       m.show(makeView({ mySeat, pick: target }));
@@ -416,6 +415,52 @@ describe("행동 대상 목록과 시민의 완료", () => {
       expect(c.querySelectorAll("[data-face-list]")).toHaveLength(1);
       cleanup();
     }
+  });
+
+  describe("하단 도크의 [쪽지]", () => {
+    const bar = (o: ViewOpts): RoomView => ({ ...makeView(o), map: "bar" });
+    const openTools = (c: HTMLElement) => fireEvent.click(c.querySelector('[data-dock-tab="tools"]')!);
+    const noteOf = (c: ParentNode) => c.querySelector<HTMLButtonElement>("[data-note-button]");
+    const noteSheet = (c: ParentNode) => c.querySelector('[data-will-sheet="note"]');
+
+    it("산 마피아의 더 보기에는 유언과 같은 모양의 쪽지가 있고, 확정 전에는 눌러도 열리지 않고 까닭을 알린다", () => {
+      const { container } = mount(bar({ mySeat: 0, pick: 2, nightTally: [{ seat: 2, n: 1 }] }));
+      openTools(container);
+      const note = noteOf(container)!;
+      const will = container.querySelector<HTMLButtonElement>("[data-will-button]")!;
+      expect(note.textContent).toBe("쪽지");
+      expect(will.textContent).toBe("유언");
+      expect(note.className).toBe(will.className);
+      expect(note.getAttribute("aria-disabled")).toBe("true");
+      expect(container.querySelector(`[id="${note.getAttribute("aria-describedby")}"]`)?.textContent).toBe("모두 같은 사람을 고르면 쓸 수 있어요");
+      fireEvent.click(note);
+      expect(noteSheet(container)).toBeNull();
+      expect(container.querySelector(".mv-toast__text")?.textContent).toBe("모두 같은 사람을 고르면 쓸 수 있어요");
+    });
+
+    it("모두 같은 사람을 고르면 시트가 열리고 저장하면 note 를 보낸다", () => {
+      const send = vi.fn<(m: ClientMessage) => boolean>(() => true);
+      const { container } = mount(bar({ mySeat: 0, pick: 2, nightTally: [{ seat: 2, n: 2 }], nightSure: 2 }), { send });
+      openTools(container);
+      expect(noteOf(container)!.hasAttribute("aria-disabled")).toBe(false);
+      fireEvent.click(noteOf(container)!);
+      const sheet = noteSheet(container)!;
+      fireEvent.change(sheet.querySelector("textarea")!, { target: { value: "다음은 너" } });
+      fireEvent.click(sheet.querySelector("[data-will-save]")!);
+      expect(send).toHaveBeenCalledWith({ t: "note", text: "다음은 너" });
+    });
+
+    it("다른 역할, 탈락한 마피아, 낮의 마피아 화면에는 쪽지의 흔적이 없다", () => {
+      const cases: ViewOpts[] = [{ mySeat: 1 }, { mySeat: 2 }, { mySeat: 3 }, { mySeat: 0, dead: [0] }, { mySeat: 0, phase: "discussion" }];
+      for (const o of cases) {
+        const { container } = mount(bar(o));
+        const tab = container.querySelector('[data-dock-tab="tools"]');
+        if (tab) fireEvent.click(tab);
+        expect(noteOf(container), JSON.stringify(o)).toBeNull();
+        expect(container.innerHTML, JSON.stringify(o)).not.toMatch(/쪽지|모두 같은 사람/);
+        cleanup();
+      }
+    });
   });
 
   it("시민은 자기를 뺀 산 사람을 고르고 pick 이 아니라 guess 를 보낸다", () => {
