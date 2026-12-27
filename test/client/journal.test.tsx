@@ -114,17 +114,17 @@ describe("Journal 줄", () => {
   it("마피아: died true → 사망(bad), died false → 생존(ok) — 의사가 막은 것을 알리는 다른 글자가 없다", () => {
     const { container } = renderJournal("mafia");
     const rows = rowsOf(container);
-    expect(cell(rows[0]!, "rz").textContent).toBe("사망");
+    expect(cell(rows[0]!, "rz").textContent).toBe("탈락");
     expect(cell(rows[0]!, "rz").className).toContain("mf-journal__rz--bad");
     expect(cell(rows[1]!, "rz").textContent).toBe("생존");
     expect(cell(rows[1]!, "rz").className).toContain("mf-journal__rz--ok");
-    for (const word of ["보호", "구출", "살렸", "막"]) expect(container.textContent).not.toContain(word);
+    for (const word of ["치료", "보호", "구출", "살렸", "막"]) expect(container.textContent).not.toContain(word);
   });
 
   it("의사: 보호(heal)", () => {
     const { container } = renderJournal("doctor");
     for (const row of rowsOf(container)) {
-      expect(cell(row, "rz").textContent).toBe("보호");
+      expect(cell(row, "rz").textContent).toBe("치료");
       expect(cell(row, "rz").className).toContain("mf-journal__rz--heal");
     }
   });
@@ -184,8 +184,8 @@ describe("Journal NEW", () => {
 describe("Journal 빈 상태", () => {
   it.each([
     ["police", "아직 조사한 사람이 없어요"],
-    ["mafia", "아직 지목한 사람이 없어요"],
-    ["doctor", "아직 지킨 사람이 없어요"],
+    ["mafia", "아직 노린 사람이 없어요"],
+    ["doctor", "아직 치료한 사람이 없어요"],
   ] as const)("%s: 줄 없이 한 줄 문구", (role, text) => {
     const { container } = renderJournal(role, { records: [] });
     expect(rowsOf(container).length).toBe(0);
@@ -201,9 +201,9 @@ describe("journalResult — 합집합 records 방어 (T-03.1-21)", () => {
   it("역할별 키로 읽는다", () => {
     expect(journalResult("police", { n: 1, target: 1, isMafia: true })).toEqual({ text: "마피아", tone: "bad" });
     expect(journalResult("police", { n: 1, target: 1, isMafia: false })).toEqual({ text: "마피아 아님", tone: "ok" });
-    expect(journalResult("mafia", { n: 1, target: 1, died: true })).toEqual({ text: "사망", tone: "bad" });
+    expect(journalResult("mafia", { n: 1, target: 1, died: true })).toEqual({ text: "탈락", tone: "bad" });
     expect(journalResult("mafia", { n: 1, target: 1, died: false })).toEqual({ text: "생존", tone: "ok" });
-    expect(journalResult("doctor", { n: 1, target: 1 })).toEqual({ text: "보호", tone: "heal" });
+    expect(journalResult("doctor", { n: 1, target: 1 })).toEqual({ text: "치료", tone: "heal" });
   });
 
   it("키가 없는 모양은 null 이라 줄을 그리지 않는다(빈 처리로 위장하지 않는다)", () => {

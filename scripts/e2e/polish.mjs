@@ -4,7 +4,7 @@
 // 문턱은 UI-SPEC(18.1-UI-SPEC.md A1·A2·D) 값 그대로다. 실패를 줄이려고 낮추지 않는다. 앱 결함은 SUMMARY 에 분류해 남긴다.
 // flows.mjs 가 이미 3천 줄이라 흐름 본문은 이 파일에 둔다: `makePolishFlows(helpers)` (host.mjs 와 같은 모양, 서로 import 하지 않는다).
 // helpers: { recorder, attempt, openGame, closeGame }
-import { ROLE_LINES, rectInside, rectsOverlap } from "./lib.mjs";
+import { ROLE_LINES, ROLE_LINE_MAFIA_ALONE, rectInside, rectsOverlap } from "./lib.mjs";
 import { closeRoleCard, openRoleCard, settle, skipTo, sleep } from "./browser.mjs";
 
 // ---- 사본·UI-SPEC 값 ----
@@ -115,7 +115,8 @@ export function revealCardChecks(m, { size, role }) {
   }
 
   // A1c
-  const want = ROLE_LINES[role];
+  // 동료가 없는 마피아(동료 줄이 "혼자예요")에게는 동료를 말하지 않는 문장이 나온다
+  const want = role === "mafia" && m.domText?.includes("혼자예요") ? ROLE_LINE_MAFIA_ALONE : ROLE_LINES[role];
   if (typeof d?.text !== "string") out.push(noMeasure("A1c", L.A1c, "문구 글자"));
   else out.push(row("A1c", L.A1c, d.text === want ? [] : [`문구가 ROLE_LINES.${role} 와 다름`]));
 
@@ -125,7 +126,7 @@ export function revealCardChecks(m, { size, role }) {
     const bad = [];
     for (const [r, text] of Object.entries(ROLE_LINES)) {
       if (r === role) continue;
-      if (m.domText.includes(text)) bad.push(`${ROLE_NAMES[r]} 문장이 화면에 있음`);
+      if (m.domText.includes(text) || (r === "mafia" && m.domText.includes(ROLE_LINE_MAFIA_ALONE))) bad.push(`${ROLE_NAMES[r]} 문장이 화면에 있음`);
     }
     out.push(row("A1d", L.A1d, bad));
   }

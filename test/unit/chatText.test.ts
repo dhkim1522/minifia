@@ -11,7 +11,7 @@ describe("EMOTE_LABEL (UI-SPEC 동작 종류 표)", () => {
   it("라벨이 UI-SPEC 표와 같다", () => {
     expect(EMOTE_LABEL).toEqual({
       throat: "목 긋기",
-      deny: "나 아니야",
+      deny: "손사래",
       clap: "박수",
       cry: "엉엉",
       handshake: "악수",

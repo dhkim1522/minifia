@@ -507,7 +507,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
           suspect.pick(seat);
           panelRef.current?.querySelector<HTMLButtonElement>('[data-suspect-btn]')?.focus({ preventScroll: true });
         },
-        group: dockSuspect ? "딱지 붙이기" : suspect.used ? SUSPECT_TEXT.moved : SUSPECT_TEXT.ready,
+        group: dockSuspect ? "의심 표시" : suspect.used ? SUSPECT_TEXT.moved : SUSPECT_TEXT.ready,
         attr: "data-suspect-tag",
       }
     : whisper.mode
@@ -757,12 +757,12 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
   const tablePlayers = view.players.filter((player) => player.seat !== view.me.seat && isAlive(player)).sort((a, b) => a.seat - b.seat);
   const dockVoting = tableBallot && !introActive && pick !== undefined && pick.seats.size > 0;
   const dockTarget = dockSuspect || dockVoting ? pick : undefined;
-  const dockTitle = dockSuspect ? "딱지 붙이기" : runoff ? "결선 지목" : "처형 지목";
+  const dockTitle = dockSuspect ? "의심 표시" : runoff ? "결선 지목" : "누구를 지목할까요?";
   // 탈락한 사람의 예측(결정 0131): 고를 수 있는 때는 서버가 me.guess 로 알려 준다. 산 사람의 화면에는 아무것도 나오지 않는다.
   const guessing = tableDock && ghost && !introActive && view.me.guess?.kind === "next";
   const guessSeats = new Set(guessing ? tablePlayers.map((player) => player.seat) : []);
   const guessScore = view.me.guessTally?.next;
-  const guessTitle = `다음에 쫓겨날 사람은?${guessScore ? ` · ${guessScore.of}번 중 ${guessScore.hits}번 적중` : ""}`;
+  const guessTitle = `다음엔 누가 처형될까요?${guessScore ? ` · ${guessScore.of}번 중 ${guessScore.hits}번 적중` : ""}`;
   const pickGuess = (seat: number): void => {
     if (!canSend || !guessSeats.has(seat) || seat === guessed) return;
     if (send({ t: "guess", target: seat }) !== false) chooseGuess(seat);

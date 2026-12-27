@@ -2530,8 +2530,8 @@ async function nightUntil(page, pred, ms = 6000) {
   }
 }
 
-const MORNING_SAVED = "누군가를 지켜 냈어요";
-const MORNING_SENTENCE_RE = /님이 탈락했어요$|^누군가를 지켜 냈어요$|^아무 일도 없었어요$/;
+const MORNING_SAVED = "의사가 한 명을 살렸어요";
+const MORNING_SENTENCE_RE = /님이 탈락했어요$|^의사가 한 명을 살렸어요$|^아무 일도 없었어요$/;
 
 /** 결과 발표 문장(탈락·지켜냄·아무 일도)이 나올 때까지 알림 기록을 본다. 밤 진입 때 남은 알림('처형 없음' 등)은 건너뛴다. */
 async function waitMorningAnnounce(page, ms, re = MORNING_SENTENCE_RE) {
@@ -2746,7 +2746,7 @@ async function nightAssassin(ctx) {
 }
 
 /** 봇 유언 문장 3종(shared/game/bots.ts BOT_WILL_LINES 와 같다 — 스크립트는 shared 를 가져오지 않는다) */
-const BOT_WILL_TEXTS = ["다들 끝까지 힘내요", "저는 믿어 주세요", "좋은 판이었어요"];
+const BOT_WILL_TEXTS = ["다들 끝까지 힘내요", "저를 믿어 주세요", "좋은 판이었어요"];
 
 /** 시나리오 하나를 돈다. 준비 실패(SetupError)는 그 시나리오만 새 방으로 다시 돈다(최대 tries번) — 앞 시나리오의 결과를 잃지 않게. 검사 실패 기록은 남긴다. */
 async function nightScenario(ctx, fn, tries = 3) {
@@ -2851,7 +2851,7 @@ async function tapFace(page, seat) {
   await page.waitForSelector(`[data-face="${seat}"][aria-pressed="true"]`, { timeout: 3000 });
 }
 
-/** 구출: 방장 의사가 봇 마피아의 대상(가장 낮은 seat 의 산 비마피아 = 방장 자신, seat 0)을 얼굴 목록에서 골라 막는다 → 아침 '누군가를 지켜냈어요', 분필·카드 없음 (MORN-03, NIGHT-09, L10) */
+/** 구출: 방장 의사가 봇 마피아의 대상(가장 낮은 seat 의 산 비마피아 = 방장 자신, seat 0)을 얼굴 목록에서 골라 막는다 → 아침 '의사가 한 명을 살렸어요', 분필·카드 없음 (MORN-03, NIGHT-09, L10) */
 async function nightSaved(ctx, shared) {
   const id = "night";
   const sc = `${id}/saved`;
@@ -2878,7 +2878,7 @@ async function nightSaved(ctx, shared) {
     await skipTo(hp, ht, "morning");
     await untilGame(hp, (x) => x.phase === "morning", 6000, "아침 도착");
     const { log, morning } = await waitMorningAnnounce(hp, 6000);
-    rec(sc, "SV5", "아침 알림이 '누군가를 지켜 냈어요' 이다", morning?.text === MORNING_SAVED, `알림 ${log.filter((a) => a.text).map((a) => a.text).join(" → ") || "없음"}`);
+    rec(sc, "SV5", "아침 알림이 '의사가 한 명을 살렸어요' 이다", morning?.text === MORNING_SAVED, `알림 ${log.filter((a) => a.text).map((a) => a.text).join(" → ") || "없음"}`);
     if (morning) recMany(rec, sc, announceChecks(morning), " (구출)");
     await sleep(3300); // 카드 공개(2.8초)가 지난 뒤에도 없어야 한다
     await openTableDockPane(hp, "chat");

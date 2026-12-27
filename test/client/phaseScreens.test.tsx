@@ -468,9 +468,9 @@ describe("밤·아침 라우팅과 안내 (UI-SPEC C5·접근성, RESEARCH A6)",
     expect(liveRegion(r.container).textContent).toBe("결과 발표. 민지님이 탈락했어요");
   });
 
-  it("morning view(saved) → '결과 발표. 누군가를 지켜냈어요' (누구인지 없음, 결정 0044-22)", () => {
+  it("morning view(saved) → '결과 발표. 의사가 한 명을 살렸어요' (누구인지 없음, 결정 0044-22)", () => {
     const r = renderRoom(morning({ morning: { saved: true } }));
-    expect(liveRegion(r.container).textContent).toBe("결과 발표. 누군가를 지켜 냈어요");
+    expect(liveRegion(r.container).textContent).toBe("결과 발표. 의사가 한 명을 살렸어요");
   });
 
   it("morning view 에서 피해자 본인(좌석 0 탈락) → '결과 발표. 암살당했습니다'", () => {
@@ -488,9 +488,12 @@ describe("밤·아침 라우팅과 안내 (UI-SPEC C5·접근성, RESEARCH A6)",
     expect(liveRegion(r.container).textContent).toBe("결과 발표. 아무 일도 없었어요");
   });
 
-  it("night view, 마피아(allies [2]) 생존 → 안내 '1라운드 소등. 함께 지목하세요'", () => {
+  it("night view, 마피아(allies [2]) 생존 → 안내 '1일째 밤. 동료와 함께 한 명을 노려요', 동료가 없으면 '한 명을 노려요'", () => {
     const r = renderRoom(night({ role: "mafia", allies: [2] }));
-    expect(liveRegion(r.container).textContent).toBe("1일째 밤. 함께 없앨 사람을 골라요");
+    expect(liveRegion(r.container).textContent).toBe("1일째 밤. 동료와 함께 한 명을 노려요");
+    cleanup();
+    const alone = renderRoom(night({ role: "mafia", allies: [] }));
+    expect(liveRegion(alone.container).textContent).toBe("1일째 밤. 한 명을 노려요");
   });
 
   it("night view, 경찰·의사·시민 → 역할별 안내, 일차는 view.day.n 을 따른다", () => {
@@ -500,10 +503,10 @@ describe("밤·아침 라우팅과 안내 (UI-SPEC C5·접근성, RESEARCH A6)",
       cleanup();
       return text;
     };
-    expect(say({ role: "police" })).toBe("1일째 밤. 조사할 사람을 골라요");
-    expect(say({ role: "doctor" })).toBe("1일째 밤. 지킬 사람을 골라요");
-    expect(say({ role: "citizen" })).toBe("1일째 밤. 가장 의심되는 사람을 골라요");
-    expect(say({ role: "police", day: 2 })).toBe("2일째 밤. 조사할 사람을 골라요");
+    expect(say({ role: "police" })).toBe("1일째 밤. 누구를 조사할까요?");
+    expect(say({ role: "doctor" })).toBe("1일째 밤. 누구를 살릴까요?");
+    expect(say({ role: "citizen" })).toBe("1일째 밤. 누가 마피아 같아요?");
+    expect(say({ role: "police", day: 2 })).toBe("2일째 밤. 누구를 조사할까요?");
   });
 
   it("night view 에서 내 자리 players[].alive 가 false 면 역할과 무관하게 '1라운드 소등. 탈락했어요, 관전 중'", () => {

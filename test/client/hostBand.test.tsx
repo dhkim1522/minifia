@@ -196,7 +196,7 @@ describe("띠 세 상태 (18.1-12)", () => {
   it("낮 시작: 안내는 읽기 지원용이고 2초 막간에는 게이지가 없다", () => {
     const { container } = renderRoom(makeView({ phase: "dayAnnounce", endsIn: 2_000 }));
     expect(face(container)).toBeNull();
-    expect(container.querySelector("[data-host-line]")?.textContent).toBe("모두 모여 주세요");
+    expect(container.querySelector("[data-host-line]")?.textContent).toBe("곧 토론을 시작해요");
     expect(container.querySelector("[data-phase-gauge]")).toBeNull();
     expect(container.querySelector("[data-announce]")).toBeNull();
   });

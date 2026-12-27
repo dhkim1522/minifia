@@ -31,7 +31,7 @@ export function messageForApiError(error: ApiFailure, context: Context): Message
     case "ROOM_NOT_FOUND":
       return roomStateMessage(context, "방을 찾을 수 없어요", "방을 찾을 수 없어요. 코드를 다시 확인해 주세요");
     case "ROOM_FULL":
-      return roomStateMessage(context, "이미 8명이 모였어요");
+      return roomStateMessage(context, "방이 가득 찼어요");
     case "GAME_STARTED":
       return roomStateMessage(context, "이미 게임이 시작된 방이에요");
     case "CODE_EXHAUSTED":
@@ -70,6 +70,6 @@ export function exitReasonText(reason: "kicked" | "votedOut" | "room_closed" | "
     case "room_closed":
       return "방이 닫혔어요";
     case "invalid_token":
-      return "이 방의 입장 정보가 없어요. 다시 들어와 주세요";
+      return "연결이 풀렸어요. 방에 다시 들어와 주세요";
   }
 }

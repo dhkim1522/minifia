@@ -3,11 +3,16 @@ import type { RoleId } from "../../shared/game/roles";
 import type { RoomView } from "../../shared/protocol";
 
 export const ROLE_TEXT: Readonly<Record<RoleId, { name: string; desc: string }>> = {
-  mafia: { name: "마피아", desc: "밤이 되면 없앨 사람을 골라요." },
+  mafia: { name: "마피아", desc: "밤마다 동료와 한 명을 노려요." },
   police: { name: "경찰", desc: "밤이 되면 한 사람을 조사해요." },
-  doctor: { name: "의사", desc: "밤이 되면 지킬 사람을 골라요." },
+  doctor: { name: "의사", desc: "밤마다 한 명을 살려요." },
   citizen: { name: "시민", desc: "단서와 행동을 살펴 마피아를 찾아요." },
 };
+
+/** 직업 카드의 할 일 문장. 동료가 없는 마피아에게는 동료를 말하지 않는다. */
+export function roleDesc(role: RoleId, allies: readonly string[] | null): string {
+  return role === "mafia" && allies?.length === 0 ? "밤마다 한 명을 노려요." : ROLE_TEXT[role].desc;
+}
 
 /** 마피아 동료 줄. 동료가 없으면 "혼자예요". */
 export function alliesText(names: readonly string[]): string {

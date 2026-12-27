@@ -56,7 +56,7 @@ import { OUTFIT_IDS } from "../../shared/protocol";
 import type { OutfitId, PhaseId } from "../../shared/protocol";
 import { seededRandInt } from "../helpers/seededRandom";
 import { HOST_HIDDEN_PHASES, HOST_LINES, type HostKey } from "../../src/game/hostLine";
-import { ROLE_TEXT } from "../../src/game/roleText";
+import { ROLE_TEXT, roleDesc } from "../../src/game/roleText";
 import { RESULT_TEXT } from "../../src/game/verdict";
 import { nextPhaseOf, afterDayOf, PIN_OFF_EXEC_AT, KEYWORD_MS, ANSWER_REVEAL_MS } from "../../shared/game/phases";
 import { ANSWER_MAX_GRAPHEMES, ANSWER_MIN_GAP_MS } from "../../shared/game/answerRules";
@@ -623,6 +623,7 @@ describe("14페이즈 사회자·이름표 E2E 사본과 제품 값 (14-08, 사�
   it("HOST_ACT_LINES 는 src/game/hostLine.ts 의 밤 역할별 줄과, ROLE_LINES 는 roleText.ts 의 역할 문구(desc)와 한 글자도 다르지 않다", () => {
     expect(lib.HOST_ACT_LINES).toEqual({ mafia: HOST_LINES["night.mafia"], police: HOST_LINES["night.police"], doctor: HOST_LINES["night.doctor"] });
     expect(lib.ROLE_LINES).toEqual({ mafia: ROLE_TEXT.mafia.desc, police: ROLE_TEXT.police.desc, doctor: ROLE_TEXT.doctor.desc, citizen: ROLE_TEXT.citizen.desc });
+    expect((e2eLib as unknown as { ROLE_LINE_MAFIA_ALONE: string }).ROLE_LINE_MAFIA_ALONE).toBe(roleDesc("mafia", []));
     // A1c: goal 키 폐지 — 문구는 desc 하나뿐
     for (const r of ["mafia", "police", "doctor", "citizen"] as const) expect(Object.hasOwn(ROLE_TEXT[r], "goal"), `${r}.goal`).toBe(false);
   });

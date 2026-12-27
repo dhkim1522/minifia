@@ -12,6 +12,6 @@ export function withInvitePreview(page: Response, code: string): Response {
   const write = (content: string) => ({ element: (tag: Element) => void tag.setAttribute("content", content) });
   return new HTMLRewriter()
     .on('meta[property="og:title"]', write(`마피아 방에 초대받았어요 · 방 ${code}`))
-    .on('meta[property="og:description"]', write("누르면 바로 들어와요. 설치하지 않아도 돼요."))
+    .on('meta[property="og:description"]', write("누르면 바로 들어갈 수 있어요. 설치하지 않아도 돼요."))
     .transform(page);
 }

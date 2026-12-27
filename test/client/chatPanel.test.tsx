@@ -634,7 +634,7 @@ describe("ChatPanel 두 줄 창 (18.1 B 계약 1·2·3)", () => {
     const { container, rerender } = render(<Harness />);
     const log = logOf(container);
     const st = geometry(log, { scrollHeight: 500, clientHeight: 68, scrollTop: 300 });
-    rerender(<Harness notice="조금 천천히 보내요" />);
+    rerender(<Harness notice="조금 천천히 보내 주세요" />);
     expect(st.top).toBe(500);
   });
 

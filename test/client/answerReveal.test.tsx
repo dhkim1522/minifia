@@ -202,7 +202,7 @@ describe("정답 공개 화면 — 큰 글 (23-07, P23-20, D-22)", () => {
     expect(list.querySelectorAll(".mf-keyword-review__entry img, .mf-keyword-review__entry svg")).toHaveLength(0);
     expect(list.querySelectorAll("[data-answer-missing]")).toHaveLength(1);
     expect(list.getAttribute("tabindex")).toBe("0");
-    expect(list.lastElementChild?.textContent).toContain("미제출");
+    expect(list.lastElementChild?.textContent).toContain("못 냈어요");
     expect(list.textContent).toContain("가나다라마바사아자차카타파하");
     expect(m.getByText("8명")).not.toBeNull();
     m.show({ ...view, phase: "discussion" });

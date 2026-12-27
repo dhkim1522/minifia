@@ -2767,17 +2767,19 @@ export const VIEW_ME_KEYS = new Set(["seat", "isHost", "role", "allies", "testMo
 export const VIEW_DAY_KEYS = new Set(["n", "roles", "morning", "candidate", "execution", "noExecution", "picked", "points", "endCount", "voted", "verdictCount", "runoff", "showdown", "keyword", "suspects", "suspectLog", "chalk"]);
 /** 밤 역할별 사회자 줄(src/game/hostLine.ts HOST_LINES 의 night.mafia·police·doctor 사본) — 다른 역할 화면에 있으면 누설이다. e2eContract 가 같음을 고정한다. */
 export const HOST_ACT_LINES = {
-  mafia: "없앨 사람의 얼굴을 눌러 주세요",
-  police: "조사할 사람의 얼굴을 눌러 주세요",
-  doctor: "지킬 사람의 얼굴을 눌러 주세요",
+  mafia: "누구를 노릴까요?",
+  police: "누구를 조사할까요?",
+  doctor: "누구를 살릴까요?",
 };
 /** 역할 카드 문구 사본 — src/game/roleText.ts ROLE_TEXT[role].desc, 할 일 한 문장(줄바꿈 없음, 2026-11-12 첫 문장 제거). e2eContract 가 같음을 고정한다. */
 export const ROLE_LINES = {
-  mafia: "밤이 되면 없앨 사람을 골라요.",
+  mafia: "밤마다 동료와 한 명을 노려요.",
   police: "밤이 되면 한 사람을 조사해요.",
-  doctor: "밤이 되면 지킬 사람을 골라요.",
+  doctor: "밤마다 한 명을 살려요.",
   citizen: "단서와 행동을 살펴 마피아를 찾아요.",
 };
+/** 동료가 없는 마피아의 카드 문구 사본 — roleDesc("mafia", []). */
+export const ROLE_LINE_MAFIA_ALONE = "밤마다 한 명을 노려요.";
 const isStr = (x) => typeof x === "string";
 
 /** HB1~HB7 자막 띠 판정(HOST-01, TOOL-02, 18.1-12 결정 0083-8). b = 위 14페이즈 계약. */
@@ -2913,7 +2915,7 @@ export function hostLeakChecks(list) {
       if (!isOwnLiveLine && it.domText.includes(HOST_ACT_LINES[r])) bad1.push(`${it.role}@${it.phase} 화면에 ${r} 밤 줄`);
     }
     // readRoomText 가 공백을 한 칸으로 줄여 읽으므로 사본도 같은 정규화(줄바꿈 → 공백)로 비교한다
-    for (const r of Object.keys(ROLE_LINES)) if (r !== own && it.domText.includes(ROLE_LINES[r].replace(/\s+/g, " "))) bad1.push(`${it.role}@${it.phase} 화면에 ${r} 역할 문구`);
+    for (const r of Object.keys(ROLE_LINES)) if (r !== own && (it.domText.includes(ROLE_LINES[r].replace(/\s+/g, " ")) || (r === "mafia" && it.domText.includes(ROLE_LINE_MAFIA_ALONE)))) bad1.push(`${it.role}@${it.phase} 화면에 ${r} 역할 문구`);
   }
   const bad2 = [];
   const idleByPhase = new Map();

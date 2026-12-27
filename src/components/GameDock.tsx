@@ -289,7 +289,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
         <div ref={paneRef} id={id} className="mf-game-dock__pane" data-dock-pane={pane}
           data-wide-roster={pane === "people" && wideRoster ? "" : undefined} role="region" inert={paused && pane !== "people" && !selection.writing}
           aria-label={pane === "chat" ? "채팅" : pane === "people" ? title : "더 보기"}>
-          <button type="button" className="mf-game-dock__handle" data-dock-handle="" aria-label="하단 패널 닫기"
+          <button type="button" className="mf-game-dock__handle" data-dock-handle="" aria-label="아래 창 닫기"
             onPointerDown={startSwipe} onPointerUp={(event) => endSwipe(event, 1, close)}
             onPointerCancel={() => { gesture.current = undefined; }} onClick={(event) => afterSwipe(event, close)}>
             <span aria-hidden="true" />
@@ -333,7 +333,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
           ) : pane === "chat" ? chat : tools}
         </div>
       ) : null}
-      <nav className="mf-game-dock__tabs" aria-label="게임 하단 조작">
+      <nav className="mf-game-dock__tabs" aria-label="게임 메뉴">
         {TABS.map(({ id: tab, label, icon }) => {
           const vote = tab === "people" && voting;
           const pending = tab === "people" && actionNeedsConfirmation && !armed;
@@ -341,7 +341,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
           return (
             <button key={tab} ref={(node) => { tabs.current[tab] = node; }} type="button" data-dock-tab={tab} data-dock-vote={vote ? "" : undefined}
               data-dock-pending={pending ? "" : undefined}
-              disabled={!contents[tab] || (paused && tab !== "people")} aria-label={vote ? "지목" : pending ? "대상 선택" : count > 0 ? `${label}, 읽지 않은 메시지 ${count}개` : label}
+              disabled={!contents[tab] || (paused && tab !== "people")} aria-label={vote ? "지목" : pending ? "고르기" : count > 0 ? `${label}, 읽지 않은 메시지 ${count}개` : label}
               aria-expanded={pane === tab} aria-controls={pane === tab ? id : undefined}
               onPointerDown={(event) => {
                 holdInputUntilTap(event);
@@ -351,7 +351,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
               onClick={(event) => afterSwipe(event, () => open(pane === tab && !pending ? "closed" : tab))}
               {...(tab === "people" ? { onPointerUp: (event: PointerEvent<HTMLButtonElement>) => endSwipe(event, -1, () => open(tab)), onPointerCancel: () => { gesture.current = undefined; } } : {})}>
               <V2Icon name={icon} size={21} />
-              <span className="mf-game-dock__name">{vote ? "지목" : pending ? "대상 선택" : label}</span>
+              <span className="mf-game-dock__name">{vote ? "지목" : pending ? "고르기" : label}</span>
               {count > 0 ? <span data-dock-unread="" className="mf-game-dock__unread" aria-hidden="true">{count}</span> : null}
             </button>
           );

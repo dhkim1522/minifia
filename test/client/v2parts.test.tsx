@@ -186,12 +186,12 @@ describe("HeadStack 8페이즈 칸(DAY-04, GHOST-02)", () => {
     expect(container.querySelector("div.mv-head")?.getAttribute("data-ghost")).toBe("true");
   });
 
-  it("done 이면 이름표 안 뒤쪽에 체크 아이콘(role img, 투표함)과 data-done=true", () => {
+  it("done 이면 이름표 안 뒤쪽에 체크 아이콘(role img, 투표 완료)과 data-done=true", () => {
     const { container } = render(<HeadStack name="도윤" seat={1} done />);
     const done = container.querySelector(".mv-tag .mv-tag__done");
     expect(done).not.toBeNull();
     expect(done?.querySelector("svg")?.getAttribute("role")).toBe("img");
-    expect(done?.querySelector("svg")?.getAttribute("aria-label")).toBe("투표함");
+    expect(done?.querySelector("svg")?.getAttribute("aria-label")).toBe("투표 완료");
     expect(container.querySelector("div.mv-head")?.getAttribute("data-done")).toBe("true");
     expect(container.querySelector(".mv-tag")?.lastElementChild?.classList.contains("mv-tag__done")).toBe(true);
   });

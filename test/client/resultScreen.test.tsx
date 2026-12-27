@@ -334,11 +334,11 @@ describe("결과 화면: 3D 무대 위 한 장면의 최종 상태 (D-1, A-5)", 
 
   it("읽기용 안내는 RoomScreen 한 곳이 한다: 승리 팀을 읽고 결과 화면은 live 영역을 더하지 않는다", () => {
     const a = renderRoom(makeView());
-    expect(a.container.querySelector("[data-room-announcement]")?.textContent).toBe("게임이 끝났어요. 시민 팀 승리");
+    expect(a.container.querySelector("[data-room-announcement]")?.textContent).toBe("게임이 끝났어요. 시민 승리");
     expect(a.container.querySelector("[data-result-announce]")).toBeNull(); // 최종 상태에는 승리 알림 오버레이가 없다
     a.unmount();
     const b = renderRoom(makeView({ winner: "mafiaWin" }));
-    expect(b.container.querySelector("[data-room-announcement]")?.textContent).toBe("게임이 끝났어요. 마피아 팀 승리");
+    expect(b.container.querySelector("[data-room-announcement]")?.textContent).toBe("게임이 끝났어요. 마피아 승리");
   });
 
   it("판이 끝나면 열려 있던 테스트 시트·역할 카드 시트를 닫는다", () => {
@@ -432,9 +432,9 @@ describe("나가기 (D-11)", () => {
     expect(r.onExit).toHaveBeenCalledWith("left");
   });
 
-  it("결과 하단 [메인으로]도 방을 나가기 전에 확인을 받는다", () => {
+  it("결과 하단 [처음으로]도 방을 나가기 전에 확인을 받는다", () => {
     const r = renderRoom(makeView({ me: 1 }));
-    fireEvent.click(screen.getByRole("button", { name: "메인으로" }));
+    fireEvent.click(screen.getByRole("button", { name: "처음으로" }));
     expect(r.send).not.toHaveBeenCalledWith({ t: "leave" });
     const dialog = r.container.querySelector("dialog")!;
     expect(text(dialog.querySelector("h2"))).toBe("방에서 나갈까요?");
@@ -942,11 +942,11 @@ describe("시상식 없는 결과 (18.1-16, 0083-7)", () => {
     expect(r.container.querySelector("button[data-ready-pill]")).toBeNull();
     expect(dress(r.container)).toBeNull();
     expect(r.container.querySelector("[data-side-column]")).toBeNull();
-    expect(screen.queryByRole("button", { name: "메인으로" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "처음으로" })).toBeNull();
     advance(1);
     expect(r.container.querySelector("button[data-ready-pill]")!.hasAttribute("data-inactive")).toBe(false);
     expect(dress(r.container)).not.toBeNull();
-    expect(screen.queryByRole("button", { name: "메인으로" })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "처음으로" })).not.toBeNull();
     expect(r.container.querySelectorAll("[data-room-chat] [data-room-tool=dress]")).toHaveLength(1);
   });
 
@@ -1576,7 +1576,7 @@ describe("사건의 전말 (결정 0132)", () => {
     expect(roleRows(container).filter((row) => row.dataset.again === "true").map((row) => row.dataset.resultRoleRow)).toEqual(["0", "2"]);
   });
 
-  it("방장만 대기실로 되돌리고, 다른 사람은 메인으로 나간다", () => {
+  it("방장만 대기실로 되돌리고, 다른 사람은 처음으로 나간다", () => {
     const host = renderRoom(makeView({ round: 3 }));
     fireEvent.click(host.container.querySelector("[data-result-home='lobby']")!);
     expect(host.send).toHaveBeenCalledWith({ t: "toLobby", round: 3 });

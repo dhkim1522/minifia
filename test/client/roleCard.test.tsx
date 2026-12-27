@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Icon } from "../../src/components/Icon";
 import { RoleCard } from "../../src/components/RoleCard";
-import { ROLE_TEXT, alliesText } from "../../src/game/roleText";
+import { ROLE_TEXT, alliesText, roleDesc } from "../../src/game/roleText";
 import { roleArtSrc } from "../../src/net/assets";
 
 afterEach(cleanup);
@@ -205,9 +205,9 @@ describe("RoleCard 입력", () => {
 describe("roleText (역할 문구 한 곳)", () => {
   const CONFIRMED = {
     citizen: "단서와 행동을 살펴 마피아를 찾아요.",
-    mafia: "밤이 되면 없앨 사람을 골라요.",
+    mafia: "밤마다 동료와 한 명을 노려요.",
     police: "밤이 되면 한 사람을 조사해요.",
-    doctor: "밤이 되면 지킬 사람을 골라요.",
+    doctor: "밤마다 한 명을 살려요.",
   } as const;
   const ROLES = ["mafia", "police", "doctor", "citizen"] as const;
 
@@ -229,6 +229,12 @@ describe("roleText (역할 문구 한 곳)", () => {
 
   it("네 desc 가 서로 다르다", () => {
     expect(new Set(ROLES.map((r) => ROLE_TEXT[r].desc)).size).toBe(4);
+  });
+
+  it("roleDesc: 동료가 없는 마피아에게는 동료를 말하지 않고, 그 밖은 desc 그대로다", () => {
+    expect(roleDesc("mafia", [])).toBe("밤마다 한 명을 노려요.");
+    expect(roleDesc("mafia", ["서준"])).toBe(CONFIRMED.mafia);
+    for (const role of ["police", "doctor", "citizen"] as const) expect(roleDesc(role, null)).toBe(CONFIRMED[role]);
   });
 
   it("alliesText: 0명 '혼자예요', 1명, 2명", () => {
@@ -259,7 +265,7 @@ describe("역할 문구 한 덩어리 (P181-0, A1a·A1d)", () => {
     expect(lines.length).toBe(1);
     expect(lines[0]!.className).toBe("mf-card__desc");
     expect(lines[0]!.getAttribute("data-role-line")).toBe("");
-    expect(lines[0]!.textContent).toBe(ROLE_TEXT[role].desc);
+    expect(lines[0]!.textContent).toBe(roleDesc(role, role === "mafia" ? [] : null));
     expect(lines[0]!.childNodes.length).toBe(1);
     expect(container.querySelectorAll(REMOVED_GOAL_SELECTOR).length).toBe(0);
   });

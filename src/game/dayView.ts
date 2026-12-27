@@ -33,7 +33,7 @@ export const DAY_COPY = {
   lastVote: "마지막 한 표",
   condemned: "처형",
   spared: "살아남았어요",
-  sparedSub: "정체는 끝까지 비밀이에요",
+  sparedSub: "정체는 아직 비밀이에요",
   sparedLine: (name: string): string => `${name}님 생존`,
   noExecution: "처형 없음",
   /** 첫날 정답 공개 큰 글의 위 줄(23-07, P23-20) — 아래 줄이 키워드다 */
@@ -58,7 +58,7 @@ export const DAY_COPY = {
   /** 밤 산 마피아 헤더 안내(UI-SPEC 단계표 202행). 이 문자열은 마피아 분기 안에서만 만든다 — 다른 신분 DOM 에 없다(T-09-29) */
   nightHintMafia: "대상에게 다가가요",
   /** 밤 산 시민·경찰·의사 헤더 안내(UI-SPEC 단계표 203~205행). 각 문자열은 그 역할 분기 안에서만 만든다 — 다른 신분 DOM 에 없다(T-09-33) */
-  nightHintCitizen: "가장 의심되는 사람을 골라요",
+  nightHintCitizen: "누가 마피아 같아요?",
   nightHintPolice: "조사할 사람을 골라요",
   nightHintDoctor: "지킬 사람을 골라요",
   /** 마피아 전원 일치 확정이 새로 섰을 때 마피아 채팅의 hot 줄(UI-SPEC 330행) */

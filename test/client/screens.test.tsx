@@ -290,7 +290,7 @@ describe("Home 코드 참가 시트", () => {
   });
 
   it.each([
-    ["ROOM_FULL", "이미 8명이 모였어요"],
+    ["ROOM_FULL", "방이 가득 찼어요"],
     ["GAME_STARTED", "이미 게임이 시작된 방이에요"],
   ])("%s 는 시트를 닫고 코드 칸 아래에 '%s' 로 알린다", async (error, text) => {
     vi.stubGlobal("fetch", apiError(error, 409));

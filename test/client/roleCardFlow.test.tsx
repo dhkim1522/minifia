@@ -442,13 +442,13 @@ describe("탈락한 사람과 역할별 일지", () => {
     openSheet();
     openActivity();
     expect(document.querySelector(".mf-journal--mafia") === null ? "암살일지 아님" : "암살일지").toBe("암살일지");
-    expect(rows().map((x) => x.querySelector(".mf-journal__rz")?.textContent)).toEqual(["생존", "사망"]);
+    expect(rows().map((x) => x.querySelector(".mf-journal__rz")?.textContent)).toEqual(["생존", "탈락"]);
     cleanup();
     renderRoom(makeView({ role: "doctor", records: [{ n: 1, target: 2 }] }));
     openSheet();
     openActivity();
     expect(document.querySelector(".mf-journal--doctor") === null ? "치료일지 아님" : "치료일지").toBe("치료일지");
-    expect(rows().map((x) => x.querySelector(".mf-journal__rz")?.textContent)).toEqual(["보호"]);
+    expect(rows().map((x) => x.querySelector(".mf-journal__rz")?.textContent)).toEqual(["치료"]);
   });
 });
 

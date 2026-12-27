@@ -24,7 +24,7 @@ const ANSWER_SUSPECT: FirstGameGuideStep = {
 /** 토론·유령 채팅처럼 오래 이어지는 단계의 안내는 이만큼 뒤에 글을 접는다 */
 const FOLD_MS = 10_000;
 const HOLD_SUSPECT: FirstGameGuideStep = {
-  id: "hold-suspect", foldAfterMs: FOLD_MS, title: "의심 표시", text: "의심되는 사람의 카드를 꾹 눌렀다 떼면 의심 고깔을 씌워요.",
+  id: "hold-suspect", foldAfterMs: FOLD_MS, title: "의심 표시", text: "의심되는 사람을 꾹 눌렀다 떼면 의심 표시를 해요.",
   target: "[data-dock-pane='people'] [data-table-controls]:has([data-suspect-holdable])",
   cardBoundary: "[data-dock-pane='people']",
 };
@@ -39,19 +39,19 @@ const VERDICT: FirstGameGuideStep = {
   target: ".mv-verdict:has([data-verdict]:enabled)", cardBoundary: ".mf-phase-event__card",
 };
 const VOTE: FirstGameGuideStep = {
-  id: "nomination", title: "지목 투표", text: "모두 동시에 골라요. 의심되는 사람의 카드를 눌러요.",
+  id: "nomination", title: "지목", text: "모두 동시에 골라요. 의심되는 사람의 카드를 눌러요.",
   target: "[data-dock-pane='people'] [data-table-controls]:has(button[data-pick]:enabled)", cardBoundary: "[data-dock-pane='people']",
 };
 const VOTE_TAB: FirstGameGuideStep = { ...VOTE, target: "[data-dock-tab='people'][data-dock-vote]", text: "지목을 열어 의심되는 사람을 골라요." };
 const NIGHT_TARGET: FirstGameGuideStep = {
-  id: "night", title: PRIVATE_ACTION_TITLE, text: "행동할 대상을 골라요.",
+  id: "night", title: PRIVATE_ACTION_TITLE, text: "한 명을 골라요.",
   target: "[data-night-targets] [data-table-controls]:has(button[data-pick]:enabled), [data-face-list]:has(button[data-face]:enabled)",
   cardBoundary: "[data-dock-pane='people']",
 };
 const NIGHT_MAFIA: FirstGameGuideStep = { ...NIGHT_TARGET, text: "마피아끼리 같은 사람을 골라야 해요." };
-const NIGHT_POLICE: FirstGameGuideStep = { ...NIGHT_TARGET, text: "조사할 사람을 골라요." };
-const NIGHT_DOCTOR: FirstGameGuideStep = { ...NIGHT_TARGET, text: "지킬 사람을 골라요." };
-const NIGHT_TAB: FirstGameGuideStep = { ...NIGHT_TARGET, target: "[data-dock-tab='people'][data-dock-pending]", text: "대상 선택을 열어 사람을 골라요." };
+const NIGHT_POLICE: FirstGameGuideStep = { ...NIGHT_TARGET, text: "조사하고 싶은 사람을 눌러요." };
+const NIGHT_DOCTOR: FirstGameGuideStep = { ...NIGHT_TARGET, text: "살리고 싶은 사람을 눌러요." };
+const NIGHT_TAB: FirstGameGuideStep = { ...NIGHT_TARGET, target: "[data-dock-tab='people'][data-dock-pending]", text: "고르기를 눌러 한 명을 골라요." };
 const NIGHT_CITIZEN: FirstGameGuideStep = { ...NIGHT_TARGET, text: "가장 의심되는 사람을 골라요. 맞았는지는 게임이 끝나면 알려 줘요." };
 const GHOST_CHAT: FirstGameGuideStep = {
   id: "ghost-chat", foldAfterMs: FOLD_MS, title: "유령 채팅", text: "여기서 다른 유령과 이야기할 수 있어요.",

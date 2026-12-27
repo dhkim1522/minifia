@@ -205,11 +205,11 @@ export function makeAvatarFlows(helpers) {
       // AE1: 두 페이지 모두 버튼 + 판 기하
       for (const [who, page, seat] of [["방장", hp, hSeat], ["손님", gp, gSeat]]) {
         const closed = await readEmoteUi(page, seat);
-        rec(`${sc}-${who}`, "AE1a", `${who}: 동작 버튼이 입력칸 위 공용 도구줄에 있고 접근성 이름은 '동작 고르기'`, closed.button !== null && closed.toolbar !== null && closed.input !== null && closed.button.bottom <= closed.input.top && closed.tray === null && closed.buttonLabel === "동작 고르기" && closed.expanded === "false", `버튼 ${closed.button ? `${Math.round(closed.button.left)},${Math.round(closed.button.top)}` : "없음"} · 이름 ${closed.buttonLabel} · 판 ${closed.tray ? "열림" : "닫힘"} · expanded ${closed.expanded}`);
+        rec(`${sc}-${who}`, "AE1a", `${who}: 동작 버튼이 입력칸 위 공용 도구줄에 있고 접근성 이름은 '감정 표현'`, closed.button !== null && closed.toolbar !== null && closed.input !== null && closed.button.bottom <= closed.input.top && closed.tray === null && closed.buttonLabel === "감정 표현" && closed.expanded === "false", `버튼 ${closed.button ? `${Math.round(closed.button.left)},${Math.round(closed.button.top)}` : "없음"} · 이름 ${closed.buttonLabel} · 판 ${closed.tray ? "열림" : "닫힘"} · expanded ${closed.expanded}`);
         await openTray(page);
         await settle(page);
         const ui = await readEmoteUi(page, seat);
-        rec(`${sc}-${who}`, "AE1b", `${who}: 판이 role=group 이름 '동작', 칸 아홉 개 순서 clap~throat`, ui.trayRole === "group" && ui.trayLabel === "동작" && ui.cells.map((c) => c.id).join(",") === "clap,praise,handshake,dance,surprise,cry,deny,point,throat", `role ${ui.trayRole} · 이름 ${ui.trayLabel} · 칸 ${ui.cells.map((c) => c.id).join(",")}`);
+        rec(`${sc}-${who}`, "AE1b", `${who}: 판이 role=group 이름 '감정 표현', 칸 아홉 개 순서 clap~throat`, ui.trayRole === "group" && ui.trayLabel === "감정 표현" && ui.cells.map((c) => c.id).join(",") === "clap,praise,handshake,dance,surprise,cry,deny,point,throat", `role ${ui.trayRole} · 이름 ${ui.trayLabel} · 칸 ${ui.cells.map((c) => c.id).join(",")}`);
         for (const l of emoteTrayChecks({ ...ui, cells: ui.cells.map((c) => ({ ...c.rect, hit: c.hit })), hasKb: ui.kbOpen })) {
           rec(`${sc}-${who}`, l.id, l.label, l.ok, l.detail);
         }

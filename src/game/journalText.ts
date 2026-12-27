@@ -4,8 +4,8 @@ import type { JournalRole } from "../net/assets";
 
 export const JOURNAL_TEXT: Readonly<Record<JournalRole, { name: string; empty: string }>> = {
   police: { name: "수사일지", empty: "아직 조사한 사람이 없어요" },
-  mafia: { name: "암살일지", empty: "아직 지목한 사람이 없어요" },
-  doctor: { name: "치료일지", empty: "아직 지킨 사람이 없어요" },
+  mafia: { name: "암살일지", empty: "아직 노린 사람이 없어요" },
+  doctor: { name: "치료일지", empty: "아직 치료한 사람이 없어요" },
 };
 
 export type JournalTone = "bad" | "ok" | "heal";
@@ -23,9 +23,9 @@ export function journalResult(role: JournalRole, record: RoleRecord): { text: st
     }
     case "mafia": {
       if (!("died" in record) || typeof record.died !== "boolean") return null;
-      return record.died ? { text: "사망", tone: "bad" } : { text: "생존", tone: "ok" };
+      return record.died ? { text: "탈락", tone: "bad" } : { text: "생존", tone: "ok" };
     }
     case "doctor":
-      return { text: "보호", tone: "heal" };
+      return { text: "치료", tone: "heal" };
   }
 }

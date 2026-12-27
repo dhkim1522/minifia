@@ -116,7 +116,7 @@ export function RoomChatDock({ binding, kbOpen, discussion, locked, part, action
               suspect.toggleMode();
             }}>
               <V2Icon name="postit" size={22} />
-              {part === "tools" ? <span>의심 딱지</span> : null}
+              {part === "tools" ? <span>의심 표시</span> : null}
               {suspect.used ? <i className="mv-chat__will-dot" aria-hidden="true" /> : null}
             </button> : null}
             {will ? <button type="button" className={will.call ? "mf-room-tool is-call" : "mf-room-tool"} data-will-button="" data-call={will.call ? "" : undefined} data-will-saved={will.saved ? "" : undefined} aria-label={will.saved ? CHAT_TEXT.willSaved : CHAT_TEXT.will} aria-pressed={will.open} aria-disabled={binding.sendDisabled || undefined} onMouseDown={(event) => event.preventDefault()} onClick={(event) => {

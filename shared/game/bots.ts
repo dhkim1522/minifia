@@ -92,7 +92,7 @@ export const BOT_DEFENSE_MORE: readonly string[] = [
 ];
 
 /** 1일차 토론에서 봇이 남기는 유언 문장(3개, 역할 단어 없음). 봇 seat % 길이 번째 줄을 쓴다 — 난수 없음. sanitizeChatText 를 그대로 통과하며 유언 상한 WILL_MAX_GRAPHEMES 이하다(결정 0061-18). */
-export const BOT_WILL_LINES: readonly string[] = ["다들 끝까지 힘내요", "저는 믿어 주세요", "좋은 판이었어요"];
+export const BOT_WILL_LINES: readonly string[] = ["다들 끝까지 힘내요", "저를 믿어 주세요", "좋은 판이었어요"];
 /** 1일차 토론 시작 이만큼 뒤에 산 봇이 유언을 쓴다(ms). */
 export const BOT_WILL_AT_MS = 3_000;
 /** 봇은 채팅 한 줄을 보내기 이만큼 전에 입력 중 신호를 켠다(ms, 09-24). 서버 typingRelay 의 켜짐 간격(1500ms)과 같다 — 같은 봇의 두 줄 사이(8000ms 이상)에는 항상 새로 중계된다. */

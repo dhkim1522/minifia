@@ -35,8 +35,8 @@ describe("순수 모듈 검사 (D-38)", () => {
 
 describe("verdict 문구 함수 — UI-SPEC 7.2·7.3", () => {
   it("읽기용 단계 안내와 보조 문구 함수", () => {
-    expect(endedAnnounce("citizenWin")).toBe("게임이 끝났어요. 시민 팀 승리");
-    expect(endedAnnounce("mafiaWin")).toBe("게임이 끝났어요. 마피아 팀 승리");
+    expect(endedAnnounce("citizenWin")).toBe("게임이 끝났어요. 시민 승리");
+    expect(endedAnnounce("mafiaWin")).toBe("게임이 끝났어요. 마피아 승리");
     expect(noExecutionPrefix("tie")).toBe("처형 없음. ");
     expect(noExecutionPrefix("rejected")).toBe("처형 없음. ");
   });
@@ -47,11 +47,11 @@ describe("noExecutionText · winnerText (D-34, UI-SPEC 7.2)", () => {
     for (const reason of ["tie", "noVotes", "rejected"] as const) expect(noExecutionText(reason)).toBe("처형 없음");
   });
   it("승리 배너", () => {
-    expect(winnerText("citizenWin")).toEqual({ title: "시민 팀 승리", sub: "마피아가 모두 탈락했어요", announce: "게임이 끝났어요. 시민 팀 승리" });
+    expect(winnerText("citizenWin")).toEqual({ title: "시민 승리", sub: "마피아가 모두 탈락했어요", announce: "게임이 끝났어요. 시민 승리" });
     expect(winnerText("mafiaWin")).toEqual({
-      title: "마피아 팀 승리",
+      title: "마피아 승리",
       sub: "마피아와 남은 시민의 수가 같아졌어요",
-      announce: "게임이 끝났어요. 마피아 팀 승리",
+      announce: "게임이 끝났어요. 마피아 승리",
     });
   });
 });

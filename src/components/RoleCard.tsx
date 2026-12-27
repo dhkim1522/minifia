@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import type { RoleId } from "../../shared/game/roles";
 import type { AnimalId } from "../../shared/game/animals";
-import { ROLE_TEXT, alliesText } from "../game/roleText";
+import { ROLE_TEXT, alliesText, roleDesc } from "../game/roleText";
 import { roleArtSrc } from "../net/assets";
 import "../styles/phase.css";
 
@@ -75,7 +75,7 @@ function CardFront({ role, animal, allies, hidden, action }: { role: RoleId; ani
     <div className="mf-card__face mf-card__front" aria-hidden={hidden ? "true" : undefined}>
       <img className="mf-card__art" src={src} srcSet={srcSet} width={150} alt="" draggable={false} />
       <p className="mf-t-display">{text.name}</p>
-      <p className="mf-card__desc" data-role-line="">{text.desc}</p>
+      <p className="mf-card__desc" data-role-line="">{roleDesc(role, allies)}</p>
       {allies !== null ? (
         <>
           <div className="mf-card__divider" aria-hidden="true" />

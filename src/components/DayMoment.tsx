@@ -121,7 +121,7 @@ export function DayMoment({ view, scene, send, canSend, rejected, call, onCallUs
       <PhaseEvent kind="verdict" className="mf-moment" title={DAY_COPY.verdictAsk(nameOf(scene.seat))} interactive={voting}>
         <div className="mf-game__verdict" data-verdict-row="">
           {voting ? <VerdictPicker {...(verdict !== undefined ? { value: verdict } : {})} onChange={press} {...(canSend ? {} : { disabled: true })} {...(call ? { call: true } : {})} /> : null}
-          <Dots count={view.day?.voted?.length ?? 0} total={voters} label="던진 사람" />
+          <Dots count={view.day?.voted?.length ?? 0} total={voters} label="투표한 사람" />
         </div>
       </PhaseEvent>
     );

@@ -6,7 +6,7 @@ import { MORNING_TEXT, morningText } from "../../src/game/eliminationText";
 describe("MORNING_TEXT", () => {
   it("세 문장과 피해자 본인 문장의 글자가 UI-SPEC 과 같다", () => {
     expect(MORNING_TEXT.killed("서연")).toBe("서연님이 탈락했어요");
-    expect(MORNING_TEXT.saved).toBe("누군가를 지켜 냈어요");
+    expect(MORNING_TEXT.saved).toBe("의사가 한 명을 살렸어요");
     expect(MORNING_TEXT.quiet).toBe("아무 일도 없었어요");
     expect(MORNING_TEXT.victim).toBe("암살당했어요");
   });
@@ -24,8 +24,8 @@ describe("morningText", () => {
     expect(morningText({ eliminated: 3 }, nick)).toEqual({ text: "서연님이 탈락했어요", icon: "target" });
   });
 
-  it("saved 이면 '누군가를 지켜냈어요' 와 heal 아이콘 — 누구인지는 어디에도 없다", () => {
-    expect(morningText({ saved: true }, nick)).toEqual({ text: "누군가를 지켜 냈어요", icon: "heal" });
+  it("saved 이면 '의사가 한 명을 살렸어요' 와 heal 아이콘 — 누구인지는 어디에도 없다", () => {
+    expect(morningText({ saved: true }, nick)).toEqual({ text: "의사가 한 명을 살렸어요", icon: "heal" });
   });
 
   it("{}·undefined 는 '아무 일도 없었습니다' 이고 아이콘이 없다", () => {

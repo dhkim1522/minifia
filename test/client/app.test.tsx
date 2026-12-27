@@ -192,7 +192,7 @@ describe("방에서 나온 이유별 화면 (E3, D-07)", () => {
   it("입장 정보 무효(invalid_token)는 입장 정보를 지우고 같은 코드의 링크 참가 화면 + 토스트로 간다", async () => {
     await enterRoomAndClose(4003, "invalid_token");
     expect(screen.queryByRole("heading", { name: "방 000042" })).not.toBeNull();
-    expect(screen.getByRole("status").textContent).toBe("이 방의 입장 정보가 없어요. 다시 들어와 주세요");
+    expect(screen.getByRole("status").textContent).toBe("연결이 풀렸어요. 방에 다시 들어와 주세요");
     expect(stored()).toBe("null");
   });
 
