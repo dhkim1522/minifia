@@ -100,7 +100,7 @@ const SAT_OPACITY = 0.5;
 function RestSheet({ faces, onStart, onCancel }: { faces: readonly RestingFace[]; onStart: () => void; onCancel: () => void }) {
   const cancelRef: RefObject<HTMLButtonElement | null> = useRef<HTMLButtonElement>(null);
   return (
-    <Sheet label={READY_TEXT.rest} onClose={onCancel} initialFocusRef={cancelRef}>
+    <Sheet title={READY_TEXT.rest} onClose={onCancel} initialFocusRef={cancelRef}>
       {(requestClose, closing) => (
         <>
           <div className="mf-rest__faces" data-rest-faces="">
@@ -108,7 +108,6 @@ function RestSheet({ faces, onStart, onCancel }: { faces: readonly RestingFace[]
               <img key={f.seat} className="mf-rest__face" data-rest-face="" src={faceSrc(f.seat, f.animal)} alt={f.nickname} width={40} height={40} />
             ))}
           </div>
-          <h2 className="mf-t-heading mf-sheet__title">{READY_TEXT.rest}</h2>
           <div className="mf-sheet__actions">
             <Button variant="primary" block disabled={closing} onClick={onStart}>
               {READY_TEXT.confirmStart}
@@ -183,36 +182,39 @@ function ResultSummary({ cast, players, winner, won, rolesVisible, mine, again }
   const outcome = won === undefined ? null : <p className="mf-result__outcome" data-result-outcome={won ? "win" : "lose"}>{won ? RESULT_TEXT.won : RESULT_TEXT.lost}</p>;
   const style = { "--mf-result-rows": Math.ceil(cast.length / 2) } as CSSProperties;
   return (
-    <section className="mf-result__summary" data-result-summary="" data-winner={winner}
-      data-result-summary-step={rolesVisible ? "roles" : "winner"} style={style} aria-label="게임 결과">
-      {rolesVisible ? <>
-        <div className="mf-result__summary-title">{outcome}<h1>{title}</h1></div>
-        {mine === null ? null : <p className="mf-result__mine" data-result-mine="">{mine}</p>}
-        <ol className="mf-result__roles" aria-label="모두의 직업">
-          {cast.map(({ seat, job }) => {
-            const player = players.find((entry) => entry.seat === seat);
-            const ready = player?.connected === true && player.ready === true;
-            return (
-              <li key={seat} className="mf-result__role" data-result-role-row={seat} data-again={ready ? "true" : undefined}>
-                <PlayerPortrait className="mf-result__role-face" seat={seat} animal={player?.animal} />
-                <div className="mf-result__role-identity">
-                  <PlayerName seat={seat}>{player?.nickname ?? `${seat + 1}번 자리`}</PlayerName>
-                  <span className={job === "mafia" ? "is-mafia" : undefined}>{ROLE_TEXT[job].name}</span>
-                </div>
-                {ready ? <V2Icon className="mf-result__role-again" name="check" size={18} label={READY_TEXT.ready} /> : null}
-              </li>
-            );
-          })}
-        </ol>
-        <div className="mf-result__again">{again}</div>
-      </> : (
-        <div className="mf-result__winner-card" data-result-announce="">
-          <V2Icon name={icon} size={48} />
-          {outcome}
-          <h1>{title}</h1>
-        </div>
-      )}
-    </section>
+    <div className="mf-result__dock">
+      <span className="mf-fan" aria-hidden="true" />
+      <section className="mf-result__summary mf-panel mf-panel--frame" data-result-summary="" data-winner={winner}
+        data-result-summary-step={rolesVisible ? "roles" : "winner"} style={style} aria-label="게임 결과">
+        {rolesVisible ? <>
+          <div className="mf-result__summary-title">{outcome}<h1>{title}</h1></div>
+          {mine === null ? null : <p className="mf-result__mine" data-result-mine="">{mine}</p>}
+          <ol className="mf-result__roles" aria-label="모두의 직업">
+            {cast.map(({ seat, job }) => {
+              const player = players.find((entry) => entry.seat === seat);
+              const ready = player?.connected === true && player.ready === true;
+              return (
+                <li key={seat} className="mf-result__role" data-result-role-row={seat} data-again={ready ? "true" : undefined}>
+                  <PlayerPortrait className="mf-result__role-face" seat={seat} animal={player?.animal} />
+                  <div className="mf-result__role-identity">
+                    <PlayerName seat={seat}>{player?.nickname ?? `${seat + 1}번 자리`}</PlayerName>
+                    <span className={job === "mafia" ? "is-mafia" : undefined}>{ROLE_TEXT[job].name}</span>
+                  </div>
+                  {ready ? <V2Icon className="mf-result__role-again" name="check" size={18} label={READY_TEXT.ready} /> : null}
+                </li>
+              );
+            })}
+          </ol>
+          <div className="mf-result__again">{again}</div>
+        </> : (
+          <div className="mf-result__winner-card" data-result-announce="">
+            <V2Icon name={icon} size={48} />
+            {outcome}
+            <h1>{title}</h1>
+          </div>
+        )}
+      </section>
+    </div>
   );
 }
 
@@ -433,12 +435,10 @@ export function ResultScreen({ view, store, chat, send, canSend, offset, epoch, 
   // 방장은 모두를 대기실로 되돌리고, 다른 사람은 방에서 나간다. 결과는 방장이 누를 때까지 남는다(결정 0132)
   const resultActions = (
     <>
-      <button type="button" className="mf-room-tool mf-result__tool" data-result-log="" onClick={() => setLogOpen(true)}>{READY_TEXT.log}</button>
-      <button type="button" className="mf-room-tool mf-result__tool" data-result-home={isHost ? "lobby" : "leave"} disabled={!canSend}
-        onClick={() => (isHost ? send({ t: "toLobby", round: view.round ?? 1 }) : stageLeave())}>{isHost ? READY_TEXT.lobby : READY_TEXT.home}</button>
-      <button ref={dressBtnRef} type="button" className="mf-room-tool" data-float="dress" data-room-tool="dress" aria-label={DRESS_TEXT.open} inert={dressOpen || kbOpen} disabled={!canSend} onClick={openDress}>
-        <V2Icon name="hanger" size={22} />
-      </button>
+      <Button variant="secondary" data-result-log="" onClick={() => setLogOpen(true)}>{READY_TEXT.log}</Button>
+      <Button variant="secondary" data-result-home={isHost ? "lobby" : "leave"} disabled={!canSend}
+        onClick={() => (isHost ? send({ t: "toLobby", round: view.round ?? 1 }) : stageLeave())}>{isHost ? READY_TEXT.lobby : READY_TEXT.home}</Button>
+      <Button ref={dressBtnRef} variant="icon" data-float="dress" data-room-tool="dress" aria-label={DRESS_TEXT.open} inert={dressOpen || kbOpen} disabled={!canSend} icon={<V2Icon name="hanger" size={22} />} onClick={openDress} />
     </>
   );
   const showDefaultOutfits = state.stage === "recall" || state.stage === "gather" || state.stage === "flip";

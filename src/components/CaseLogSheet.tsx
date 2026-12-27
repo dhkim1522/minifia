@@ -52,8 +52,8 @@ export function CaseLogSheet({ view, highlights, onNotice, onClose }: CaseLogShe
     if (outcome === "saved") onNotice("그림을 저장했어요");
   };
   return (
-    <Sheet title={READY_TEXT.log} onClose={onClose}>
-      {(requestClose, closing) => (
+    <Sheet title={READY_TEXT.log} showClose onClose={onClose}>
+      {(_, closing) => (
         <div className="mf-case" data-case-log="">
           <div className="mf-case__days">
             {view.result.summary.map((row) => {
@@ -77,7 +77,6 @@ export function CaseLogSheet({ view, highlights, onNotice, onClose }: CaseLogShe
           </div>
           <div className="mf-sheet__actions">
             <Button variant="primary" block disabled={closing || busy} onClick={() => void save()}>그림으로 저장</Button>
-            <Button variant="secondary" block disabled={closing} onClick={requestClose}>닫기</Button>
           </div>
         </div>
       )}
