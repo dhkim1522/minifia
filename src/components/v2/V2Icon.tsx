@@ -8,7 +8,7 @@ import "../../styles/v2.css";
 // 로비 헤더의 [나가기]·[공유] 는 v1.0 Icon 을 그대로 쓴다(UI-SPEC 결정 현황) — 여기에 back·share 를 더하지 않는다.
 // 18페이즈: eyeOff(목격자 없음, eye 에 사선)·lock(옷장 잠금).
 // 의심 도구는 모서리가 접힌 느낌표 딱지로 표시한다.
-export type V2IconName = "point" | "crown" | "play" | "check" | "roleCitizen" | "send" | "ghost" | "roleMafia" | "rolePolice" | "roleDoctor" | "skip" | "thumbUp" | "thumbDown" | "quill" | "note" | "target" | "eye" | "heal" | "close" | "whisper" | "swap" | "quiet" | "face" | "throat" | "deny" | "clap" | "cry" | "handshake" | "praise" | "surprise" | "dance" | "hanger" | "timeline" | "trophy" | "hourglass" | "mapBar" | "mapPlaza" | "shuffle" | "sound" | "soundOff" | "bell" | "bot" | "share" | "chevronRight" | "mask" | "shield" | "lens" | "eyeOff" | "lock" | "postit" | "postitFilled" | "ballot" | "menu" | "chat" | "users" | "more";
+export type V2IconName = "point" | "crown" | "play" | "check" | "roleCitizen" | "send" | "ghost" | "roleMafia" | "rolePolice" | "roleDoctor" | "skip" | "thumbUp" | "thumbDown" | "quill" | "note" | "target" | "eye" | "heal" | "close" | "whisper" | "swap" | "quiet" | "face" | "throat" | "deny" | "clap" | "cry" | "handshake" | "praise" | "surprise" | "dance" | "hanger" | "timeline" | "trophy" | "hourglass" | "mapBar" | "mapPlaza" | "shuffle" | "sound" | "soundOff" | "bell" | "bot" | "share" | "chevronRight" | "mask" | "shield" | "lens" | "eyeOff" | "lock" | "postit" | "postitFilled" | "ballot" | "menu" | "chat" | "users" | "more" | "settings";
 
 // ["c", cx, cy, r, filled?] 원 · ["p", d, filled?] 경로
 type Part = readonly ["c", number, number, number, boolean?] | readonly ["p", string, boolean?];
@@ -23,6 +23,11 @@ const ICONS: Readonly<Record<V2IconName, readonly Part[]>> = {
     ["p", "M2 20v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M16 4.2a3.5 3.5 0 0 1 0 6.6M18 14.2a4 4 0 0 1 4 3.8v2"],
   ],
   more: [["c", 5, 12, 1.5, true], ["c", 12, 12, 1.5, true], ["c", 19, 12, 1.5, true]],
+  settings: [
+    ["c", 12, 12, 2.8],
+    ["c", 12, 12, 6.6],
+    ["p", "M12 2.6v2.8M12 18.6v2.8M2.6 12h2.8M18.6 12h2.8M5.35 5.35l2 2M16.65 16.65l2 2M18.65 5.35l-2 2M7.35 16.65l-2 2"],
+  ],
   ballot: [
     ["p", "M3 15h18v6H3zM3 15l3-4h3m7 0h2l3 4M9 15h6"],
     ["p", "M8 4l8-2 2 8-8 2z"],

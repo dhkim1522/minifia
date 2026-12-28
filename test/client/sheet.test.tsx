@@ -254,7 +254,7 @@ describe("ConfirmSheet — 파괴 동작 확인 시트 (R17)", () => {
   });
 });
 
-describe("ShareSheet — C-03 친구 초대하기 (ROOM-01, R10)", () => {
+describe("ShareSheet — C-03 친구 초대 (ROOM-01, R10)", () => {
   const flush = () =>
     act(async () => {
       await Promise.resolve();
@@ -267,9 +267,9 @@ describe("ShareSheet — C-03 친구 초대하기 (ROOM-01, R10)", () => {
   };
   const linkInput = () => screen.getByLabelText("초대 링크") as HTMLInputElement;
 
-  it("제목 '친구 초대하기', 방 코드 000042, 읽기 전용 링크 칸에 https://x/r/000042 (토큰·쿼리 없음)", () => {
+  it("제목 '친구 초대', 방 코드 000042, 읽기 전용 링크 칸에 https://x/r/000042 (토큰·쿼리 없음)", () => {
     setup({});
-    expect(screen.getByRole("heading", { name: "친구 초대하기" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "친구 초대" })).toBeTruthy();
     expect(screen.getByText("000042")).toBeTruthy();
     expect(linkInput().readOnly).toBe(true);
     expect(linkInput().value).toBe("https://x/r/000042");

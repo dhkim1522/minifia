@@ -59,6 +59,19 @@ describe("서버 단계 건너뛰기", () => {
     expect(votePhaseSkip(two.state, "p2", OPEN, true, state.phaseEndsAt!)).toEqual({ ok: false, error: "WRONG_PHASE" });
   });
 
+  it("봇만 살아남으면 지켜보는 탈락자가 넘긴다. 밤은 넘기지 못한다(결정 0144)", () => {
+    const base = room("discussion", { phaseStartsAt: START });
+    const players = base.players.map((p) => p.isBot ? p : { ...p, alive: false, ...(p.id === "p2" ? { left: true as const } : {}) });
+    const state = { ...base, players };
+    expect(buildView(state, "p0", OPEN).phaseSkip).toEqual({ opensAt: OPEN, count: 0, total: 3, canVote: true });
+    const night = { ...room("night", { phaseStartsAt: START }), players };
+    expect(buildView(night, "p0", OPEN).phaseSkip).toBeUndefined();
+    expect(votePhaseSkip(night, "p0", OPEN, true, OPEN)).toEqual({ ok: false, error: "BAD_MESSAGE" });
+    // 산 사람이 잠시 자리를 비운 것이면 탈락자가 대신하지 않는다
+    const away = { ...base, players: players.map((p) => p.id === "p1" ? { ...p, alive: true, away: true as const } : p) };
+    expect(votePhaseSkip(away, "p0", OPEN, true, OPEN)).toEqual({ ok: false, error: "BAD_MESSAGE" });
+  });
+
   it("짧고 마감이 이어지는 지목·생사 투표는 건너뛰지 못한다 — 전원이 고르면 스스로 일찍 끝난다", () => {
     expect(phaseSkipOpensAt(room("nomination", { pointing: { step: "pick" } }))).toBeUndefined();
     expect(phaseSkipOpensAt(room("nomination", { pointing: { step: "reveal", lines: [] } }))).toBeUndefined();

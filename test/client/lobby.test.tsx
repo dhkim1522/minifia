@@ -596,7 +596,7 @@ describe("Lobby — 행동 줄: [시작] 과 점, 손님 (ROOM-03, UI-SPEC 행�
     const send = vi.fn();
     const { container } = render(lobby(hostView(1), { send }));
     fireEvent.click(invite(container)!);
-    expect(screen.getByRole("heading", { name: "친구 초대하기" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "친구 초대" })).toBeTruthy();
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -861,15 +861,15 @@ describe("Lobby — [나가기] 로 방 나가기 (D-17, WR-01)", () => {
 });
 
 describe("Lobby — 공유 시트와 끊긴 사람 내보내기 (ROOM-01, D-16)", () => {
-  const shareDialog = () => screen.getByRole("dialog", { name: "친구 초대하기" });
+  const shareDialog = () => screen.getByRole("dialog", { name: "친구 초대" });
 
-  it("헤더 [공유](aria-label) → '친구 초대하기' 시트(헤더와 같은 코드), 방장도 참가자도 같다", () => {
+  it("헤더 [공유](aria-label) → '친구 초대' 시트(헤더와 같은 코드), 방장도 참가자도 같다", () => {
     for (const mySeat of [0, 1]) {
       const { unmount } = render(lobby(makeView([player(0, "민수"), player(1, "서준")], mySeat)));
       expect(screen.queryByRole("dialog")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "공유" }));
       expect(within(shareDialog()).getByText("000042")).toBeTruthy();
-      expect(within(shareDialog()).getByRole("heading", { name: "친구 초대하기" })).toBeTruthy();
+      expect(within(shareDialog()).getByRole("heading", { name: "친구 초대" })).toBeTruthy();
       unmount();
     }
   });

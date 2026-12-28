@@ -160,7 +160,7 @@ export function GameDock({ scope, phaseScope = scope, initialPane, peopleAction,
   useLayoutEffect(() => {
     if (selection.scope === scope) return;
     const field = inputRef?.current;
-    const writing = preserveWriting && pane === "chat" && field !== null && field !== undefined && field === document.activeElement;
+    const writing = preserveWriting && pane === "chat" && field !== null && field !== undefined && field === document.activeElement && field.value.trim() !== "";
     // 이미 상대를 바라보는 중이라면 얼굴을 누르던 조작이 새 투표가 되지 않게 한다.
     const waiting = actionNeedsConfirmation && pane === "people";
     const wasMarking = selection.action === "suspect";

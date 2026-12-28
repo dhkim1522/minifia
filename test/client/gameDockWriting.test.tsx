@@ -44,6 +44,15 @@ describe("지목이 열릴 때 쓰던 채팅 (결정 0130-2)", () => {
     expect(container.querySelector('[data-dock-tab="people"][data-dock-vote]')).not.toBeNull();
   });
 
+  it("입력칸에 초점만 있고 쓰던 글이 없으면 얼굴판이 열린다(결정 0144)", () => {
+    const { inputRef, pane, update } = setup();
+    inputRef.current!.value = " ";
+    inputRef.current!.focus();
+    update(INTRO);
+    update(PICKING);
+    expect(pane()?.dataset.dockPane).toBe("people");
+  });
+
   it("쓰던 중이 아니면 고르기가 열릴 때 얼굴판이 열린다", () => {
     const { pane, update } = setup();
     update(INTRO);

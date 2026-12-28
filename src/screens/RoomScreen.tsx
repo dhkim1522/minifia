@@ -493,7 +493,7 @@ export function RoomScreen({ code, token, onExit, practice = false }: RoomScreen
                 <span>내 직업</span><V2Icon name="chevronRight" size={18} />
               </Button>
             ) : null}
-            <Button variant="secondary" className="mf-room-menu__row" data-game-menu-settings="" icon={<V2Icon name="more" size={22} />} onClick={() => setGameMenu("settings")}>
+            <Button variant="secondary" className="mf-room-menu__row" data-game-menu-settings="" icon={<V2Icon name="settings" size={22} />} onClick={() => setGameMenu("settings")}>
               <span>설정</span><V2Icon name="chevronRight" size={18} />
             </Button>
             {otherPeople(shown).length > 0 ? (

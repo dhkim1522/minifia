@@ -830,6 +830,15 @@ export function buildBarScene(budget: Budget, { compact = false, omitCenterSeats
   meshes.brass!.receiveShadow = true;
   meshes.pendants!.castShadow = false;
   // 변론(trial) 무대 위 한 줄기 빛: 꼭짓점이 위인 속 빈 원뿔. 무대 윗면(0.29)에서 높이 3.1
+  // 꼭짓점·바닥과 옆 가장자리를 흐려 딱딱한 삼각형으로 보이지 않게 한다(결정 0144)
+  matCone.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("void main() {", "varying vec3 vConeN;\nvarying vec3 vConeP;\nvarying float vConeH;\nvoid main() {")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvConeN = normalMatrix * normal;\nvConeP = mvPosition.xyz;\nvConeH = uv.y;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("void main() {", "varying vec3 vConeN;\nvarying vec3 vConeP;\nvarying float vConeH;\nvoid main() {")
+      .replace("#include <opaque_fragment>", "float coneEdge = abs(dot(normalize(vConeN), normalize(vConeP)));\ndiffuseColor.a *= smoothstep(0.0, 0.9, coneEdge) * smoothstep(0.0, 0.35, vConeH) * smoothstep(1.0, 0.45, vConeH);\n#include <opaque_fragment>");
+  };
   const trialCone = new Mesh(new ConeGeometry(1.2, 3.1, 32, 1, true), matCone);
   trialCone.name = "trialCone";
   trialCone.position.set(0, (compact ? BAR_STAGE_HEIGHT : 0.29) + 3.1 / 2, 0);

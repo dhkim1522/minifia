@@ -21,7 +21,7 @@ export interface ShareSheetProps {
 const COPIED_MS = 2000;
 const SHARE_TITLE = "미니피아";
 
-// C-03 공유 시트 "친구 초대하기": 방 코드, 읽기 전용 초대 링크, [공유하기], [링크 복사].
+// C-03 공유 시트 "친구 초대": 방 코드, 읽기 전용 초대 링크, [공유하기], [링크 복사].
 // 공유 데이터와 링크에는 title·text·url 뿐이다 — 플레이어 토큰이나 세션 값은 들어가지 않는다(T-01-42).
 // 공유·복사는 버튼 클릭 처리기의 첫 줄에서 바로 부른다(첫 await 앞). 그래야 iOS 가 사용자 제스처로 인정한다(Pitfall 6).
 export function ShareSheet({ code, hostNickname, full, onClose, origin, nav }: ShareSheetProps) {
@@ -77,7 +77,7 @@ export function ShareSheet({ code, hostNickname, full, onClose, origin, nav }: S
   };
 
   return (
-    <Sheet title="친구 초대하기" onClose={onClose} showClose>
+    <Sheet title="친구 초대" onClose={onClose} showClose>
       <div className="mf-share">
         {full ? <p className="mf-share__full">방이 가득 찼어요</p> : null}
         <div className="mf-share__block">

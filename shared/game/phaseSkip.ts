@@ -1,3 +1,4 @@
+import { isAlive } from "./alive";
 import { phaseDurationOf } from "./discussion";
 import { keywordPresentationOf } from "./keywordPresentation";
 import { EXEC_REVEAL_AT } from "./phases";
@@ -48,9 +49,19 @@ export function phaseSkipOpensAt(state: RoomState): number | undefined {
   return opensAt < phaseEndsAt ? opensAt : undefined;
 }
 
-/** 끊긴 지 30초까지는 동의권을 유지하고, 자리 비움이 되면 뺀다(결정 0130). 봇과 탈락자는 동의 인원에서 제외한다. */
+/**
+ * 동의하는 사람: 산 사람(봇·자리 비움 제외). 봇만 살아남았으면 지켜보는 탈락자가 대신 넘긴다(결정 0144).
+ * 밤은 봇이 고르기 전에 끝나지 않게 탈락자가 넘기지 못한다. 다 고르면 스스로 짧아진다.
+ */
+function skipVoters(state: RoomState) {
+  if (state.players.some((p) => isAlive(p) && p.isBot !== true && p.left !== true)) return humanSeats(state);
+  if (state.phase === "night") return [];
+  return state.players.filter((p) => p.isBot !== true && p.left !== true && p.away !== true);
+}
+
+/** 끊긴 지 30초까지는 동의권을 유지하고, 자리 비움이 되면 뺀다(결정 0130). */
 export function phaseSkipStatus(state: RoomState, actorId: string) {
-  const voters = humanSeats(state);
+  const voters = skipVoters(state);
   const marked = state.phaseSkipVotes ?? [];
   const canVote = voters.some((player) => player.id === actorId);
   return {

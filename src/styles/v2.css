@@ -309,6 +309,8 @@ body:has([data-emote-tray]) .mf-float { visibility: hidden; }
 /* 꾸미기 시트: 채팅 패널과 아랫변을 맞추고 모든 탭에 테두리 1 + 안쪽 여백 24 + 위 줄 44 + 간격 12 + 카드 112를 확보한다.
    가로 화면이나 키보드로 공간이 더 작아지면 시트 안에서만 세로로 스크롤한다. */
 .mv-dress-sheet { position: absolute; left: 0; right: 0; bottom: var(--mf-kb-lift, 0px); z-index: calc(var(--z-overlay) + 1); height: max(var(--mf-panel-h, 250px), 193px); max-height: calc(100% - var(--mf-kb-lift, 0px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 12px; overflow: hidden auto; overscroll-behavior-y: contain; background: var(--noir-panel); border: 1px solid var(--night-600); border-bottom: 0; border-radius: var(--noir-surface-radius) var(--noir-surface-radius) 0 0; font-family: var(--font-ui); color: var(--gray-100); border-color: var(--noir-line); box-shadow: var(--noir-rail), var(--shadow-card); }
+/* 넓은 창에서는 카드가 다 보이는 폭으로 가운데에 선다 */
+@media (min-width: 1004px) { .mv-dress-sheet { width: 980px; margin-inline: auto; } }
 .mv-dress-sheet { animation: mf-dress-enter 180ms var(--ease-out) both; }
 @keyframes mf-dress-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 .mv-dress-sheet__top { flex: none; display: flex; align-items: center; justify-content: space-between; height: var(--tap-min); padding-left: 4px; }

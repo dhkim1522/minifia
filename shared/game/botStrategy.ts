@@ -1,6 +1,5 @@
-import { ANSWER_MAX_GRAPHEMES } from "./answerRules";
 import { isAlive } from "./alive";
-import { BOT_KEYWORD_CLUES, guessedBotClue, specificBotClue } from "./botClues";
+import { BOT_EXTRA_CLUES, BOT_KEYWORD_CLUES, guessedBotClue, specificBotClue } from "./botClues";
 import { answerOpenOf, knowsKeyword, keywordAnswerBlocked } from "./keywordAnswer";
 import { activeNotes } from "./postit";
 import type { Player, RoomState } from "./room";
@@ -19,20 +18,30 @@ export function useSoloBotStrategy(state: RoomState): boolean {
     && state.players.filter((player) => !player.isBot).length === 1;
 }
 
+/** 혼자 연습의 봇 단서. 다른 봇이 쓴 말은 피해, 한 판에서 같은 단서가 두 번 나오지 않는다(결정 0144). */
 export function soloBotClue(state: RoomState, bot: Player, index: number, fallback: string): string {
   const keyword = state.keyword;
   if (keyword === undefined) return fallback;
-  const informed = knowsKeyword(state, bot);
-  // 추측이 막연한 답에 그치는 판도 있고, 다른 제시어의 특징을 떠올리는 판도 있다.
-  const clue = informed
-    ? specificBotClue(keyword.genre, keyword.word, bot.seat + (state.round ?? 1))
-    : (index + bot.seat) % 3 === 0 ? undefined : guessedBotClue(keyword.genre, index + bot.seat);
-  if (clue === undefined) return fallback;
-
-  // 같은 특징을 떠올린 봇도 글자 수 제한 안에서 다르게 말한다.
-  const suffix = ["", ".", "!", "?", "…", "~", "♪", "·"][bot.seat] ?? "";
-  const styled = clue.length + suffix.length <= ANSWER_MAX_GRAPHEMES ? clue + suffix : clue;
-  return informed && keywordAnswerBlocked(state, styled) ? fallback : styled;
+  const broad = BOT_KEYWORD_CLUES[keyword.genre] ?? [];
+  const extra = BOT_EXTRA_CLUES[keyword.genre] ?? [];
+  const used = new Set<string>();
+  // 제시어를 모르는 봇이 먼저 고른다. 아는 봇의 말을 피하면 모르는 봇의 답에 정답이 비친다.
+  const order = state.players.filter((p) => p.isBot === true)
+    .map((p) => ({ each: p, informed: knowsKeyword(state, p) }))
+    .sort((a, b) => Number(a.informed) - Number(b.informed) || a.each.seat - b.each.seat);
+  for (const { each, informed } of order) {
+    // 추측이 막연한 답에 그치는 판도 있고, 다른 제시어의 특징을 떠올리는 판도 있다.
+    const special = informed
+      ? [...[0, 1].map((n) => specificBotClue(keyword.genre, keyword.word, each.seat + (state.round ?? 1) + n)),
+        ...extra.map((_, n) => extra[(index + each.seat + n) % extra.length])]
+      : [(index + each.seat) % 3 === 0 ? undefined : guessedBotClue(keyword.genre, index + each.seat)];
+    // 남은 말이 없으면 주제에 두루 맞는 말 가운데 안 나온 것을 쓴다.
+    const lines = [...special, ...broad.map((_, n) => broad[(index + each.seat + n) % broad.length])];
+    const mine = lines.find((line): line is string => line !== undefined && !used.has(line) && !(informed && keywordAnswerBlocked(state, line))) ?? fallback;
+    if (each.id === bot.id) return mine;
+    used.add(mine);
+  }
+  return fallback;
 }
 
 interface PublicEvidence {
@@ -122,7 +131,7 @@ const DISCUSSION_LINES = {
     bold: ["‘{a}’, 너무 딱 맞아서 오히려 수상해요. {n}, 맞죠?", "{n}, 지금 의심 가는 사람 한 명만 골라 봐요."],
     any: ["{n} 단서를 보고 뭔가 떠올랐어요. 다른 분들은요?", "‘{a}’는 누구 단서를 보고 쓴 거예요, {n}?", "{n}은 다른 사람 단서 중에 뭐가 이상했어요?", "{n} 말도 한번 들어 보고 싶어요."],
   },
-  general: ["{n}은 오늘 누구를 보고 있어요?", "{n}, 생각이 바뀐 사람 있어요?", "저는 아직 {n}을 잘 모르겠어요.", "{n}이 조용해서 조금 궁금해요.", "{n} 의견까지 듣고 고를래요.", "{n}은 어제랑 말이 같은지 볼게요.", "{n} 쪽은 조금 더 지켜볼래요.", "{n}, 믿어도 되는 사람은 누구 같아요?"],
+  general: ["{n}은 오늘 누구를 보고 있어요?", "{n}, 생각이 바뀐 사람 있어요?", "저는 아직 {n}을 잘 모르겠어요.", "{n}이 조용해서 조금 궁금해요.", "{n} 의견까지 듣고 고를래요.", "{n}은 어제랑 말이 같은지 볼게요.", "{n} 쪽은 조금 더 지켜볼래요.", "{n}, 믿어도 되는 사람은 누구 같아요?", "{n}이 누구를 지목할지 궁금해요.", "{n} 표정이 좀 달라진 것 같은데요?", "{n}, 저를 의심하면 이유를 말해 줘요.", "{n}이랑 저랑 생각이 다른 것 같아요.", "{n}은 아까부터 누구 편이에요?", "지목 전에 {n} 말을 한 번 더 들어요."],
 } as const;
 
 /** 틀의 고정된 글이 모두 들어 있는 말이 이미 나왔으면 쓴 틀이다. 이름과 단서만 바꾼 문장도 같은 말로 본다. */
@@ -142,31 +151,37 @@ export function freshBotLine(line: string, lines: readonly string[], said: reado
 export function soloBotDiscussion(
   state: RoomState,
   bot: Player,
-  message: 0 | 1,
+  message: number,
   said: readonly string[] = [],
 ): string | undefined {
   const style = botTemperament(state, bot);
   const candidates = state.players.filter((p) => isAlive(p) && p.seat !== bot.seat && !(bot.role === "mafia" && p.role === "mafia"))
     .map((p) => ({ p, evidence: publicEvidence(state, bot, p.seat) }));
   const ranked = candidates.sort((a, b) => suspicion(b.evidence, style, state.day ?? 1) - suspicion(a.evidence, style, state.day ?? 1));
-  // 한 사람 얘기만 이어지지 않게, 세 번 불린 사람 다음에는 덜 불린 사람 얘기를 꺼낸다.
-  const best = ranked.find(({ p }) => said.filter((text) => text.includes(`${p.nickname}님`)).length < 3) ?? ranked[0];
+  // 한 사람 얘기만 이어지지 않게, 세 번 불린 사람 다음에는 덜 불린 사람 얘기를 꺼낸다. 모두 세 번 넘게 불렸으면 가장 덜 불린 사람이다.
+  const called = ({ p }: (typeof ranked)[number]) => said.filter((text) => text.includes(`${p.nickname}님`)).length;
+  const fewest = Math.min(...ranked.map(called));
+  const best = ranked.find((row) => called(row) < 3) ?? ranked.find((row) => called(row) === fewest);
   if (best === undefined) return undefined;
   const high = suspicion(best.evidence, style, state.day ?? 1);
   const tied = ranked.filter(({ evidence }) => suspicion(evidence, style, state.day ?? 1) === high);
-  const chosen = tied[(bot.seat + message + (state.round ?? 1)) % tied.length];
+  const chosen = fewest >= 3 ? best : tied[(bot.seat + message + (state.round ?? 1)) % tied.length];
   if (chosen === undefined) return undefined;
 
   const { p, evidence } = chosen;
   const answer = evidence.answer;
-  const situation = evidence.marks > 0 && (message === 1 || (state.day ?? 1) > 1) ? "marked"
+  const situation = evidence.marks > 0 && (message >= 1 || (state.day ?? 1) > 1) ? "marked"
     : answer === undefined ? undefined : answer === null ? "missing" : evidence.vague ? "vague" : "clear";
   if (situation === undefined) return undefined;
   const lines = DISCUSSION_LINES[situation];
   // 성향이 드러나는 말을 먼저 쓰고, 좌석마다 다른 문장에서 시작한다.
   const turn = (rows: readonly string[]) => rows.map((_, i) => rows[(bot.seat + message + i) % rows.length]!);
-  const line = [...turn(lines[style]), ...turn(lines.any), ...turn(DISCUSSION_LINES.general)].find((row) => !lineSaid(row, said));
-  return line?.replace(/\{([na])\}/g, (_, key: string) => key === "n" ? `${p.nickname}님` : answer ?? "");
+  const line = [...turn(lines[style]), ...turn(lines.any), ...turn(DISCUSSION_LINES.general)]
+    .find((row) => !lineSaid(row, said) && ((state.day ?? 1) > 1 || !row.includes("어제")));
+  // 인용한 단서 뒤의 은·는은 단서의 받침에 맞춘다
+  const last = (answer ?? "").replace(/[^가-힣]+$/u, "").at(-1);
+  const topic = last !== undefined && (last.charCodeAt(0) - 0xac00) % 28 > 0 ? "은" : "는";
+  return line?.replace("{a}’는", `{a}’${topic}`).replace(/\{([na])\}/g, (_, key: string) => key === "n" ? `${p.nickname}님` : answer ?? "");
 }
 
 export function soloMafiaPressureTarget(state: RoomState, bot: Player, candidates: readonly number[]): number | undefined {

@@ -33,6 +33,9 @@ const DISCUSSION_FIRST_BASE_MS = 2_000;
 const DISCUSSION_FIRST_SPAN_MS = 10_000;
 const DISCUSSION_GAP_BASE_MS = 8_000;
 const DISCUSSION_GAP_SPAN_MS = 18_000;
+/** 혼자 연습에서 토론 뒤쪽을 채우는 말의 시작과 폭(결정 0144). 같은 봇의 앞말과 8초 넘게 떨어진다. 봇이 적을 때만 네 번째까지 말한다 */
+const DISCUSSION_LATE_MS = [[46_000, 14_000], [68_000, 14_000]] as const;
+const DISCUSSION_FEW_BOTS = 4;
 /** 밤 pick: 1000 + [0, 5000) ms. */
 const NIGHT_PICK_BASE_MS = 1_000;
 const NIGHT_PICK_SPAN_MS = 5_000;
@@ -100,7 +103,7 @@ export const BOT_TYPING_LEAD_MS = 1_500;
 
 /** 봇 행동 한 가지 — 사람 ClientMessage 의 같은 칸 이름을 쓴다(chat 은 본문 text 만, 단계 키는 실행할 때 서버 상태에서 만든다). */
 export type BotAct =
-  | { t: "chat"; text: string; discussionLine?: 0 | 1 }
+  | { t: "chat"; text: string; discussionLine?: number }
   | { t: "pick"; target: number }
   // 이전에 저장된 계획 호환용. 현재 봇은 건너뛰기 동의에서 제외한다.
   | { t: "endDiscussion" }
@@ -309,7 +312,7 @@ function planFor(state: RoomState, bot: Player, now: number, randInt: RandInt): 
     steps.push({ at, botId: bot.id, act });
   };
   // 채팅 한 줄: 바로 앞에 같은 봇의 typing 단계를 둔다(09-24). planBotSteps 가 짝(typing 바로 다음 chat)이 버려지면 typing 도 버린다.
-  const addChat = (at: number, text: string, discussionLine?: 0 | 1): void => {
+  const addChat = (at: number, text: string, discussionLine?: number): void => {
     add(Math.max(now, at - BOT_TYPING_LEAD_MS), { t: "typing" });
     add(at, { t: "chat", text, ...(discussionLine === undefined ? {} : { discussionLine }) });
   };
@@ -340,6 +343,12 @@ function planFor(state: RoomState, bot: Player, now: number, randInt: RandInt): 
         const target = botPointTarget(state, bot, randInt);
         if (target !== undefined) add(first + 1_500 + randInt(5_000), { t: "suspect", target });
       }
+    }
+    if (solo) {
+      const few = state.players.filter((p) => p.isBot === true && isAlive(p)).length <= DISCUSSION_FEW_BOTS;
+      DISCUSSION_LATE_MS.slice(0, few ? 2 : 1).forEach(([base, span], i) => {
+        addChat(now + base + randInt(span), BOT_CHAT_LINES[randInt(BOT_CHAT_LINES.length)]!, i + 2);
+      });
     }
     // 유언(09-12): 1일차에만 한 번, 고정 문장.
     if ((state.day ?? 1) === 1) add(now + BOT_WILL_AT_MS, { t: "will", text: BOT_WILL_LINES[bot.seat % BOT_WILL_LINES.length]! });

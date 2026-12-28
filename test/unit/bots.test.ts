@@ -648,7 +648,7 @@ describe("botPlanKey·syncBotPlan·planBotSteps", () => {
     return null;
   };
 
-  it("discussion 은 살아 있는 봇마다 정확히 chat 2개(BOT_CHAT_LINES 안, 토론 40초 안, 결정 0039)이고 같은 봇 간격이 8000 이상이며 사람과 같은 규칙을 모두 통과한다", () => {
+  it("discussion 은 살아 있는 봇마다 정확히 chat 4개(산 봇 넷, BOT_CHAT_LINES 안, 결정 0039·0144)이고 같은 봇 간격이 8000 이상이며 사람과 같은 규칙을 모두 통과한다", () => {
     for (let seed = 1; seed <= 20; seed += 1) {
       const state = markDead(stateAt(1, 5, seed, "discussion"), 3);
       const steps = planBotSteps(state, nowOf(state), seededRandInt(seed));
@@ -656,9 +656,9 @@ describe("botPlanKey·syncBotPlan·planBotSteps", () => {
       const chats = steps.filter((s) => s.act.t === "chat");
       for (const bot of botsOf(state)) {
         const mine = chats.filter((s) => s.botId === bot.id);
-        expect(`${seed}:${bot.seat}:${mine.length}`).toBe(`${seed}:${bot.seat}:${bot.alive === false ? 0 : 2}`);
-        if (mine.length === 2) {
-          expect(mine[1]!.at - mine[0]!.at).toBeGreaterThanOrEqual(8000);
+        expect(`${seed}:${bot.seat}:${mine.length}`).toBe(`${seed}:${bot.seat}:${bot.alive === false ? 0 : 4}`);
+        if (mine.length === 4) {
+          for (const i of [1, 2, 3]) expect(mine[i]!.at - mine[i - 1]!.at).toBeGreaterThanOrEqual(8000);
           if (mine[0]!.act.t === "chat" && mine[1]!.act.t === "chat") expect(mine[1]!.act.text).not.toBe(mine[0]!.act.text);
         }
       }
@@ -836,8 +836,10 @@ describe("일반 봇의 키워드 답과 의심딱지", () => {
     const actor = (seat: number) => state.players.find((p) => p.seat === seat)!;
     const stepFor = (steps: BotStep[], seat: number) => steps.find(({ botId }) => botId === actor(seat).id);
     const swapped = plans({ ...state, keyword: { genre: "object", word: "가위", hiddenCitizenSeats: [2] } });
-    expect(stepFor(answers, 1)?.act).toMatchObject({ text: expect.stringContaining("비 오는 날") });
-    expect(stepFor(swapped, 1)?.act).toMatchObject({ text: expect.stringContaining("손가락") });
+    const clues = (word: string) => [0, 1].map((n) => specificBotClue("object", word, n));
+    const textOf = (steps: BotStep[]) => { const act = stepFor(steps, 1)?.act; return act?.t === "answer" ? act.text : ""; };
+    expect(clues("우산")).toContain(textOf(answers));
+    expect(clues("가위")).toContain(textOf(swapped));
     expect(stepFor(swapped, 2)).toEqual(stepFor(answers, 2));
     expect(stepFor(swapped, 3)).toEqual(stepFor(answers, 3));
     expect(plans({ ...state, testBotVote: { exec: "no" } })).toEqual([]);
@@ -860,7 +862,11 @@ describe("일반 봇의 키워드 답과 의심딱지", () => {
           if (hint !== undefined && violatesKeyword(hint, entry)) problems.push(`${entry.word} / ${hint}`);
         }
         const state = { ...base, keyword: { genre: genre.id, word: entry.word, hiddenCitizenSeats: [2, 6] } };
-        for (const { botId, act } of planBotSteps(state, 0, seededRandInt(3))) {
+        const steps = planBotSteps(state, 0, seededRandInt(3));
+        // 봇 일곱이 모두 다른 단서를 쓴다(결정 0144)
+        const texts = steps.flatMap(({ act }) => act.t === "answer" ? [act.text.replace(/[.!?…~♪·]$/u, "")] : []);
+        if (new Set(texts).size !== 7) problems.push(`${entry.word} 겹침 ${texts.join(" / ")}`);
+        for (const { botId, act } of steps) {
           if (act.t === "answer" && !submitAnswer(state, botId, act.text, true, "bot").ok) {
             problems.push(`${entry.word} / ${act.text}`);
           }
@@ -868,6 +874,15 @@ describe("일반 봇의 키워드 답과 의심딱지", () => {
       }
     }
     expect(problems).toEqual([]);
+  });
+
+  it("혼자 연습의 토론 뒤쪽에도 봇이 말한다. 봇이 넷 이하면 네 번, 많으면 세 번이다(결정 0144)", () => {
+    for (const [bots, times] of [[4, 4], [7, 3]] as const) {
+      const state = stateAt(1, bots, 3, "discussion");
+      const chats = planBotSteps(state, 0, seededRandInt(5)).filter(({ act }) => act.t === "chat");
+      expect(chats, `봇 ${bots}`).toHaveLength(bots * times);
+      expect(chats.some(({ at }) => at >= (bots === 4 ? 68_000 : 46_000))).toBe(true);
+    }
   });
 
   it("합의 성향은 말한 의심과 지목을 이어 가다가 새 공개 표시에 반응한다", () => {
@@ -916,6 +931,27 @@ describe("일반 봇의 키워드 답과 의심딱지", () => {
     expect(shapes.join()).not.toMatch(/마피아|경찰|의사|우산|[{}]/);
     expect(freshBotLine("저 아니에요", BOT_CHAT_LINES, ["저 아니에요"])).toBe(BOT_CHAT_LINES[1]);
     expect(freshBotLine("저 아니에요", BOT_CHAT_LINES, [])).toBe("저 아니에요");
+  });
+
+  it("모두 여러 번 불린 뒤에는 가장 덜 불린 사람 얘기를 하고, 첫날에는 어제 얘기를 하지 않으며, 단서 뒤 조사를 맞춘다(결정 0144)", () => {
+    const base: RoomState = {
+      ...stateAt(1, 4, 3, "discussion"), day: 1, keyword: { genre: "movie", word: "기생충" }, keywordReveal: "beforeDiscussion",
+      keywordAnswers: [0, 1, 2, 3, 4].map((seat) => ({ seat, order: seat + 1, text: "배우 표정이 인상적" })),
+    };
+    const name = (seat: number) => `${base.players.find((p) => p.seat === seat)!.nickname}님`;
+    const bot = base.players.find((p) => p.seat === 1)!;
+    const plain = { ...bot, role: "citizen" as const };
+    const said = [0, 2, 3, 4].flatMap((seat) => Array.from({ length: seat === 4 ? 3 : 5 }, (_, i) => `${i} ${name(seat)}`));
+    expect(soloBotDiscussion({ ...base, notes: [{ n: 1, from: 2, to: 0 }] }, plain, 1, said)).toContain(name(4));
+    const lines: string[] = [];
+    for (const round of [1, 2, 3]) for (let i = 0; i < 20; i += 1) {
+      const line = soloBotDiscussion({ ...base, round }, plain, i, lines);
+      if (line !== undefined) lines.push(line);
+    }
+    expect(lines.length).toBeGreaterThan(10);
+    expect(lines.join()).not.toContain("어제");
+    expect(lines.join()).not.toContain("인상적’는");
+    expect(lines.join()).toContain("인상적’은");
   });
 
   it("밤에는 경찰의 미조사 좌석, 압박한 상대와 의사의 지난 치료를 각 역할에 맞게 쓴다", () => {
@@ -1133,8 +1169,8 @@ describe("봇 투표·변론 계획: 회귀", () => {
       });
       return calls;
     };
-    // discussion = 봇당 randInt(폭) + randInt(문구 수) 를 두 번 + 토론 끝내기 간격 한 번(08-07) — 봇당 5번, 봇 5명이면 25번(07-11: 자유 채팅 문구 하나, 이모티콘·종류 난수 없음).
-    expect(countCalls(stateAt(1, 5, 8, "discussion"))).toBe(20);
+    // discussion = 봇당 randInt(폭) + randInt(문구 수) 를 두 번 + 토론 끝내기 간격 한 번(08-07) — 봇당 네 번에 뒤쪽 말 하나의 두 번을 더해 여섯 번, 봇 5명이면 30번(결정 0144).
+    expect(countCalls(stateAt(1, 5, 8, "discussion"))).toBe(30);
   });
 });
 
@@ -1222,7 +1258,7 @@ describe("봇 계획: 토론 끝내기 (DAY-03)", () => {
     const { state, now } = wideDiscussion(5);
     const rec = recording(7);
     planBotSteps(state, now, rec.randInt);
-    const per = [10000, BOT_CHAT_LINES.length, 18000, BOT_CHAT_LINES.length - 1];
+    const per = [10000, BOT_CHAT_LINES.length, 18000, BOT_CHAT_LINES.length - 1, 14000, BOT_CHAT_LINES.length, 14000, BOT_CHAT_LINES.length];
     expect(rec.calls.join(",")).toBe(Array(botsOf(state).length).fill(per).flat().join(","));
   });
 });
@@ -1350,14 +1386,14 @@ describe("봇 유언·다가가기 계획 (09-12, 결정 0061-18, 가정 A3)", (
     expect(planBotSteps(state, nowOf(state), seededRandInt(4)).filter((s) => s.act.t === "will").length).toBe(0);
   });
 
-  it("유언은 난수를 소비하지 않아 발언 계획의 호출이 봇당 네 번이다", () => {
+  it("유언은 난수를 소비하지 않아 발언 계획의 호출이 봇당 여섯 번이다", () => {
     const state = stateAt(1, 5, 8, "discussion");
     const calls: number[] = [];
     planBotSteps(state, nowOf(state), (n) => {
       calls.push(n);
       return 0;
     });
-    expect(calls.length).toBe(botsOf(state).length * 4);
+    expect(calls.length).toBe(botsOf(state).length * 6);
   });
 
   it("밤 봇은 걷지 않고 능력이 있는 봇만 한 번 고른다", () => {
