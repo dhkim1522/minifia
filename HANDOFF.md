@@ -4,14 +4,14 @@
 
 ## 지금 상태
 
-- **v4 개편판**(`v4` 브랜치): [작업계획서](docs/revamp-plan.md) 1~8단계의 코드가 끝났고 배포했다. https://minifia-v4.dhplay.workers.dev (`2026-12-26T09:59:08Z+58f9769b`, 스모크 한 판 통과).
+- **v4 개편판**(`v4` 브랜치): [작업계획서](docs/revamp-plan.md) 1~8단계의 코드가 끝났고 배포했다. https://minifia-v4.dhplay.workers.dev (`2026-12-28T02:42:17Z+8f7b0914`, 스모크 한 판 통과).
   - 새 낮: 토론 → 동시 지목 → 최후 변론 → 생사 투표 → 처형(마피아 여부만 공개) → 밤([0130](docs/decisions/0130-v4-tension-day-flow.md))
   - 밤 의심·탈락자 예측([0131](docs/decisions/0131-v4-night-suspect-and-ghost-guess.md)), 사건의 전말과 한 판 더([0132](docs/decisions/0132-v4-case-closed-and-one-more.md)), 혼자 연습과 초대([0133](docs/decisions/0133-v4-entry-practice-and-invite.md)), 저사양·넓은 화면([0134](docs/decisions/0134-v4-devices-and-wide-screens.md)), 신고·내보내기·횟수 제한([0135](docs/decisions/0135-v4-public-safety.md))
   - 화면 문장은 모두 `~요`로 쓰고 낱말을 통일했다. 결과는 내 승패부터 보인다([0136](docs/decisions/0136-v4-plain-wording-and-result.md)). 새 문장을 쓸 때 이 기준을 따른다.
   - 공유 그림·앱 아이콘·대기실·PC 첫 화면을 고른 시안으로 바꿨다([0137](docs/decisions/0137-v4-brand-lobby-and-wide-home.md)). 카카오톡·LINE 의 링크 미리보기는 아직 사람이 확인하지 않았다.
   - 토론 화면 이동과 말풍선, 봇 대사, 첫 판 안내, 하단 단추 이름, 서버 기록, 배포 보호([0138](docs/decisions/0138-v4-table-talk-and-first-game-help.md)). 배포하면 옛 방이 최대 1시간 남으니 주고받는 형식은 이전 버전과 맞춘다.
   - 한 사람이 몇 판을 하는지 센다. `npm run games -- --remote` 로 본다([0139](docs/decisions/0139-v4-play-count.md)).
-  - 공통 디자인을 재즈 바로 통일하는 중이다([0141](docs/decisions/0141-v4-unified-ui.md), 쓰는 법 [ui-guide](docs/ui-guide.md)). 토큰·공통 부품·창은 끝났고 화면별 교체와 배포가 남았다.
+  - 모든 화면을 재즈 바 공통 디자인으로 맞췄다([0141](docs/decisions/0141-v4-unified-ui.md), 쓰는 법 [ui-guide](docs/ui-guide.md)). 새 버튼은 `Button`·`Choice`·`Switch` 를 쓴다. `test/unit/uiStaticGuard.test.ts` 가 직접 쓴 `<button>` 과 색을 막는다. 문구 기준은 [0142](docs/decisions/0142-v4-natural-wording.md).
 - **v3 공개판**은 그대로다. https://minifia-v3.dhplay.workers.dev (`v3`, `2026-12-02T06:52:08Z+da79b60d`). v2 https://minifia-v2.dhplay.workers.dev (비교용), v1.0 https://minifia.dhplay.workers.dev (`main`·`v1`).
 - 그림은 [B안 달빛 누아르](docs/decisions/0093-v3-noir-visual-redesign.md) 재즈 바와 [동물 12종](docs/decisions/0102-animal-characters.md)을 그대로 쓴다. 이미지 재생성은 [에셋 자동 검사](docs/screen-map.md#에셋-자동-검사).
 - 다른 PC 는 `git fetch` 후 `git switch v4`.
