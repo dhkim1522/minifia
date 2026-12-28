@@ -53,7 +53,7 @@ describe("ChatPanel 동작 버튼 (D-1, D-20)", () => {
     expect(b !== null).toBe(true);
     expect(form?.firstElementChild === b).toBe(true);
     expect(`${b?.getAttribute("aria-label")}|${b?.getAttribute("aria-expanded")}|${b?.getAttribute("type")}`).toBe("감정 표현|false|button");
-    expect(b?.className.includes("mv-chat__emote")).toBe(true);
+    expect(b?.className).toContain("mf-btn--icon");
   });
 
   it("emotes 가 없거나 비었거나 onSend 가 없으면 버튼 DOM 이 없다", () => {
@@ -119,18 +119,13 @@ describe("CSS 계약 (토큰만, 새 hex 없음)", () => {
     return [...bare.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => (m[1] ?? "").split(",").some((s) => s.trim() === sel)).map((m) => m[2] ?? "").join(";");
   };
 
-  it("동작 버튼은 입력줄 48px 원, 선택판은 z-overlay+1에 누아르 면과 구분선을 쓴다", () => {
-    const b = block(".mv-tool__face");
-    expect(/width:\s*100%/.test(b) && /height:\s*100%/.test(b)).toBe(true);
-    expect(/(^|[;\s])width:\s*var\(--tap-min\)/.test(block(".mv-tool"))).toBe(true);
-    const e = block(".mv-chat__emote");
-    expect(/width:\s*var\(--control-input\)/.test(e) && /height:\s*var\(--control-input\)/.test(e)).toBe(true);
+  it("선택판은 z-overlay+1에 누아르 면과 구분선을 쓴다", () => {
     const t = block(".mv-emote-tray");
     expect(/calc\(var\(--z-overlay\) \+ 1\)/.test(t)).toBe(true);
     expect(t).toMatch(/background:\s*var\(--noir-panel\)/);
     expect(t).toMatch(/border:\s*1px solid/);
     expect(t).toMatch(/border-color:\s*var\(--noir-line\)/);
-    expect(/#[0-9a-fA-F]{3,8}\b/.test(`${b};${t};${block(".mv-emote-tray__cell")}`)).toBe(false);
+    expect(/#[0-9a-fA-F]{3,8}\b/.test(`${t};${block(".mv-emote-tray .mv-emote-tray__cell")}`)).toBe(false);
   });
 });
 
@@ -224,10 +219,10 @@ describe("칸 비활성 (D-10, D-11)", () => {
     expect(isOff(button(container))).toBe(false);
   });
 
-  it("emotePlaying 칸에만 is-playing", () => {
+  it("emotePlaying 칸만 고른 모양(aria-pressed)", () => {
     const { container } = mountPanel({ emoteBlocked: true, emotePlaying: "dance" });
     open(container);
-    expect(cells(container).filter((c) => c.className.includes("is-playing")).map((c) => c.getAttribute("data-emote")).join(",")).toBe("dance");
+    expect(cells(container).filter((c) => c.getAttribute("aria-pressed") === "true").map((c) => c.getAttribute("data-emote")).join(",")).toBe("dance");
   });
 
   it("풀리면 즉시 눌린다", () => {

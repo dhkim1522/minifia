@@ -214,43 +214,38 @@ describe("VerdictPicker (DAY-06, 결정 0053)", () => {
     const { yes, no } = buttons(container);
     expect(yes?.type).toBe("button");
     expect(no?.type).toBe("button");
-    expect(yes?.classList.contains("mv-verdict__btn")).toBe(true);
+    expect(yes?.className).toBe("mf-choice mf-choice--card is-danger");
+    expect(no?.className).toBe("mf-choice mf-choice--card is-safe");
     expect(yes?.textContent).toBe("처형하기");
     expect(no?.textContent).toBe("살리기");
   });
 
-  it("버튼 아이콘은 살린다 thumbUp·처형 thumbDown, 32 크기다", () => {
+  it("버튼 아이콘은 살린다 thumbUp·처형 thumbDown, 24 크기다", () => {
     const { container } = render(<VerdictPicker onChange={() => {}} />);
     const { yes, no } = buttons(container);
     const up = no?.querySelector("svg");
     const down = yes?.querySelector("svg");
-    expect(up?.getAttribute("width")).toBe("32");
-    expect(down?.getAttribute("width")).toBe("32");
+    expect(up?.getAttribute("width")).toBe("24");
+    expect(down?.getAttribute("width")).toBe("24");
     expect([...(up?.querySelectorAll("path") ?? [])].map((p) => p.getAttribute("d")).join("|")).toBe(VERDICT_ICON_PATHS.thumbUp.join("|"));
     expect([...(down?.querySelectorAll("path") ?? [])].map((p) => p.getAttribute("d")).join("|")).toBe(VERDICT_ICON_PATHS.thumbDown.join("|"));
   });
 
-  it("고른 쪽이 없으면 두 버튼 모두 is-on 이 없고 aria-pressed 가 false 다", () => {
+  it("고른 쪽이 없으면 두 버튼 모두 aria-pressed 가 false 다", () => {
     const { container } = render(<VerdictPicker onChange={() => {}} />);
     const { yes, no } = buttons(container);
-    expect(yes?.classList.contains("is-on")).toBe(false);
-    expect(no?.classList.contains("is-on")).toBe(false);
     expect(yes?.getAttribute("aria-pressed")).toBe("false");
     expect(no?.getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("value yes 면 처형만, no 면 살린다만 is-on·aria-pressed true 다", () => {
+  it("value yes 면 처형만, no 면 살린다만 aria-pressed true 다", () => {
     const a = render(<VerdictPicker value="yes" onChange={() => {}} />);
     const ay = buttons(a.container);
-    expect(ay.yes?.classList.contains("is-on")).toBe(true);
-    expect(ay.no?.classList.contains("is-on")).toBe(false);
     expect(ay.yes?.getAttribute("aria-pressed")).toBe("true");
     expect(ay.no?.getAttribute("aria-pressed")).toBe("false");
     cleanup();
     const b = render(<VerdictPicker value="no" onChange={() => {}} />);
     const bn = buttons(b.container);
-    expect(bn.yes?.classList.contains("is-on")).toBe(false);
-    expect(bn.no?.classList.contains("is-on")).toBe(true);
     expect(bn.yes?.getAttribute("aria-pressed")).toBe("false");
     expect(bn.no?.getAttribute("aria-pressed")).toBe("true");
   });
@@ -287,22 +282,16 @@ describe("VerdictPicker (DAY-06, 결정 0053)", () => {
 });
 
 describe("v2.css 생사 투표 스타일 계약 (DAY-06, UI Considerations E4)", () => {
-  const verdictBody = () => [...bodyOf(rulesFor(V2_CSS, ".mv-verdict"), ".mv-verdict"), bodyOf(rulesFor(V2_CSS, ".mv-verdict__btn"), ".mv-verdict__btn")].join(" ");
+  const verdictBody = () => [...bodyOf(rulesFor(V2_CSS, ".mv-verdict"), ".mv-verdict"), bodyOf(rulesFor(V2_CSS, ".mv-verdict .mf-choice"), ".mv-verdict .mf-choice")].join(" ");
 
-  it("최소 높이 84px의 투표 버튼은 선택하면 뜻의 색으로 윤곽과 글자가 바뀐다", () => {
-    const base = bodyOf(rulesFor(V2_CSS, ".mv-verdict__btn"), ".mv-verdict__btn");
-    expect(base).toMatch(/min-height:\s*84px/);
-    expect(base).toContain("background: var(--noir-control)");
+  it("주요 버튼 높이의 투표 버튼은 선택하면 뜻의 색으로 윤곽과 글자가 바뀐다", () => {
+    const base = bodyOf(rulesFor(V2_CSS, ".mv-verdict .mf-choice"), ".mv-verdict .mf-choice");
+    expect(base).toMatch(/min-height:\s*var\(--control-button\)/);
+    expect(base).not.toMatch(/background|border|opacity/);
     // 고른 모양은 ds.css 공통 규칙, 색은 살리기·처형의 뜻(--pick)이 정한다(결정 0141)
     const ds = readFileSync("src/styles/ds.css", "utf8");
-    expect(ds).toMatch(/\.mv-verdict__btn,/);
     expect(ds).toMatch(/\.is-danger \{[^}]*--pick: var\(--noir-danger\)/);
     expect(ds).toMatch(/\.is-safe \{[^}]*--pick: var\(--noir-safe\)/);
-  });
-
-  it("비활성을 따로 흐리게 하지 않고 포커스 링 규칙이 있다", () => {
-    expect(V2_CSS).not.toMatch(/\.mv-verdict__btn:disabled/);
-    expect(V2_CSS).toMatch(/\.mv-verdict__btn:focus-visible/);
   });
 
   it("생사 투표 규칙 어디에도 진홍·놋쇠·hex 색이 없다(역할마다 같은 화면)", () => {

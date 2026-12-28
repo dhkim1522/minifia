@@ -1,5 +1,6 @@
 import { useState } from "react";
 import "../../styles/v2.css";
+import { Choice } from "../Choice";
 import { PlayerName } from "../PlayerName";
 import { V2Icon } from "./V2Icon";
 
@@ -54,20 +55,20 @@ export function FaceList({ faces, value, onPick, icon, label = "대상", disable
         const on = f.seat === value;
         const blocked = !!disabled || !!f.disabled;
         const broken = failed.has(f.seat);
-        const call = !blocked && callSeats?.has(f.seat) === true;
+        const call = !blocked && !on && callSeats?.has(f.seat) === true;
         const name = ariaLabel ? ariaLabel(f.name) : f.name;
         const identity = f.self ? "나" : f.ally ? "동료" : null;
         return (
-          <button
+          <Choice
             key={f.seat}
-            type="button"
-            className={["mv-face", on && "is-on", call && "is-call"].filter(Boolean).join(" ")}
+            kind="face"
+            selected={on}
+            inactive={blocked}
+            call={call}
+            className="mv-face"
             data-face={f.seat}
             data-night-ally={f.ally ? "" : undefined}
-            data-call={call ? "" : undefined}
             data-face-fallback={broken ? "true" : undefined}
-            aria-pressed={on}
-            aria-disabled={blocked ? "true" : undefined}
             aria-label={identity !== null ? `${name}, ${identity}` : name}
             disabled={identity !== null && blocked}
             onMouseDown={(e) => e.preventDefault()}
@@ -102,7 +103,7 @@ export function FaceList({ faces, value, onPick, icon, label = "대상", disable
             ) : (tally?.get(f.seat) ?? 0) >= 1 ? (
               <span className="mv-face__count">{tally?.get(f.seat)}</span>
             ) : null}
-          </button>
+          </Choice>
         );
       })}
     </div>

@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode, RefObject } from "react";
 import type { EmoteId } from "../../../shared/protocol";
+import { Button } from "../Button";
 import { ChatPanel } from "./ChatPanel";
 import { EmoteTray } from "./EmoteTray";
 import { V2Icon } from "./V2Icon";
@@ -46,6 +47,8 @@ export function RoomChatDock({ binding, kbOpen, discussion, locked, part, action
   const reactions = locked ? [] : binding.emotes ?? [];
   // 막힘 알림은 기록 칸 안에 뜨므로 그동안에는 펼친다
   const collapsed = lobby !== undefined && !binding.notice && !binding.messages.some((message) => message.kind === "player");
+  // 도구 판([더 보기])에서는 아이콘 옆에 이름을 쓰고, 도구 줄에서는 아이콘만 둔다
+  const tool = part === "tools" ? "secondary" : "icon";
   const suspectLabel = suspect?.used ? SUSPECT_TEXT.moved : SUSPECT_TEXT.ready;
 
   useLayoutEffect(() => {
@@ -101,11 +104,10 @@ export function RoomChatDock({ binding, kbOpen, discussion, locked, part, action
       {part !== "chat" && ((reactions.length > 0 && binding.onEmote) || suspect || will || actions || advance) ? (
         <div className="mf-room-chat__tools">
           <div className="mf-room-toolbar" role="group" aria-label="게임 도구">
-            {reactions.length > 0 && binding.onEmote ? <button type="button" className="mf-room-tool" data-room-tool="reaction" data-emote-button="" aria-label={EMOTE_TEXT.button} aria-expanded={reactionsOpen} aria-pressed={reactionsOpen} aria-controls={reactionsOpen ? surfaceId : undefined} aria-disabled={binding.sendDisabled || undefined} onMouseDown={(event) => event.preventDefault()} onClick={(event) => { if (!binding.sendDisabled) toggleReactions(event.detail === 0); }}>
-              <V2Icon name="face" size={22} />
+            {reactions.length > 0 && binding.onEmote ? <Button variant={tool} icon={<V2Icon name="face" size={22} />} data-room-tool="reaction" data-emote-button="" aria-label={EMOTE_TEXT.button} aria-expanded={reactionsOpen} aria-pressed={reactionsOpen} aria-controls={reactionsOpen ? surfaceId : undefined} inactive={binding.sendDisabled} onMouseDown={(event) => event.preventDefault()} onClick={(event) => { if (!binding.sendDisabled) toggleReactions(event.detail === 0); }}>
               {part === "tools" ? <span>감정 표현</span> : null}
-            </button> : null}
-            {suspect ? <button type="button" className="mf-room-tool" data-room-tool="suspect" data-suspect-btn="" data-suspect-stuck={suspect.used ? "" : undefined} aria-label={suspectLabel} title={suspectLabel} aria-pressed={suspect.mode} aria-disabled={suspect.disabled || undefined} onMouseDown={(event) => { if (suspect.disabled) event.preventDefault(); }} onClick={() => {
+            </Button> : null}
+            {suspect ? <Button variant={tool} icon={<V2Icon name="postit" size={22} />} data-room-tool="suspect" data-suspect-btn="" data-suspect-stuck={suspect.used ? "" : undefined} aria-label={suspectLabel} title={suspectLabel} aria-pressed={suspect.mode} inactive={suspect.disabled} onMouseDown={(event) => { if (suspect.disabled) event.preventDefault(); }} onClick={() => {
               if (suspect.disabled) {
                 suspect.deny?.();
                 return;
@@ -115,18 +117,16 @@ export function RoomChatDock({ binding, kbOpen, discussion, locked, part, action
               setReactionsOpen(false);
               suspect.toggleMode();
             }}>
-              <V2Icon name="postit" size={22} />
               {part === "tools" ? <span>의심 표시</span> : null}
               {suspect.used ? <i className="mv-chat__will-dot" aria-hidden="true" /> : null}
-            </button> : null}
-            {will ? <button type="button" className={will.call ? "mf-room-tool is-call" : "mf-room-tool"} data-will-button="" data-call={will.call ? "" : undefined} data-will-saved={will.saved ? "" : undefined} aria-label={will.saved ? CHAT_TEXT.willSaved : CHAT_TEXT.will} aria-pressed={will.open} aria-disabled={binding.sendDisabled || undefined} onMouseDown={(event) => event.preventDefault()} onClick={(event) => {
+            </Button> : null}
+            {will ? <Button variant={tool} call={will.call} icon={<V2Icon name="quill" size={22} />} data-will-button="" data-will-saved={will.saved ? "" : undefined} aria-label={will.saved ? CHAT_TEXT.willSaved : CHAT_TEXT.will} aria-pressed={will.open} inactive={binding.sendDisabled} onMouseDown={(event) => event.preventDefault()} onClick={(event) => {
               setReactionsOpen(false);
               will.request(event.currentTarget);
             }}>
-              <V2Icon name="quill" size={22} />
               {part === "tools" ? <span>유언</span> : null}
               {will.saved ? <i className="mv-chat__will-dot" aria-hidden="true" /> : null}
-            </button> : null}
+            </Button> : null}
             {actions}
             {advance ? <div className="mf-room-chat__advance">{advance}</div> : null}
           </div>

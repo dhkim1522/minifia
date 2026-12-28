@@ -79,7 +79,7 @@ import type { CameraMode } from "../world/presence";
 import { worldTestHooksEnabled } from "../world/testHooks";
 import type { RingKind } from "../world/runtime";
 import type { WorldStore } from "../world/store";
-import { GamePanel } from "./GamePanel";
+import { GamePanel, NOTE_WAIT_TEXT } from "./GamePanel";
 import { ResultScreen } from "./ResultScreen";
 import type { ResultScreenProps } from "./ResultScreen";
 import "../styles/game.css";
@@ -1047,6 +1047,7 @@ export function GameMap({ view, store, chat, send, canSend: connected = true, of
             whisper.close();
             will.openSheet("note", opener);
           }}
+          onNoteBlocked={() => show(NOTE_WAIT_TEXT, "note")}
           noteOpen={will.open === "note"}
           noteReady={will.noteReady}
           inputRef={inputRef}

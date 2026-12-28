@@ -895,7 +895,7 @@ async function chatKeyboardFlow(ctx) {
 
   // 줄을 보낸 뒤에도 포커스가 유지되고 패널 위치가 변하지 않는다(검사 6): 보내는 동안 프레임마다 패널 아래·열림 표식을 기록한다
   await input.fill("안녕");
-  await page.waitForSelector('[data-chat-send][aria-disabled="false"]', { timeout: 3000 });
+  await page.waitForSelector('[data-chat-send]:not([aria-disabled="true"])', { timeout: 3000 });
   await page.evaluate(() => {
     const w = { min: Infinity, max: -Infinity, closedSeen: false, stop: false };
     window.__kbWatch = w;
@@ -2552,11 +2552,11 @@ async function writeSheet(page, tracker, kind, text) {
   const sheet = page.locator(`[data-will-sheet="${kind}"]`);
   await sheet.waitFor({ state: "visible", timeout: 4000 });
   await sheet.locator("textarea").fill(text);
-  await sheet.locator(".mv-will__save").click();
+  await sheet.locator("[data-will-save]").click();
   if (kind === "will") await sheet.waitFor({ state: "detached", timeout: 3000 });
   await tracker.waitFor((v) => (kind === "note" ? v.me.note : v.me.will) === text, 4000, `${kind} 저장 확인`);
   if (kind === "note") {
-    await sheet.locator(".mv-will__close").click();
+    await sheet.locator(".mf-sheet__close").click();
     await sheet.waitFor({ state: "detached", timeout: 3000 });
   }
 }
@@ -2680,7 +2680,7 @@ async function nightAssassin(ctx) {
     const n0 = await readNightWithTools(hp);
     rec(sc, "NA2", "밤 마피아 선택 영역에 얼굴 목록이 있고 채팅 입력은 없다", n0?.faceList === true && !!n0.faceCard && (!n0.tableNight || n0.dockTargets) && g.hasInput === false, `얼굴 목록 ${n0?.faceList}, 입력 ${g.hasInput}`);
     rec(sc, "NA3", `이름표 선택 버튼은 없고 얼굴 칸은 나 포함 산 사람 ${alive}개`, g.picks.length === 0 && n0?.faces?.length === alive, `버튼 ${g.picks.length}개, 칸 ${n0?.faces?.length}개`);
-    rec(sc, "NA4", "확정 전 더 보기에 자기 유언만 제공한다", n0?.willButton === true && n0?.noteButton === null, `유언 ${n0?.willButton}, 쪽지 ${JSON.stringify(n0?.noteButton)}`);
+    rec(sc, "NA4", "확정 전 더 보기에 유언과 아직 쓸 수 없는 쪽지가 있다", n0?.willButton === true && n0?.noteButton?.disabled === true, `유언 ${n0?.willButton}, 쪽지 ${JSON.stringify(n0?.noteButton)}`);
     rec(sc, "NA5", "밤 마피아 화면에는 개인용 어둠·맥박 효과가 없다", n0?.nightDark === null && n0?.tensionPulse === 0, `어둠 ${n0?.nightDark}, 맥박 ${n0?.tensionPulse}`);
     await gameGH(ctx, id, "night-mafia", host);
     const aim0 = (await readAim(hp)).filter((t) => t.aim !== null || t.mark);
@@ -2706,7 +2706,7 @@ async function nightAssassin(ctx) {
     await openTableDockPane(hp, "tools");
     const nSure = await readNight(hp);
     rec(sc, "NA9", "확정 표시의 접근성 이름이 '확정' 이다", sureLabel === "확정", `이름 ${sureLabel}`);
-    rec(sc, "NA10", "확정 뒤에도 더 보기의 유언은 같은 자리에 있고 쪽지 버튼은 없다", nSure?.willButton === true && nSure?.noteButton === null, `유언 ${nSure?.willButton}, 쪽지 ${JSON.stringify(nSure?.noteButton)}`);
+    rec(sc, "NA10", "확정 뒤 더 보기의 쪽지를 쓸 수 있고 유언은 그대로 있다", nSure?.willButton === true && nSure?.noteButton?.disabled === false, `유언 ${nSure?.willButton}, 쪽지 ${JSON.stringify(nSure?.noteButton)}`);
     rec(sc, "NA11", "서버 확정(me.nightSure)이 대상과 같다", ht.last().me.nightSure === target, `nightSure ${ht.last().me.nightSure}`);
 
     const wroteWill = await attempt(async () => {
@@ -2714,6 +2714,13 @@ async function nightAssassin(ctx) {
       await writeSheet(hp, ht, "will", "제 유언을 전해 주세요");
     });
     rec(sc, "NA12", "밤의 [유언]에서 본인 유언을 쓰고 저장할 수 있다", wroteWill.ok, wroteWill.detail);
+    const noteText = "다음은 누구일까";
+    const wroteNote = await attempt(async () => {
+      await openTableDockPane(hp, "tools");
+      await hp.locator("[data-note-button]").click();
+      await writeSheet(hp, ht, "note", noteText);
+    });
+    rec(sc, "NA13", "확정한 마피아는 [쪽지]를 쓰고 저장할 수 있다", wroteNote.ok, wroteNote.detail);
 
     // 아침: 분필·알림·유언 카드
     const victim = nickOf(ht.last(), target);
@@ -2738,7 +2745,7 @@ async function nightAssassin(ctx) {
     const cards = await nightUntil(hp, (x) => x.cards.some((c) => c.kind === "will"), 7000);
     const kinds = (cards ?? (await readNight(hp)))?.cards.map((c) => c.kind) ?? [];
     rec(sc, "MA3", "편지가 접힌 뒤 채팅에 유언 카드가 나온다", !!cards && kinds.includes("will"), `카드 ${kinds.join(",") || "없음"}`);
-    rec(sc, "MA4", "유언 카드에 희생자의 봇 유언이 있고 쪽지 카드는 없다", !!cards && !kinds.includes("note") && cards.cards.some((c) => c.kind === "will" && BOT_WILL_TEXTS.some((t) => c.text.includes(t))), `카드 ${JSON.stringify(cards?.cards ?? null)}`);
+    rec(sc, "MA4", "유언 카드에 희생자의 봇 유언이 있고 마피아의 쪽지 카드도 배달된다", !!cards && cards.cards.some((c) => c.kind === "note" && c.text.includes(noteText)) && cards.cards.some((c) => c.kind === "will" && BOT_WILL_TEXTS.some((t) => c.text.includes(t))), `카드 ${JSON.stringify(cards?.cards ?? null)}`);
     await gameGH(ctx, id, "morning", host);
   } finally {
     await closeGame(game);
@@ -2926,7 +2933,7 @@ async function nightMismatch(ctx) {
     await ht.waitFor((v) => (v.me.nightTally ?? []).filter((t) => t.n >= 1).length >= 2, 3000, "갈린 선택").catch(() => {});
     await sleep(300);
     const n = await readNightWithTools(hp);
-    rec(sc, "MM3", "선택이 갈리면 확정 도장이 없고 더 보기에는 유언만 있다", n?.sure === null && n?.willButton === true && n?.noteButton === null && ht.last().me.nightSure === undefined, `도장 ${JSON.stringify(n?.sure)}, 유언 ${n?.willButton}, 쪽지 ${JSON.stringify(n?.noteButton)}, nightSure ${ht.last().me.nightSure}`);
+    rec(sc, "MM3", "선택이 갈리면 확정 도장이 없고 더 보기의 쪽지는 쓸 수 없다", n?.sure === null && n?.willButton === true && n?.noteButton?.disabled === true && ht.last().me.nightSure === undefined, `도장 ${JSON.stringify(n?.sure)}, 유언 ${n?.willButton}, 쪽지 ${JSON.stringify(n?.noteButton)}, nightSure ${ht.last().me.nightSure}`);
     assertStillNight(ht);
     await armAnnounceWatch(hp);
     await skipTo(hp, ht, "morning");

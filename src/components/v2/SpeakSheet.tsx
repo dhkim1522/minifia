@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import "../../styles/v2.css";
 import { SHOWDOWN_COPY } from "../../game/showdownView";
+import { Button } from "../Button";
 import { V2Icon } from "./V2Icon";
 
 // 마지막 한마디 칩 시트(09.1.1-15, UI-SPEC E-2). 내 한마디 차례에만, 아래 채팅 패널 자리를 그대로 덮는다(높이 = 패널 높이 188 · 244, 윗변·아랫변이 패널과 같다).
@@ -28,13 +29,12 @@ export function SpeakSheet({ chips, onPick, onWrite, height, disabled }: SpeakSh
   return (
     <div className="mv-speak-sheet" role="group" aria-label={SHOWDOWN_COPY.writeTitle} data-speak-sheet="" {...(height !== undefined && height > 0 ? { style: { height } } : {})}>
       {chips.map((text, i) => (
-        <button
+        <Button
           key={text}
           ref={i === 0 ? firstRef : undefined}
-          type="button"
-          className="mv-speak-chip"
+          variant="secondary"
           data-speak-chip=""
-          aria-disabled={disabled ? "true" : undefined}
+          inactive={disabled}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
             if (disabled) return;
@@ -42,22 +42,21 @@ export function SpeakSheet({ chips, onPick, onWrite, height, disabled }: SpeakSh
           }}
         >
           {text}
-        </button>
+        </Button>
       ))}
-      <button
-        type="button"
-        className="mv-speak-chip is-write"
+      <Button
+        variant="secondary"
         data-speak-write=""
-        aria-disabled={disabled ? "true" : undefined}
+        inactive={disabled}
+        icon={<V2Icon name="quill" size={20} />}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => {
           if (disabled) return;
           onWrite();
         }}
       >
-        <V2Icon name="quill" size={20} />
         {SHOWDOWN_COPY.write}
-      </button>
+      </Button>
     </div>
   );
 }

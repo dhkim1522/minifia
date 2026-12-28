@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from "react";
 import { ANSWER_MAX_GRAPHEMES } from "../../shared/game/answerRules";
 import type { ClientMessage, RoomView } from "../../shared/protocol";
 import { emitSignal } from "../audio/signals";
+import { Button } from "../components/Button";
 import { GamePhaseHeader } from "../components/v2/GamePhaseHeader";
 import { V2Icon } from "../components/v2/V2Icon";
 import { DAY_COPY } from "../game/dayView";
@@ -138,7 +139,7 @@ export function Keyword({ view, offset, epoch = 0, myRoleButton, send, canSend, 
       </header>
       <section ref={stageRef} className="mf-reveal__stage" hidden={introActive}>
         <div ref={cardRef} className={cardCls} data-keyword-card="" role="group" aria-label={KEYWORD_COPY.cardName}>
-          <p className="mf-keyword__genre" data-keyword-genre="">
+          <p className="mf-keyword__genre mf-tracked" data-keyword-genre="">
             {KEYWORD_COPY.genre(genre)}
           </p>
           {word !== undefined ? (
@@ -147,7 +148,7 @@ export function Keyword({ view, offset, epoch = 0, myRoleButton, send, canSend, 
             </p>
           ) : (
             <>
-              <p className="mf-keyword__word is-hidden" data-keyword-word="" aria-label={KEYWORD_COPY.hiddenName}>
+              <p className="mf-keyword__word is-hidden mf-tracked" data-keyword-word="" aria-label={KEYWORD_COPY.hiddenName}>
                 {KEYWORD_COPY.hidden}
               </p>
               <p className="mf-keyword__hint" data-keyword-hint="">{KEYWORD_COPY.hiddenHint}</p>
@@ -182,16 +183,16 @@ export function Keyword({ view, offset, epoch = 0, myRoleButton, send, canSend, 
                   onCompositionEnd={onCompositionEnd}
                   onBlur={composed.bind.onBlur}
                 />
-                {showSend && <button
+                {showSend && <Button
                   type="submit"
-                  className="mv-tool mf-keyword__action"
+                  variant="text"
+                  className="mf-btn--icon mf-keyword__action"
                   data-answer-send=""
                   disabled={!answer.canSubmit}
                   aria-label={KEYWORD_COPY.sendName}
+                  icon={<V2Icon name="send" size={20} />}
                   onMouseDown={(e) => e.preventDefault()}
-                >
-                  <V2Icon name="send" size={20} />
-                </button>}
+                />}
                 {confirmed && <span className="mf-keyword__action" data-answer-check="" aria-hidden="true">
                   <V2Icon name="check" size={20} />
                 </span>}

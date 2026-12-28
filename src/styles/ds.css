@@ -78,8 +78,7 @@
    아직 Button·Choice 로 옮기지 않은 화면 버튼도 여기서 같은 상태를 받는다. 옮긴 클래스는 목록에서 뺀다. */
 :is(
   .mf-btn, .mf-choice,
-  .mf-room-tool, .mv-tool, .mv-closepill, .mv-float, .mf-phase-skip,
-  .mv-verdict__btn, .mv-face, .mv-claim-chip, .mv-speak-chip, .mv-line__send
+  .mf-room-tool, .mv-closepill
 ) {
   &:active:not(:disabled, [aria-disabled="true"]) { transform: translateY(2px); filter: brightness(0.88); }
   &:is(:disabled, [aria-disabled="true"]) {
@@ -90,6 +89,8 @@
     box-shadow: inset 0 0 0 1px var(--pick, var(--noir-accent));
   }
 }
+/* 면이 없는 버튼과 탭은 쓸 수 없을 때도 면을 만들지 않는다. 상자가 생기면 쓸 수 있는 것보다 눈에 띈다 */
+:is(.mf-btn--text, .mf-choice--tab):is(:disabled, [aria-disabled="true"]) { background: none; border-color: transparent; }
 /* 켜진 주요 버튼(한 판 더를 누른 뒤)은 상아색을 지키고 안쪽에 진한 줄을 두른다 */
 .mf-btn--primary[aria-pressed="true"]:not(:disabled, [aria-disabled="true"]) {
   background: var(--noir-key); border-color: var(--noir-key-line); color: var(--noir-key-ink); box-shadow: inset 0 0 0 3px var(--noir-key-ink);

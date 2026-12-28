@@ -212,15 +212,6 @@ describe("E2E 채팅 패널 치수 사본과 src/game/chatUi.ts (07-20, 05-05 �
     expect(extra.chat).toBe(CHAT_PANEL_EXTRA);
     expect(extra.talk).toBe(DISCUSSION_PANEL_EXTRA);
     expect(Object.keys(extra).sort()).toEqual(["chat", "talk"]);
-    // 16-05: 입력줄 단추가 48 원이라 입력칸 48 과 높이가 같다 — 패널 높이에 보정이 없고, 판정은 "기록 칸 + 여분" 이다. CSS 의 단추 크기와도 견준다
-    const css = readFileSync(new URL("src/styles/v2.css", new URL("../../", import.meta.url)), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    const rule = (sel: string) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => (m[1] ?? "").split(",").some((x) => x.trim() === sel)).map((m) => m[2] ?? "").join(";");
-    expect(rule(".mv-tool")).toMatch(/(^|[;\s])width:\s*var\(--tap-min\)/);
-    expect(rule(".mv-tool")).toMatch(/(^|[;\s])height:\s*var\(--tap-min\)/);
-    for (const sel of [".mv-chat__emote", ".mv-chat__send", ".mv-chat__will"]) {
-      expect(rule(sel)).toContain("width: var(--control-input)");
-      expect(rule(sel)).toContain("height: var(--control-input)");
-    }
     for (const roomH of [560, 568, 610, 640, 664, 779, 780, 844, 874, 932]) {
       expect(gamePanelHeight(roomH, "chat")).toBe(LOG_H + CHAT_PANEL_EXTRA);
       expect(gamePanelHeight(roomH, "talk")).toBe(discussionLogHeight(roomH) + DISCUSSION_PANEL_EXTRA);
@@ -346,7 +337,7 @@ describe("E2E 의 배지·귓속말 치수와 앱 CSS (09.1.1-10)", () => {
     expect(lib.TAP_MIN).toBe(token("--tap-min"));
     expect(lib.WHISPER_SHEET_H).toBe(12 + token("--tap-min") + token("--space-sm") + token("--control-input") + 12);
     expect(rule(v2, ".mv-line-sheet")).toMatch(/padding:\s*12px/);
-    expect(rule(v2, ".mv-line__head")).toMatch(/height:\s*var\(--tap-min\)/);
+    expect(read("../../src/styles/sheet.css")).toMatch(/\.mf-sheet__head \{[^}]*min-height: var\(--tap-min\)/);
     expect(rule(v2, ".mv-line__row")).toMatch(/height:\s*var\(--control-input\)/);
   });
 
@@ -459,7 +450,7 @@ describe("11페이즈 결과 화면 E2E 표식·표(11-05)", () => {
     // 입력줄은 도구 줄의 알약과 별개로 보내기·간격·양옆 여백만 가진다.
     expect(dock).toMatch(/\.mf-room-chat \.mv-chat\s*\{[^}]*margin-inline: 8px/);
     expect(dock).toMatch(/\.mf-room-chat \.mv-chat__form\s*\{ gap: 6px; padding: 8px 9px; \}/);
-    expect(dock).toMatch(/\.mf-room-chat \.mv-chat__send\s*\{[^}]*width: var\(--tap-min\)/);
+    expect(ds).toMatch(/\.mf-btn--icon\s*\{[^}]*width: var\(--tap-min\)/);
     expect(44 + 6 + (8 + 9) * 2).toBe(r.READY_PILL.inputExtra);
   });
 });

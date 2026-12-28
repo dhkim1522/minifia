@@ -3,6 +3,8 @@ import "../../styles/v2.css";
 import type { BadgeId } from "../../../shared/protocol";
 import { BADGE_TEXT } from "../../game/badgeView";
 import type { ClaimChip } from "../../game/badgeView";
+import { Choice } from "../Choice";
+import { SheetHead } from "../SheetHead";
 import { CLAIM_ICON } from "./ClaimBadge";
 import { V2Icon } from "./V2Icon";
 
@@ -36,22 +38,18 @@ export function ClaimSheet({ chips, value, onPick, onClose, disabled }: ClaimShe
         if (e.key === "Escape") onClose();
       }}
     >
-      <div className="mv-claim-sheet__head">
-        <span className="mv-claim-sheet__title">{BADGE_TEXT.sheetTitle}</span>
-        <button type="button" className="mv-claim-sheet__close" aria-label={BADGE_TEXT.close} onMouseDown={(e) => e.preventDefault()} onClick={onClose}>
-          <V2Icon name="close" />
-        </button>
+      <div onMouseDown={(e) => e.preventDefault()}>
+        <SheetHead title={BADGE_TEXT.sheetTitle} onClose={onClose} />
       </div>
-      <div className="mv-claim-sheet__chips">
+      <div className="mf-choices">
         {chips.map((c, i) => (
-          <button
+          <Choice
             key={c.id}
             ref={i === 0 ? firstRef : undefined}
-            type="button"
-            className="mv-claim-chip"
+            kind="chip"
+            selected={value === c.id}
+            inactive={disabled}
             data-claim-chip={c.id}
-            aria-pressed={value === c.id}
-            aria-disabled={disabled ? "true" : undefined}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               if (disabled) return;
@@ -60,7 +58,7 @@ export function ClaimSheet({ chips, value, onPick, onClose, disabled }: ClaimShe
           >
             <V2Icon name={CLAIM_ICON[c.id]} size={18} />
             {c.label}
-          </button>
+          </Choice>
         ))}
       </div>
       {value !== "none" ? <p className="mv-claim-sheet__hint">{BADGE_TEXT.hint}</p> : null}

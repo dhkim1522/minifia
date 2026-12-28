@@ -1,4 +1,4 @@
-import type { ComponentPropsWithRef, ReactNode } from "react";
+import type { ComponentPropsWithRef, MouseEvent, ReactNode } from "react";
 import { emitSignal } from "../audio/signals";
 
 // 앱의 버튼은 이 부품 하나다(결정 0141). 고르는 법과 상태는 docs/ui-guide.md, 모양은 ds.css 의 "버튼"과 "누르는 부품의 상태".
@@ -19,7 +19,7 @@ interface CommonProps extends Omit<ComponentPropsWithRef<"button">, "onClick" | 
   tone?: "danger" | "safe" | undefined;
   /** 지금 눌러야 할 버튼 하나에만 켜는 깜빡이는 금빛 */
   call?: boolean | undefined;
-  onClick?: (() => void) | undefined;
+  onClick?: ((event: MouseEvent<HTMLButtonElement>) => void) | undefined;
 }
 
 export type ButtonProps = CommonProps &
@@ -33,11 +33,11 @@ export function Button({ variant = "primary", block, icon, inactive, tone, call,
   // 주요(primary) 버튼의 클릭만 닫힌 신호 tap 을 보낸다(12-08). 어떤 소리를 낼지·밤에 무음일지는 소리 감독이 정한다. 비활성은 신호가 없다
   const handleClick =
     variant === "primary" && !inactive
-      ? () => {
+      ? (event: MouseEvent<HTMLButtonElement>) => {
           emitSignal({ kind: "tap" });
-          onClick?.();
+          onClick?.(event);
         }
-      : onClick && (() => onClick());
+      : onClick;
   return (
     <button
       {...rest}

@@ -65,8 +65,6 @@
 .mf-keyword__answer .mv-chat__input { height: var(--tap-min); padding-inline: 9px; border-color: var(--noir-control-line); border-radius: var(--noir-control-radius); background: var(--noir-inset); }
 .mf-room-chat .mv-chat__input::placeholder,
 .mf-keyword__answer .mv-chat__input::placeholder { color: var(--noir-silver); font-size: 14px; opacity: 1; }
-.mf-room-chat .mv-chat__send { width: var(--tap-min); height: var(--tap-min); border-radius: var(--noir-control-radius); }
-.mf-room-chat .mv-chat__send svg { width: 20px; height: 20px; }
 .mf-room-chat [data-chat-locked] .mv-chat__form { padding-inline-end: calc(9px + var(--tap-min) + 6px); }
 
 .mf-room-chat__tools { position: relative; }
@@ -81,6 +79,7 @@
 .mf-room-toolbar > [hidden] { display: none; }
 .mf-room-toolbar > :not([hidden]) { pointer-events: auto; }
 .mf-room-toolbar > [data-room-tool="dress"][inert] { visibility: hidden; }
+/* 대기실과 결과 화면의 도구만 쓴다. 게임 화면의 도구는 공통 Button 이다 */
 .mf-room-tool {
   position: relative;
   display: inline-flex;
@@ -133,7 +132,7 @@
 /* 원탁 좌석까지 포함한 패널 위에 안내를 얹어 좌석 클릭과 카메라 위치를 보존한다. */
 .mf-game__panel:has(.mf-table-controls) :is(.mf-room-chat, .mf-room-chat__tools):has([data-suspect-guidance]) { position: static; }
 .mf-room-chat__surface[data-suspect-guidance] { padding: 6px 8px; pointer-events: none; }
-.mf-room-toolbar button[data-suspect-btn] svg { color: var(--crimson-300); }
+.mf-room-toolbar button[data-suspect-btn]:not([aria-disabled="true"]) svg { color: var(--crimson-300); }
 .mf-room-toolbar button[data-suspect-btn] { --pick: var(--crimson-300); }
 .mf-room-toolbar button[data-suspect-btn] .mv-chat__will-dot { background: var(--crimson-300); }
 .mf-room-chat__reactions .mv-emote-tray { position: static; grid-auto-rows: var(--tap-min); gap: 4px; padding: 0; border: 0; background: transparent; box-shadow: none; }

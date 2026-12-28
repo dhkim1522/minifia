@@ -117,7 +117,7 @@ type Send = ReturnType<typeof vi.fn<(m: ClientMessage) => boolean>>;
 const sent = (send: Send): ClientMessage[] => send.mock.calls.map(([x]) => x);
 const floatBtn = (c: ParentNode): HTMLButtonElement | null => c.querySelector<HTMLButtonElement>('[data-float="claim"]');
 const sheet = (c: ParentNode): HTMLElement | null => c.querySelector<HTMLElement>(".mv-claim-sheet");
-const chips = (c: ParentNode): HTMLButtonElement[] => [...c.querySelectorAll<HTMLButtonElement>(".mv-claim-sheet .mv-claim-chip")];
+const chips = (c: ParentNode): HTMLButtonElement[] => [...c.querySelectorAll<HTMLButtonElement>(".mv-claim-sheet [data-claim-chip]")];
 const chip = (c: ParentNode, label: string): HTMLButtonElement => chips(c).find((b) => b.textContent === label)!;
 
 beforeEach(() => {

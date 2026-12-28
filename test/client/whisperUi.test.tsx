@@ -250,7 +250,7 @@ describe.skipIf(!GAME_RULES.whisper)("귓속말 버튼 → 모드 → 이름표 
     const { container } = mount(makeView());
     openSheet(container, 1);
     fireEvent.change(input(container), { target: { value: "쓰다 말았어요" } });
-    fireEvent.click(container.querySelector<HTMLButtonElement>("[data-line-close]")!);
+    fireEvent.click(container.querySelector<HTMLButtonElement>("[data-line-sheet] .mf-sheet__close")!);
     expect(sheet(container)).toBeNull();
     expect(sent(sendOf())).toEqual([]);
   });
@@ -513,7 +513,7 @@ describe.skipIf(!GAME_RULES.whisper)("시트 위치 (UI-SPEC B-2)", () => {
   it("시트를 닫으면 초점이 떠 있는 귓속말 버튼으로 돌아온다", () => {
     const { container } = mount(makeView());
     openSheet(container, 2);
-    fireEvent.click(container.querySelector<HTMLButtonElement>("[data-line-close]")!);
+    fireEvent.click(container.querySelector<HTMLButtonElement>("[data-line-sheet] .mf-sheet__close")!);
     expect(document.activeElement).toBe(floatBtn(container));
   });
 });
@@ -587,13 +587,13 @@ describe.skipIf(!GAME_RULES.whisper)("접근성 (UI-SPEC 접근성 · 모션 · 
     openSheet(container, 2);
     expect(input(container).getAttribute("aria-label")).toBe("귓속말 입력");
     expect(sendBtn(container).getAttribute("aria-label")).toBe("보내기");
-    expect(container.querySelector("[data-line-close]")?.getAttribute("aria-label")).toBe("닫기");
+    expect(container.querySelector("[data-line-sheet] .mf-sheet__close")?.getAttribute("aria-label")).toBe("닫기");
   });
 
   it("시트의 Tab 순서: 입력 → 보내기, 닫기가 맨 앞(윗줄)", () => {
     const { container } = mount(makeView());
     openSheet(container, 2);
-    const order = [...sheet(container)!.querySelectorAll("button, input")].map((el) => el.getAttribute("data-line-close") !== null ? "close" : el.getAttribute("data-line-input") !== null ? "input" : "send");
+    const order = [...sheet(container)!.querySelectorAll("button, input")].map((el) => el.classList.contains("mf-sheet__close") ? "close" : el.getAttribute("data-line-input") !== null ? "input" : "send");
     expect(order).toEqual(["close", "input", "send"]);
   });
 
@@ -603,7 +603,7 @@ describe.skipIf(!GAME_RULES.whisper)("접근성 (UI-SPEC 접근성 · 모션 · 
     expect(down(floatBtn(container)!)).toBe(false);
     openSheet(container, 2);
     expect(down(sendBtn(container))).toBe(false);
-    expect(down(container.querySelector("[data-line-close]")!)).toBe(false);
+    expect(down(container.querySelector("[data-line-sheet] .mf-sheet__close")!)).toBe(false);
   });
 
   it("상대 칩 얼굴 그림이 실패하면 자리 구분색 원으로 바뀐다", () => {

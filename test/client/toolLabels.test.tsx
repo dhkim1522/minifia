@@ -111,11 +111,11 @@ describe("채팅 입력줄 단추 (TOOL-04, D-01)", () => {
     expectIconButton(container.querySelector("[data-chat-send]"), "보내기");
   });
 
-  it("각 입력줄 단추는 아이콘(svg) 하나를 가진 .mv-tool 이고 라벨 요소가 없다", () => {
+  it("각 입력줄 단추는 아이콘(svg) 하나를 가진 공통 아이콘 버튼이고 라벨 요소가 없다", () => {
     const { container } = mount();
     const check = (sel: string) => {
       const b = container.querySelector(sel);
-      expect(b?.classList.contains("mv-tool"), sel).toBe(true);
+      expect(b?.classList.contains("mf-btn--icon"), sel).toBe(true);
       expect(b?.querySelectorAll("svg").length, sel).toBe(1);
       expect(b?.querySelector(LABEL_SELECTOR), sel).toBeNull();
     };
@@ -150,45 +150,12 @@ describe("채팅 입력줄 단추 (TOOL-04, D-01)", () => {
     expectTextControl(container.querySelector("button[data-chat-newdot]"), "새 글", { name: "새 글" });
   });
 
-  it("머리 단추 CSS(V-1): 44×44 정사각, 공통 모서리, 누아르 면과 1px 구분선, 따로 흐리게 하지 않는다", () => {
-    const tool = rule(".mv-tool");
-    expect(tool).toMatch(/(^|[;\s])width:\s*var\(--tap-min\)/);
-    expect(tool).toMatch(/(^|[;\s])height:\s*var\(--tap-min\)/);
-    expect(tool).not.toContain("max-width");
-    expect(tool).not.toContain("flex-direction: column");
-    expect(tool).toContain("border-radius: var(--noir-control-radius)");
-    expect(tool).toContain("background: var(--noir-control)");
-    expect(tool).toContain("border: 1px solid var(--noir-control-line)");
-    expect(V2_CSS).not.toMatch(/\.mv-tool\[aria-disabled="true"\][^{]*\{[^}]*opacity/);
-  });
-
-  it("입력줄 단추(V-6, A5): 동작·보내기·유언은 48(--control-input) 타일이다", () => {
-    for (const sel of [".mv-chat__emote", ".mv-chat__send", ".mv-chat__will"]) {
-      const r = rule(sel);
-      expect(r, sel).toContain("width: var(--control-input)");
-      expect(r, sel).toContain("height: var(--control-input)");
-      expect(r, sel).toContain("border-radius: var(--noir-control-radius)");
-    }
-  });
-
-  it("폭 360 에서 입력칸이 160 남는다: 동작 48 + 입력칸 + 보내기 48 + 유언 48, 간격 8 뿐(여분 margin·아래 정렬 보정 없음)", () => {
-    expect(rule(".mv-chat__form")).toContain("align-items: center");
-    expect(rule(".mv-chat__form")).toContain("gap: var(--space-sm)");
-    expect(rule(".mv-chat__will")).not.toContain("margin-left");
-    const w = 360 - 32 - 3 * 48 - 3 * 8;
-    expect(w).toBe(160);
-  });
-
   it("CSS 에 아이콘 아래 라벨 규칙이 없다(D-01): 라벨 선택자가 v2.css·rolecard.css 어디에도 없다", () => {
     const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
     const all = strip(V2_CSS) + strip(readFileSync("src/styles/rolecard.css", "utf8"));
     for (const sel of LABEL_SELECTOR.split(",").map((x) => x.trim())) {
       expect(all.includes(sel), sel).toBe(false);
     }
-  });
-
-  it("빛남: 유언 타일 .is-call 의 빛 모서리는 타일의 모서리를 따른다", () => {
-    expect(rule(".mv-chat__will.is-call::after")).toContain("border-radius: inherit");
   });
 });
 
@@ -206,9 +173,9 @@ describe("시트 닫기 (TOOL-04, D-01·V-7)", () => {
 
   it("WillSheet 닫기: × 아이콘과 '닫기' 이름", () => {
     const { container } = render(<WillSheet value="" onChange={() => {}} onSave={() => {}} onClose={() => {}} />);
-    const btn = container.querySelector(".mv-will__close");
+    const btn = container.querySelector(".mf-sheet__close");
     expectIconButton(btn, "닫기");
-    expect(btn?.classList.contains("mv-closepill")).toBe(true);
+    expect(btn?.classList.contains("mf-btn--icon")).toBe(true);
   });
 
   it("닫기 단추 CSS(V-7): 44×44 정사각 × 가운데, 글 여백 없음", () => {
@@ -504,7 +471,7 @@ describe("방 화면 전수 — 이름표 0건·접근성 이름 (TOOL-04)", () 
     ];
     for (const view of views) {
       const { unmount } = renderRoom(view);
-      for (const el of document.body.querySelectorAll(".mf-btn--icon, .mv-tool, .mv-float, .mf-room-tool, [data-game-menu], [data-map-chip], [data-sound-button], .mv-closepill")) seen.add(el.getAttribute("aria-label") ?? el.textContent ?? "");
+      for (const el of document.body.querySelectorAll(".mf-btn--icon, .mf-room-tool, [data-game-menu], [data-map-chip], [data-sound-button], .mv-closepill")) seen.add(el.getAttribute("aria-label") ?? el.textContent ?? "");
       expect(document.body.innerHTML).not.toMatch(/aria-label="[^"]*(seat|nonce|token|mafia|police|doctor)/i);
       unmount();
     }

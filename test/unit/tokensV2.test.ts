@@ -176,11 +176,10 @@ describe("직업 배지 CSS 규칙 (09.1.1-08)", () => {
     expect(body).toMatch(/z-index:\s*calc\(var\(--z-overlay\) - 1\)/);
   });
 
-  it("떠 있는 단추 지름 48(control-input, 상자가 곧 면), 칩 높이 44(tap-min) — 16-06: 면 요소 없음", () => {
+  it("떠 있는 단추 지름 48(control-input)", () => {
     const btn = mine(V2, /^\.mv-float$/)[0]?.body ?? "";
     expect(btn).toMatch(/width:\s*var\(--control-input\)/);
     expect(btn).toMatch(/height:\s*var\(--control-input\)/);
-    expect(mine(V2, /^\.mv-claim-chip$/)[0]?.body ?? "").toMatch(/min-height:\s*var\(--tap-min\)/);
   });
 });
 
@@ -190,9 +189,9 @@ describe("귓속말 CSS 규칙 (09.1.1-09)", () => {
   const rules = [...V2.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: (m[1] ?? "").trim(), body: m[2] ?? "" }));
   const NEW = rules.filter((r) => /(mv-line|mv-chat__whisper)/.test(r.selector));
 
-  it("새 규칙이 있다(한 줄 시트·윗줄·입력줄·비공개 블록)", () => {
+  it("새 규칙이 있다(한 줄 시트·입력줄·비공개 블록)", () => {
     expect(NEW.length).toBeGreaterThanOrEqual(10);
-    for (const sel of [".mv-line-sheet", ".mv-line__head", ".mv-line__row", ".mv-line__input", ".mv-line__send", ".mv-chat__whisper"]) expect(NEW.some((r) => r.selector === sel), sel).toBe(true);
+    for (const sel of [".mv-line-sheet", ".mv-line__row", ".mv-line__input", ".mv-line__send", ".mv-chat__whisper"]) expect(NEW.some((r) => r.selector === sel), sel).toBe(true);
   });
 
   it("hex·rgb 색 리터럴이 없다 — tokens.css 변수만", () => {
@@ -228,25 +227,18 @@ describe("귓속말 CSS 규칙 (09.1.1-09)", () => {
     expect(body).toMatch(/width:\s*calc\(100% - 20px\)/);
   });
 
-  it("윗줄 높이 44(tap-min), 입력줄·입력칸·보내기 48(control-input), 닫기 44×44", () => {
+  it("입력줄·입력칸·보내기 48(control-input)", () => {
     const body = (sel: string) => NEW.find((r) => r.selector === sel)?.body ?? "";
-    expect(body(".mv-line__head")).toMatch(/height:\s*var\(--tap-min\)/);
     expect(body(".mv-line__row")).toMatch(/height:\s*var\(--control-input\)/);
     expect(body(".mv-line__input")).toMatch(/height:\s*var\(--control-input\)/);
     expect(body(".mv-line__send")).toMatch(/width:\s*var\(--control-input\)/);
     expect(body(".mv-line__send")).toMatch(/height:\s*var\(--control-input\)/);
-    const close = rules.find((r) => r.selector === ".mv-closepill")?.body ?? "";
-    expect(close).toMatch(/width:\s*var\(--tap-min\)/);
-    expect(close).toMatch(/height:\s*var\(--tap-min\)/);
-    expect(readFileSync("src/components/v2/LineSheet.tsx", "utf8")).toContain('className="mv-closepill mv-line__close"');
   });
 
-  it("입력칸 글자는 16px, 보내기는 공통 남색 면, 글자 수는 고정 너비 숫자", () => {
+  it("입력칸 글자는 16px, 글자 수는 고정 너비 숫자", () => {
     const body = (sel: string) => NEW.find((r) => r.selector === sel)?.body ?? "";
     expect(body(".mv-line__input")).toMatch(/font-size:\s*16px/);
     expect(body(".mv-line__input")).toMatch(/background:\s*var\(--noir-inset\)/);
-    expect(body(".mv-line__send")).toMatch(/background:\s*var\(--noir-control\)/);
-    expect(body(".mv-line__send")).toMatch(/color:\s*var\(--noir-paper\)/);
     expect(body(".mv-line__count")).toMatch(/tabular-nums/);
   });
 
@@ -264,8 +256,8 @@ describe("마지막 3인 CSS 규칙 (09.1.1-15)", () => {
   const body = (sel: string) => NEW.find((r) => r.selector === sel)?.body ?? "";
   const tokenPx = (name: string): number => Number(new RegExp(`${name}:\\s*(\\d+)px`).exec(css)?.[1]);
 
-  it("새 규칙이 있다(시트·칩·인용 카드, 4곳 이상)", () => {
-    for (const sel of [".mv-speak-sheet", ".mv-speak-chip", ".mv-quote", ".mv-quote.is-on"]) expect(NEW.some((r) => r.selector === sel), sel).toBe(true);
+  it("새 규칙이 있다(시트·인용 카드, 4곳 이상)", () => {
+    for (const sel of [".mv-speak-sheet", ".mv-quote", ".mv-quote.is-on"]) expect(NEW.some((r) => r.selector === sel), sel).toBe(true);
     expect((V2.match(/mv-speak|mv-quote/g) ?? []).length).toBeGreaterThanOrEqual(4);
   });
 
@@ -289,7 +281,6 @@ describe("마지막 3인 CSS 규칙 (09.1.1-15)", () => {
 
   it("글자 크기는 16px 한 가지(14 미만 없음)", () => {
     for (const r of NEW) for (const m of r.body.matchAll(/font-size:\s*([^;]+);/g)) expect((m[1] ?? "").trim(), r.selector).toBe("16px");
-    expect(body(".mv-speak-chip")).toMatch(/font-size:\s*16px/);
     expect(body(".mv-quote")).toContain("font: var(--type-body)");
   });
 
@@ -308,16 +299,13 @@ describe("마지막 3인 CSS 규칙 (09.1.1-15)", () => {
     expect(q).toMatch(/transition:\s*opacity var\(--dur-med\)/);
   });
 
-  it("한마디 시트: 패널 높이(--mf-panel-h)와 같은 높이, 면은 패널과 같은 night-800 97%, 칩 높이 44·좌우 16·사이 8", () => {
+  it("한마디 시트: 패널 높이(--mf-panel-h)와 같은 높이, 면은 패널과 같은 night-800 97%, 칩 사이 8", () => {
     const sheet = body(".mv-speak-sheet");
     expect(sheet).toMatch(/height:\s*var\(--mf-panel-h/);
     expect(sheet).toMatch(/background:\s*color-mix\(in srgb, var\(--night-800\) 97%, transparent\)/);
     expect(sheet).toMatch(/flex-wrap:\s*wrap/);
     expect(sheet).toMatch(/gap:\s*var\(--space-sm\)/);
     expect(sheet).toMatch(/padding:\s*12px var\(--space-md\)/);
-    const chip = body(".mv-speak-chip");
-    expect(chip).toMatch(/min-height:\s*var\(--tap-min\)/);
-    expect(chip).toMatch(/padding:\s*0 var\(--space-md\)/);
   });
 
   it("칩 3줄 + 안쪽이 패널 188 안에 들어간다: 44×3 + 8×2 + 12×2 = 172 ≤ 188 (토큰 값으로 계산)", () => {

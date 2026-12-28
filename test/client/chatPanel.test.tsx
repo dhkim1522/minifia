@@ -147,7 +147,7 @@ describe("ChatPanel 입력줄 제출 한 길 (CHAT-01)", () => {
     act(() => inp.focus());
     expect(sendBtn(container).getAttribute("aria-disabled")).toBe("true");
     fireEvent.change(inp, { target: { value: "안녕하세요" } });
-    expect(sendBtn(container).getAttribute("aria-disabled")).toBe("false");
+    expect(sendBtn(container).hasAttribute("aria-disabled")).toBe(false);
     fireEvent.click(sendBtn(container));
     expect(onSend).toHaveBeenCalledTimes(1);
     expect(onSend).toHaveBeenCalledWith("안녕하세요");
@@ -230,9 +230,10 @@ describe("ChatPanel 입력칸 계약 (CHAT-05, UI-SPEC 패널과 키보드)", ()
   it("입력칸 글자 16px, 입력줄 높이 control-input, 보내기는 공통 타일, 비활성은 공통 상태", () => {
     expect(rulesFor(V2_CSS, ".mv-chat__input").join(";")).toContain("font: var(--type-body)");
     expect(rulesFor(V2_CSS, ".mv-chat__input").join(";")).toContain("height: var(--control-input)");
-    // 면·글자색은 .mv-tool, 비활성은 ds.css 의 공통 상태가 정한다(결정 0141). 따로 흐리게 하지 않는다
-    expect(rulesFor(V2_CSS, ".mv-tool").join(";")).toContain("color: var(--noir-paper)");
-    expect(rulesFor(V2_CSS, ".mv-chat__send").join(";")).not.toMatch(/opacity/);
+    // 면·크기·비활성은 공통 아이콘 버튼이 정한다(결정 0141)
+    const { container } = render(<Harness initial="안녕" />);
+    expect(sendBtn(container).className).toContain("mf-btn mf-btn--icon");
+    expect(rulesFor(V2_CSS, ".mv-chat__send")).toEqual([]);
   });
 
   it("CSS: 줄 글자 규칙(player 16px/1.5, system 14px/1.4, keep-all, overflow-wrap anywhere)과 기록 칸 고정 높이", () => {
@@ -808,7 +809,7 @@ describe("ChatPanel [보내기]는 입력 중이거나 쓴 글이 있을 때만,
     expect(send(container)).toBeNull();
   });
 
-  it("입력칸에 포커스를 주면 [보내기] 하나(aria-disabled true)가 생기고 기록 칸이 늘어난다, 글을 쓰면 aria-disabled false", () => {
+  it("입력칸에 포커스를 주면 [보내기] 하나(aria-disabled true)가 생기고 기록 칸이 늘어난다, 글을 쓰면 aria-disabled 가 없다", () => {
     const { container } = render(<Harness />);
     act(() => input(container).focus());
     expect(container.querySelectorAll("[data-chat-send]").length).toBe(1);
@@ -816,7 +817,7 @@ describe("ChatPanel [보내기]는 입력 중이거나 쓴 글이 있을 때만,
     expect(openBtn(container).getAttribute("aria-expanded")).toBe("true");
     expect(logOf(container).classList.contains("is-open")).toBe(true);
     fireEvent.change(input(container), { target: { value: "안녕" } });
-    expect(send(container)?.getAttribute("aria-disabled")).toBe("false");
+    expect(send(container)?.hasAttribute("aria-disabled")).toBe(false);
   });
 
   it("글이 있는 채 blur 해도 [보내기] 는 남고, 글을 지우고 blur 하면 사라진다", () => {
@@ -917,12 +918,11 @@ describe("ChatPanel [보내기]는 입력 중이거나 쓴 글이 있을 때만,
 });
 
 describe("ChatPanel 보내기 상태와 키보드 열림 (UI-SPEC 입력 상태표)", () => {
-  it("sendDim 이면 보내기만 is-dim 이 되고 입력칸은 계속 쓸 수 있다", () => {
+  it("sendDim 이면 보내기만 비활성 모양이 되고 입력칸은 계속 쓸 수 있다", () => {
     const { container } = render(<Harness sendDim initial="안녕" />);
-    expect(sendBtn(container).classList.contains("is-dim")).toBe(true);
+    expect(sendBtn(container).getAttribute("aria-disabled")).toBe("true");
+    expect(sendBtn(container).disabled).toBe(false); // 누를 수는 있다(이유를 알려 준다)
     expect(input(container).disabled).toBe(false);
-    // 누를 수는 있지만(이유를 알려 준다) 비활성과 같은 색으로 보인다
-    expect(rulesFor(V2_CSS, ".mv-chat__send.is-dim").join(";")).toContain("color: var(--noir-off-ink)");
   });
 
   it("sendDisabled(연결 끊김)면 글자가 있어도 aria-disabled 이고 눌러도 안 가며, 입력칸은 활성이다", () => {
@@ -1017,7 +1017,7 @@ describe("ChatPanel 깃펜 버튼 (WILL-01)", () => {
     expect(btn, "button[data-will-button]").toBeInstanceOf(HTMLButtonElement);
     expect(btn?.getAttribute("aria-label")).toBe("유언 쓰기");
     expect(btn?.getAttribute("type")).toBe("button");
-    expect(btn?.classList.contains("mv-chat__will")).toBe(true);
+    expect(btn?.classList.contains("mf-btn--icon")).toBe(true);
     expect(btn?.querySelector("svg")).not.toBeNull();
     // [입력칸][깃펜]: 깃펜은 입력칸보다 뒤, form 의 마지막 요소다(feedback-11, 사용자 결정 2026-11-03). 보내기가 보일 때는 같은 자리에 보내기가 온다(0083-5)
     const field = container.querySelector(".mv-chat__field") as Element;
@@ -1051,18 +1051,7 @@ describe("ChatPanel 깃펜 버튼 (WILL-01)", () => {
     expect(ev.defaultPrevented).toBe(true);
   });
 
-  it("유언 단추는 48px의 청회색 타일, 아이콘은 밝게, 새 기록 점은 8px", () => {
-    const face = rulesFor(V2_CSS, ".mv-tool__face").join(";");
-    expect(face).toContain("width: 100%");
-    expect(face).toContain("height: 100%");
-    const tool = rulesFor(V2_CSS, ".mv-tool").join(";");
-    expect(tool).toContain("background: var(--noir-control)");
-    expect(tool).toContain("color: var(--noir-paper)");
-    const will = rulesFor(V2_CSS, ".mv-chat__will").join(";");
-    expect(will).toContain("width: var(--control-input)");
-    expect(will).toContain("border-radius: var(--noir-control-radius)");
-    // 14페이즈: 보내기와의 여분 margin-left 8 은 없어졌다(폭 360 에서 입력칸 160, UI-SPEC 접근성·입력)
-    expect(rulesFor(V2_CSS, ".mv-chat__will").join(";")).not.toContain("margin-left");
+  it("새 기록 점은 8px", () => {
     const dot = rulesFor(V2_CSS, ".mv-chat__will-dot").join(";");
     expect(dot).toContain("width: 8px");
     expect(dot).toContain("background: var(--gray-100)");

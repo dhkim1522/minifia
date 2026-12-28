@@ -122,7 +122,7 @@ function readWillSheet(page) {
       sheet: rectOf(root),
       layer: rectOf(root.closest(".mf-will-layer")),
       save: rectOf(root.querySelector("[data-will-save]")),
-      close: rectOf(root.querySelector(".mv-will__close")),
+      close: rectOf(root.querySelector(".mf-sheet__close")),
       area: rectOf(root.querySelector("textarea")),
       value: root.querySelector("textarea")?.value ?? null,
     };

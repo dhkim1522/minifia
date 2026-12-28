@@ -1,7 +1,5 @@
 /* 중앙 선택 카드와 하단 채팅은 별도 영역이다. */
 .mf-game__panel.mf-game__panel--empty { display: none; }
-.mf-phase-event .mf-game__verdict .mv-verdict__btn { min-height: 54px; flex-direction: row; gap: 6px; }
-.mf-phase-event .mf-game__verdict .mv-verdict__btn svg { width: 24px; height: 24px; }
 
 .mf-event-choice .mv-faces { gap: 6px; }
 .mf-event-choice .mv-faces:has(> .mv-face:only-child) { grid-template-columns: minmax(0, 1fr); }

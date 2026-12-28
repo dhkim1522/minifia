@@ -3,6 +3,8 @@ import "../../styles/v2.css";
 import { countGraphemes } from "../../../shared/nickname";
 import { WILL_MAX_GRAPHEMES } from "../../../shared/game/will";
 import { useComposedText } from "../../net/useComposedText";
+import { Button } from "../Button";
+import { SheetHead } from "../SheetHead";
 import { V2Icon } from "./V2Icon";
 
 // 유언·쪽지 시트(WillSheet). 원본 design/v2.0/design-system/components/WillSheet (승인 2026-10-31)를 React 19 로 옮겼다.
@@ -40,7 +42,7 @@ export interface WillSheetProps {
   disabled?: boolean;
 }
 
-const WILL_TEXT = { title: "유언", placeholder: "내가 탈락하면 모두에게 공개돼요", close: "닫기", save: "저장", saved: "저장됨" } as const;
+const WILL_TEXT = { title: "유언", placeholder: "내가 탈락하면 모두에게 공개돼요", save: "저장", saved: "저장됨" } as const;
 /** 기본은 유언 상한(서버 saveWill 과 같은 값). 쪽지는 부르는 쪽이 채팅 상한을 준다. */
 const DEFAULT_MAX = WILL_MAX_GRAPHEMES;
 
@@ -100,14 +102,9 @@ export function WillSheet(props: WillSheetProps) {
 
   return (
     <div className={rootCls} role="dialog" aria-label={title} data-will-sheet={tone === "mafia" ? "note" : "will"}>
-      <div className="mv-will__head">
-        <span className="mv-will__title">
-          <V2Icon name={icon} size={20} />
-          {title}
-        </span>
-        <button type="button" className="mv-will__close mv-closepill" aria-label={WILL_TEXT.close} onMouseDown={(e) => e.preventDefault()} onClick={close}>
-          <V2Icon name="close" size={20} />
-        </button>
+      {/* 머리를 눌러도 입력칸의 초점(키보드)을 뺏지 않는다 */}
+      <div onMouseDown={(e) => e.preventDefault()}>
+        <SheetHead onClose={close} title={<span className="mv-will__title"><V2Icon name={icon} size={20} />{title}</span>} />
       </div>
       <label className="mv-sr" htmlFor={inputId}>
         {title}
@@ -126,18 +123,16 @@ export function WillSheet(props: WillSheetProps) {
       />
       <div className="mv-will__foot">
         <span className="mv-will__count">{`${countGraphemes(shown)}/${max}`}</span>
-        <button
-          type="button"
-          className="mv-will__save"
+        <Button
           data-will-save=""
           disabled={!!saved}
-          aria-disabled={disabled ? "true" : undefined}
+          inactive={disabled}
+          icon={<V2Icon name="check" size={20} />}
           onMouseDown={(e) => e.preventDefault()}
           onClick={save}
         >
-          <V2Icon name="check" size={20} />
           {saved ? WILL_TEXT.saved : WILL_TEXT.save}
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -659,7 +659,7 @@ export async function openTableDockPane(page, name) {
 export async function showPeopleTarget(page, selector) {
   const target = page.locator(selector).first();
   if (await target.count() > 0) return target;
-  const turn = page.locator('[data-people-next][aria-disabled="false"], [data-people-prev][aria-disabled="false"]').first();
+  const turn = page.locator('[data-people-next]:not([aria-disabled="true"]), [data-people-prev]:not([aria-disabled="true"])').first();
   if (await turn.count() > 0) await turn.click({ timeout: 3000 });
   await target.waitFor({ timeout: 3000 });
   return target;
@@ -667,8 +667,8 @@ export async function showPeopleTarget(page, selector) {
 
 /** 참가자 판을 첫 페이지부터 읽고 시작 페이지로 돌려놓는다. */
 export async function readPeoplePages(page, readPage) {
-  const prev = page.locator('[data-people-prev][aria-disabled="false"]');
-  const next = page.locator('[data-people-next][aria-disabled="false"]');
+  const prev = page.locator('[data-people-prev]:not([aria-disabled="true"])');
+  const next = page.locator('[data-people-next]:not([aria-disabled="true"])');
   const restoreSecond = await prev.count() > 0;
   if (restoreSecond) await prev.click({ timeout: 3000 });
   const pages = [await readPage(page)];
@@ -682,12 +682,12 @@ export async function readPeoplePages(page, readPage) {
 
 /**
  * 채팅 입력칸에 글을 쓰고 [보내기] 를 누른다(07-13). 값은 fill 로 한 번에 넣는다 — 한글 조합 이벤트는 만들지 않는다(실제 IME 는 07-19 몫).
- * 보내기 버튼이 활성(aria-disabled "false")이 될 때까지 기다린 뒤 누르므로, 글자가 React 상태에 닿기 전에 누르는 일이 없다.
+ * 보내기 버튼이 활성(aria-disabled 없음)이 될 때까지 기다린 뒤 누르므로, 글자가 React 상태에 닿기 전에 누르는 일이 없다.
  */
 export async function typeAndSendChat(page, text) {
   await openTableDockPane(page, "chat");
   await page.locator("[data-chat-input]").fill(text);
-  await page.waitForSelector('[data-chat-send][aria-disabled="false"]', { timeout: 3000 });
+  await page.waitForSelector('[data-chat-send]:not([aria-disabled="true"])', { timeout: 3000 });
   await page.locator("[data-chat-send]").click({ timeout: 3000 });
 }
 

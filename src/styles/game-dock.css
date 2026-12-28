@@ -21,6 +21,8 @@
 .mf-game-dock__pane,
 .mf-game-dock__peek {
   min-width: 0;
+  color: inherit;
+  font: inherit;
   border: 1px solid var(--noir-line);
   border-radius: var(--noir-surface-radius);
   background: var(--noir-panel);
@@ -28,9 +30,10 @@
   pointer-events: auto;
 }
 
-.mf-game-dock button { color: inherit; font: inherit; }
-.mf-game-dock button:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: -2px; }
 .mf-game-dock__pane { padding: 0 7px 6px; }
+/* 지목과 밤의 선택은 고르는 창이라 금색 한 줄이다. 토론·채팅에는 쓰지 않는다 */
+.mf-game-dock__pane[data-dock-choosing] { border-color: var(--noir-frame); }
+.mf-game-dock__handle:focus-visible { outline-offset: -2px; }
 .mf-game-dock__handle {
   display: grid;
   width: 100%;
@@ -58,22 +61,9 @@
   padding: 0 2px 4px;
 }
 
-.mf-game-dock__title strong { font: var(--type-body-strong); }
-.mf-game-dock__pagination { display: flex; align-items: center; gap: 2px; color: var(--noir-silver); }
+.mf-game-dock__title strong { min-width: 0; font: var(--type-body-strong); word-break: keep-all; text-wrap: balance; }
+.mf-game-dock__pagination { display: flex; flex: none; align-items: center; gap: 2px; color: var(--noir-silver); }
 .mf-game-dock__pagination span { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.mf-game-dock__pagination button {
-  display: grid;
-  place-items: center;
-  width: var(--tap-min);
-  height: var(--tap-min);
-  padding: 0;
-  color: var(--noir-paper);
-  border: 1px solid transparent;
-  border-radius: var(--noir-control-radius);
-  background: transparent;
-  cursor: pointer;
-}
-.mf-game-dock__pagination button[aria-disabled="true"] { color: var(--noir-off-ink); cursor: default; }
 .mf-game-dock__pagination [data-people-prev] svg { transform: rotate(180deg); }
 .mf-game-dock__cards { touch-action: pan-y; }
 .mf-game-dock .mf-table-controls--cards { gap: 5px; padding-inline: 0; }
@@ -96,16 +86,7 @@
   min-height: 62px;
   gap: 4px;
   padding: 4px 4px 6px;
-  border-color: var(--noir-control-line);
-  border-radius: var(--noir-control-radius);
-  color: var(--noir-paper);
-  font: var(--type-label-strong);
   user-select: none;
-}
-.mf-game-dock .mf-table-controls--cards button[aria-pressed="true"] {
-  background: var(--noir-control-on);
-  border-color: var(--noir-accent);
-  box-shadow: inset 0 0 0 1px var(--noir-accent);
 }
 .mf-game-dock .mf-table-controls--cards .mv-face__mark {
   top: 3px;
@@ -113,13 +94,9 @@
   width: 20px;
   height: 20px;
   background: var(--noir-inset);
-  color: var(--noir-accent);
+  color: var(--pick, var(--noir-accent));
 }
-.mf-game-dock .mf-table-controls--cards button[data-suspect-tag][aria-pressed="true"] {
-  border-color: var(--crimson-300);
-  box-shadow: inset 0 0 0 1px var(--crimson-300);
-}
-.mf-game-dock .mf-table-controls--cards [data-suspect-tag] .mv-face__mark { color: var(--crimson-300); }
+.mf-table-controls__seat[data-suspect-tag] { --pick: var(--crimson-300); }
 .mf-game-dock .mf-table-controls--cards .mv-face__count { top: 4px; left: 4px; right: auto; bottom: auto; }
 .mf-game-dock .mf-table-controls--cards .mf-table-controls__count { top: 4px; left: 4px; right: auto; }
 .mf-game-dock .mf-table-controls--cards[data-face-list] button:has(.mv-face__count) .mf-table-controls__count {
@@ -214,8 +191,7 @@
 .mf-game-dock .mf-table-controls__portrait .is-fallback { width: 48%; aspect-ratio: 1; border-radius: 50%; }
 
 @media (hover: hover) {
-  .mf-game-dock .mf-table-controls--cards button.mf-table-controls__seat:not(:disabled, [aria-pressed="true"]):hover,
-  .mf-game-dock__pagination button:not([aria-disabled="true"]):hover {
+  .mf-game-dock .mf-table-controls--cards button.mf-table-controls__seat:not(:disabled, [aria-pressed="true"]):hover {
     background: var(--noir-control);
     border-color: var(--noir-silver);
   }
@@ -230,8 +206,7 @@
 .mf-game-dock__pane .mf-room-chat .mv-chat__log { padding-inline: 2px; }
 .mf-game-dock__pane .mf-room-toolbar { padding: 0; }
 .mf-game-dock__pane[data-dock-pane="tools"] .mf-room-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.mf-game-dock__pane[data-dock-pane="tools"] .mf-room-tool { flex-direction: column; gap: 2px; min-height: 52px; height: auto; }
-.mf-game-dock__pane[data-dock-pane="tools"] [data-emote-button] { grid-area: 1 / 1; }
+.mf-game-dock__pane[data-dock-pane="tools"] :is([data-emote-button], [data-note-button]) { grid-area: 1 / 1; }
 .mf-game-dock__pane[data-dock-pane="tools"] [data-will-button] { grid-area: 1 / 2; }
 .mf-game-dock__pane .mf-room-chat__surface {
   position: static;
@@ -242,31 +217,10 @@
   box-shadow: none;
 }
 
-.mf-game-dock__tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-xs);
-  padding: var(--space-xs);
-}
-
-.mf-game-dock__tabs button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 0;
-  min-height: var(--tap-min);
-  border: 1px solid transparent;
-  border-radius: var(--noir-control-radius);
-  background: transparent;
-  cursor: pointer;
-}
-
-.mf-game-dock__name { font: var(--type-label); white-space: nowrap; }
-.mf-game-dock__tabs button:is([aria-expanded="true"], [data-dock-vote], [data-dock-pending]) .mf-game-dock__name { font: var(--type-label-strong); }
-.mf-game-dock__tabs button:disabled { color: var(--noir-off-ink); cursor: default; }
-.mf-game-dock__tabs button:is([aria-expanded="true"], [data-dock-vote], [data-dock-pending]) { color: var(--noir-accent); border-color: var(--noir-action-line); }
-.mf-game-dock__tabs button[aria-expanded="true"] { background: var(--noir-control-on); border-color: var(--noir-accent); box-shadow: inset 0 0 0 1px var(--noir-accent); }
+/* 탭 줄은 공통 .mf-tabs, 탭은 공통 Choice(tab)다. 골라야 할 때는 이름이 금빛이다 */
+.mf-game-dock__tabs .mf-choice { min-width: 0; }
+.mf-game-dock__name { white-space: nowrap; }
+.mf-game-dock__tabs :is([data-dock-vote], [data-dock-pending]):not([aria-pressed="true"]) { color: var(--noir-accent); border-color: var(--noir-action-line); }
 .mf-game-dock__tabs [data-dock-tab="people"] { touch-action: none; }
 .mf-game-dock__unread { color: var(--noir-accent); font: var(--type-label-strong); font-variant-numeric: tabular-nums; }
 

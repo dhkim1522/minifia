@@ -3,6 +3,8 @@ import "../../styles/v2.css";
 import { countGraphemes } from "../../../shared/nickname";
 import { WHISPER_MAX_GRAPHEMES } from "../../../shared/game/whisper";
 import type { AnimalId } from "../../../shared/game/animals";
+import { Button } from "../Button";
+import { SheetHead } from "../SheetHead";
 import { PlayerPortrait } from "../PlayerPortrait";
 import { useComposedText } from "../../net/useComposedText";
 import { clampGraphemes } from "./WillSheet";
@@ -45,7 +47,7 @@ export interface LineSheetProps {
   disabled?: boolean;
 }
 
-const LINE_TEXT = { send: "보내기", close: "닫기", inputLabel: "귓속말 입력" } as const;
+const LINE_TEXT = { send: "보내기", inputLabel: "귓속말 입력" } as const;
 
 export function LineSheet(props: LineSheetProps) {
   const { peer, title, icon = "whisper", value, onChange, onSend, onClose, max = WHISPER_MAX_GRAPHEMES, placeholder, inputLabel = LINE_TEXT.inputLabel, disabled } = props;
@@ -88,23 +90,17 @@ export function LineSheet(props: LineSheetProps) {
 
   return (
     <div className="mv-line-sheet" role="dialog" aria-label={peer ? LINE_TEXT.inputLabel : (title ?? LINE_TEXT.inputLabel)} data-line-sheet="">
-      <div className="mv-line__head">
-        {peer ? (
+      <div onMouseDown={(e) => e.preventDefault()}>
+        <SheetHead onClose={onClose} title={
           <span className="mv-line__peer" data-line-peer="">
-            <PeerFace seat={peer.seat} animal={peer.animal} />
-            <span className="mv-line__name">{peer.name}</span>
-            <V2Icon name={icon} size={16} />
+            {peer ? <PeerFace seat={peer.seat} animal={peer.animal} /> : null}
+            {peer ? null : <V2Icon name={icon} size={20} />}
+            <span className="mv-line__name">{peer ? peer.name : title ?? ""}</span>
+            {peer ? <V2Icon name={icon} size={16} /> : null}
           </span>
-        ) : (
-          <span className="mv-line__peer" data-line-peer="">
-            <V2Icon name={icon} size={20} />
-            <span className="mv-line__name">{title ?? ""}</span>
-          </span>
-        )}
-        <span className="mv-line__count">{`${countGraphemes(shown)}/${max}`}</span>
-        <button type="button" className="mv-closepill mv-line__close" data-line-close="" aria-label={LINE_TEXT.close} onMouseDown={(e) => e.preventDefault()} onClick={onClose}>
-          <V2Icon name="close" />
-        </button>
+        }>
+          <span className="mv-line__count">{`${countGraphemes(shown)}/${max}`}</span>
+        </SheetHead>
       </div>
       <div className="mv-line__row">
         <input
@@ -133,17 +129,16 @@ export function LineSheet(props: LineSheetProps) {
             }
           }}
         />
-        <button
-          type="button"
+        <Button
+          variant="icon"
           className="mv-line__send"
           data-line-send=""
           aria-label={LINE_TEXT.send}
-          aria-disabled={blank || disabled ? "true" : "false"}
+          inactive={blank || disabled}
+          icon={<V2Icon name="send" size={22} />}
           onMouseDown={(e) => e.preventDefault()}
           onClick={send}
-        >
-          <V2Icon name="send" />
-        </button>
+        />
       </div>
     </div>
   );

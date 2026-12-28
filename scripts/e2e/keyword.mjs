@@ -632,8 +632,8 @@ export function makeKeywordFlows({ recorder, attempt, openGame, closeGame, allAt
         suspectCopyMatches = readyCopy?.trim() === "의심!" && markedCopy?.trim() === "의심 해제";
         const [neutralRed, neutralGreen, neutralBlue] = markedColor.match(/\d+/g)?.map(Number) ?? [];
         const enabled = await observer.page.locator('[data-answer-suspect][aria-pressed="true"]:enabled').waitFor({ timeout: 1200 }).then(() => true, () => false);
-        rec(`${id}/answers`, "KW8-COLOR", "붙이기는 절제한 버건디 바탕과 밝은 글자, 해제는 누를 수 있는 중립색이다",
-          readyColor.background === "rgb(107, 52, 69)" && readyColor.border === "rgb(163, 96, 113)" && readyColor.text === "rgb(255, 227, 231)"
+        rec(`${id}/answers`, "KW8-COLOR", "붙이기는 공통 보조 버튼 색이고, 붙인 뒤에는 누를 수 있는 어두운 면으로 바뀐다",
+          readyColor.background === "rgb(38, 50, 72)" && readyColor.border === "rgb(103, 111, 131)" && readyColor.text === "rgb(255, 246, 230)" && markedColor !== readyColor.background
           && Math.max(neutralRed, neutralGreen, neutralBlue) - Math.min(neutralRed, neutralGreen, neutralBlue) <= 24 && enabled,
           JSON.stringify({ readyColor, markedColor }));
         markedSeat = current.seat;

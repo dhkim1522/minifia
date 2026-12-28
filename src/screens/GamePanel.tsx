@@ -20,6 +20,9 @@ import { useViewChoice } from "../net/useViewChoice";
 import type { ChatStore } from "../net/chatStore";
 import "../styles/event-choices.css";
 
+/** 마피아가 아직 의견을 모으지 못해 쪽지를 쓸 수 없는 까닭 */
+export const NOTE_WAIT_TEXT = "모두 같은 사람을 고르면 쓸 수 있어요";
+
 export interface GamePanelProps {
   view: RoomView;
   introActive?: boolean;
@@ -42,6 +45,8 @@ export interface GamePanelProps {
   willOpen?: boolean;
   /** 밤 마피아의 [쪽지] 버튼이 쪽지 시트를 연다 */
   onOpenNote?: (opener: HTMLElement | null) => void;
+  /** 아직 쓸 수 없는 [쪽지]를 눌렀다: 이유를 알린다 */
+  onNoteBlocked?: () => void;
   /** 쪽지 시트가 열려 있는가 */
   noteOpen?: boolean;
   /** 쪽지를 쓸 수 있는가(서버가 확정을 알렸다, me.nightSure) */
@@ -66,7 +71,7 @@ export interface GamePanelProps {
  * 원탁에서 사람을 고르는 조작과 채팅·상시 도구는 모두 화면 아래에 둔다.
  * 눌림은 서버 view 가 기준이고, 내가 누른 즉시 바뀌는 것은 내 눌림 표시 하나뿐이다. 숫자는 서버 집계를 표시한다.
  */
-export function GamePanel({ view, introActive = false, send, canSend, binding, kbOpen = false, veiled = false, rejected = 0, onNightPickSent, onOpenWill, willOpen = false, onOpenNote, noteOpen = false, noteReady = false, willSaved = false, call, onCallUsed, inputRef, panelRef, suspect, tableControls, dock, answerPresentation, pauseNightEvent = false }: GamePanelProps) {
+export function GamePanel({ view, introActive = false, send, canSend, binding, kbOpen = false, veiled = false, rejected = 0, onNightPickSent, onOpenWill, willOpen = false, onOpenNote, onNoteBlocked, noteOpen = false, noteReady = false, willSaved = false, call, onCallUsed, inputRef, panelRef, suspect, tableControls, dock, answerPresentation, pauseNightEvent = false }: GamePanelProps) {
   const presenting = answerPresentation !== undefined;
   // 거절이 오면 서버 값으로 되돌린다. 처음 그릴 때(거절 0)는 아무것도 하지 않는다.
   // 밤 경찰·의사의 선택(NIGHT-09): 내가 누른 얼굴은 즉시 눌린 모양이 되고 서버 view(me.pick)가 오면 서버 값이 이긴다.
@@ -152,12 +157,13 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
   const chatLocked = (defense && !defending) || answerReveal;
   const discussion = view.phase === "discussion";
   const penOn = meAlive && MAP_PHASES.has(view.phase) && onOpenWill !== undefined && !chatLocked && !defense;
-  const showNoteRow = dock === undefined && nightFaces && myRole === "mafia" && onOpenNote !== undefined;
+  // 밤에 살아 있는 마피아에게만 만든다. 하단 도크가 있으면 [더 보기]에서 유언과 나란히, 독립 패널에서는 유언 대신 둔다
+  const noteOn = nightFaces && myRole === "mafia" && onOpenNote !== undefined;
   const noteHintId = useId();
   const showChat = !answerReveal && !presenting && chatChannelOk;
   // 동작은 채팅과 같은 때만 쓴다 — 산 사람의 밤에는 도구 판에도 단추가 없다.
   const canReact = showChat && !chatLocked;
-  const showRoleTool = !presenting && (showNoteRow || penOn);
+  const showRoleTool = !presenting && (noteOn || penOn);
   const panelEmpty = !presenting && !showChat && !showRoleTool && !tableControls;
 
   const sendChat = (text: string): void => {
@@ -183,23 +189,30 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
       actions={actions}
     />
   );
-  const roleTool = !showRoleTool ? null : showNoteRow ? (
-    <button type="button" className="mf-room-tool" aria-label="쪽지" aria-pressed={noteOpen}
-      aria-disabled={noteReady && canSend ? undefined : "true"} aria-describedby={noteReady ? undefined : noteHintId}
-      data-note-button="" onClick={(event) => {
-        if (noteReady && canSend) onOpenNote?.(event.currentTarget);
-      }}>
-      <V2Icon name="note" size={22} />
-    </button>
-  ) : (
-    <button type="button" className="mf-room-tool"
-      aria-label={willSaved ? "유언, 저장됨" : "유언"} aria-pressed={willOpen} aria-disabled={!canSend || undefined}
-      data-will-button="" data-will-saved={willSaved ? "" : undefined}
-      onClick={(event) => openWillFrom(event.currentTarget)}>
-      <V2Icon name="quill" size={22} />
-      {dock ? <span>유언</span> : null}
-      {willSaved ? <i className="mv-chat__will-dot" aria-hidden="true" /> : null}
-    </button>
+  const toolVariant = dock ? "secondary" : "icon";
+  const roleTool = !showRoleTool ? null : (
+    <>
+      {noteOn ? (
+        <Button variant={toolVariant} aria-label="쪽지" aria-pressed={noteOpen}
+          inactive={!noteReady || !canSend} aria-describedby={noteReady ? undefined : noteHintId}
+          data-note-button="" icon={<V2Icon name="note" size={22} />} onClick={(event) => {
+            if (!canSend) return;
+            if (noteReady) onOpenNote?.(event.currentTarget);
+            else onNoteBlocked?.();
+          }}>
+          {dock ? <span>쪽지</span> : null}
+        </Button>
+      ) : null}
+      {penOn && (dock || !noteOn) ? (
+        <Button variant={toolVariant}
+          aria-label={willSaved ? "유언, 저장됨" : "유언"} aria-pressed={willOpen} inactive={!canSend}
+          data-will-button="" data-will-saved={willSaved ? "" : undefined} icon={<V2Icon name="quill" size={22} />}
+          onClick={(event) => openWillFrom(event.currentTarget)}>
+          {dock ? <span>유언</span> : null}
+          {willSaved ? <i className="mv-chat__will-dot" aria-hidden="true" /> : null}
+        </Button>
+      ) : null}
+    </>
   );
   const chatTools = showChat && (penOn || (canReact && binding.onEmote !== undefined && (binding.emotes?.length ?? 0) > 0));
   const channel = view.me.chat ?? null;
@@ -264,8 +277,8 @@ export function GamePanel({ view, introActive = false, send, canSend, binding, k
             tools={dockTools}
           />
         ) : showChat ? roomChat() : roleTool ? <div className="mf-room-toolbar">{roleTool}</div> : null}
-        {showNoteRow && !noteReady ? (
-          <span id={noteHintId} className="mf-sr-only">모두 같은 사람을 고르면 쓸 수 있어요</span>
+        {noteOn && !noteReady ? (
+          <span id={noteHintId} className="mf-sr-only">{NOTE_WAIT_TEXT}</span>
         ) : null}
       </section>
     </>
