@@ -302,7 +302,10 @@ const readDomText = (page) =>
   page.evaluate(() => {
     const attrs = [];
     for (const el of document.querySelectorAll("*")) for (const n of el.getAttributeNames()) attrs.push(`${n}=${el.getAttribute(n)}`);
-    return { html: document.documentElement.outerHTML, attrs: attrs.join("\n") };
+    // 개발 서버는 CSS 를 주석째 <style> 로 넣어 "모자라면" 같은 주석이 제시어와 겹친다. 스타일 글만 뺀다.
+    const doc = document.documentElement.cloneNode(true);
+    for (const el of doc.querySelectorAll("style")) el.remove();
+    return { html: doc.outerHTML, attrs: attrs.join("\n") };
   });
 
 /** 입력줄 한 장: 입력칸 자소 수·글자 수 글·상태·읽기 전용·서버 접수 상태 */
