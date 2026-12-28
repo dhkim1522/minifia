@@ -1229,12 +1229,12 @@ const PC_ROOT_MAX_W = 430;
 /** 가운데 정렬 허용 오차(px). */
 const PC_CENTER_EPS = 1;
 /** UX2-PC PC 폭(1280)에서 `#root` 폭 ≤ 430 이고 가로 가운데(±1). p = { rootLeft, rootWidth, where }. */
-export function pcCenterChecks(p, { w }) {
+export function pcCenterChecks(p, { w, max = PC_ROOT_MAX_W }) {
   const label = "PC 폭에서 폰 폭 열이 가운데";
   if (!p || !isNum(p.rootLeft) || !isNum(p.rootWidth) || !isNum(w)) return noMeasure("UX2-PC", label, "#root left·width");
   const where = typeof p.where === "string" && p.where !== "" ? p.where : "?";
   const bad = [];
-  if (p.rootWidth > PC_ROOT_MAX_W) bad.push(`${where}: #root 폭 ${rd(p.rootWidth)} > ${PC_ROOT_MAX_W}`);
+  if (p.rootWidth > max) bad.push(`${where}: #root 폭 ${rd(p.rootWidth)} > ${max}`);
   const wantLeft = (w - p.rootWidth) / 2;
   if (Math.abs(p.rootLeft - wantLeft) > PC_CENTER_EPS) bad.push(`${where}: #root left ${rd(p.rootLeft)} ≠ 가운데 ${rd(wantLeft)}(±${PC_CENTER_EPS}, 화면 폭 ${w})`);
   return result("UX2-PC", label, bad);

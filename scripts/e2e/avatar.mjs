@@ -69,7 +69,7 @@ function readEmoteUi(page, seat) {
       log: chatLog ? { ...rect(chatLog), scrollable: getComputedStyle(chatLog).overflowY === "auto", collapsed: !!chatLog.closest(".is-collapsed") } : null,
       cells: qa("[data-emote]").map((el) => {
         const r = rect(el);
-        return { id: el.getAttribute("data-emote"), rect: r, hit: el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)), off: el.getAttribute("aria-disabled") === "true", playing: el.classList.contains("is-playing") };
+        return { id: el.getAttribute("data-emote"), rect: r, hit: el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)), off: el.getAttribute("aria-disabled") === "true", playing: el.getAttribute("aria-pressed") === "true" };
       }),
       nameFont: names.length > 0 ? Math.min(...names) : null,
       nameTag,
@@ -254,7 +254,7 @@ export function makeAvatarFlows(helpers) {
       const during = await readEmoteUi(gp, gSeat);
       const allOff = during.cells.length === 9 && during.cells.every((c) => c.off);
       const playingCells = during.cells.filter((c) => c.playing).map((c) => c.id);
-      rec(sc3, "AE3b", "재생 중에는 아홉 칸이 모두 aria-disabled, 재생 중인 칸(dance)만 is-playing", allOff && playingCells.join(",") === "dance", `비활성 ${during.cells.filter((c) => c.off).length}/9 · is-playing ${playingCells.join(",") || "없음"}`);
+      rec(sc3, "AE3b", "재생 중에는 아홉 칸이 모두 aria-disabled, 재생 중인 칸(dance)만 선택 표시", allOff && playingCells.join(",") === "dance", `비활성 ${during.cells.filter((c) => c.off).length}/9 · 선택 표시 ${playingCells.join(",") || "없음"}`);
       await gp.locator('[data-emote="cry"]').click({ timeout: 3000, force: true });
       await sleep(SPAM_WATCH_MS);
       const after = await readEmotes(hp);

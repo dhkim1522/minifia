@@ -3679,9 +3679,11 @@ async function checkEntryWidth(ctx, page, state, columnSelector, { width, height
     return { art: { left: art.left, width: art.width }, column: { left: column.left, width: column.width }, size: getComputedStyle(background).backgroundSize };
   }, columnSelector);
   const rec = recorder({ ...ctx, size: { label: `${width}x${height}` } });
-  recOne(rec, `pc/${state}`, pcCenterChecks({ rootLeft: column.left, rootWidth: column.width, where: "입장 조작 열" }, { w: width }));
-  const artWidth = Math.min(width, touch ? 430 : Math.max(430, height * 2 / 3));
-  const artSize = touch ? "cover" : "100% auto";
+  // 넓은 PC 창(결정 0137, entry.css 의 조건과 같다)은 가로 그림이 창을 채우고 조작 열이 452 까지 넓어진다
+  const wide = width >= 900 && height >= 560 && width >= height;
+  recOne(rec, `pc/${state}`, pcCenterChecks({ rootLeft: column.left, rootWidth: column.width, where: "입장 조작 열" }, { w: width, ...(wide ? { max: 452 } : {}) }));
+  const artWidth = wide ? width : Math.min(width, touch ? 430 : Math.max(430, height * 2 / 3));
+  const artSize = wide || touch ? "cover" : "100% auto";
   rec(`pc/${state}`, "ENTRY-ART", touch ? "터치 화면의 배경 구도 유지" : "입장 그림이 좌우 전체를 표시", Math.abs(art.width - artWidth) <= 1 && Math.abs(art.left - (width - art.width) / 2) <= 1 && size === artSize,
     `그림 폭 ${Math.round(art.width)}px, 기준 ${Math.round(artWidth)}px, 배경 크기 ${size}`);
 }
