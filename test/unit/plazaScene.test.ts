@@ -48,7 +48,6 @@ describe("광장 장면 구조 (MAP-06, D-22)", () => {
     const p = buildPlazaScene(LADDER[0]!);
     expect(p.root).toBeInstanceOf(Scene);
     for (const k of ["setLighting", "setChalk", "setSelfLight", "setTension", "setPin", "applyBudget", "dispose"] as const) expect(typeof p[k]).toBe("function");
-    expect(p.markers.ring.group.visible).toBe(false);
     expect(p.markers.cue.group.visible).toBe(false);
     expect(p.plate).toBeInstanceOf(Mesh);
     p.dispose();

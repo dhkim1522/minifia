@@ -296,8 +296,8 @@ export interface BarScene {
   lights: { hemi: HemisphereLight; moon: DirectionalLight; stage: PointLight; pendantA: PointLight; self: PointLight };
   /** 병합된 그리기 단위(이름은 파일 머리 주석의 번호) */
   meshes: Record<string, Mesh>;
-  /** 목적지 링(ring)과 첫 방문 손짓 링(cue) — 같은 모양의 두 겹 */
-  markers: { ring: MarkerRing; cue: MarkerRing };
+  /** 첫 방문 손짓 링(cue), 두 겹 */
+  markers: { cue: MarkerRing };
   /** 바닥 아래 연장 판 */
   plate: Mesh;
   /** 마지막으로 적용한 조명 단계의 톤매핑 노출 */
@@ -900,7 +900,7 @@ export function buildBarScene(budget: Budget, { compact = false, omitCenterSeats
     root.add(group);
     return { group, ring, outline };
   };
-  const markers = { ring: makeMarker(), cue: makeMarker() };
+  const markers = { cue: makeMarker() };
 
   // ----- 조명 -----
   const T = LIGHT_TUNE;

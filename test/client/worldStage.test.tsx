@@ -427,6 +427,14 @@ describe("WorldStage: 방의 맵 id 가 렌더러 장면을 고른다 (MAP-06, D
   });
 });
 
+/** 내가 걸어가는 목적지(data-ring). 걷지 않으면 null */
+function destination(): { x: number; z: number } | null {
+  const v = document.querySelector("[data-world-stage]")?.getAttribute("data-ring");
+  if (v == null) return null;
+  const [x = NaN, z = NaN] = v.split(",").map(Number);
+  return { x, z };
+}
+
 describe("WorldStage: 탭 → move (MAP-02)", () => {
   it("바닥을 한 번 누르면 move {x,z} 정수 한 번만 나가고 링이 바로 뜬다", async () => {
     const s = await open();
@@ -436,8 +444,8 @@ describe("WorldStage: 탭 → move (MAP-02)", () => {
     // groundAt(250, 340) = (5, 4) → 1/100 정수
     expect(s.send).toHaveBeenCalledWith({ t: "move", x: 500, z: 400 });
     frame(16);
-    const ring = r.markers.filter((m) => m.kind === "ring" && m.at !== null).at(-1);
-    expect(ring?.at).toEqual({ x: 5, z: 4 });
+    expect(destination()).toEqual({ x: 5, z: 4 });
+    expect(r.markers.some((m) => m.at !== null)).toBe(false); // 바닥에는 아무 표시도 그리지 않는다(결정 0143)
   });
 
   it("10px 넘게 끌면 탭이 아니다: 보내지 않고 링도 없다", async () => {
@@ -449,7 +457,7 @@ describe("WorldStage: 탭 → move (MAP-02)", () => {
     fireEvent.pointerUp(el, { pointerId: 1, clientX: 130, clientY: 100 });
     frame();
     expect(s.send).not.toHaveBeenCalled();
-    expect(r.markers.some((m) => m.kind === "ring" && m.at !== null)).toBe(false);
+    expect(destination()).toBeNull();
   });
 
   it("연결이 끊긴 동안(canSend false)은 보내지 않고 링도 띄우지 않는다", async () => {
@@ -458,7 +466,7 @@ describe("WorldStage: 탭 → move (MAP-02)", () => {
     tapAt(surface(s.utils), 250, 340);
     frame();
     expect(s.send).not.toHaveBeenCalled();
-    expect(r.markers.some((m) => m.kind === "ring" && m.at !== null)).toBe(false);
+    expect(destination()).toBeNull();
   });
 
   it("250ms(서버 150ms + 여유 100ms) 안의 다음 탭은 무시한다", async () => {
@@ -507,7 +515,7 @@ describe("WorldStage: 입력칸에 포커스가 있을 때의 탭은 키보드�
     expect(s.send).not.toHaveBeenCalled();
     expect(document.activeElement).not.toBe(input);
     frame();
-    expect(r.markers.some((m) => m.kind === "ring" && m.at !== null)).toBe(false);
+    expect(destination()).toBeNull();
   });
 
   it("키보드가 닫힌 뒤의 탭부터 평소처럼 걷는다", async () => {
@@ -805,7 +813,7 @@ describe("WorldStage: 서버 구간대로 걷기와 카메라 (MAP-02, MAP-03)",
     frame(40); // 이 프레임 안에서 응답 없음 시계가 끝난다
     expect(s.props.onNotice).toHaveBeenCalledTimes(1);
     expect(s.props.onNotice).toHaveBeenCalledWith(NETWORK_TEXT);
-    expect(r.markers.filter((m) => m.kind === "ring").at(-1)!.at).toBeNull();
+    expect(destination()).toBeNull();
     expect(dist(posOf(mine), { x: 2.75, z: 1.25 })).toBeGreaterThanOrEqual(before / 2); // 한 번에 돌아가지 않는다
     frames(SEG_BLEND_MS + 32);
     expect(dist(posOf(mine), { x: 2.75, z: 1.25 })).toBeLessThan(1e-6);
@@ -856,7 +864,6 @@ describe("WorldStage: 서버 구간대로 걷기와 카메라 (MAP-02, MAP-03)",
 describe("G-07-9 섞기·방향 (결정 0059)", () => {
   const dist = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);
   const posOf = (h: CharacterHandle): { x: number; z: number } => ({ x: h.root.position.x, z: h.root.position.z });
-  const lastRing = (r: FakeRenderer) => r.markers.filter((m) => m.kind === "ring").at(-1);
 
   it("결정 0059: 남의 캐릭터는 예측하지 않는다 — 내가 탭해 예측 중이어도 남은 매 프레임 서버 위치다", async () => {
     const s = await open();
@@ -933,7 +940,7 @@ describe("G-07-9 섞기·방향 (결정 0059)", () => {
     frames(210);
     tapAt(surface(s.utils), 160, 320); // 바닥 (−4, 2)
     const sent2 = Date.now();
-    expect(lastRing(r)!.at).toEqual({ x: -4, z: 2 });
+    expect(destination()).toEqual({ x: -4, z: 2 });
     move(s.store, { s: 0, p: pred1.p, t0: sent1 + 77, v: pred1.v }); // 첫 탭의 늦은 응답
     frame(16);
     expect(root.getAttribute("data-ring")).toBe("-4.00,2.00");
@@ -967,7 +974,7 @@ describe("G-07-9 섞기·방향 (결정 0059)", () => {
     frames(100);
     snap(s.store, [seg(0, [-400, -300]), seg(1, [-300, 50])], 2);
     frame(16);
-    expect(lastRing(r)!.at).toBeNull();
+    expect(destination()).toBeNull();
     expect(s.utils.container.querySelector("[data-world-stage]")!.getAttribute("data-ring")).toBeNull();
     expect(dist(posOf(mine), { x: -4, z: -3 })).toBeLessThan(1e-6);
     frames(MOVE_ACK_TIMEOUT_MS * 2);
@@ -1406,8 +1413,7 @@ describe("등장·퇴장 연출 (결정 0006)", () => {
   });
 });
 
-describe("목적지 링 피드백 (UI-SPEC 터치해서 걷기 3~8)", () => {
-  const lastRing = (r: FakeRenderer) => r.markers.filter((m) => m.kind === "ring").at(-1);
+describe("걷는 목적지 (UI-SPEC 터치해서 걷기 3~8)", () => {
 
   it("루트의 data-ring 은 링이 있을 때 x,z(소수 둘째 자리)이고 없으면 속성이 없다", async () => {
     const s = await open();
@@ -1417,7 +1423,7 @@ describe("목적지 링 피드백 (UI-SPEC 터치해서 걷기 3~8)", () => {
     expect(root.getAttribute("data-ring")).toBe("5.00,4.00");
   });
 
-  it("내 구간이 오면 링이 구간 끝점(보정된 지점)으로 180ms 안에 옮겨진다", async () => {
+  it("내 구간이 오면 목적지가 구간 끝점(보정된 지점)으로 바뀐다", async () => {
     const s = await open();
     const r = s.world.renderers[0]!;
     tapAt(surface(s.utils), 250, 340);
@@ -1425,49 +1431,22 @@ describe("목적지 링 피드백 (UI-SPEC 터치해서 걷기 3~8)", () => {
     move(s.store, seg(0, [200, 100, 400, 300], Date.now(), 180));
     frame(16); // 이 프레임에 구간을 알아본다
     frame(50);
-    const mid = lastRing(r)!;
-    expect(mid.at!.x).toBeLessThan(5);
-    expect(mid.at!.x).toBeGreaterThan(4);
-    frames(200);
-    expect(lastRing(r)!.at).toEqual({ x: 4, z: 3 });
+    expect(destination()).toEqual({ x: 4, z: 3 });
     const root = s.utils.container.querySelector("[data-world-stage]")!;
     expect(root.getAttribute("data-ring")).toBe("4.00,3.00");
   });
 
-  it("도착하면 링이 180ms 에 사라지고 data-ring 속성도 없어진다", async () => {
+  it("도착하면 data-ring 속성이 없어진다", async () => {
     const s = await open();
     const r = s.world.renderers[0]!;
     tapAt(surface(s.utils), 250, 340);
     const seg0 = seg(0, [200, 100, 400, 100], Date.now(), 180); // 길이 2 → 약 1.11초
     move(s.store, seg0);
     frames(500);
-    expect(lastRing(r)!.at).not.toBeNull();
+    expect(destination()).not.toBeNull();
     frames(segmentEndsAt(seg0) - Date.now() + 40);
-    const fading = lastRing(r)!;
-    expect(fading.opacity).toBeLessThan(1);
-    frames(EXIT_MS + 50);
-    expect(lastRing(r)!.at).toBeNull();
+    expect(destination()).toBeNull();
     expect(s.utils.container.querySelector("[data-world-stage]")!.getAttribute("data-ring")).toBeNull();
-  });
-
-  it("링은 1100ms 주기로 1 → 1.15 → 1 맥박하고 모션 줄이기면 1 로 고정이다", async () => {
-    const s = await open();
-    const r = s.world.renderers[0]!;
-    tapAt(surface(s.utils), 250, 340);
-    frames(1100);
-    const scales = r.markers.filter((m) => m.kind === "ring" && m.at).map((m) => m.scale);
-    expect(Math.max(...scales)).toBeGreaterThan(1.14);
-    expect(Math.min(...scales)).toBeGreaterThanOrEqual(1);
-  });
-
-  it("모션 줄이기면 링 맥박이 없다", async () => {
-    stubReducedMotion(true);
-    const s = await open();
-    const r = s.world.renderers[0]!;
-    tapAt(surface(s.utils), 250, 340);
-    frames(1100);
-    const scales = r.markers.filter((m) => m.kind === "ring" && m.at).map((m) => m.scale);
-    expect(new Set(scales)).toEqual(new Set([1]));
   });
 
   it("1.5초 안에 내 구간이 안 오면 링이 사라지고 알림이 한 번 뜬다", async () => {
@@ -1479,7 +1458,7 @@ describe("목적지 링 피드백 (UI-SPEC 터치해서 걷기 3~8)", () => {
     frames(200);
     expect(s.props.onNotice).toHaveBeenCalledTimes(1);
     expect(s.props.onNotice).toHaveBeenCalledWith(NETWORK_TEXT);
-    expect(lastRing(r)!.at).toBeNull();
+    expect(destination()).toBeNull();
     frames(3000);
     expect(s.props.onNotice).toHaveBeenCalledTimes(1);
   });
@@ -1503,7 +1482,7 @@ describe("목적지 링 피드백 (UI-SPEC 터치해서 걷기 3~8)", () => {
     move(s.store, seg(0, [200, 100, 500, 400], Date.now(), 180)); // 첫 탭만 적용, 둘째 예측과 끝점이 다르다
     frames(MOVE_ACK_TIMEOUT_MS + 300);
     expect(s.props.onNotice).not.toHaveBeenCalled();
-    expect(lastRing(r)!.at).toBeNull();
+    expect(destination()).toBeNull();
   });
 
   it("GR-WR-01: 숨은 탭(프레임 없음)에서 응답이 와 있어도 타이머가 먼저 관찰해 알림이 없다", async () => {
@@ -1521,7 +1500,7 @@ describe("목적지 링 피드백 (UI-SPEC 터치해서 걷기 3~8)", () => {
     const r = s.world.renderers[0]!;
     tapAt(surface(s.utils), 250, 340);
     frames(MOVE_ACK_TIMEOUT_MS + 200);
-    expect(lastRing(r)!.at).toBeNull();
+    expect(destination()).toBeNull();
     expect(s.props.onNotice).not.toHaveBeenCalled();
   });
 
@@ -1533,7 +1512,7 @@ describe("목적지 링 피드백 (UI-SPEC 터치해서 걷기 3~8)", () => {
     move(s.store, seg(0, [200, 100, 500, 400], Date.now(), 180));
     frames(300);
     tapAt(el, 150, 320);
-    expect(lastRing(r)!.at).toEqual({ x: -5, z: 2 });
+    expect(destination()).toEqual({ x: -5, z: 2 });
     expect(s.send).toHaveBeenCalledTimes(2);
   });
 });
@@ -3405,7 +3384,7 @@ describe("게임 이름표: 지목 버튼·tagProps·canWalk (DAY-04, MAP-04)", 
       tapAt(surface(s.utils), 250, 340);
       expect(s.send).not.toHaveBeenCalled();
       expect(s.utils.container.querySelector("[data-world-stage]")!.hasAttribute("data-ring")).toBe(false);
-      expect(s.world.renderers[0]!.markers.filter((m) => m.kind === "ring")).toHaveLength(0);
+      expect(destination()).toBeNull();
     });
 
     it("canWalk 를 켜면(기본값도 켜짐) 다시 걷는다", async () => {

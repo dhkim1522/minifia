@@ -75,7 +75,7 @@
 | `data-world-stage` | 이름표 층 루트 | 맵 로비가 떠 있다 |
 | `data-seat` · `data-me` · `data-away` | 이름표마다 | 자리 번호 · 나 · 연결 끊김 |
 | `data-front="true"` | 이름표마다 | 다른 이름표와 겹친 것 가운데 맨 앞 하나 — 면이 `overlay-ink-strong`. 겹치지 않으면 속성 없음 |
-| `data-ring="x,z"` | 이름표 층 루트 | 목적지 링 위치. 링이 없으면 속성 없음 |
+| `data-ring="x,z"` | 이름표 층 루트 | 내가 걸어가는 목적지(화면에는 그리지 않는다, 결정 0143). 걷지 않으면 속성 없음 |
 | `data-lobby-start` | [시작] 버튼 | 방장 행동 줄 |
 | `data-host-rail` · `data-host-rail-btn="bots"` | 왼쪽 방장 줄 · 봇 단추 | 테스트 방장에게 표시한다. [봇]은 `data-float="bots"`도 쓴다. |
 | `data-kb-open="true"` | 로비 루트 | 키보드가 열린 상태(입력칸 포커스 + `lift > 80`). 닫히면 속성 없음 |

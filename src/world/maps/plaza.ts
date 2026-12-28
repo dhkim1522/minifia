@@ -389,7 +389,7 @@ export function buildPlazaScene(budget: Budget): MapScene {
     root.add(group);
     return { group, ring, outline };
   };
-  const markers = { ring: makeMarker(), cue: makeMarker() };
+  const markers = { cue: makeMarker() };
 
   // ----- 조명 -----
   const T = PLAZA_LIGHT_TUNE;

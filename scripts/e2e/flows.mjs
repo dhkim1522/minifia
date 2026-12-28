@@ -550,7 +550,7 @@ async function worldFlow(ctx) {
       const foot = await screensOfWorld(gp, [await sampleWorld(gp, gSeat)]);
       const footOk = !!foot[0] && !!arrived.stage && foot[0].sx >= 0 && foot[0].sx <= ctx.size.w && foot[0].sy >= arrived.stage.top && foot[0].sy <= arrived.stage.bottom;
       rec("world/arrived", "W7", "카메라가 따라가 내 발이 스테이지 안", footOk, foot[0] ? `발 (${Math.round(foot[0].sx)}, ${Math.round(foot[0].sy)}) · 스테이지 ${Math.round(arrived.stage?.top ?? 0)}~${Math.round(arrived.stage?.bottom ?? 0)}` : "발 위치를 읽지 못함");
-      rec("world/arrived", "W8", "도착 뒤 목적지 링이 사라짐", arrived.ring === null, `data-ring ${arrived.ring}`);
+      rec("world/arrived", "W8", "도착 뒤 목적지가 비워짐", arrived.ring === null, `data-ring ${arrived.ring}`);
       recOne(rec, "world/arrived", nameTagFitChecks(arrived.tags));
       if (ctx.shots) await shot(gp, shotPath(ctx, "world-guest-arrived"));
 

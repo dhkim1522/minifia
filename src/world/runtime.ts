@@ -148,8 +148,6 @@ export const MOVE_ACK_TIMEOUT_MS = 1500;
 const PULSE_MS = 1100;
 /** 맥박 최대 배율 */
 const PULSE_MAX = 1.15;
-/** 링이 보정된 지점으로 미끄러지는 시간·도착 뒤 사라지는 시간(ms) = dur-fast */
-const RING_MS = 180;
 /** 손짓 링: 맵이 열린 뒤 보이기까지(ms)·맥박 횟수·모션 줄이기 고정 시간(ms)·내 앞 거리(월드 단위) */
 const CUE_DELAY_MS = 600;
 const CUE_PULSES = 3;
@@ -231,7 +229,7 @@ export interface WorldRuntimeDeps {
   raf?: (cb: FrameRequestCallback) => number;
   caf?: (id: number) => void;
   storage?: Storage | null;
-  /** 목적지 링이 생기거나(탭)·보정되거나(구간 끝점)·없어질 때 한 번씩 불린다 — 루트의 data-ring 용 */
+  /** 목적지가 생기거나(탭)·보정되거나(구간 끝점)·없어질 때 한 번씩 불린다 — 루트의 data-ring 용 */
   onRing?: (at: { x: number; z: number } | null) => void;
   /**
    * 유령 그림으로 그리고 있는 좌석(오름차순)·그림 준비 여부·배율·좌석별 몸 방향(root.rotation.y, 라디안 소수 둘째)이 바뀔 때만 한 번 불린다 — E2E 훅 window.__mfGhosts 용(0083-2, T-18.1-41, 22-02).
@@ -406,17 +404,12 @@ interface Actor {
   tagFront: boolean;
 }
 
+/** 내가 걸어가는 목적지. 화면에는 그리지 않는다(결정 0143): 응답·도착을 세고 data-ring 으로 알린다 */
 interface Ring {
-  /** 지금 그려지는 위치 */
-  at: { x: number; z: number };
-  /** 마지막으로 알린(또는 ack 로 정해진) 목표 */
+  /** 누른 자리, 응답이 온 뒤에는 서버가 정한 끝점 */
   target: { x: number; z: number };
-  from: { x: number; z: number } | null;
-  to: { x: number; z: number } | null;
-  slideStart: number;
   acked: boolean;
   endsAt: number;
-  fadeStart: number | null;
 }
 
 export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
@@ -935,7 +928,6 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
   function clearRing(): void {
     if (ring === null) return;
     ring = null;
-    renderer?.setMarker("ring", null, 1, 0);
     deps.onRing?.(null);
   }
 
@@ -945,27 +937,19 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
     if (ev === "answered") {
       clearAckTimer();
       const mineSeg = store.segOf(deps.mySeat());
-      if (ring !== null && !ring.acked && mineSeg !== undefined) ackRing(ring, mineSeg, now);
+      if (ring !== null && !ring.acked && mineSeg !== undefined) ackRing(ring, mineSeg);
     } else if (ev === "reset") {
       clearAckTimer();
       clearRing();
     }
   }
 
-  function ackRing(g: Ring, s: Segment, now: number): void {
+  function ackRing(g: Ring, s: Segment): void {
     g.acked = true;
     const n = s.p.length;
-    const to = n >= 2 ? { x: (s.p[n - 2] ?? 0) / UNIT, z: (s.p[n - 1] ?? 0) / UNIT } : g.at;
+    if (n >= 2) g.target = { x: (s.p[n - 2] ?? 0) / UNIT, z: (s.p[n - 1] ?? 0) / UNIT };
     g.endsAt = segmentEndsAt(s);
-    g.target = to;
-    if (deps.reducedMotion()) {
-      g.at = { ...to };
-    } else {
-      g.from = { ...g.at };
-      g.to = to;
-      g.slideStart = now;
-    }
-    deps.onRing?.(to);
+    deps.onRing?.(g.target);
   }
 
   /**
@@ -1016,33 +1000,9 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
     }
   }
 
-  /** ownNow = 내 캐릭터를 그리는 시각(서버 시각 + 앞섬) — 링은 화면에서 내 캐릭터가 닿는 순간에 사라진다 */
-  function updateRing(r: WorldRenderer, now: number, ownNow: number): void {
-    const g = ring;
-    if (g === null) return;
-    if (g.acked) {
-      if (g.from !== null && g.to !== null) {
-        const p = Math.min(1, (now - g.slideStart) / RING_MS);
-        const e = easeOut(p);
-        g.at = { x: g.from.x + (g.to.x - g.from.x) * e, z: g.from.z + (g.to.z - g.from.z) * e };
-        if (p >= 1) {
-          g.at = { ...g.to };
-          g.from = null;
-          g.to = null;
-        }
-      }
-      if (g.fadeStart === null && ownNow >= g.endsAt) g.fadeStart = now;
-    }
-    let opacity = 1;
-    if (g.fadeStart !== null) {
-      const p = (now - g.fadeStart) / RING_MS;
-      if (p >= 1) {
-        clearRing();
-        return;
-      }
-      opacity = 1 - p;
-    }
-    r.setMarker("ring", g.at, pulse(now), opacity);
+  /** ownNow = 내 캐릭터를 그리는 시각(서버 시각 + 앞섬). 화면에서 내 캐릭터가 닿는 순간에 목적지를 거둔다 */
+  function updateRing(ownNow: number): void {
+    if (ring?.acked && ownNow >= ring.endsAt) clearRing();
   }
 
   function pulse(elapsed: number): number {
@@ -1690,7 +1650,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
       }, RESIZE_DEBOUNCE_MS);
     }
 
-    updateRing(r, now, ownNow);
+    updateRing(ownNow);
     updateCue(r, now);
 
     // 소실·재생성·포기 중에는 GL 을 그리지 않는다(이름표와 서버 위치 갱신은 계속한다)
@@ -1946,23 +1906,22 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
     const sx = clientX - rect.left;
     const sy = clientY - rect.top;
     const at = renderer.groundAt(sx, sy);
-    return startWalk(renderer, at.x, at.z);
+    return startWalk(at.x, at.z);
   }
 
   function walkTo(x: number, z: number): { x: number; z: number } | null {
     if (disposed || renderer === null || inputBlocked(status)) return null;
     if (!gate.accept(Date.now())) return null;
-    return startWalk(renderer, x, z);
+    return startWalk(x, z);
   }
 
-  /** 탭과 표지 걷기가 함께 쓰는 부분: 손짓·이전 링을 거두고 목적지 링을 바로 띄운다 */
-  function startWalk(r: WorldRenderer, x: number, z: number): { x: number; z: number } {
+  /** 탭과 표지 걷기가 함께 쓰는 부분: 손짓과 이전 목적지를 거두고 새 목적지를 기억한다 */
+  function startWalk(x: number, z: number): { x: number; z: number } {
     hideCue();
     writeCueKey();
     clearRing();
     const here = { x, z };
-    ring = { at: here, target: here, from: null, to: null, slideStart: 0, acked: false, endsAt: 0, fadeStart: null };
-    r.setMarker("ring", here, 1, 1);
+    ring = { target: here, acked: false, endsAt: 0 };
     deps.onRing?.(here);
     return { x, z };
   }
@@ -1971,7 +1930,7 @@ export function createWorldRuntime(deps: WorldRuntimeDeps): WorldRuntime {
     if (dest === undefined) {
       // 예측 없이 서버 구간만 따른다(성능 스파이크가 move 를 먼저 넣고 부른다): 이미 있는 내 구간으로 링을 바로 맞춘다
       const mineSeg = store.segOf(deps.mySeat());
-      if (ring !== null && !ring.acked && mineSeg !== undefined) ackRing(ring, mineSeg, Date.now());
+      if (ring !== null && !ring.acked && mineSeg !== undefined) ackRing(ring, mineSeg);
       return;
     }
     // 예측은 화면에 그리던 자리에서 잇는다: 내 캐릭터의 시각(탭 시각 + 앞섬)에 출발한다. 걷는 중 다시 탭해도 서버가 만들 구간과 출발점이 같다

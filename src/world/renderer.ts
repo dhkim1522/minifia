@@ -72,7 +72,7 @@ export interface CharacterKit {
   create(figIndex: number, outfitId: string, animal?: AnimalId): CharacterHandle;
 }
 
-export type MarkerKind = "ring" | "cue";
+export type MarkerKind = "cue";
 export interface RendererStats {
   calls: number;
   triangles: number;

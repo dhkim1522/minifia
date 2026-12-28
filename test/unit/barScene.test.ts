@@ -197,10 +197,10 @@ describe("조명 단계 (talk · vote)", () => {
   });
 });
 
-describe("목적지 링·손짓 링", () => {
+describe("손짓 링", () => {
   it("두 겹: 반지름 0.45·굵기 0.04(gray-50) + 윤곽 반지름 0.5·굵기 0.05(night-950, 불투명도 0.6), MeshBasicMaterial, 처음엔 숨김", () => {
     const bar = buildBarScene(LADDER[0]!);
-    for (const kind of ["ring", "cue"] as const) {
+    for (const kind of ["cue"] as const) {
       const mk = bar.markers[kind];
       expect(mk.group.visible).toBe(false);
       const g1 = mk.ring.geometry as TorusGeometry;
