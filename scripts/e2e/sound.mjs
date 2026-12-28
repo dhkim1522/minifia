@@ -203,7 +203,8 @@ export function makeSoundFlows({ recorder, attempt, startHost, openGame, closeGa
       await page.locator(`.mf-lobby ${MENU}`).waitFor({ timeout: 10000 });
       const locked = await hookIs(page, "locked");
       rec("sound-unlock/reload-on", "SK5b", "켠 채 새로고침 → 메뉴를 열기 전 소리 훅이 locked", locked.ok && await buttonCount(page) === 0, locked.detail);
-      await page.touchscreen.tap(Math.round(w / 2), 6);
+      // 가운데 위는 좁은 화면에서 방 코드 단추와 겹쳐 초대 창이 열린다. 아무 단추도 없는 왼쪽 가장자리를 누른다.
+      await page.touchscreen.tap(3, Math.round(h / 3));
       const woke = await hookIs(page, "running");
       await openSoundMenu(page);
       rec("sound-unlock/reload-on", "SK5c", `화면 아무 곳 탭 → ${HOOK_WAIT_MS / 1000}초 안에 running · 단추 on`, woke.ok && (await buttonState(page)) === "on", woke.detail);

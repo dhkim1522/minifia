@@ -155,7 +155,7 @@ describe("FaceList — 고른 칸·줄바꿈·그림 실패·칸 수 (E1 #2~#5)"
     expect(rulesStarting(".mv-face__img").join("")).toMatch(/brightness\(0?\.95\)\s*saturate\(0?\.92\)/);
     expect(rulesStarting('.mv-face[aria-pressed="true"] .mv-face__img').join("")).toMatch(/filter:\s*none/);
     // 테두리와 면은 ds.css 의 공통 선택 규칙이 정한다(결정 0141)
-    expect(readFileSync("src/styles/ds.css", "utf8")).toMatch(/\.mf-choice,[\s\S]*?\[aria-pressed="true"\][\s\S]*?var\(--noir-accent\)/);
+    expect(readFileSync("src/styles/ds.css", "utf8")).toMatch(/:is\(\.mf-btn, \.mf-choice\) \{[\s\S]*?\[aria-pressed="true"\][\s\S]*?var\(--noir-accent\)/);
     expect(rulesStarting(".mv-face__mark").join("")).toMatch(/width:\s*26px/);
   });
 

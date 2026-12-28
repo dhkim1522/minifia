@@ -347,7 +347,7 @@ describe("rolecard.css — 시트 규약", () => {
   it("탭은 공통 탭(Choice)이라 최소 높이와 선택 색을 ds.css 에서 받는다(결정 0141)", () => {
     const ds = readFileSync("src/styles/ds.css", "utf8");
     expect(ds).toMatch(/\.mf-choice \{[^}]*min-height: var\(--tap-min\)/);
-    expect(ds).toMatch(/\.mf-btn, \.mf-choice,[\s\S]*?\[aria-selected="true"\][\s\S]*?var\(--noir-control-on\)/);
+    expect(ds).toMatch(/:is\(\.mf-btn, \.mf-choice\) \{[\s\S]*?\[aria-selected="true"\][\s\S]*?var\(--noir-control-on\)/);
     expect(css).not.toMatch(/\.mf-rolecard__tab\b/);
   });
 

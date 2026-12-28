@@ -178,15 +178,6 @@ describe("시트 닫기 (TOOL-04, D-01·V-7)", () => {
     expect(btn?.classList.contains("mf-btn--icon")).toBe(true);
   });
 
-  it("닫기 단추 CSS(V-7): 44×44 정사각 × 가운데, 글 여백 없음", () => {
-    const r = rule(".mv-closepill");
-    expect(r).toMatch(/(^|[;\s])width:\s*var\(--tap-min\)/);
-    expect(r).toMatch(/(^|[;\s])height:\s*var\(--tap-min\)/);
-    expect(r).toContain("display: inline-flex");
-    expect(r).toContain("justify-content: center");
-    expect(r).not.toMatch(/padding:\s*0 var\(--space-md\)/);
-  });
-
 });
 
 describe("머리·떠 있는 단추·옷장 (TOOL-04, D-01)", () => {
@@ -471,7 +462,7 @@ describe("방 화면 전수 — 이름표 0건·접근성 이름 (TOOL-04)", () 
     ];
     for (const view of views) {
       const { unmount } = renderRoom(view);
-      for (const el of document.body.querySelectorAll(".mf-btn--icon, .mf-room-tool, [data-game-menu], [data-map-chip], [data-sound-button], .mv-closepill")) seen.add(el.getAttribute("aria-label") ?? el.textContent ?? "");
+      for (const el of document.body.querySelectorAll(".mf-btn--icon, [data-game-menu], [data-map-chip], [data-sound-button]")) seen.add(el.getAttribute("aria-label") ?? el.textContent ?? "");
       expect(document.body.innerHTML).not.toMatch(/aria-label="[^"]*(seat|nonce|token|mafia|police|doctor)/i);
       unmount();
     }

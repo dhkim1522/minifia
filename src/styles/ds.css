@@ -74,12 +74,8 @@
 .is-danger { color: var(--noir-danger); --pick: var(--noir-danger); --pick-face: var(--noir-danger-on); }
 .is-safe { color: var(--noir-safe); --pick: var(--noir-safe); }
 
-/* 누르는 부품의 상태: 눌림, 비활성, 선택.
-   아직 Button·Choice 로 옮기지 않은 화면 버튼도 여기서 같은 상태를 받는다. 옮긴 클래스는 목록에서 뺀다. */
-:is(
-  .mf-btn, .mf-choice,
-  .mf-room-tool, .mv-closepill
-) {
+/* 누르는 부품의 상태: 눌림, 비활성, 선택. */
+:is(.mf-btn, .mf-choice) {
   &:active:not(:disabled, [aria-disabled="true"]) { transform: translateY(2px); filter: brightness(0.88); }
   &:is(:disabled, [aria-disabled="true"]) {
     background: var(--noir-off); border: 1px solid var(--noir-off-line); color: var(--noir-off-ink); box-shadow: none; cursor: default;

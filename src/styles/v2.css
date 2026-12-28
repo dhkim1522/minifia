@@ -92,8 +92,6 @@
 .mv-chat__input:disabled { background: var(--noir-off); border-color: var(--noir-off-line); cursor: default; }
 .mv-chat__input { flex: 1; min-width: 0; height: var(--control-input); box-sizing: border-box; padding: 0 var(--space-md); border-radius: var(--noir-control-radius); border: 1px solid var(--night-600); background: var(--noir-inset); color: var(--gray-100); font: var(--type-body); user-select: text; border-color: var(--noir-line); }
 /* 시트 닫기: 옷장 시트(DressSheet)만 쓴다. 다른 시트는 SheetHead 가 닫기를 그린다 */
-.mv-closepill { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: var(--tap-min); height: var(--tap-min); min-width: var(--tap-min); min-height: var(--tap-min); padding: 0; border: 1px solid var(--noir-control-line); border-radius: var(--noir-control-radius); background: var(--noir-control); color: var(--noir-paper); font-family: var(--font-ui); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.mv-closepill:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
 /* 저장된 유언이 있다는 점 */
 .mv-chat__will-dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--gray-100); }
 .mv-chat__input:focus-visible, .mv-chat__newdot:focus-visible { outline: 2px solid var(--noir-focus); outline-offset: 2px; }
